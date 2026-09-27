@@ -1627,3 +1627,21 @@ contract below, which supersedes any loader assumptions in the sections above:
   `buildConflictUpdateAssignments` no longer exist.
 - Any carry-forward logic this design added to protect hydrated columns from partial re-loads is now
   unnecessary: list only the columns the step actually knows.
+
+---
+
+## Addendum (orchestrator, 2026-09-27): soft deletes (M1-10)
+
+Project convention: nothing ingested or user-supplied is hard-deleted while keeping it is an option.
+Implement this card against the M1-10 loader contract (docs/design/schema.md, "Loader contract"):
+- `replaceChildSet` returns `{ rows, removedCount, restoredCount }` (no `deletedCount`); stale rows are
+  marked `removed_at`, reappearing rows are restored in place with outcome `restored`.
+- Outcomes are `inserted | updated | unchanged | restored`; `LOAD_OUTCOMES` adds `removed`; `IngestRunCounts`
+  has `restored` and `removed` fields to fill from `countUpsertOutcomes` plus the loader results.
+- `removed_at` is loader-owned: never list it in `managedColumns`, never write it directly.
+- Every read over a removable table (`bill_actions`, `bill_versions`, `sponsorships`, `vote_positions`,
+  `votes`, `terms`, `subscriber_districts`) applies `notRemoved(table)`, including joins through a removable
+  parent (a position under a removed vote is hidden). This applies to the lookup CLI's recent-activity
+  queries, the QA report, and any "current terms" resolution.
+- Vanished Indiana vote events (M1-06 Q4) are therefore marked, not deleted; corrected federal terms (M1-04)
+  are marked and re-created rows are restored.

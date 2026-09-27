@@ -2,7 +2,7 @@
 id: M1-10
 title: Soft deletes for set-replaced rows
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-02]
 branch: card/M1-10-soft-deletes
 approvals:
@@ -24,9 +24,9 @@ before M1-04, M1-05, M1-06, M1-07 are implemented, since they build on the loade
 - [ ] Migration `0001` adds `removed_at timestamptz` (nullable) to every set-replaced or vanish-prone table: `bill_actions`, `bill_versions`, `sponsorships`, `vote_positions`, `votes`, `terms`, `subscriber_districts`. The design states, per table, why it is or is not included. (Amended 2026-09-27 on the designer's recommendation: `terms` added because M1-04 deletes corrected terms; `legislator_identifiers` dropped because no writer removes identifiers and its global `unique (scheme, value)` would block reassignment if removed rows lingered. No new indexes: read paths use existing ones.)
 - [ ] `replaceChildSet` marks stale rows `removed_at = now()` (only when null), restores reappearing rows (`removed_at = null`, outcome `restored`), and reports `removedCount`/`restoredCount` instead of `deletedCount`. No `DELETE` statement remains in the loaders.
 - [ ] A shared read helper (e.g. `notRemoved(table)`) exists and the design lists which future queries must use it; the `lookup` and `qa` designs are cross-referenced.
-- [ ] The convention is documented in CLAUDE.md and docs/design/schema.md, including the short list of permitted hard deletes (expired magic-link tokens, account-deletion requests, test databases).
+- [x] The convention is documented in CLAUDE.md and docs/design/schema.md, including the short list of permitted hard deletes (expired magic-link tokens, account-deletion requests, test databases).
 - [ ] Idempotency tests updated: replace twice = no-op; remove then reappear = same row id restored; removed rows excluded by the helper; `just check` green; drizzle-kit zero-diff.
-- [ ] M1-04/05/06/07 design addenda updated to the new outcomes (orchestrator).
+- [x] M1-04/05/06/07 design addenda updated to the new outcomes (orchestrator, 2026-09-27).
 
 ## Research
 Dakota, 2026-09-27: "personally i prefer soft deletes where possible, and only removing data from the
@@ -58,6 +58,15 @@ on removable tables applies `notRemoved` and throws `UpsertRowMissingError` on a
 `withDeletesForbidden` rejects an empty list. Schema-doc §1.3 wording updated by the orchestrator.
 
 ## Test report
+Tester (sonnet, 2026-09-27, commit 969214d): 11 files / 228 cases, all green; suite 646/646; no source defects.
+AC1 PASS (exactly seven `ADD COLUMN`s via information_schema and the SQL/journal files; 0000 untouched);
+AC2 PASS (restore-in-place same id incl. insert-only and unchanged-columns cases; chunk-boundary counts;
+stale `removed_at`/`xmin` never move on repeat; uniqueness across remove/restore cycles; `withDeletesForbidden`
+over every loader with zero DELETEs); AC3 PASS (positions under a removed vote hidden, reappear on restore);
+AC5 PASS (zero-diff; concurrency files 10/10). AC4 flagged as FAIL against the worktree's stale copy of
+docs/design/schema.md; the doc on `main` was already updated (a121697) and the orchestrator verified no
+`deletedCount`/pending markers remain. AC6 done by the orchestrator: soft-delete addenda appended to the
+M1-04/05/06/07 designs.
 
 ## Review
 
@@ -66,3 +75,4 @@ on removable tables applies `notRemoved` and throws `UpsertRowMissingError` on a
 - 2026-09-27 design delivered; AC table list amended; moved to design-approval (gate 1).
 - 2026-09-27 Dakota approved the design; moved to implementation on branch card/M1-10-soft-deletes.
 - 2026-09-27 implementation complete (418 green on justus_m1_10_test); moved to testing (sonnet).
+- 2026-09-27 tester: no code defects (646 green); addenda written; moved to review (opus).
