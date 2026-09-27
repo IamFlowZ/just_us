@@ -16,6 +16,12 @@ Small `packages/db` items the M1-02 reviewer judged out of scope for that card, 
 decisions for Dakota. Batch them into one pass once M1-03 has landed.
 
 ## Acceptance criteria
+- [ ] **Before M1-04/05/06 merge:** insert-only mode (`managedColumns: []`) uses `updated_at` (or another column outside every unique constraint) as the ON CONFLICT placeholder so conflicting rows take FOR NO KEY UPDATE, not FOR UPDATE (`loaders/conflict-update.ts:37-41`). Document that managing `slug` has the same effect.
+- [ ] Indiana ingest (M1-06) takes a per-scope advisory lock or retries the enclosing transaction on SQLSTATE 40P01/40001, matching the loader JSDoc's promise.
+- [ ] `testing/lock-contention.ts` releases earlier holders when a later stage throws (no 20 s hang, real error surfaced).
+- [ ] `replaceChildSet` JSDoc states its guarantees hold under READ COMMITTED only.
+- [ ] `database-admin.ts` database-name decoding matches pg when a malformed `%` or space appears elsewhere in the URL.
+- [ ] Note for PG 18: switch inserted/updated detection to `RETURNING old/new`.
 - [ ] `packages/db` scripts adopt `loadEnv()` and the shared error base from M1-03 (M1-03 open question 2).
 - [ ] `db-reset` refuses to run against a non-local host unless `--i-know-this-is-remote` is passed.
 - [ ] `just check` asserts `drizzle-kit generate` produces no diff (schema and committed migration agree).
@@ -37,3 +43,4 @@ Reviewer findings on M1-02 (see that card's Review section).
 
 ## Log
 - 2026-09-27 created from the M1-02 review.
+- 2026-09-27 added round-2 review follow-ups.

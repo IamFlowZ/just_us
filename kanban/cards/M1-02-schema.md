@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -88,6 +88,16 @@ Checked OK: composed child-set + parent upsert share one transaction (savepoints
 Deviations: explicit constraint names, `db-seed` script, `@just-us/db/testing` export (all acceptable); `DESC NULLS LAST` (fix or document).
 Follow-ups parked on M1-09.
 
+Reviewer round 2 (opus, 2026-09-27): **APPROVE.** `just check` green (315 tests / 40 files), drizzle-kit
+zero-diff, worktree clean; concurrency tests 10/10; Postgres probes confirmed the skipped-row lock holds
+through the follow-up SELECT and that jsonb key order / `1.0` vs `1` / text[] NULLs compare as not
+distinct. All five round-1 findings fixed. Remaining, parked on M1-09: **minor** insert-only mode's
+placeholder assigns a conflict-key column, so conflicting rows take FOR UPDATE instead of FOR NO KEY
+UPDATE (partial-bill insert-if-absent would block concurrent child inserts; fix before M1-04/05/06 merge:
+use `updated_at` as the placeholder); nits: lock-contention helper leaks holders on a mid-stage throw;
+"never a union" only under READ COMMITTED; db-name decoding vs pg re-encoding on malformed `%` elsewhere
+in the URL; child key uniqueness unchecked (Postgres fails loudly); `./testing` vitest declaration.
+
 ## Log
 - 2026-09-26 created; design provisionally approved by Dakota; moved to implementation.
 - 2026-09-26 implementer started in worktree .claude/worktrees/M1-02-schema (branch card/M1-02-schema).
@@ -98,3 +108,4 @@ Follow-ups parked on M1-09.
 - 2026-09-27 fix-up complete (249 green); moved to testing round 2 (sonnet, delta-focused).
 - 2026-09-27 tester round 2: one major (concurrent-upsert deadlock); looped back to implementation for a deterministic-ordering fix.
 - 2026-09-27 deadlock fix complete (315 green); moved to review round 2.
+- 2026-09-27 reviewer round 2: APPROVE; moved to final-approval (gate 2).
