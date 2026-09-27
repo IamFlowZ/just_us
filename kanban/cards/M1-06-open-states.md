@@ -54,6 +54,7 @@ a. prefer to not hard delete data where possible. will bring up with orchestrato
 5. Term dates: calendar-derived bounds for M1 (recommended) vs the `openstates/people` YAML for exact dates. [Agree for M1; note the precision caveat on the card.]
 a. agree
 6. Bulk fixture: can Dakota download the Indiana 2026 CSV zip with a free Plural login, so bulk is tested on real data before the API key arrives? [Action for Dakota, or the API key makes it moot.]
+   → Resolved 2026-09-27: OPENSTATES_API_KEY is in `.env` and verified live; bulk zip URLs come from the jurisdiction endpoint's `downloads[]`.
 
 ## Implementation log
 

@@ -52,6 +52,7 @@ a. follow up card
 a. yes persist
 4. `loadEnv()` requires both API keys even for `just lookup`. [Make keys optional in the schema; each client fails fast at construction when its key is missing.]
 a. yes and give me instructions for registering to get keys
+   → 2026-09-27: keys registered and verified live (Congress.gov 200 with 11 members; Open States 200); `.env` has CONGRESS_API_KEY and OPENSTATES_API_KEY; ANTHROPIC_API_KEY stays empty until M3.
 
 ## Implementation log
 
