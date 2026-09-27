@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -71,6 +71,15 @@ error; body reads race the timeout; `getXml` sniffs HTML; `HTTP_FIXTURE_INVALID`
 explicit `undefined`; network error messages address-scrubbed.
 
 ## Test report
+Tester round 1 (sonnet, 2026-09-27, commit 5432b55): 18 acceptance files, 360 cases. AC 1–5 PASS (env fail-fast;
+token bucket; 429 Retry-After seconds/date/cap; 5xx jitter bounds; network retry; non-retryable 4xx; timeout
+abort; exhaustion history; schema-mismatch typed error; XML; record/replay). **AC 6 FAIL** — two majors in
+`logging/redaction.ts` `STREET_ADDRESS_PATTERN`: (1) URL-encoded addresses are not redacted (`%20` is not
+`\s`), confirmed end to end through a real logger; (2) post-directional addresses ("1600 Pennsylvania Ave NW,
+Washington, DC 20500", "500 Main St NW Apt 2") leak city/state/ZIP tail and unit. Key-based redaction and the
+Census host's structural guards (no query string, no body preview) are solid, so neither is a blocker, but the
+AC is unconditional. 4 tests left red as repros; 985/989 pass; typecheck and lint clean. Gaps: pino-pretty TTY
+rendering untested; regex not fuzzed beyond the design vectors plus the two attacks.
 
 ## Review
 
@@ -81,3 +90,4 @@ explicit `undefined`; network error messages address-scrubbed.
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 moved to implementation on branch card/M1-03-http-client.
 - 2026-09-27 implementation complete (629 green); moved to testing (sonnet).
+- 2026-09-27 tester round 1: AC 6 fails (2 redaction majors); looped back to implementation for a focused fix.
