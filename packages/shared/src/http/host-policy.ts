@@ -1,0 +1,253 @@
+/** Steady request rate and how many requests may go out back to back. */
+export interface RateLimitPolicy {
+  readonly tokensPerSecond: number;
+  readonly burst: number;
+}
+
+/** Retry schedule for retryable statuses, network errors and timeouts. */
+export interface RetryPolicy {
+  /** Total attempts including the first. */
+  readonly maxAttempts: number;
+  /** Full-jitter backoff base. */
+  readonly baseDelayMs: number;
+  /** Backoff cap. */
+  readonly maxDelayMs: number;
+  /** A larger `Retry-After` ends the request instead of sleeping (a CLI must not hang for an hour). */
+  readonly maxRetryAfterMs: number;
+}
+
+/** Everything the client needs to know about one host. */
+export interface HostPolicy {
+  readonly rateLimit: RateLimitPolicy;
+  /** Requests per UTC day, counted per attempt; null = no budget. */
+  readonly dailyBudget: number | null;
+  /** Per attempt; covers connect, headers and body. */
+  readonly timeoutMs: number;
+  readonly retry: RetryPolicy;
+  /** false ⇒ endpoints (and redirect locations) in logs, errors and meta are origin + pathname only. */
+  readonly logQueryString: boolean;
+  /** false ⇒ error and miss body previews are withheld (the Census geocoder echoes the address). */
+  readonly captureBodyPreview: boolean;
+}
+
+const MILLISECONDS_PER_SECOND = 1_000;
+const SECONDS_PER_MINUTE = 60;
+const SECONDS_PER_HOUR = 3_600;
+
+/** The largest delay `setTimeout` honours; longer delays fire immediately. */
+export const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+/** `requests` per second, at most `burst` back to back. */
+export function perSecond(requests: number, burst: number): RateLimitPolicy {
+  return Object.freeze({ tokensPerSecond: requests, burst });
+}
+
+/** `requests` per minute, at most `burst` back to back. */
+export function perMinute(requests: number, burst: number): RateLimitPolicy {
+  return Object.freeze({ tokensPerSecond: requests / SECONDS_PER_MINUTE, burst });
+}
+
+/** `requests` per hour, at most `burst` back to back. */
+export function perHour(requests: number, burst: number): RateLimitPolicy {
+  return Object.freeze({ tokensPerSecond: requests / SECONDS_PER_HOUR, burst });
+}
+
+/** Hosts with a registered default policy. Buckets are keyed by `url.hostname`. */
+export const KNOWN_HOSTS = {
+  congressGov: 'api.congress.gov',
+  govInfo: 'api.govinfo.gov',
+  openStates: 'v3.openstates.org',
+  /** Bulk session zips (public-read S3). */
+  openStatesData: 'data.openstates.org',
+  senateGov: 'www.senate.gov',
+  houseClerk: 'clerk.house.gov',
+  censusGeocoder: 'geocoding.geo.census.gov',
+  /** @unitedstates congress-legislators files (identifier crosswalk, M1-05). */
+  unitedStatesGitHubPages: 'unitedstates.github.io',
+} as const;
+
+/** One of the {@link KNOWN_HOSTS} hostnames. */
+export type KnownHost = (typeof KNOWN_HOSTS)[keyof typeof KNOWN_HOSTS];
+
+/** api.data.gov limit per key for api.congress.gov (rolling hour). */
+export const CONGRESS_GOV_REQUESTS_PER_HOUR = 5_000;
+/** api.data.gov limit per key for api.govinfo.gov. */
+export const GOVINFO_REQUESTS_PER_HOUR = 36_000;
+/** Open States default tier, fixed-minute buckets. */
+export const OPENSTATES_REQUESTS_PER_MINUTE = 10;
+/** Open States default tier, day bucket resetting at 00:00 UTC (undocumented, verified in source). */
+export const OPENSTATES_REQUESTS_PER_DAY = 250;
+/** For hosts without a published limit (senate.gov, clerk.house.gov, Census, GitHub Pages, S3). */
+export const POLITE_REQUESTS_PER_SECOND = 2;
+
+const API_DATA_GOV_BURST = 10;
+const OPENSTATES_BURST = 2;
+const POLITE_BURST = 2;
+const DEFAULT_TIMEOUT_MS = 30 * MILLISECONDS_PER_SECOND;
+const OPENSTATES_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // per_page 20 → multi-MB pages
+const LARGE_FILE_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // legislators-current.json is 1.4 MB
+const BULK_DOWNLOAD_TIMEOUT_MS = 300 * MILLISECONDS_PER_SECOND;
+const CENSUS_GEOCODER_TIMEOUT_MS = 10 * MILLISECONDS_PER_SECOND;
+const CENSUS_GEOCODER_MAX_ATTEMPTS = 2;
+
+/** 4 attempts, full jitter from 1 s capped at 30 s, Retry-After honoured up to 120 s. */
+export const DEFAULT_RETRY_POLICY: RetryPolicy = Object.freeze({
+  maxAttempts: 4,
+  baseDelayMs: 1_000,
+  maxDelayMs: 30_000,
+  maxRetryAfterMs: 120_000,
+});
+
+/** Applied to hosts nobody registered: conservative, and logged once per host at warn. */
+export const DEFAULT_HOST_POLICY: HostPolicy = Object.freeze({
+  rateLimit: perSecond(1, 1),
+  dailyBudget: null,
+  timeoutMs: DEFAULT_TIMEOUT_MS,
+  retry: DEFAULT_RETRY_POLICY,
+  logQueryString: false,
+  captureBodyPreview: false,
+});
+
+const POLITE_RATE_LIMIT = perSecond(POLITE_REQUESTS_PER_SECOND, POLITE_BURST);
+
+/** Per-host defaults (see docs/design/M1-03-http-client.md §3.6 and §7). */
+export const DEFAULT_HOST_POLICIES: Readonly<Record<KnownHost, HostPolicy>> = Object.freeze({
+  [KNOWN_HOSTS.congressGov]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: perHour(CONGRESS_GOV_REQUESTS_PER_HOUR, API_DATA_GOV_BURST),
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  [KNOWN_HOSTS.govInfo]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: perHour(GOVINFO_REQUESTS_PER_HOUR, API_DATA_GOV_BURST),
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  [KNOWN_HOSTS.openStates]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: perMinute(OPENSTATES_REQUESTS_PER_MINUTE, OPENSTATES_BURST),
+    dailyBudget: OPENSTATES_REQUESTS_PER_DAY,
+    timeoutMs: OPENSTATES_TIMEOUT_MS,
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  [KNOWN_HOSTS.openStatesData]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: POLITE_RATE_LIMIT,
+    timeoutMs: BULK_DOWNLOAD_TIMEOUT_MS,
+    captureBodyPreview: true,
+  }),
+  [KNOWN_HOSTS.senateGov]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: POLITE_RATE_LIMIT,
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  [KNOWN_HOSTS.houseClerk]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: POLITE_RATE_LIMIT,
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  // The query string is the resident's address, and response bodies echo it: never log either.
+  [KNOWN_HOSTS.censusGeocoder]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: POLITE_RATE_LIMIT,
+    timeoutMs: CENSUS_GEOCODER_TIMEOUT_MS,
+    retry: Object.freeze({ ...DEFAULT_RETRY_POLICY, maxAttempts: CENSUS_GEOCODER_MAX_ATTEMPTS }),
+    logQueryString: false,
+    captureBodyPreview: false,
+  }),
+  [KNOWN_HOSTS.unitedStatesGitHubPages]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: POLITE_RATE_LIMIT,
+    timeoutMs: LARGE_FILE_TIMEOUT_MS,
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+});
+
+const KNOWN_HOST_NAMES: ReadonlySet<string> = new Set(Object.values(KNOWN_HOSTS));
+
+/** True for a hostname in {@link KNOWN_HOSTS} (compare lower-cased, as `URL` produces). */
+export function isKnownHost(hostname: string): hostname is KnownHost {
+  return KNOWN_HOST_NAMES.has(hostname);
+}
+
+function findHostOverride(
+  overrides: Readonly<Record<string, Partial<HostPolicy>>>,
+  hostname: string,
+): Partial<HostPolicy> | undefined {
+  const exact = overrides[hostname];
+  if (exact !== undefined) {
+    return exact;
+  }
+  return Object.entries(overrides).find(([host]) => host.toLowerCase() === hostname)?.[1];
+}
+
+/**
+ * DEFAULT_HOST_POLICY ← DEFAULT_HOST_POLICIES[host] ← overrides[host], shallow per key (a supplied
+ * `retry` or `rateLimit` replaces the whole object). A host that is neither known nor overridden
+ * gets `unknownHostPolicy`. Override keys match case-insensitively.
+ */
+export function resolveHostPolicy(
+  hostname: string,
+  overrides: Readonly<Record<string, Partial<HostPolicy>>>,
+  unknownHostPolicy: HostPolicy = DEFAULT_HOST_POLICY,
+): HostPolicy {
+  const host = hostname.toLowerCase();
+  const override = findHostOverride(overrides, host);
+  const knownPolicy = isKnownHost(host) ? DEFAULT_HOST_POLICIES[host] : undefined;
+  if (override === undefined) {
+    return knownPolicy ?? unknownHostPolicy;
+  }
+  return Object.freeze({ ...(knownPolicy ?? DEFAULT_HOST_POLICY), ...override });
+}
+
+/** True when `hostname` has a default policy or an entry in `overrides` (no unknown-host warning). */
+export function isRegisteredHost(
+  hostname: string,
+  overrides: Readonly<Record<string, Partial<HostPolicy>>>,
+): boolean {
+  const host = hostname.toLowerCase();
+  return isKnownHost(host) || findHostOverride(overrides, host) !== undefined;
+}
+
+function describePolicyProblems(policy: HostPolicy): readonly string[] {
+  const { rateLimit, retry } = policy;
+  const isDelay = (value: number): boolean =>
+    Number.isFinite(value) && value >= 0 && value <= MAX_TIMER_DELAY_MS;
+  const checks: readonly (readonly [boolean, string])[] = [
+    [
+      Number.isFinite(rateLimit.tokensPerSecond) && rateLimit.tokensPerSecond > 0,
+      'rateLimit.tokensPerSecond must be > 0',
+    ],
+    [Number.isFinite(rateLimit.burst) && rateLimit.burst >= 1, 'rateLimit.burst must be >= 1'],
+    [
+      policy.dailyBudget === null ||
+        (Number.isInteger(policy.dailyBudget) && policy.dailyBudget >= 0),
+      'dailyBudget must be null or an integer >= 0',
+    ],
+    [
+      isDelay(policy.timeoutMs) && policy.timeoutMs > 0,
+      `timeoutMs must be in 1..${MAX_TIMER_DELAY_MS}`,
+    ],
+    [
+      Number.isInteger(retry.maxAttempts) && retry.maxAttempts >= 1,
+      'retry.maxAttempts must be an integer >= 1',
+    ],
+    [isDelay(retry.baseDelayMs), `retry.baseDelayMs must be in 0..${MAX_TIMER_DELAY_MS}`],
+    [isDelay(retry.maxDelayMs), `retry.maxDelayMs must be in 0..${MAX_TIMER_DELAY_MS}`],
+    [isDelay(retry.maxRetryAfterMs), `retry.maxRetryAfterMs must be in 0..${MAX_TIMER_DELAY_MS}`],
+  ];
+  return checks.filter(([valid]) => !valid).map(([, problem]) => problem);
+}
+
+/** Throws a RangeError naming every invalid field; a bad policy is a programmer error. */
+export function assertValidHostPolicy(host: string, policy: HostPolicy): void {
+  const problems = describePolicyProblems(policy);
+  if (problems.length > 0) {
+    throw new RangeError(`Invalid HTTP host policy for ${host}: ${problems.join('; ')}`);
+  }
+}
