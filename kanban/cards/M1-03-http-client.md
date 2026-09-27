@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -130,6 +130,14 @@ fine, all ten deviations acceptable, Secret/redaction/normalisation/XML/abort/re
    the next request burns an attempt and budget; a 429 without Retry-After can retry at ~0 ms. → M1-12.
 Follow-ups: M1-09 (`packages/db` still reads `process.env`), M1-11 (residual redaction), M1-12 (retry policy).
 
+## Fix pass 3 (2026-09-27, opus; commits 719a1be, 6ae3b8f, e7224e3, ae52ff0)
+Pause waits count their own slept time (no `clock.now()` re-read); `instantClock()` exported; new
+`http-client.clocks.test.ts` proves 503→200 terminates on both the fixed-now replay clock and `instantClock()`
+(the replay clock trips a 1,000-sleep guard on regression instead of hanging). Paused callers leave at bucket
+spacing (`returnReservedTokens`). Log record keys scrubbed (same-text keys numbered); key list widened
+(`zip_code`, `postcode`, `latLng`, `_`/`-` variants, compound keys). Budget JSDoc states the before-limiter,
+no-refund, awaited-`onConsumed` contract. Suite 1,540 green. Design §3.7 note appended by the orchestrator.
+
 ## Log
 - 2026-09-26 created; research folded from docs/research; moved to design.
 - 2026-09-26 designer started; output expected at docs\/design\/M1-03-http-client.md.
@@ -142,3 +150,4 @@ Follow-ups: M1-09 (`packages/db` still reads `process.env`), M1-11 (residual red
 - 2026-09-27 tester round 2: three redaction majors; looped back to implementation (fix pass 2). Orchestrator rule: after this pass, residual exotic encodings go to a follow-up card rather than blocking M1-03.
 - 2026-09-27 fix pass 2 complete (1,484 green); moved to review (opus). Residual redaction hardening tracked on M1-11.
 - 2026-09-27 reviewer round 1: REQUEST CHANGES (rate-limiter hang with replay clock); looped back for a fix pass; reviewer re-check follows directly since the fix carries its own tests.
+- 2026-09-27 fix pass 3 complete (1,540 green); moved to review round 2 (opus).
