@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-09-27
     note: "Answers inline: no User-Agent for now; loadEnv adoption on a follow-up card; persist the Open States daily budget; keys optional with per-client fail-fast; wants key registration instructions."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-09-27
+    note: "'3 and 10 look good. merge them in and proceed with 4-7' Squash-merged to main by the orchestrator."
 created: 2026-09-26
 updated: 2026-09-26
 ---
@@ -165,3 +168,4 @@ non-idempotence. Timing through the pino hook: 20k same-text keys 32.7 s â†’ 45â
 - 2026-09-27 fix pass 3 complete (1,540 green); moved to review round 2 (opus).
 - 2026-09-27 reviewer round 2: APPROVE with one fold-in minor (quadratic key dedup); tiny fix pass before gate 2.
 - 2026-09-27 fold-in fix landed (1,543 green); moved to final-approval (gate 2).
+- 2026-09-27 Dakota approved at gate 2; squash-merged to main; worktree removed; done.

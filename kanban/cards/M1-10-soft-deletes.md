@@ -2,7 +2,7 @@
 id: M1-10
 title: Soft deletes for set-replaced rows
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-02]
 branch: card/M1-10-soft-deletes
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-09-27
     note: "'10 lgtm' — table list amendment (terms in, legislator_identifiers out) accepted."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-09-27
+    note: "'3 and 10 look good. merge them in and proceed with 4-7' Squash-merged to main by the orchestrator."
 created: 2026-09-27
 updated: 2026-09-27
 ---
@@ -88,3 +91,4 @@ applied on `main` by the orchestrator (schema.md rules 2/5/6, DDL `removed_at`, 
 - 2026-09-27 implementation complete (418 green on justus_m1_10_test); moved to testing (sonnet).
 - 2026-09-27 tester: no code defects (646 green); addenda written; moved to review (opus).
 - 2026-09-27 reviewer: APPROVE; design §1.3 doc edits applied on main; moved to final-approval (gate 2).
+- 2026-09-27 Dakota approved at gate 2; squash-merged to main; worktree removed; done.
