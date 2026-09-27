@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -55,6 +55,20 @@ a. yes and give me instructions for registering to get keys
    → 2026-09-27: keys registered and verified live (Congress.gov 200 with 11 members; Open States 200); `.env` has CONGRESS_API_KEY and OPENSTATES_API_KEY; ANTHROPIC_API_KEY stays empty until M3.
 
 ## Implementation log
+Implementer (opus, 2026-09-27), 12 commits on `card/M1-03-http-client`: `result.ts`, `errors/` (JustUsError,
+schema-issue summariser), `env/` (Secret, schema, loadEnv), `logging/` (level, redaction, createLogger),
+`http/` (clock, host-policy, token-bucket, rate-limiter, daily-budget(+tracker), retry, types, errors,
+response-body, xml, http-client, fixtures, testing/). Public surface: Result helpers, `JustUsError`,
+`SHARED_ERROR_CODES`, `summarizeSchemaIssues`, `loadEnv`/`Env`/`Secret`, `createLogger`/`serializeError`,
+`createHttpClient`/`HttpClient`/`requireHttpSuccess`/`HttpResult`, `KNOWN_HOSTS`, `perSecond/perMinute/perHour`,
+`DailyBudgetPersistence`, typed Http*Error classes, `parseXml`/`xmlTextContent`, `recordingFetch`/`replayFetch`.
+314 new unit tests (fake timers, injected fetch/clock, no network); suite 629 green. Deps: fast-xml-parser and
+pino-pretty moved to shared; nothing new. Deviations (all judged acceptable by the orchestrator): no UA by
+default with a `userAgent` option slot (Dakota's answer); keys optional with per-client fail-fast delegated to
+M1-04/M1-06; budget persistence via `dailyBudgets[host] = { consumedToday, onConsumed }`; `captureBodyPreview`
+host flag (false for Census); `unitedstates.github.io` registered; undici `terminated` treated as network
+error; body reads race the timeout; `getXml` sniffs HTML; `HTTP_FIXTURE_INVALID` code; option fields accept
+explicit `undefined`; network error messages address-scrubbed.
 
 ## Test report
 
@@ -66,3 +80,4 @@ a. yes and give me instructions for registering to get keys
 - 2026-09-26 design delivered; moved to design-approval (gate 1).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 moved to implementation on branch card/M1-03-http-client.
+- 2026-09-27 implementation complete (629 green); moved to testing (sonnet).
