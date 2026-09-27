@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -44,6 +44,13 @@ changes. No implementer hand-back (agent killed by usage limit), so the deviatio
 tester and reviewer.
 
 ## Test report
+Tester (sonnet, 2026-09-27): all 7 acceptance criteria PASS; no design-vs-implementation mismatches;
+no defects. Added 7 files / 110 tests: schema conformance against the design via information_schema
+(74: every column type/nullability/default, enum value sets, 20 FKs' on-delete rules, every
+unique/partial index by column set and predicate), constraint behaviour (9), loader idempotency and
+atomic rollback (11), seed builders and no-op rerun (10), migration/scripts against disposable
+databases incl. reset's same-database refusal (6). Suite: 186 tests green. Gaps: `just` dotenv wiring
+not exercised end to end; `drizzle-kit generate` zero-diff not asserted.
 
 ## Review
 
@@ -52,3 +59,4 @@ tester and reviewer.
 - 2026-09-26 implementer started in worktree .claude/worktrees/M1-02-schema (branch card/M1-02-schema).
 - 2026-09-26 implementer (inherited Fable model) killed by the 5-hour usage limit after 5 commits: schema + migration, client/migrator/scripts, loaders, seeds, tests. No hand-back received. Orchestrator running `just check` in the worktree to decide testing vs. a fix-up pass.
 - 2026-09-26 `just check` green in worktree; moved to testing (tester on sonnet).
+- 2026-09-27 tester: ready for review; moved to review (reviewer on opus).
