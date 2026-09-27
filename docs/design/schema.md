@@ -22,7 +22,11 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
    sponsorships, versions, vote positions, identifiers, subscriber_districts) and append-only rows
    (sends, tokens, summaries, ingest_runs) carry only what the DDL below shows. Ingested roots carry
    `source_updated_at` for change detection and `--since` watermarks.
-6. **Privacy by schema.** Subscribers link to district rows. There is no column for address, ZIP,
+6. **Soft deletes.** Nothing ingested or user-supplied is hard-deleted while keeping it is an option
+   (Dakota, 2026-09-27). Set-replaced children and vanish-prone rows carry `removed_at timestamptz`
+   (added by M1-10); readers filter `removed_at is null`; a reappearing row is restored, not re-created.
+   Permitted hard deletes: expired magic-link tokens, account-deletion requests, test databases.
+7. **Privacy by schema.** Subscribers link to district rows. There is no column for address, ZIP,
    coordinates, or IP. If a field for those is ever proposed it needs its own card and consent copy.
 
 ## Enums
@@ -432,6 +436,11 @@ replaceChildSet(executor, { table, parentColumn, childKeyColumn, parentId, rows,
 upsertByNaturalKey(executor, table, rows, { conflictTarget: [col, ...cols], managedColumns, maxRowsPerStatement? })
   : Promise<{ inserted; updated; unchanged }>   // counts only: tables like legislator_identifiers have no id
 ```
+
+Soft deletes (M1-10, pending): `replaceChildSet` will mark stale rows `removed_at = now()` instead of
+deleting them, restore reappearing rows, and report `removedCount`/`restoredCount`; outcomes gain
+`restored`. Tables gaining `removed_at`: bill_actions, bill_versions, sponsorships, vote_positions,
+votes, legislator_identifiers, subscriber_districts.
 
 Concurrency: every loader sorts rows by conflict key before writing so concurrent writers acquire row
 locks in the same order; `replaceChildSet` additionally takes `pg_advisory_xact_lock` on

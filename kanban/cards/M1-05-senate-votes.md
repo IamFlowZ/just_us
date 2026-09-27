@@ -6,7 +6,10 @@ status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-09-27
+    note: "Answers inline: tie-breaker columns later; positions Indiana-only per recommendation."
   final: null
 created: 2026-09-26
 updated: 2026-09-26
@@ -40,7 +43,9 @@ identifiers), and vote positions resolved to legislators. Runs under `ingest fed
 **Open questions for Dakota** (orchestrator's position in brackets):
 1. Partial bills for every bill the Senate votes on (~54/session, ~270 hydration requests). [Confirmed per the product rule; AC reworded above.]
 2. Add `tie_breaker_by` / `tie_breaker_option` columns now or later? [Later; kept in `raw`, `passed` is already correct.]
+a. yes
 3. Positions rule for both chambers: all members (this design) vs Indiana-only (M1-04's recommendation). [Indiana-only for MVP in both chambers; it is a one-line filter either way. Dakota decides.]
+a. follow recommendation 
 
 ## Implementation log
 
@@ -52,3 +57,4 @@ identifiers), and vote positions resolved to legislators. Runs under `ingest fed
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; bill-linking AC reworded to the product rule; moved to design-approval (gate 1).
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
+- 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).

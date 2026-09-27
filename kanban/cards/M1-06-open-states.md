@@ -6,7 +6,10 @@ status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-09-27
+    note: "Answers inline: other_names in raw; map motion_kind now; Mr. Speaker by elimination; calendar-derived term dates. Q4 vanished votes: soft delete, not hard delete (project convention, see M1-10)."
   final: null
 created: 2026-09-26
 updated: 2026-09-26
@@ -40,10 +43,16 @@ bills with sponsorships/actions/versions/votes, through two input adapters (API 
 
 **Open questions for Dakota** (designer's recommendation first, orchestrator's position in brackets):
 1. Aliases: keep `other_names` in `legislators.raw` (recommended) or add `legislator_aliases` now? [Agree: raw for MVP; revisit if resolution rates disappoint.]
+a. raw for mvp
 2. `motion_kind`: store Indiana-specific values (`third_reading` … `other`) and normalise in M4 (recommended), or map onto the schema's cross-source list now? [Disagree: map now. `motion_kind` exists so digests are cross-source; third reading → `passage`, 2nd-reading roll calls → `amendment`, plus `concurrence` and a new `conference_report`; raw text stays in `question`.]
+a. map now
 3. "Mr. Speaker": resolve by elimination, failing closed (recommended). [Agree.]
+a. agree
 4. Vanished votes: delete with the bill's vote set (recommended). [Agree; consistent with set replacement.]
+a. prefer to not hard delete data where possible. will bring up with orchestrator.
+   → Orchestrator: adopted as a project convention. Vanished votes get `votes.removed_at`; M1-10 adds soft deletes to `replaceChildSet` and lands before this card is implemented.
 5. Term dates: calendar-derived bounds for M1 (recommended) vs the `openstates/people` YAML for exact dates. [Agree for M1; note the precision caveat on the card.]
+a. agree
 6. Bulk fixture: can Dakota download the Indiana 2026 CSV zip with a free Plural login, so bulk is tested on real data before the API key arrives? [Action for Dakota, or the API key makes it moot.]
 
 ## Implementation log
@@ -56,3 +65,4 @@ bills with sponsorships/actions/versions/votes, through two input adapters (API 
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
+- 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).

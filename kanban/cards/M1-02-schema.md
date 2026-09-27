@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-09-26
     note: "Provisional. Dakota: 'i gave everything a cursory read, but i'll need to see action before making a decision'. Proceed on docs/design/schema.md; revisit table set (bill_actions, ingest_runs, summaries-per-version) at M1-08 QA."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-09-27
+    note: "'shook down the m1-02 worktree and tinkered with the seed data. everything looks good.' Squash-merged to main by the orchestrator."
 created: 2026-09-26
 updated: 2026-09-26
 ---
@@ -109,3 +112,4 @@ in the URL; child key uniqueness unchecked (Postgres fails loudly); `./testing` 
 - 2026-09-27 tester round 2: one major (concurrent-upsert deadlock); looped back to implementation for a deterministic-ordering fix.
 - 2026-09-27 deadlock fix complete (315 green); moved to review round 2.
 - 2026-09-27 reviewer round 2: APPROVE; moved to final-approval (gate 2).
+- 2026-09-27 Dakota approved at gate 2; squash-merged to main; worktree removed; done.

@@ -6,7 +6,10 @@ status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-09-27
+    note: "Answers inline: fetch cosponsors at discovery; Indiana-only sponsorships and positions."
   final: null
 created: 2026-09-26
 updated: 2026-09-26
@@ -40,8 +43,11 @@ House roll calls via `house-vote` with per-member positions; the `ingest federal
 
 **Open questions for Dakota** (orchestrator's recommendation in brackets):
 1. Cosponsor dates on partial rows: member lists carry no cosponsorship date, so `--only bills` without `--hydrate` leaves `sponsored_on`/`is_original_cosponsor` null until hydration. Alternative: fetch `/cosponsors` for each newly discovered cosponsored bill (+~2,500 requests once for the 119th, then 10–30/day). [Fetch at discovery. The weekly digest needs the date a cosponsorship happened; the cost is ~30 minutes of quota once.]
+a. yes
 2. Store sponsorships and vote positions for Indiana members only, or for everyone? Indiana-only keeps tables ~20× / ~48× smaller and makes every null `legislator_id` a real resolution failure; bill/vote pages then cannot list non-Indiana names from our DB. [Indiana-only for MVP; chamber outcome lives in the vote counts. Same policy for M1-05.]
+a. yes
 3. Where the `upsertByNaturalKey` export lands. [Folded into the M1-02 fix-up pass.]
+a. appears solved
 
 ## Coordination items from M1-05 (fold into the design re-alignment)
 DST rule for the 02:30 re-check; Guilty/Not Guilty vote options; `lastSuccessfulFullPass`; a `'not-published'`
@@ -57,3 +63,4 @@ skip reason; senate.gov `SourceDataError` values; extract `ensurePartialBill` fo
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
+- 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).

@@ -999,3 +999,26 @@ equals `createHash('sha256')` of the body).
 4. **Required keys for every CLI.** `loadEnv()` requires `CONGRESS_API_KEY` and `OPENSTATES_API_KEY` even for
    `just lookup`, which needs neither. Simplest rule (one env, fail fast); the alternative is
    `loadEnv({ require: [...] })`. Keep it simple?
+
+---
+
+## Addendum (orchestrator, 2026-09-27): decisions and cross-card requests
+
+Dakota's answers to §11 (gate 1):
+1. **No custom User-Agent for now.** Send no `User-Agent` header beyond the runtime default; keep
+   `DEFAULT_USER_AGENT` as an optional config slot so it can be set later without a code change.
+2. `loadEnv()` adoption by `packages/db` is a follow-up card (M1-09); `db` stays env-agnostic.
+3. **Persist the Open States daily budget.** Keep the rate limiter free of database code: expose an
+   injectable "already consumed today" seed and a consumption callback, and honour the `dailyBudget`
+   override. M1-06 sums today's request count from `ingest_runs` and seeds the limiter (its design R3).
+4. **API keys are optional in the env schema.** Each client fails fast at construction with a typed
+   error naming the missing variable.
+
+Requests from the other designs, all accepted:
+- M1-05: register host `unitedstates.github.io` in the per-host limiter table (polite default rate).
+- M1-06: export the zod-issue summariser used in error messages; honour the `dailyBudget` override.
+- M1-07: no response-body previews in errors or logs for the Census host (bodies echo the address);
+  `createLogger({ stream: 'stderr' })` so CLIs keep stdout for data; `Secret` documentation covers
+  resident-supplied input, not only credentials.
+- Dependency moves stand: `fast-xml-parser` to `shared` dependencies (remove from `ingest`),
+  `pino-pretty` to dependencies.

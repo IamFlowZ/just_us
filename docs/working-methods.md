@@ -143,4 +143,5 @@ surface as failing tests rather than as agreement.
 - 2026-09-26 — Rate-limited within two hours. Researcher and tester move to sonnet; designer, implementer, reviewer stay on opus (Dakota: "sonnet model swapping on less important steps"). The orchestrator passes an explicit model on every spawn: agents launched without one inherit the main session's model, which is what burned the first window.
 - 2026-09-26 — Agents write their deliverable file early and fill it incrementally, and implementers commit after each unit, so a usage-limit kill loses minutes, not hours.
 - 2026-09-26 — Card files are orchestrator-owned; agents never edit `kanban/` (orchestrator, to avoid merge conflicts).
+- 2026-09-27 — Soft deletes are the project default (Dakota); hard deletes only where keeping data is not an option. Card M1-10 applies it to the loaders.
 - Open: may the tester fix trivially wrong tests it wrote, or only report? Current rule: report.

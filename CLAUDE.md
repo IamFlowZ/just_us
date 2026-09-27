@@ -99,6 +99,10 @@ transaction keyed by a natural `source_key`; the last raw payload is kept in `ra
 are never deleted, only marked inactive. Every run writes an `ingest_runs` row; `--since` defaults to
 the last successful watermark minus a one-day overlap. Rate limits are enforced client-side per host.
 
+**Deletion.** Never hard-delete ingested or user data where keeping it is an option. Rows that
+vanish from a source or a set are marked `removed_at` and filtered by readers; rows that reappear are
+restored. Permitted hard deletes: expired magic-link tokens, account-deletion requests, test databases.
+
 **Tests.** Colocated. `*.test.ts` = unit, no I/O, always runnable. `*.integration.test.ts` = needs
 `TEST_DATABASE_URL`, fails fast if the database is unreachable. Fixtures are recorded real responses
 under `src/**/fixtures/` (trimmed, never fabricated). Time is controlled with fake timers.

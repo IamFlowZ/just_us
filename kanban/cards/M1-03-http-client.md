@@ -2,11 +2,14 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-01]
-branch: null
+branch: card/M1-03-http-client
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-09-27
+    note: "Answers inline: no User-Agent for now; loadEnv adoption on a follow-up card; persist the Open States daily budget; keys optional with per-client fail-fast; wants key registration instructions."
   final: null
 created: 2026-09-26
 updated: 2026-09-26
@@ -42,9 +45,13 @@ GovInfo 36k/hr, Open States 10/min & 250/day (default tier), senate.gov and Cens
 
 **Open questions for Dakota** (orchestrator's recommendation in brackets):
 1. User-Agent contact string: repo URL, email, or site URL? [Not the personal email; a project mailbox or the repo URL once public.]
+a. no user-agent for now if possible. future problem
 2. Should M1-02 adopt `loadEnv()` before merge, or a follow-up card switch `db` over? [Follow-up card; keep `db` env-agnostic.]
+a. follow up card
 3. Open States 250/day counter is in-memory; persist now? [Accept for M1; server 429 + backoff is the backstop.]
+a. yes persist
 4. `loadEnv()` requires both API keys even for `just lookup`. [Make keys optional in the schema; each client fails fast at construction when its key is missing.]
+a. yes and give me instructions for registering to get keys
 
 ## Implementation log
 
@@ -56,3 +63,5 @@ GovInfo 36k/hr, Open States 10/min & 250/day (default tier), senate.gov and Cens
 - 2026-09-26 created; research folded from docs/research; moved to design.
 - 2026-09-26 designer started; output expected at docs\/design\/M1-03-http-client.md.
 - 2026-09-26 design delivered; moved to design-approval (gate 1).
+- 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
+- 2026-09-27 moved to implementation on branch card/M1-03-http-client.

@@ -6,7 +6,10 @@ status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-09-27
+    note: "Answers inline: end_on convention accepted; courthouse fixtures."
   final: null
 created: 2026-09-26
 updated: 2026-09-26
@@ -38,6 +41,7 @@ current `terms`, and the `lookup` CLI printing the five legislators with recent 
 
 **Open questions for Dakota** (orchestrator's position in brackets):
 1. `terms.end_on` = inclusive last day in office; ingest writes e.g. 2027-01-02 for a successor starting 2027-01-03. [Adopted as the project convention and written into docs/design/schema.md; M1-04/M1-06 designers notified. Object if you disagree.]
+a. no objection
 2. Fixture addresses: swap the Fort Wayne and Nashville street addresses for the county courthouses so no residence is ever committed. [Adopted; AC amended above.]
 
 ## Implementation log
@@ -49,3 +53,4 @@ current `terms`, and the `lookup` CLI printing the five legislators with recent 
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; AC fixture addresses amended; moved to design-approval (gate 1).
+- 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
