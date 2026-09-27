@@ -1,7 +1,7 @@
 # Working methods (v0.2 — 2026-09-26)
 
 Status: **adopted.** Dakota's decisions on 2026-09-26: gates after design and after review only;
-file-based board; all agents on opus (revisit if rate-limited). Agent definitions live in
+file-based board; opus for design/implementation/review, sonnet for research/testing. Agent definitions live in
 `.claude/agents/`, the board in `kanban/`.
 
 ## 1. The pipeline
@@ -111,10 +111,10 @@ role-specific system prompt, tool allowlist, and model:
 
 | Agent         | Tools                                          | Model  | Notes                                                                 |
 |---------------|------------------------------------------------|--------|-----------------------------------------------------------------------|
-| `researcher`  | Read, Grep, Glob, Bash, WebFetch, WebSearch, Write | opus | Writes only under `docs/research/`. Labels facts *verified live* vs *from docs*. |
+| `researcher`  | Read, Grep, Glob, Bash, WebFetch, WebSearch, Write | sonnet | Writes only under `docs/research/`. Labels facts *verified live* vs *from docs*. |
 | `designer`    | Read, Grep, Glob, Bash, Write                   | opus | Writes only under `docs/design/`. Must list alternatives and open questions. |
 | `implementer` | Read, Grep, Glob, Bash, Write, Edit             | opus | Works in the card worktree. Conventional commits. Runs `just check` before finishing. |
-| `tester`      | Read, Grep, Glob, Bash, Write, Edit             | opus | Fresh context. May edit only test files and fixtures. Reads the design + AC, not the implementer's notes, before writing tests. |
+| `tester`      | Read, Grep, Glob, Bash, Write, Edit             | sonnet | Fresh context. May edit only test files and fixtures. Reads the design + AC, not the implementer's notes, before writing tests. |
 | `reviewer`    | Read, Grep, Glob, Bash                          | opus | No edits. Reviews diff against design, CLAUDE.md conventions, idempotency, error handling; runs `semgrep scan` when available. |
 
 The tester is deliberately independent of the implementer so misreadings of the design
@@ -140,5 +140,7 @@ surface as failing tests rather than as agreement.
 - 2026-09-26 — Gates: after design and after review only (Dakota).
 - 2026-09-26 — Board: file-based in `kanban/` (Dakota).
 - 2026-09-26 — Models: opus for every agent; swap if rate-limited (Dakota).
+- 2026-09-26 — Rate-limited within two hours. Researcher and tester move to sonnet; designer, implementer, reviewer stay on opus (Dakota: "sonnet model swapping on less important steps"). The orchestrator passes an explicit model on every spawn: agents launched without one inherit the main session's model, which is what burned the first window.
+- 2026-09-26 — Agents write their deliverable file early and fill it incrementally, and implementers commit after each unit, so a usage-limit kill loses minutes, not hours.
 - 2026-09-26 — Card files are orchestrator-owned; agents never edit `kanban/` (orchestrator, to avoid merge conflicts).
 - Open: may the tester fix trivially wrong tests it wrote, or only report? Current rule: report.

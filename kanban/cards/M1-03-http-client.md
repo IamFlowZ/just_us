@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-01]
 branch: null
 approvals:
@@ -32,6 +32,19 @@ GovInfo 36k/hr, Open States 10/min & 250/day (default tier), senate.gov and Cens
 (be polite: ≤ 2 req/s), congress.gov scraping ≤ 10/min (avoid; use GovInfo).
 
 ## Design
+`docs/design/M1-03-http-client.md` (designer hand-back, 2026-09-26):
+- Env: zod schema → frozen `Env`; secrets as opaque `Secret` (`reveal()` only; JSON/inspect print placeholders); `loadEnv()` throws `EnvValidationError` naming every variable.
+- Errors: `JustUsError<Code>` with `as const` `SHARED_ERROR_CODES`, frozen log-safe `context`, `cause`; five-function `Result` (`ok/err/isOk/isErr/unwrapOrThrow`).
+- Logger: pino factory; redaction in `hooks.streamWrite` drops address/street/lat/lng/zip keys at any depth and scrubs a street-address regex from every string.
+- HttpClient: pure per-host token bucket (+ Open States 250/day budget), full-jitter retry honouring `Retry-After` (120 s cap), AbortController timeouts, `redirect: 'manual'` → typed not-found, `HttpResult<T> = Result<HttpSuccess<T>, HttpMiss>` (`not-modified | not-found | unexpected-content`), `getJson/getXml/getText/getBytes` with meta (status, headers subset, fetchedAt, sha256); `HttpRetryExhaustedError` carries `attempts[]`.
+- Fixtures: `recordingFetch`/`replayFetch` decorators keyed `${slug}.${sha256(method+URL)[0:12]}.json`; response headers allow-listed, request headers never recorded.
+- Dependency moves (no new packages): `fast-xml-parser` → shared; `pino-pretty` → dependencies.
+
+**Open questions for Dakota** (orchestrator's recommendation in brackets):
+1. User-Agent contact string: repo URL, email, or site URL? [Not the personal email; a project mailbox or the repo URL once public.]
+2. Should M1-02 adopt `loadEnv()` before merge, or a follow-up card switch `db` over? [Follow-up card; keep `db` env-agnostic.]
+3. Open States 250/day counter is in-memory; persist now? [Accept for M1; server 429 + backoff is the backstop.]
+4. `loadEnv()` requires both API keys even for `just lookup`. [Make keys optional in the schema; each client fails fast at construction when its key is missing.]
 
 ## Implementation log
 
@@ -42,3 +55,4 @@ GovInfo 36k/hr, Open States 10/min & 250/day (default tier), senate.gov and Cens
 ## Log
 - 2026-09-26 created; research folded from docs/research; moved to design.
 - 2026-09-26 designer started; output expected at docs\/design\/M1-03-http-client.md.
+- 2026-09-26 design delivered; moved to design-approval (gate 1).
