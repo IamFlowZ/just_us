@@ -2,11 +2,14 @@
 id: M1-10
 title: Soft deletes for set-replaced rows
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-02]
-branch: null
+branch: card/M1-10-soft-deletes
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-09-27
+    note: "'10 lgtm' — table list amendment (terms in, legislator_identifiers out) accepted."
   final: null
 created: 2026-09-27
 updated: 2026-09-27
@@ -50,3 +53,4 @@ database where it is not an option to keep it." Current loader contract: docs/de
 ## Log
 - 2026-09-27 created from Dakota's soft-delete preference (M1-06 Q4).
 - 2026-09-27 design delivered; AC table list amended; moved to design-approval (gate 1).
+- 2026-09-27 Dakota approved the design; moved to implementation on branch card/M1-10-soft-deletes.
