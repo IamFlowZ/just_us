@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -93,6 +93,14 @@ Census host's structural guards (no query string, no body preview) are solid, so
 AC is unconditional. 4 tests left red as repros; 985/989 pass; typecheck and lint clean. Gaps: pino-pretty TTY
 rendering untested; regex not fuzzed beyond the design vectors plus the two attacks.
 
+Tester round 2 (sonnet, 2026-09-27, commit ba61b09): redaction fuzz, 59 cases (37 green, 22 red by design);
+suite 1,361 (1,339 pass). **Three majors, one root cause each:** (1) the legislative-prefix guard fires on
+"Sr"/"Bill" (and "Law"/"Vote"/"Call"/"No.") immediately before a house number, suppressing redaction of the
+whole address ("John Smith Sr 200 W Washington St, Indianapolis, IN 46204" leaks end to end); (2) HTML entities
+standing in for spaces (`&nbsp;`, `&#32;`) defeat `\s+`; (3) double-JSON-serialised strings turn a newline
+into the two characters `\n`, splitting the address so the whole thing leaks. Minor: `%uXXXX` never decoded.
+No false positives across the full negative battery. Performance fine (256 KiB in 10–60 ms).
+
 ## Review
 
 ## Log
@@ -104,3 +112,4 @@ rendering untested; regex not fuzzed beyond the design vectors plus the two atta
 - 2026-09-27 implementation complete (629 green); moved to testing (sonnet).
 - 2026-09-27 tester round 1: AC 6 fails (2 redaction majors); looped back to implementation for a focused fix.
 - 2026-09-27 redaction fix complete (1,302 green); moved to testing round 2 (sonnet, redaction fuzz).
+- 2026-09-27 tester round 2: three redaction majors; looped back to implementation (fix pass 2). Orchestrator rule: after this pass, residual exotic encodings go to a follow-up card rather than blocking M1-03.
