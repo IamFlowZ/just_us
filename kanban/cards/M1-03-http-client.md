@@ -138,6 +138,14 @@ spacing (`returnReservedTokens`). Log record keys scrubbed (same-text keys numbe
 (`zip_code`, `postcode`, `latLng`, `_`/`-` variants, compound keys). Budget JSDoc states the before-limiter,
 no-refund, awaited-`onConsumed` contract. Suite 1,540 green. Design §3.7 note appended by the orchestrator.
 
+Reviewer round 2 (opus, 2026-09-27): **APPROVE.** All four round-1 findings fixed (3,000 randomised virtual-clock
+trials: 0 overruns, 0 departures during a pause, 0 out-of-order, 0 hangs; the 1,000-sleep guard lives only in the
+unexported test helper). One new minor to fold in before merge: `redaction.ts:525-531` `firstFreeKey` is O(n²) in
+same-text keys (11.7k address keys → 10.3 s). Nits: design note said "never releases a burst" (corrected: at most
+`burst` callers leave together); a second redaction pass drops placeholder keys (document; production redacts once).
+Follow-ups: M1-11 — location-key rule misses `zip5`, `zip4`, `zipPlus4`, `residentZip`, `postal`, `userLat`,
+`homeLng`; M1-12 — return an aborted waiter's token; decide post-pause burst behaviour; round-1 finding 5.
+
 ## Log
 - 2026-09-26 created; research folded from docs/research; moved to design.
 - 2026-09-26 designer started; output expected at docs\/design\/M1-03-http-client.md.
@@ -151,3 +159,4 @@ no-refund, awaited-`onConsumed` contract. Suite 1,540 green. Design §3.7 note a
 - 2026-09-27 fix pass 2 complete (1,484 green); moved to review (opus). Residual redaction hardening tracked on M1-11.
 - 2026-09-27 reviewer round 1: REQUEST CHANGES (rate-limiter hang with replay clock); looped back for a fix pass; reviewer re-check follows directly since the fix carries its own tests.
 - 2026-09-27 fix pass 3 complete (1,540 green); moved to review round 2 (opus).
+- 2026-09-27 reviewer round 2: APPROVE with one fold-in minor (quadratic key dedup); tiny fix pass before gate 2.

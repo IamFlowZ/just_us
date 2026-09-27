@@ -1025,6 +1025,6 @@ Requests from the other designs, all accepted:
 
 Post-review note (orchestrator, 2026-09-27): §3.7's `takeToken` formula is superseded by the implementation on
 `card/M1-03-http-client` (commit 6ae3b8f): after a host pause, waiting callers re-take tokens in queue order at
-the bucket spacing measured from the pause end (`returnReservedTokens`), so a pause never releases a burst.
+the bucket spacing measured from the pause end (`returnReservedTokens`), so a pause releases at most `burst` callers together (the bucket refills during the pause) and the rest at bucket spacing.
 Pause waits count their own slept time and never re-read `clock.now()` (commit 719a1be), so replay clocks whose
 `now` does not move still terminate; `instantClock()` is exported for tests.

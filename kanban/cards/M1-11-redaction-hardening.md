@@ -22,6 +22,7 @@ forgotten.
 - [ ] Title-case strings right after a legislative prefix: measure false-positive rate on real bill titles from the 119th Congress and Indiana 2026 (after M1-04/M1-06 land) and tune the guard.
 - [ ] Worst-case performance: bare-number floods (313 ms per 256 KiB) and bill-number floods (74 ms) either bounded below 100 ms or documented as acceptable with a log-line size cap.
 - [ ] A property/fuzz test (deterministic seed) generating addresses from a grammar, run in `just check`.
+- [ ] Location-key rule: add `zip5`, `zip4`, `zipPlus4`, `residentZip`, `postal`, `userLat`, `homeLng` and similar compound forms (M1-03 review round 2).
 
 ## Research
 Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test report and Fix pass sections).
