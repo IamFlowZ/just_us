@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
@@ -30,6 +30,21 @@ bills with sponsorships/actions/versions/votes, through two input adapters (API 
 `docs/research/open-states-indiana.md`.
 
 ## Design
+`docs/design/M1-06-open-states.md` (designer hand-back, 2026-09-27; `terms.end_on` convention incorporated):
+- Client on the M1-03 `HttpClient`; `include`/`id` are repeated query params (comma lists 422); records parsed one by one; session `is_active` = latest `start_date` (the API has no active flag).
+- Bulk uses **CSV** (the JSON export lacks vote, voter and sponsor ids); a dependency-free zip reader on `node:zlib` feeds the same `OpenStatesBillRecord` as the API into one pure mapper.
+- Vote natural key `in:{session}:{chamber}:rc:{n}` from the roll-call PDF URL, hash fallback; votes set-replaced per bill.
+- Voter resolver: person id (fail-closed) → alias/generated/family-name tiers → "Mr. Speaker" by elimination → previous resolution; `/people?id=` hydrates former members; unresolved voters counted.
+- Daily budget summed from `ingest_runs.apiRequests`; quota stop exits 75. Term dates from the election calendar (G, G+1), else run-date−1 / run-date.
+- Schema deltas: none required (S1 optional `legislator_aliases`, recommended against; S2 doc-only). Requests: M1-03 R1 optional `OPENSTATES_API_KEY`, R2 export the zod-issue summariser, R3 confirm `dailyBudget` override; M1-02 R4 `preserveOnConflict` (covered by the `managedColumns` fix in progress). New dependencies: none.
+
+**Open questions for Dakota** (designer's recommendation first, orchestrator's position in brackets):
+1. Aliases: keep `other_names` in `legislators.raw` (recommended) or add `legislator_aliases` now? [Agree: raw for MVP; revisit if resolution rates disappoint.]
+2. `motion_kind`: store Indiana-specific values (`third_reading` … `other`) and normalise in M4 (recommended), or map onto the schema's cross-source list now? [Disagree: map now. `motion_kind` exists so digests are cross-source; third reading → `passage`, 2nd-reading roll calls → `amendment`, plus `concurrence` and a new `conference_report`; raw text stays in `question`.]
+3. "Mr. Speaker": resolve by elimination, failing closed (recommended). [Agree.]
+4. Vanished votes: delete with the bill's vote set (recommended). [Agree; consistent with set replacement.]
+5. Term dates: calendar-derived bounds for M1 (recommended) vs the `openstates/people` YAML for exact dates. [Agree for M1; note the precision caveat on the card.]
+6. Bulk fixture: can Dakota download the Indiana 2026 CSV zip with a free Plural login, so bulk is tested on real data before the API key arrives? [Action for Dakota, or the API key makes it moot.]
 
 ## Implementation log
 
@@ -39,3 +54,4 @@ bills with sponsorships/actions/versions/votes, through two input adapters (API 
 
 ## Log
 - 2026-09-26 created; research done; moved to design.
+- 2026-09-27 design delivered; moved to design-approval (gate 1).
