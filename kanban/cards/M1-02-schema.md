@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -35,6 +35,13 @@ and test helpers.
 `docs/design/schema.md` (annotated DDL) — provisionally approved, see frontmatter.
 
 ## Implementation log
+Branch `card/M1-02-schema`, 5 commits (schema + migration `0000_initial_schema.sql`: 18 tables, 12 enums;
+client factory + advisory-locked migrator + migrate/reset/seed scripts; loader primitives
+`upsertBySourceKey` / `replaceChildSet` with batching and duplicate-key guards; seeds for 160 districts
+and 2 sessions; testing helpers `useTestDatabase`, fresh-database, postgres-error matchers).
+Orchestrator verified `just check` in the worktree: 13 files, 76 tests green, Biome clean, no lockfile
+changes. No implementer hand-back (agent killed by usage limit), so the deviation list is owed by the
+tester and reviewer.
 
 ## Test report
 
@@ -44,3 +51,4 @@ and test helpers.
 - 2026-09-26 created; design provisionally approved by Dakota; moved to implementation.
 - 2026-09-26 implementer started in worktree .claude/worktrees/M1-02-schema (branch card/M1-02-schema).
 - 2026-09-26 implementer (inherited Fable model) killed by the 5-hour usage limit after 5 commits: schema + migration, client/migrator/scripts, loaders, seeds, tests. No hand-back received. Orchestrator running `just check` in the worktree to decide testing vs. a fix-up pass.
+- 2026-09-26 `just check` green in worktree; moved to testing (tester on sonnet).
