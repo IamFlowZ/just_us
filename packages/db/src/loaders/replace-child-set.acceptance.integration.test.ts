@@ -1,14 +1,16 @@
 /**
  * Independent acceptance tests for `replaceChildSet` against card M1-02's acceptance criterion
  * on loader idempotency, plus the design rule (docs/design/schema.md, rule 2): "child collections
- * ... are replaced as a set inside the parent's transaction ... handles withdrawals and
- * corrections without tombstones." Derived from the function's documented contract
- * (packages/db/src/loaders/replace-child-set.ts), not from the implementer's own
+ * ... are replaced as a set inside the parent's transaction". Since card M1-10 (rule 6), children
+ * missing from the new set are marked `removed_at` instead of deleted, so "disappears" below means
+ * "is no longer live": readers filter with `notRemoved`. Derived from the function's documented
+ * contract (packages/db/src/loaders/replace-child-set.ts), not from the implementer's own
  * replace-child-set.integration.test.ts.
  */
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { DuplicateKeyInBatchError } from '../errors.js';
+import { notRemoved } from '../removable-table.js';
 import {
   bills,
   legislativeSessions,
@@ -82,6 +84,7 @@ describe('replaceChildSet: acceptance (M1-02)', () => {
     };
   }
 
+  /** Every stored sponsorship of the bill, removed ones included. */
   async function sponsorshipsOf(
     billId: string,
   ): Promise<ReadonlyArray<typeof sponsorships.$inferSelect>> {
@@ -89,6 +92,17 @@ describe('replaceChildSet: acceptance (M1-02)', () => {
       .select()
       .from(sponsorships)
       .where(eq(sponsorships.billId, billId))
+      .orderBy(sponsorships.sourceKey);
+  }
+
+  /** The bill's live sponsorships: what every reader sees. */
+  async function liveSponsorshipsOf(
+    billId: string,
+  ): Promise<ReadonlyArray<typeof sponsorships.$inferSelect>> {
+    return testDatabase.db
+      .select()
+      .from(sponsorships)
+      .where(and(eq(sponsorships.billId, billId), notRemoved(sponsorships)))
       .orderBy(sponsorships.sourceKey);
   }
 
@@ -117,36 +131,45 @@ describe('replaceChildSet: acceptance (M1-02)', () => {
       sponsorship(billId, 'C003'),
     ]);
 
-    expect(second.deletedCount).toBe(1);
+    expect(second.removedCount).toBe(1);
     const survivingKeys = second.rows.map((row) => row.childKey);
     expect(survivingKeys).toEqual(['C001', 'C003']);
     const idByKey = new Map(first.rows.map((row) => [row.childKey, row.id]));
     expect(second.rows.find((row) => row.childKey === 'C001')?.id).toBe(idByKey.get('C001'));
     expect(second.rows.find((row) => row.childKey === 'C003')?.id).toBe(idByKey.get('C003'));
-    expect((await sponsorshipsOf(billId)).map((row) => row.sourceKey)).toEqual(['C001', 'C003']);
+    expect((await liveSponsorshipsOf(billId)).map((row) => row.sourceKey)).toEqual([
+      'C001',
+      'C003',
+    ]);
+    // Kept, not deleted: the withdrawn cosponsorship is still stored, marked removed.
+    const withdrawn = (await sponsorshipsOf(billId)).find((row) => row.sourceKey === 'C002');
+    expect(withdrawn?.id).toBe(idByKey.get('C002'));
+    expect(withdrawn?.removedAt).toBeInstanceOf(Date);
   });
 
-  it('an identical set is a no-op: same ids, nothing deleted, nothing inserted', async () => {
+  it('an identical set is a no-op: same ids, nothing removed, nothing inserted', async () => {
     const billId = await createBill(2);
     const rows = [sponsorship(billId, 'C001'), sponsorship(billId, 'C002')];
     const first = await replace(billId, rows);
 
     const second = await replace(billId, rows);
 
-    expect(second.deletedCount).toBe(0);
+    expect(second.removedCount).toBe(0);
+    expect(second.restoredCount).toBe(0);
     expect(second.rows.every((row) => row.outcome !== 'inserted')).toBe(true);
     expect(second.rows.map((row) => row.id)).toEqual(first.rows.map((row) => row.id));
     expect(await sponsorshipsOf(billId)).toHaveLength(2);
   });
 
-  it('an empty set clears every child of the parent', async () => {
+  it('an empty set leaves the parent no live child', async () => {
     const billId = await createBill(3);
     await replace(billId, [sponsorship(billId, 'C001'), sponsorship(billId, 'C002')]);
 
     const result = await replace(billId, []);
 
-    expect(result).toEqual({ rows: [], deletedCount: 2 });
-    expect(await sponsorshipsOf(billId)).toHaveLength(0);
+    expect(result).toEqual({ rows: [], removedCount: 2, restoredCount: 0 });
+    expect(await liveSponsorshipsOf(billId)).toHaveLength(0);
+    expect(await sponsorshipsOf(billId)).toHaveLength(2);
   });
 
   it('touches only the named parent: another bill sharing the same child key is untouched', async () => {
@@ -157,8 +180,8 @@ describe('replaceChildSet: acceptance (M1-02)', () => {
 
     await replace(billA, []);
 
-    expect(await sponsorshipsOf(billA)).toHaveLength(0);
-    expect(await sponsorshipsOf(billB)).toHaveLength(1);
+    expect(await liveSponsorshipsOf(billA)).toHaveLength(0);
+    expect(await liveSponsorshipsOf(billB)).toHaveLength(1);
   });
 
   it('rejects a new set with a repeated child key before writing anything', async () => {
@@ -172,13 +195,13 @@ describe('replaceChildSet: acceptance (M1-02)', () => {
     expect(await sponsorshipsOf(billId)).toHaveLength(0);
   });
 
-  it('rolls back both the deletion of stale rows and the insert together on a real constraint failure', async () => {
+  it('rolls back both the removal mark on stale rows and the insert together on a real constraint failure', async () => {
     const billId = await createBill(7);
     await replace(billId, [sponsorship(billId, 'C001'), sponsorship(billId, 'C002')]);
 
-    // C002 is missing from this new set (would normally be deleted) and C009 references a
+    // C002 is missing from this new set (would normally be marked removed) and C009 references a
     // legislator that does not exist, so the insert half of the call must fail. If the loader's
-    // transaction boundary is correct, the delete of C002 never survives either.
+    // transaction boundary is correct, the mark on C002 never survives either.
     await expect(
       replace(billId, [
         sponsorship(billId, 'C001'),
@@ -188,5 +211,7 @@ describe('replaceChildSet: acceptance (M1-02)', () => {
 
     const stillThere = await sponsorshipsOf(billId);
     expect(stillThere.map((row) => row.sourceKey)).toEqual(['C001', 'C002']);
+    // C002 is live again: its removal mark rolled back.
+    expect(stillThere.map((row) => row.removedAt)).toEqual([null, null]);
   });
 });

@@ -1,13 +1,15 @@
 /**
  * Round 2 (delta): the same "omitted = untouched" and per-row outcome contract as
  * `upsert-by-source-key.round2.integration.test.ts`, but for `replaceChildSet`'s child-set
- * semantics: id-stable updates, `deletedCount` for rows dropped from the new set, and the
- * `managedColumns: []` insert-only mode explicitly called out for child tables in the review.
+ * semantics: id-stable updates, `removedCount` for rows dropped from the new set (marked removed
+ * since M1-10, never deleted), and the `managedColumns: []` insert-only mode explicitly called out
+ * for child tables in the review.
  * Uses `bill_versions` because it is the child table the review named (`text_content` erasure)
  * and the only child table with `updated_at`, so xmin/updated_at can prove "not written".
  */
 import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { notRemoved } from '../removable-table.js';
 import {
   type BillVersionInsert,
   bills,
@@ -72,6 +74,7 @@ describe('replaceChildSet: round 2 (loader contract delta)', () => {
     );
   }
 
+  /** Whether the version exists at all, removed or live. */
   async function versionExists(billId: string, sourceKey: string): Promise<boolean> {
     const rows = await testDatabase.db
       .select({ id: billVersions.id })
@@ -155,12 +158,12 @@ describe('replaceChildSet: round 2 (loader contract delta)', () => {
       expect(after.name).toBe(before.name);
       expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
       expect(result.rows.find((row) => row.childKey === 'eh')?.outcome).toBe('inserted');
-      expect(result.deletedCount).toBe(0);
+      expect(result.removedCount).toBe(0);
     });
   });
 
-  describe('outcomes and deletedCount', () => {
-    it('reports inserted/updated/unchanged per row, deletes rows dropped from the set, and leaves survivors id-stable', async () => {
+  describe('outcomes and removedCount', () => {
+    it('reports inserted/updated/unchanged per row, marks rows dropped from the set removed, and leaves survivors id-stable', async () => {
       const sessionId = await createSession();
       const billId = await createBill(sessionId, 'B2');
       const managed = ['name'] as const;
@@ -188,27 +191,34 @@ describe('replaceChildSet: round 2 (loader contract delta)', () => {
         rows: [
           versionRow(billId, 'ih', { sequence: 1 }), // unchanged
           versionRow(billId, 'eh', { sequence: 2, name: 'Engrossed (corrected)' }), // updated
-          versionRow(billId, 'rh', { sequence: 4 }), // new; 'enr' is dropped below -> deleted
+          versionRow(billId, 'rh', { sequence: 4 }), // new; 'enr' is dropped below -> removed
         ],
         managedColumns: managed,
       });
 
       expect(result.rows.map((row) => row.outcome)).toEqual(['unchanged', 'updated', 'inserted']);
-      expect(result.deletedCount).toBe(1);
+      expect(result.removedCount).toBe(1);
 
-      const remaining = await testDatabase.db
+      const live = await testDatabase.db
         .select({ sourceKey: billVersions.sourceKey })
         .from(billVersions)
-        .where(eq(billVersions.billId, billId));
-      expect(new Set(remaining.map((row) => row.sourceKey))).toEqual(new Set(['ih', 'eh', 'rh']));
+        .where(and(eq(billVersions.billId, billId), notRemoved(billVersions)));
+      expect(new Set(live.map((row) => row.sourceKey))).toEqual(new Set(['ih', 'eh', 'rh']));
 
       const ihAfter = await selectVersion(billId, 'ih');
       expect(ihAfter.id).toBe(ihBefore.id);
       expect(ihAfter.xmin).toBe(ihBefore.xmin);
       expect(ihAfter.updatedAt.getTime()).toBe(ihBefore.updatedAt.getTime());
-      expect(await versionExists(billId, 'enr')).toBe(false);
+      // Dropped from the set: still stored, marked removed, never deleted.
+      expect(await versionExists(billId, 'enr')).toBe(true);
+      expect((await selectVersion(billId, 'enr')).removedAt).toBeInstanceOf(Date);
 
-      expect(countUpsertOutcomes(result.rows)).toEqual({ inserted: 1, updated: 1, unchanged: 1 });
+      expect(countUpsertOutcomes(result.rows)).toEqual({
+        inserted: 1,
+        updated: 1,
+        unchanged: 1,
+        restored: 0,
+      });
     });
   });
 });

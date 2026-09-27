@@ -21,8 +21,8 @@ describe('seedAll: acceptance (M1-02)', () => {
     const { db } = testDatabase;
     const report = await seedAll(db);
 
-    expect(report.districts).toEqual({ inserted: 160, updated: 0, unchanged: 0 });
-    expect(report.sessions).toEqual({ inserted: 2, updated: 0, unchanged: 0 });
+    expect(report.districts).toEqual({ inserted: 160, updated: 0, unchanged: 0, restored: 0 });
+    expect(report.sessions).toEqual({ inserted: 2, updated: 0, unchanged: 0, restored: 0 });
 
     const allDistricts = await db.select().from(districts);
     expect(allDistricts).toHaveLength(160);
@@ -66,8 +66,8 @@ describe('seedAll: acceptance (M1-02)', () => {
 
     const report = await seedAll(db);
 
-    expect(report.districts).toEqual({ inserted: 0, updated: 0, unchanged: 160 });
-    expect(report.sessions).toEqual({ inserted: 0, updated: 0, unchanged: 2 });
+    expect(report.districts).toEqual({ inserted: 0, updated: 0, unchanged: 160, restored: 0 });
+    expect(report.sessions).toEqual({ inserted: 0, updated: 0, unchanged: 2, restored: 0 });
     const districtIdsAfter = new Map(
       (await db.select().from(districts)).map((row) => [row.code, row.id]),
     );

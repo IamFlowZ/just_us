@@ -1,6 +1,7 @@
 /**
  * `@just-us/db/testing`: helpers for `*.integration.test.ts` files in any package.
  */
+export { withDeletesForbidden } from './forbid-deletes.js';
 export { type FreshDatabase, withFreshDatabase } from './fresh-database.js';
 export {
   DEFAULT_LOCK_WAIT_TIMEOUT_MILLIS,

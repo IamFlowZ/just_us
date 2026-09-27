@@ -63,14 +63,14 @@ describe('upsertByNaturalKey on legislator_identifiers (scheme, value): round 2'
         [{ legislatorId: legislatorA, scheme: 'bioguide', value: 'X000001' }],
         ['legislatorId'],
       ),
-    ).toEqual({ inserted: 1, updated: 0, unchanged: 0 });
+    ).toEqual({ inserted: 1, updated: 0, unchanged: 0, restored: 0 });
 
     expect(
       await upsertOnSchemeValue(
         [{ legislatorId: legislatorA, scheme: 'bioguide', value: 'X000001' }],
         ['legislatorId'],
       ),
-    ).toEqual({ inserted: 0, updated: 0, unchanged: 1 });
+    ).toEqual({ inserted: 0, updated: 0, unchanged: 1, restored: 0 });
 
     const before = await storedByValue('bioguide', 'X000001');
     // The same (scheme, value) pair now resolves to a different legislator (a crosswalk correction).
@@ -79,7 +79,7 @@ describe('upsertByNaturalKey on legislator_identifiers (scheme, value): round 2'
         [{ legislatorId: legislatorB, scheme: 'bioguide', value: 'X000001' }],
         ['legislatorId'],
       ),
-    ).toEqual({ inserted: 0, updated: 1, unchanged: 0 });
+    ).toEqual({ inserted: 0, updated: 1, unchanged: 0, restored: 0 });
     const after = await storedByValue('bioguide', 'X000001');
 
     expect(before.legislatorId).toBe(legislatorA);
@@ -97,7 +97,7 @@ describe('upsertByNaturalKey on legislator_identifiers (scheme, value): round 2'
       [],
     );
 
-    expect(result).toEqual({ inserted: 0, updated: 0, unchanged: 1 });
+    expect(result).toEqual({ inserted: 0, updated: 0, unchanged: 1, restored: 0 });
     const stored = await storedByValue('lis', 'S999');
     expect(stored.legislatorId).toBe(legislatorA);
   });
@@ -119,7 +119,7 @@ describe('upsertByNaturalKey on legislator_identifiers (scheme, value): round 2'
       },
     );
 
-    expect(result).toEqual({ inserted: 2, updated: 0, unchanged: 0 });
+    expect(result).toEqual({ inserted: 2, updated: 0, unchanged: 0, restored: 0 });
     expect((await storedByValue('lis', 'S001')).legislatorId).toBe(legislatorA);
     expect((await storedByValue('lis', 'S002')).legislatorId).toBe(legislatorB);
   });

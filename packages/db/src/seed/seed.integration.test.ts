@@ -18,8 +18,8 @@ describe('seedAll', () => {
     const report = await seedAll(testDatabase.db);
 
     expect(report).toEqual({
-      districts: { inserted: 160, updated: 0, unchanged: 0 },
-      sessions: { inserted: 2, updated: 0, unchanged: 0 },
+      districts: { inserted: 160, updated: 0, unchanged: 0, restored: 0 },
+      sessions: { inserted: 2, updated: 0, unchanged: 0, restored: 0 },
     });
     const allDistricts = await snapshotDistricts();
     expect(allDistricts).toHaveLength(160);
@@ -77,8 +77,8 @@ describe('seedAll', () => {
     const report = await seedAll(testDatabase.db);
 
     expect(report).toEqual({
-      districts: { inserted: 0, updated: 0, unchanged: 160 },
-      sessions: { inserted: 0, updated: 0, unchanged: 2 },
+      districts: { inserted: 0, updated: 0, unchanged: 160, restored: 0 },
+      sessions: { inserted: 0, updated: 0, unchanged: 2, restored: 0 },
     });
     const after = await snapshotDistricts();
     expect(after).toEqual(before);
@@ -98,7 +98,7 @@ describe('seedAll', () => {
 
     const report = await seedAll(testDatabase.db);
 
-    expect(report.districts).toEqual({ inserted: 0, updated: 1, unchanged: 159 });
+    expect(report.districts).toEqual({ inserted: 0, updated: 1, unchanged: 159, restored: 0 });
     const repaired = singleRow(
       await testDatabase.db.select().from(districts).where(eq(districts.code, 'IN-SD-46')),
       'SD 46 after',
@@ -119,7 +119,7 @@ describe('seedAll', () => {
 
     const report = await seedAll(testDatabase.db);
 
-    expect(report.sessions).toEqual({ inserted: 0, updated: 0, unchanged: 2 });
+    expect(report.sessions).toEqual({ inserted: 0, updated: 0, unchanged: 2, restored: 0 });
     const stateSession = singleRow(
       await testDatabase.db
         .select()

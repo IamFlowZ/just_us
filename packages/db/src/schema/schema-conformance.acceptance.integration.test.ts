@@ -6,6 +6,10 @@
  *
  * Card M1-02, acceptance criterion: "Every table, enum, index, and constraint in
  * docs/design/schema.md exists (or a documented, justified deviation is listed in the hand-back)."
+ *
+ * Card M1-10 (docs/design/M1-10-soft-deletes.md §1.1) adds a nullable `removed_at timestamptz`
+ * with no default to exactly seven tables; the "column exists but is not in the design" check
+ * below proves no other table (legislator_identifiers included) has it.
  */
 import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
@@ -217,6 +221,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
         nullable: false,
         defaultContains: 'now()',
       },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {
@@ -312,6 +318,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       },
       { name: 'source_key', dataType: 'text', nullable: false },
       { name: 'raw', dataType: 'jsonb', nullable: true },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {
@@ -340,6 +348,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
         nullable: false,
         defaultContains: 'now()',
       },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {
@@ -356,6 +366,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'withdrawn_on', dataType: 'date', nullable: true },
       { name: 'is_original_cosponsor', dataType: 'boolean', nullable: true },
       { name: 'source_key', dataType: 'text', nullable: false },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {
@@ -411,6 +423,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
         nullable: false,
         defaultContains: 'now()',
       },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {
@@ -424,6 +438,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'option', dataType: 'USER-DEFINED', udtName: 'vote_option', nullable: false },
       { name: 'raw_option', dataType: 'text', nullable: false },
       { name: 'party', dataType: 'text', nullable: true },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {
@@ -510,6 +526,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
     columns: [
       { name: 'subscriber_id', dataType: 'uuid', nullable: false },
       { name: 'district_id', dataType: 'uuid', nullable: false },
+      // Design rule 6 (M1-10): set when the row vanishes from its source or set; null = live.
+      { name: 'removed_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
   {

@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm';
 import { date, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import {
   createdAtColumn,
+  removedAtColumn,
   surrogateKeyColumn,
   timestamptzColumn,
   updatedAtColumn,
@@ -58,6 +59,11 @@ export const subscriberDistricts = pgTable(
     districtId: uuid('district_id')
       .notNull()
       .references(() => districts.id),
+    /**
+     * Set when the subscriber re-enters an address that no longer resolves to this district; null
+     * = live (design rule 6). Only the district is kept, never the address.
+     */
+    removedAt: removedAtColumn(),
   },
   (table) => [primaryKey({ columns: [table.subscriberId, table.districtId] })],
 );

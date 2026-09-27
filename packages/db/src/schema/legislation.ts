@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   createdAtColumn,
+  removedAtColumn,
   surrogateKeyColumn,
   timestamptzColumn,
   updatedAtColumn,
@@ -131,6 +132,8 @@ export const billActions = pgTable(
     /** Deterministic per source: order, or hash of date + code + text. */
     sourceKey: text('source_key').notNull(),
     raw: jsonb('raw'),
+    /** Set when the action vanishes from its bill's set; null = live (design rule 6). */
+    removedAt: removedAtColumn(),
   },
   (table) => [
     unique('bill_actions_bill_id_source_key_unique').on(table.billId, table.sourceKey),
@@ -167,6 +170,11 @@ export const billVersions = pgTable(
     textFetchedAt: timestamptzColumn('text_fetched_at'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
+    /**
+     * Set when the version vanishes from its bill's set; null = live (design rule 6). Its
+     * summaries stay attached and return with it.
+     */
+    removedAt: removedAtColumn(),
   },
   (table) => [unique('bill_versions_bill_id_source_key_unique').on(table.billId, table.sourceKey)],
 );
@@ -199,6 +207,8 @@ export const sponsorships = pgTable(
     withdrawnOn: date('withdrawn_on'),
     isOriginalCosponsor: boolean('is_original_cosponsor'),
     sourceKey: text('source_key').notNull(),
+    /** Set when the sponsorship vanishes from its bill's set; null = live (design rule 6). */
+    removedAt: removedAtColumn(),
   },
   (table) => [
     unique('sponsorships_bill_id_source_key_unique').on(table.billId, table.sourceKey),

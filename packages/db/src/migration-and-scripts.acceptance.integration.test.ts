@@ -11,6 +11,7 @@
  */
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -31,6 +32,31 @@ const execFileAsync = promisify(execFile);
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Every table docs/design/schema.md documents (cross-checked in schema-conformance.*.test.ts). */
 const EXPECTED_TABLE_COUNT = 18;
+/** Committed migrations: 0000_initial_schema (M1-02) and 0001_soft_deletes (M1-10). */
+const EXPECTED_MIGRATION_COUNT = 2;
+
+/** The `tag` of every entry in the committed migration journal, in journal order. */
+async function readJournalTags(): Promise<ReadonlyArray<string>> {
+  const parsed: unknown = JSON.parse(
+    await readFile(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
+  );
+  const entries: unknown =
+    typeof parsed === 'object' && parsed !== null && 'entries' in parsed ? parsed.entries : [];
+  if (!Array.isArray(entries)) {
+    throw new Error('meta/_journal.json: entries is not an array');
+  }
+  return entries.map((entry: unknown, index) => {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      !('tag' in entry) ||
+      typeof entry.tag !== 'string'
+    ) {
+      throw new Error(`meta/_journal.json: entry ${index} has no tag`);
+    }
+    return entry.tag;
+  });
+}
 
 function scratchDatabaseUrl(baseConnectionString: string, label: string): string {
   const url = new URL(baseConnectionString);
@@ -67,7 +93,7 @@ describe('migration and scripts: acceptance (M1-02)', () => {
       const migrationsAfterFirst = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
-      expect(migrationsAfterFirst.rows[0]?.count).toBe(1);
+      expect(migrationsAfterFirst.rows[0]?.count).toBe(EXPECTED_MIGRATION_COUNT);
       expect(tablesAfterFirst).toBe(EXPECTED_TABLE_COUNT);
 
       await applyMigrations(handle);
@@ -76,17 +102,23 @@ describe('migration and scripts: acceptance (M1-02)', () => {
       const migrationsAfterSecond = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
-      expect(migrationsAfterSecond.rows[0]?.count).toBe(1);
+      expect(migrationsAfterSecond.rows[0]?.count).toBe(EXPECTED_MIGRATION_COUNT);
       expect(tablesAfterSecond).toBe(EXPECTED_TABLE_COUNT);
     });
   }, 60_000);
 
-  it('the generated migration file is committed, not just present on disk', async () => {
-    const migrationFile = join(MIGRATIONS_FOLDER, '0000_initial_schema.sql');
-    const { stdout } = await execFileAsync('git', ['ls-files', '--error-unmatch', migrationFile], {
-      cwd: PACKAGE_ROOT,
-    });
-    expect(stdout.trim().length).toBeGreaterThan(0);
+  it('every generated migration file in the journal is committed, not just present on disk', async () => {
+    const tags = await readJournalTags();
+    expect(tags).toHaveLength(EXPECTED_MIGRATION_COUNT);
+    for (const tag of tags) {
+      const migrationFile = join(MIGRATIONS_FOLDER, `${tag}.sql`);
+      const { stdout } = await execFileAsync(
+        'git',
+        ['ls-files', '--error-unmatch', migrationFile],
+        { cwd: PACKAGE_ROOT },
+      );
+      expect(stdout.trim().length, `${tag}.sql is tracked by git`).toBeGreaterThan(0);
+    }
   });
 
   it('the migrate script applies the migration to a fresh, disposable database (just db-migrate)', async () => {

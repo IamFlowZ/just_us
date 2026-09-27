@@ -2,11 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { InvalidLoaderArgumentError } from '../errors.js';
 import { sponsorships } from '../schema/legislation.js';
 import { legislators } from '../schema/people.js';
+import { votes } from '../schema/votes.js';
 import {
   assertRowsCarryManagedColumns,
+  assertRowsLeaveRemovedAtUnset,
+  LOADER_OWNED_COLUMN_KEYS,
   managedColumnsFromPayload,
   resolveManagedColumns,
 } from './managed-columns.js';
+
+describe('LOADER_OWNED_COLUMN_KEYS', () => {
+  it('names the surrogate key, the row timestamps, and the soft-delete mark', () => {
+    expect(LOADER_OWNED_COLUMN_KEYS).toEqual(['id', 'createdAt', 'updatedAt', 'removedAt']);
+  });
+});
 
 describe('managedColumnsFromPayload', () => {
   it('lists the keys that carry a value, counting null and skipping undefined', () => {
@@ -31,6 +40,7 @@ describe('managedColumnsFromPayload', () => {
       displayName: 'Member B001',
       createdAt: new Date(),
       updatedAt: new Date(),
+      removedAt: null,
     };
     expect(managedColumnsFromPayload(payload)).toEqual(['displayName']);
   });
@@ -63,6 +73,15 @@ describe('resolveManagedColumns', () => {
       InvalidLoaderArgumentError,
     );
   });
+
+  it.each(['id', 'createdAt', 'updatedAt', 'removedAt'])(
+    'rejects the loader-owned column %s of a removable table as maintained by the loader',
+    (key) => {
+      expect(() => resolveManagedColumns(votes, [key], ['source', 'sourceId'])).toThrow(
+        `"${key}" in managedColumns is maintained by the loader itself and cannot be managed`,
+      );
+    },
+  );
 
   it('resolves to no columns (an insert-only call) when only the natural key is named', () => {
     expect(
@@ -99,5 +118,36 @@ describe('assertRowsCarryManagedColumns', () => {
         managed,
       ),
     ).toThrow(/Row 1 for "legislators" has no value for managed column "email"/);
+  });
+});
+
+describe('assertRowsLeaveRemovedAtUnset', () => {
+  it('accepts rows that leave removedAt out, or undefined (no value)', () => {
+    expect(() =>
+      assertRowsLeaveRemovedAtUnset('votes', [
+        { sourceId: 'V1' },
+        { sourceId: 'V2', removedAt: undefined },
+      ]),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['a date', new Date('2026-09-01T00:00:00.000Z')],
+    ['null', null],
+  ])(
+    'rejects a row that sets removedAt to %s, naming the row and the table',
+    (_label, removedAt) => {
+      expect(() =>
+        assertRowsLeaveRemovedAtUnset('votes', [{ sourceId: 'V1' }, { sourceId: 'V2', removedAt }]),
+      ).toThrow(
+        'Row 1 for "votes" sets "removedAt", which the loaders maintain: leave it out (a row passed to a loader is live)',
+      );
+    },
+  );
+
+  it('throws InvalidLoaderArgumentError', () => {
+    expect(() => assertRowsLeaveRemovedAtUnset('votes', [{ removedAt: null }])).toThrow(
+      InvalidLoaderArgumentError,
+    );
   });
 });

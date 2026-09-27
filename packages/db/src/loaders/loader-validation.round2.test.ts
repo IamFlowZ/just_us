@@ -7,30 +7,17 @@
  * fail here with a different error than `InvalidLoaderArgumentError`.
  */
 import { describe, expect, it } from 'vitest';
-import type { DatabaseExecutor } from '../client.js';
 import { InvalidLoaderArgumentError } from '../errors.js';
 import { billVersions, legislativeSessions } from '../schema/legislation.js';
 import { legislators } from '../schema/people.js';
+import { untouchableExecutor } from '../testing/untouchable-executor.js';
 import { replaceChildSet } from './replace-child-set.js';
 import { upsertByNaturalKey } from './upsert-by-natural-key.js';
 import { upsertBySourceKey } from './upsert-by-source-key.js';
 
-/** Throws on any property access, proving a loader never touches the executor before validating. */
-function untouchableExecutor(): DatabaseExecutor {
-  return new Proxy(
-    {},
-    {
-      get(_target, property): never {
-        throw new Error(
-          `executor.${String(property)} was accessed before managedColumns validation ran`,
-        );
-      },
-    },
-  ) as DatabaseExecutor;
-}
-
 const UNKNOWN_COLUMN_KEY = 'notAColumnOfThisTable';
-const LOADER_OWNED_COLUMN_KEYS = ['id', 'createdAt', 'updatedAt'] as const;
+/** Every key the loaders maintain themselves; `removedAt` joined them with M1-10. */
+const LOADER_OWNED_COLUMN_KEYS = ['id', 'createdAt', 'updatedAt', 'removedAt'] as const;
 
 describe('upsertBySourceKey validates managedColumns before touching the executor', () => {
   it('rejects an unknown column', async () => {

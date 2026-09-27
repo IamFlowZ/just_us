@@ -16,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   createdAtColumn,
+  removedAtColumn,
   surrogateKeyColumn,
   timestamptzColumn,
   updatedAtColumn,
@@ -81,6 +82,11 @@ export const votes = pgTable(
     raw: jsonb('raw'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
+    /**
+     * Set when the vote vanishes from its source (e.g. from an Indiana bill's vote set); null =
+     * live (design rule 6). Its positions are left as they are and return with it.
+     */
+    removedAt: removedAtColumn(),
   },
   (table) => [
     unique('votes_source_source_id_unique').on(table.source, table.sourceId),
@@ -110,6 +116,8 @@ export const votePositions = pgTable(
     /** 'Yea' | 'Nay' | 'Not Voting' | 'Excused' ... */
     rawOption: text('raw_option').notNull(),
     party: text('party'),
+    /** Set when the position vanishes from its vote's set; null = live (design rule 6). */
+    removedAt: removedAtColumn(),
   },
   (table) => [
     unique('vote_positions_vote_id_voter_key_unique').on(table.voteId, table.voterKey),

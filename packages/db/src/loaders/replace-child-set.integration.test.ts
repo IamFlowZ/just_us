@@ -6,6 +6,7 @@ import {
   DuplicateKeyInBatchError,
   InvalidLoaderArgumentError,
 } from '../errors.js';
+import { notRemoved } from '../removable-table.js';
 import {
   bills,
   billVersions,
@@ -84,6 +85,7 @@ describe('replaceChildSet', () => {
     };
   }
 
+  /** Every stored sponsorship of the bill, removed ones included (they are kept, design rule 6). */
   async function sponsorshipsOf(
     billId: string,
   ): Promise<ReadonlyArray<typeof sponsorships.$inferSelect>> {
@@ -91,6 +93,17 @@ describe('replaceChildSet', () => {
       .select()
       .from(sponsorships)
       .where(eq(sponsorships.billId, billId))
+      .orderBy(sponsorships.sourceKey);
+  }
+
+  /** The bill's live sponsorships, as readers see them. */
+  async function liveSponsorshipsOf(
+    billId: string,
+  ): Promise<ReadonlyArray<typeof sponsorships.$inferSelect>> {
+    return testDatabase.db
+      .select()
+      .from(sponsorships)
+      .where(and(eq(sponsorships.billId, billId), notRemoved(sponsorships)))
       .orderBy(sponsorships.sourceKey);
   }
 
@@ -116,7 +129,8 @@ describe('replaceChildSet', () => {
       sponsorship(billId, 'C002'),
     ]);
 
-    expect(result.deletedCount).toBe(0);
+    expect(result.removedCount).toBe(0);
+    expect(result.restoredCount).toBe(0);
     expect(result.rows.map((row) => row.childKey)).toEqual(['S001', 'C002']);
     expect(result.rows.every((row) => row.outcome === 'inserted')).toBe(true);
     expect(await sponsorshipsOf(billId)).toHaveLength(2);
@@ -130,11 +144,13 @@ describe('replaceChildSet', () => {
 
     expect(second.rows.map((row) => row.id)).toEqual(first.rows.map((row) => row.id));
     expect(second.rows.every((row) => row.outcome === 'unchanged')).toBe(true);
-    expect(second.deletedCount).toBe(0);
+    expect(second.removedCount).toBe(0);
+    expect(second.restoredCount).toBe(0);
     expect(await sponsorshipsOf(billId)).toHaveLength(2);
+    expect(await liveSponsorshipsOf(billId)).toHaveLength(2);
   });
 
-  it('applies a changed set: keeps ids of surviving rows, updates in place, deletes the rest', async () => {
+  it('applies a changed set: keeps ids of surviving rows, updates in place, marks the rest removed', async () => {
     const billId = await createBill(await createSession(), 1);
     const first = await replaceSponsorships(testDatabase.db, billId, [
       sponsorship(billId, 'S001', 'sponsor'),
@@ -147,16 +163,21 @@ describe('replaceChildSet', () => {
       sponsorship(billId, 'C004'),
     ]);
 
-    expect(second.deletedCount).toBe(1);
+    expect(second.removedCount).toBe(1);
+    expect(second.restoredCount).toBe(0);
     expect(second.rows[0]?.id).toBe(first.rows[0]?.id);
     expect(second.rows[1]?.id).toBe(first.rows[1]?.id);
     expect(second.rows.map((row) => row.outcome)).toEqual(['unchanged', 'updated', 'inserted']);
-    const stored = await sponsorshipsOf(billId);
-    expect(stored.map((row) => row.sourceKey)).toEqual(['C002', 'C004', 'S001']);
-    expect(stored.find((row) => row.sourceKey === 'C002')?.withdrawnOn).toBe('2026-02-01');
+    const live = await liveSponsorshipsOf(billId);
+    expect(live.map((row) => row.sourceKey)).toEqual(['C002', 'C004', 'S001']);
+    expect(live.find((row) => row.sourceKey === 'C002')?.withdrawnOn).toBe('2026-02-01');
+    // The stale row is kept, marked, with the id it had.
+    const stale = (await sponsorshipsOf(billId)).find((row) => row.sourceKey === 'C003');
+    expect(stale?.id).toBe(first.rows[2]?.id);
+    expect(stale?.removedAt).toBeInstanceOf(Date);
   });
 
-  it('deletes every child when given an empty set', async () => {
+  it('marks every child removed when given an empty set, deleting none', async () => {
     const billId = await createBill(await createSession(), 1);
     await replaceSponsorships(testDatabase.db, billId, [
       sponsorship(billId, 'C002'),
@@ -164,8 +185,11 @@ describe('replaceChildSet', () => {
     ]);
     const result = await replaceSponsorships(testDatabase.db, billId, []);
 
-    expect(result).toEqual({ rows: [], deletedCount: 2 });
-    expect(await sponsorshipsOf(billId)).toHaveLength(0);
+    expect(result).toEqual({ rows: [], removedCount: 2, restoredCount: 0 });
+    expect(await liveSponsorshipsOf(billId)).toHaveLength(0);
+    const stored = await sponsorshipsOf(billId);
+    expect(stored).toHaveLength(2);
+    expect(stored.every((row) => row.removedAt instanceof Date)).toBe(true);
   });
 
   it('touches only the named parent', async () => {
@@ -176,8 +200,11 @@ describe('replaceChildSet', () => {
     await replaceSponsorships(testDatabase.db, billA, [sponsorship(billA, 'C002')]);
     await replaceSponsorships(testDatabase.db, billA, []);
 
-    expect(await sponsorshipsOf(billA)).toHaveLength(0);
-    expect(await sponsorshipsOf(billB)).toHaveLength(1);
+    expect(await liveSponsorshipsOf(billA)).toHaveLength(0);
+    expect(await sponsorshipsOf(billA)).toHaveLength(1);
+    const [otherParents] = await sponsorshipsOf(billB);
+    expect(await liveSponsorshipsOf(billB)).toHaveLength(1);
+    expect(otherParents?.removedAt).toBeNull();
   });
 
   it('rejects rows that name a different parent before writing anything', async () => {
@@ -222,6 +249,8 @@ describe('replaceChildSet', () => {
 
     const stored = await sponsorshipsOf(billId);
     expect(stored.map((row) => row.id).sort()).toEqual(original.rows.map((row) => row.id).sort());
+    // The marks rolled back with the rest: the previous set is live, not merely present.
+    expect(stored.every((row) => row.removedAt === null)).toBe(true);
   });
 
   it('works with another key column, e.g. vote positions keyed by voter_key', async () => {
@@ -260,7 +289,7 @@ describe('replaceChildSet', () => {
 
     expect(first.rows.map((row) => row.childKey)).toEqual(['S391', 'S429']);
     expect(second.rows.map((row) => row.id)).toEqual(first.rows.map((row) => row.id));
-    expect(second.deletedCount).toBe(0);
+    expect(second.removedCount).toBe(0);
   });
 
   it('does not rewrite unchanged children: their updated_at stays put', async () => {
@@ -337,7 +366,7 @@ describe('replaceChildSet', () => {
       'C1:unchanged',
       'C6:inserted',
     ]);
-    expect(second.deletedCount).toBe(2);
+    expect(second.removedCount).toBe(2);
     const firstIds = new Map(first.rows.map((row) => [row.childKey, row.id]));
     expect(second.rows[0]?.id).toBe(firstIds.get('C5'));
     expect(second.rows[2]?.id).toBe(firstIds.get('C1'));
@@ -359,24 +388,28 @@ describe('replaceChildSet', () => {
     const keepOnly = (sourceKey: string) => (database: Database) =>
       replaceSponsorships(database, billId, [sponsorship(billId, sourceKey)]);
 
-    // A keeps C1 and deletes C2 and C3; B keeps C3 and deletes C1 and C2. C2 (A's first stale
-    // row) is released first, then C1 (B's). Unserialized, A would delete C2 and C3 and then
-    // queue for C1 behind B, and B would delete C1 and then wait for C2, which A holds: a
-    // deadlock on every run, however each statement orders its rows.
+    // A keeps C1 and marks C2 and C3 removed; B keeps C3 and marks C1 and C2. C2 (A's first stale
+    // row) is released first, then C1 (B's). Unserialized, A would mark C2 and C3 and then queue
+    // for C1 behind B, and B would mark C1 and then wait for C2, which A holds: a deadlock on
+    // every run, however each statement orders its rows.
     const results = await runWritersBehindLocks({
       connectionString: resolveTestDatabaseConnectionString(),
       lockStages: [lockSponsorship('C2'), lockSponsorship('C1')],
       writers: [keepOnly('C1'), keepOnly('C3')],
     });
 
-    // The call that ran first deleted two children; the second deleted the first one's survivor
-    // and left exactly its own set, not a union of both.
+    // The call that ran first marked two children removed; the second marked the first one's
+    // survivor, restored the one child it keeps (the first call had removed it), and left exactly
+    // its own set live, not a union of both.
     expect(
-      results.map((result) => result.deletedCount).toSorted((left, right) => left - right),
+      results.map((result) => result.removedCount).toSorted((left, right) => left - right),
     ).toEqual([1, 2]);
-    const ranSecond = results.find((result) => result.deletedCount === 1);
-    const stored = await sponsorshipsOf(billId);
-    expect(stored.map((row) => row.sourceKey)).toEqual(ranSecond?.rows.map((row) => row.childKey));
+    const ranSecond = results.find((result) => result.removedCount === 1);
+    expect(ranSecond?.rows.map((row) => row.outcome)).toEqual(['restored']);
+    expect(ranSecond?.restoredCount).toBe(1);
+    const live = await liveSponsorshipsOf(billId);
+    expect(live.map((row) => row.sourceKey)).toEqual(ranSecond?.rows.map((row) => row.childKey));
+    expect(await sponsorshipsOf(billId)).toHaveLength(3);
   });
 
   describe('managed columns: omitted = untouched', () => {

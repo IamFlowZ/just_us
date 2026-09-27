@@ -18,6 +18,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   createdAtColumn,
+  removedAtColumn,
   surrogateKeyColumn,
   timestamptzColumn,
   updatedAtColumn,
@@ -163,6 +164,11 @@ export const terms = pgTable(
     sourceRef: text('source_ref'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
+    /**
+     * Set when a source correction drops the term from the member's set; null = live (design
+     * rule 6). Closing a term (`end_on`) is not removal.
+     */
+    removedAt: removedAtColumn(),
   },
   (table) => [
     unique('terms_legislator_id_district_id_start_on_unique').on(

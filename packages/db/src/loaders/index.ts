@@ -8,6 +8,12 @@ export { assertNoDuplicateKeys, findDuplicateKeys } from './duplicate-keys.js';
 export type { LoaderOwnedColumnKey, ManagedColumnKey, TableColumnKey } from './managed-columns.js';
 export { LOADER_OWNED_COLUMN_KEYS, managedColumnsFromPayload } from './managed-columns.js';
 export type {
+  MarkRowsRemovedInput,
+  MarkRowsRemovedResult,
+  RemovalScopeCondition,
+} from './mark-rows-removed.js';
+export { markRowsRemoved } from './mark-rows-removed.js';
+export type {
   ChildSetReplacement,
   ChildTable,
   ReplaceChildSetInput,
@@ -23,5 +29,15 @@ export type {
   UpsertedRow,
 } from './upsert-by-source-key.js';
 export { formatSourceKey, upsertBySourceKey } from './upsert-by-source-key.js';
-export type { UpsertOutcome, UpsertOutcomeCounts } from './upsert-outcome.js';
-export { countUpsertOutcomes, UPSERT_OUTCOMES } from './upsert-outcome.js';
+export type {
+  LoadOutcome,
+  LoadOutcomeCounts,
+  UpsertOutcome,
+  UpsertOutcomeCounts,
+} from './upsert-outcome.js';
+export {
+  countChildSetOutcomes,
+  countUpsertOutcomes,
+  LOAD_OUTCOMES,
+  UPSERT_OUTCOMES,
+} from './upsert-outcome.js';

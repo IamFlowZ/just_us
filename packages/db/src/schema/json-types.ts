@@ -19,12 +19,18 @@ export interface VoteDocument {
   readonly title: string | null;
 }
 
-/** `ingest_runs.counts`: `{ fetched, inserted, updated, unchanged, skipped, failed }`. */
+/**
+ * `ingest_runs.counts`:
+ * `{ fetched, inserted, updated, unchanged, restored, removed, skipped, failed }`. `restored` and
+ * `removed` count soft-delete transitions (design rule 6); both stay 0 on a no-op re-run.
+ */
 export interface IngestRunCounts {
   readonly fetched?: number;
   readonly inserted?: number;
   readonly updated?: number;
   readonly unchanged?: number;
+  readonly restored?: number;
+  readonly removed?: number;
   readonly skipped?: number;
   readonly failed?: number;
 }

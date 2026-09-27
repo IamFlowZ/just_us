@@ -68,8 +68,8 @@ describe('upsertByNaturalKey', () => {
       session('2028', '2028 Regular Session'),
     ]);
 
-    expect(first).toEqual({ inserted: 3, updated: 0, unchanged: 0 });
-    expect(second).toEqual({ inserted: 1, updated: 1, unchanged: 2 });
+    expect(first).toEqual({ inserted: 3, updated: 0, unchanged: 0, restored: 0 });
+    expect(second).toEqual({ inserted: 1, updated: 1, unchanged: 2, restored: 0 });
     expect(await storedSession('2025')).toEqual(untouched);
     const active = await storedSession('2026');
     expect(active).toMatchObject({
@@ -112,21 +112,25 @@ describe('upsertByNaturalKey', () => {
       inserted: 1,
       updated: 0,
       unchanged: 0,
+      restored: 0,
     });
     expect(await upsertIdentifier('bioguide', 'Y000064')).toEqual({
       inserted: 0,
       updated: 0,
       unchanged: 1,
+      restored: 0,
     });
     expect(await upsertIdentifier('lis', 'S391')).toEqual({
       inserted: 1,
       updated: 0,
       unchanged: 0,
+      restored: 0,
     });
     expect(await upsertIdentifier('lis', 'S392')).toEqual({
       inserted: 0,
       updated: 1,
       unchanged: 0,
+      restored: 0,
     });
     const lis = singleRow(
       await testDatabase.db
@@ -189,8 +193,8 @@ describe('upsertByNaturalKey', () => {
     });
 
     expect(results).toEqual([
-      { inserted: 0, updated: 2, unchanged: 0 },
-      { inserted: 0, updated: 2, unchanged: 0 },
+      { inserted: 0, updated: 2, unchanged: 0, restored: 0 },
+      { inserted: 0, updated: 2, unchanged: 0, restored: 0 },
     ]);
     // Whichever call wrote second waited for the first to commit and overwrote both rows.
     const stored = await testDatabase.db

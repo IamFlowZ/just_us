@@ -33,3 +33,12 @@ export function createdAtColumn(): HasDefault<NotNull<PgTimestampBuilderInitial<
 export function updatedAtColumn(): HasDefault<NotNull<PgTimestampBuilderInitial<'updated_at'>>> {
   return timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
 }
+
+/**
+ * `removed_at timestamptz` (design rule 6). Null while the row is live. Only the loaders set it
+ * (when the row vanishes from its source or set) and clear it (when the row reappears). No
+ * default and no index: readers reach rows through other indexes and filter this column last.
+ */
+export function removedAtColumn(): PgTimestampBuilderInitial<'removed_at'> {
+  return timestamptzColumn('removed_at');
+}

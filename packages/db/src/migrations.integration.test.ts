@@ -1,5 +1,10 @@
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { describe, expect, it } from 'vitest';
-import { applyMigrations } from './migrations.js';
+import { applyMigrations, MIGRATIONS_FOLDER } from './migrations.js';
 import { withFreshDatabase } from './testing/fresh-database.js';
 
 const EXPECTED_TABLES = [
@@ -54,6 +59,53 @@ const EXPECTED_NAMED_INDEXES = [
   'votes_bill_idx',
   'votes_date_idx',
 ];
+
+/** Every committed migration, in journal order, as drizzle's migrator reads them. */
+const COMMITTED_MIGRATIONS = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER });
+
+/** The soft-delete migration (M1-10) and the seven tables it gives `removed_at`. */
+const SOFT_DELETE_MIGRATION_FILE = '0001_soft_deletes.sql';
+const SOFT_DELETE_TABLES = [
+  'bill_actions',
+  'bill_versions',
+  'sponsorships',
+  'subscriber_districts',
+  'terms',
+  'vote_positions',
+  'votes',
+];
+/** The only statement shape `0001_soft_deletes.sql` may contain: a nullable, default-free column. */
+const ADD_REMOVED_AT_STATEMENT =
+  /^ALTER TABLE "([a-z_]+)" ADD COLUMN "removed_at" timestamp with time zone;$/;
+/** drizzle-kit's separator between statements in one migration file. */
+const STATEMENT_BREAKPOINT = '--> statement-breakpoint';
+
+/**
+ * The first entry of the committed journal, plus the journal itself, read without trusting its
+ * shape (drizzle-kit writes `{ ..., entries: [{ idx, version, when, tag, breakpoints }] }`).
+ */
+async function readInitialJournalEntry(): Promise<{
+  readonly journal: Readonly<Record<string, unknown>>;
+  readonly initialEntry: { readonly tag: string };
+}> {
+  const parsed: unknown = JSON.parse(
+    await readFile(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
+  );
+  if (typeof parsed !== 'object' || parsed === null || !('entries' in parsed)) {
+    throw new Error('meta/_journal.json has no entries');
+  }
+  const { entries } = parsed;
+  const initialEntry: unknown = Array.isArray(entries) ? entries[0] : undefined;
+  if (
+    typeof initialEntry !== 'object' ||
+    initialEntry === null ||
+    !('tag' in initialEntry) ||
+    typeof initialEntry.tag !== 'string'
+  ) {
+    throw new Error('meta/_journal.json has no initial entry with a tag');
+  }
+  return { journal: { ...parsed }, initialEntry: { ...initialEntry, tag: initialEntry.tag } };
+}
 
 interface NameRow {
   readonly name: string;
@@ -170,16 +222,114 @@ describe('migrations', () => {
         'UNIQUE (issue_id, subscriber_id)',
       );
 
+      // 0000_initial_schema and 0001_soft_deletes.
+      expect(COMMITTED_MIGRATIONS).toHaveLength(2);
       const appliedBefore = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
-      expect(appliedBefore.rows[0]?.count).toBe(1);
+      expect(appliedBefore.rows[0]?.count).toBe(COMMITTED_MIGRATIONS.length);
 
       await applyMigrations(handle);
       const appliedAfter = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
-      expect(appliedAfter.rows[0]?.count).toBe(1);
+      expect(appliedAfter.rows[0]?.count).toBe(COMMITTED_MIGRATIONS.length);
     });
   }, 60_000);
+
+  describe('0001_soft_deletes (M1-10)', () => {
+    it('only adds a nullable, default-free removed_at column, to exactly the seven removable tables', async () => {
+      const text = await readFile(join(MIGRATIONS_FOLDER, SOFT_DELETE_MIGRATION_FILE), 'utf8');
+      const statements = text
+        .split(STATEMENT_BREAKPOINT)
+        .map((statement) => statement.trim())
+        .filter((statement) => statement.length > 0);
+
+      const tables = statements.map((statement) => {
+        const match = ADD_REMOVED_AT_STATEMENT.exec(statement);
+        expect(
+          match,
+          `statement is not an additive removed_at column: ${statement}`,
+        ).not.toBeNull();
+        return match?.[1];
+      });
+      expect(tables.toSorted()).toEqual(SOFT_DELETE_TABLES);
+    });
+
+    it('is stamped after every earlier migration, so databases already migrated still apply it', () => {
+      // Drizzle's migrator applies a migration only when its journal `when` is later than the
+      // newest one already applied; a clock-skewed stamp would be skipped silently.
+      const stamps = COMMITTED_MIGRATIONS.map((migration) => migration.folderMillis);
+      for (const [index, stamp] of stamps.entries()) {
+        const previous = stamps[index - 1];
+        if (previous !== undefined) {
+          expect(
+            stamp,
+            `migration ${index} is stamped after migration ${index - 1}`,
+          ).toBeGreaterThan(previous);
+        }
+      }
+    });
+
+    it('adds no index on removed_at (readers use the existing indexes)', async () => {
+      await withFreshDatabase(async ({ handle }) => {
+        await applyMigrations(handle);
+
+        const indexes = await handle.pool.query<DefinitionRow>(
+          `select indexname as name, indexdef as definition from pg_indexes
+           where schemaname = 'public' and indexdef ilike '%removed_at%'`,
+        );
+        expect(indexes.rows).toEqual([]);
+      });
+    }, 30_000);
+
+    it('upgrades a database already at 0000: existing rows read removed_at null, which means live', async () => {
+      // A migrations folder holding only 0000, as every database created before M1-10 saw it.
+      const initialOnlyFolder = await mkdtemp(join(tmpdir(), 'just-us-migrations-0000-'));
+      try {
+        const { journal, initialEntry } = await readInitialJournalEntry();
+        await mkdir(join(initialOnlyFolder, 'meta'));
+        await copyFile(
+          join(MIGRATIONS_FOLDER, `${initialEntry.tag}.sql`),
+          join(initialOnlyFolder, `${initialEntry.tag}.sql`),
+        );
+        await writeFile(
+          join(initialOnlyFolder, 'meta', '_journal.json'),
+          JSON.stringify({ ...journal, entries: [initialEntry] }),
+        );
+
+        await withFreshDatabase(async ({ handle }) => {
+          await migrate(handle.db, { migrationsFolder: initialOnlyFolder });
+          // Rows written before the upgrade, with raw SQL: the Drizzle schema already names
+          // removed_at, which does not exist yet.
+          await handle.pool.query(
+            `with session as (
+               insert into legislative_sessions (level, identifier, name)
+               values ('federal', '119', '119th Congress') returning id
+             ), bill as (
+               insert into bills (level, source, source_id, session_id, chamber, bill_type, number,
+                                  identifier, slug, title)
+               select 'federal', 'congress_gov', '119-hr-1', id, 'house', 'hr', 1, 'H.R. 1',
+                      'hr-1-119', 'Bill 1' from session returning id
+             )
+             insert into sponsorships (bill_id, sponsor_name, role, is_primary, source_key)
+             select id, 'Sponsor', 'sponsor', true, 'S001' from bill`,
+          );
+
+          await applyMigrations(handle);
+
+          const applied = await handle.pool.query<{ count: number }>(
+            'select count(*)::int as count from drizzle.__drizzle_migrations',
+          );
+          expect(applied.rows[0]?.count).toBe(COMMITTED_MIGRATIONS.length);
+          const stored = await handle.pool.query<{ removed_at: Date | null }>(
+            'select removed_at from sponsorships',
+          );
+          expect(stored.rows).toEqual([{ removed_at: null }]);
+        });
+      } finally {
+        await rm(initialOnlyFolder, { recursive: true, force: true });
+      }
+    }, 60_000);
+  });
 });

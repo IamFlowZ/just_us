@@ -1,9 +1,10 @@
 /**
  * Upsert for ingested root entities keyed by `(source, source_id)`: legislators, bills, votes.
  */
-import { and, eq, getTableName, or, sql } from 'drizzle-orm';
+import { and, eq, getTableName, isNotNull, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn, PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { DatabaseExecutor } from '../client.js';
+import { isRemovableTable, notRemoved, type RemovableTable } from '../removable-table.js';
 import type { SourceSystem } from '../schema/enums.js';
 import { chunkArray, computeMaxRowsPerStatement } from './batching.js';
 import { columnMatchesAny } from './column-matches-any.js';
@@ -12,12 +13,13 @@ import { buildConflictUpdate } from './conflict-update.js';
 import { assertNoDuplicateKeys } from './duplicate-keys.js';
 import {
   assertRowsCarryManagedColumns,
+  assertRowsLeaveRemovedAtUnset,
   type ManagedColumnKey,
   resolveManagedColumns,
 } from './managed-columns.js';
 import { orderRowsByKey } from './order-rows-by-key.js';
 import { findColumnEntry, listTableColumns } from './table-columns.js';
-import type { UpsertOutcome } from './upsert-outcome.js';
+import { classifyWrittenRow, type UpsertOutcome } from './upsert-outcome.js';
 
 /** A root table with the stable source key of design rule 1. */
 export type SourceKeyedTable = PgTable & {
@@ -38,7 +40,10 @@ export interface UpsertedRow {
   readonly id: string;
   readonly source: SourceSystem;
   readonly sourceId: string;
-  /** `inserted` (new row), `updated` (a managed column changed), or `unchanged` (not written). */
+  /**
+   * `inserted` (new row), `updated` (a managed column changed), `unchanged` (not written), or
+   * `restored` (a removed row is live again, with the same id; removable tables only).
+   */
   readonly outcome: UpsertOutcome;
 }
 
@@ -73,30 +78,63 @@ export function formatSourceKey(source: SourceSystem, sourceId: string): string 
 }
 
 /**
+ * `(source = $1 and source_id = any($2)) or ...`: true for a row whose source key is one of `keys`,
+ * one array parameter per source. No keys match nothing.
+ */
+function matchesAnySourceKey(table: SourceKeyedTable, keys: ReadonlyArray<SourceKeyFields>): SQL {
+  const sources = [...new Set(keys.map((key) => key.source))];
+  return (
+    or(
+      ...sources.map((source) =>
+        and(
+          eq(table.source, source),
+          columnMatchesAny(
+            table.sourceId,
+            keys.filter((key) => key.source === source).map((key) => key.sourceId),
+          ),
+        ),
+      ),
+    ) ?? sql`false`
+  );
+}
+
+/**
+ * The formatted source keys among `keys` whose rows exist but are removed: the rows the upsert is
+ * about to restore. Read before the write, in the same transaction.
+ */
+async function selectRemovedSourceKeys(
+  transaction: DatabaseExecutor,
+  table: SourceKeyedTable & RemovableTable,
+  keys: ReadonlyArray<SourceKeyFields>,
+): Promise<ReadonlySet<string>> {
+  // Reads removed rows on purpose (the loaders' job, design §4.6 item 3).
+  const removed = await transaction
+    .select({ source: table.source, sourceId: table.sourceId })
+    .from(table as PgTable)
+    .where(and(isNotNull(table.removedAt), matchesAnySourceKey(table, keys)));
+  return new Set(removed.map((row) => formatSourceKey(row.source, row.sourceId)));
+}
+
+/**
  * Looks up the rows the conflict guard skipped. They conflicted, so they exist, and ON CONFLICT DO
- * UPDATE locked them for the rest of the transaction even though it wrote nothing.
+ * UPDATE locked them for the rest of the transaction even though it wrote nothing. On a removable
+ * table a removed row is always written, so a skipped row is live; filtering on that turns a broken
+ * invariant into `UpsertRowMissingError` instead of a removed row reported `unchanged`.
  */
 async function selectUnchangedRows(
   transaction: DatabaseExecutor,
   table: SourceKeyedTable,
   keys: ReadonlyArray<SourceKeyFields>,
 ): Promise<ReadonlyMap<string, UpsertedRow>> {
-  const sources = [...new Set(keys.map((key) => key.source))];
-  const matchesAnyKey = or(
-    ...sources.map((source) =>
-      and(
-        eq(table.source, source),
-        columnMatchesAny(
-          table.sourceId,
-          keys.filter((key) => key.source === source).map((key) => key.sourceId),
-        ),
-      ),
-    ),
-  );
   const found = await transaction
     .select({ id: table.id, source: table.source, sourceId: table.sourceId })
     .from(table as PgTable)
-    .where(matchesAnyKey);
+    .where(
+      and(
+        matchesAnySourceKey(table, keys),
+        isRemovableTable(table) ? notRemoved(table) : undefined,
+      ),
+    );
   return new Map(
     found.map((row) => [
       formatSourceKey(row.source, row.sourceId),
@@ -120,10 +158,22 @@ async function selectUnchangedRows(
  *   the stored value; then `updated_at` is set to `now()` and the outcome is `updated`. Otherwise
  *   nothing is written (no `updated_at` bump) and the outcome is `unchanged`.
  * - A new row is inserted from everything the incoming row carries, managed or not.
+ * - Upserting a key asserts that the row is present in its source (design rule 6). On a removable
+ *   table (`votes`), a removed row the call touches is restored in place with the same id:
+ *   `removed_at` is cleared and `updated_at` stamped, even when its managed columns are unchanged
+ *   and even in insert-only mode, and the outcome is `restored`. Non-removable tables
+ *   (`legislators`, `bills`) never report `restored` and run no extra statement.
+ * - How `restored` is known: in the same transaction, before the write, one SELECT per call finds
+ *   which incoming keys are removed; a row the upsert writes that the read saw as removed is
+ *   `restored`. This is exact when no other transaction removes or restores the same keys at the
+ *   same time, which ingest's per-scope locks guarantee. Otherwise a row can be reported `updated`
+ *   instead of `restored`, or the reverse, but the stored data is right either way. PG 18's
+ *   `RETURNING old.removed_at` would make the read unnecessary (M1-09).
  * - Results are returned in input order, one per input row, although rows are written in key
  *   order (see Concurrency).
  * - Fails fast with `InvalidLoaderArgumentError` before any statement when `managedColumns` names
- *   an unknown or loader-owned column, or a row has no value (`undefined`) for a managed column.
+ *   an unknown or loader-owned column (`removedAt` included), a row has no value (`undefined`) for
+ *   a managed column, or a row sets `removedAt` (the loader maintains it).
  * - Rows that repeat a `(source, source_id)` within one call throw `DuplicateKeyInBatchError`
  *   before any statement runs: dedupe in the mapper, do not let the last one silently win.
  * - Runs in a transaction (a savepoint when `executor` is already a transaction), chunked to
@@ -160,6 +210,7 @@ export async function upsertBySourceKey<TTable extends SourceKeyedTable>(
   const batchKeys = rows.map((row) => formatSourceKey(row.source, row.sourceId));
   assertNoDuplicateKeys(tableName, batchKeys);
   assertRowsCarryManagedColumns(tableName, rows, managed);
+  assertRowsLeaveRemovedAtUnset(tableName, rows);
 
   const conflictUpdate = buildConflictUpdate(table, managed, [
     findColumnEntry(table, table.source),
@@ -172,6 +223,10 @@ export async function upsertBySourceKey<TTable extends SourceKeyedTable>(
   const rowsInLockOrder = sortByConflictKey(rows, (row) => [row.source, row.sourceId]);
 
   return executor.transaction(async (transaction) => {
+    // Before any write, which restores: the incoming keys whose rows are removed right now.
+    const removedBeforeWrite: ReadonlySet<string> = isRemovableTable(table)
+      ? await selectRemovedSourceKeys(transaction, table, rows)
+      : new Set<string>();
     const upsertedByKey = new Map<string, UpsertedRow>();
     for (const chunk of chunkArray(rowsInLockOrder, maxRowsPerStatement)) {
       const written = await transaction
@@ -190,10 +245,14 @@ export async function upsertBySourceKey<TTable extends SourceKeyedTable>(
           wasInserted: sql<boolean>`(xmax = 0)`,
         });
       const writtenByKey = new Map(
-        written.map(({ wasInserted, ...row }) => [
-          formatSourceKey(row.source, row.sourceId),
-          { ...row, outcome: wasInserted ? ('inserted' as const) : ('updated' as const) },
-        ]),
+        written.map(({ wasInserted, ...row }) => {
+          const key = formatSourceKey(row.source, row.sourceId);
+          const wasRemovedBeforeWrite = removedBeforeWrite.has(key);
+          return [
+            key,
+            { ...row, outcome: classifyWrittenRow({ wasInserted, wasRemovedBeforeWrite }) },
+          ];
+        }),
       );
       const skipped = chunk.filter(
         (row) => !writtenByKey.has(formatSourceKey(row.source, row.sourceId)),

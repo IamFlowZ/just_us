@@ -1,8 +1,8 @@
 import { is, SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { sponsorships } from '../schema/legislation.js';
-import { legislators } from '../schema/people.js';
+import { billVersions, sponsorships } from '../schema/legislation.js';
+import { legislatorIdentifiers, legislators } from '../schema/people.js';
 import { buildConflictUpdate } from './conflict-update.js';
 import { resolveManagedColumns } from './managed-columns.js';
 import { listTableColumns, type TableColumnEntry } from './table-columns.js';
@@ -61,7 +61,20 @@ describe('buildConflictUpdate', () => {
   it('does not stamp a table without updated_at', () => {
     const managed = resolveManagedColumns(sponsorships, ['role'], ['billId', 'sourceKey']);
     const childKey = columnEntries(sponsorships, ['billId', 'sourceKey']);
-    expect(Object.keys(buildConflictUpdate(sponsorships, managed, childKey).set)).toEqual(['role']);
+    // sponsorships is removable, so the write also clears removed_at (design rule 6).
+    expect(Object.keys(buildConflictUpdate(sponsorships, managed, childKey).set)).toEqual([
+      'role',
+      'removedAt',
+    ]);
+    const identifierKey = columnEntries(legislatorIdentifiers, ['legislatorId', 'scheme']);
+    const identifierManaged = resolveManagedColumns(
+      legislatorIdentifiers,
+      ['value'],
+      ['legislatorId', 'scheme'],
+    );
+    expect(
+      Object.keys(buildConflictUpdate(legislatorIdentifiers, identifierManaged, identifierKey).set),
+    ).toEqual(['value']);
   });
 
   it('is insert-only without managed columns: a placeholder assignment that never runs', () => {
@@ -70,5 +83,48 @@ describe('buildConflictUpdate', () => {
     expect(Object.keys(set)).toEqual(['source']);
     expect(renderAssignment(set, 'source')).toBe('excluded."source"');
     expect(render(setWhere)).toBe('false');
+  });
+});
+
+describe('buildConflictUpdate on a removable table (design rule 6)', () => {
+  const versionKey = columnEntries(billVersions, ['billId', 'sourceKey']);
+  const sponsorshipKey = columnEntries(sponsorships, ['billId', 'sourceKey']);
+
+  it('restores on every write: removed_at = null beside the managed columns and the stamp', () => {
+    const managed = resolveManagedColumns(billVersions, ['name'], ['billId', 'sourceKey']);
+    const { set } = buildConflictUpdate(billVersions, managed, versionKey);
+
+    expect(Object.keys(set)).toEqual(['name', 'removedAt', 'updatedAt']);
+    expect(renderAssignment(set, 'name')).toBe('excluded."name"');
+    expect(renderAssignment(set, 'removedAt')).toBe('null');
+    expect(renderAssignment(set, 'updatedAt')).toBe('now()');
+  });
+
+  it('writes when a managed column differs or the stored row is removed', () => {
+    const managed = resolveManagedColumns(
+      billVersions,
+      ['name', 'sequence'],
+      ['billId', 'sourceKey'],
+    );
+    const { setWhere } = buildConflictUpdate(billVersions, managed, versionKey);
+
+    expect(render(setWhere)).toBe(
+      '("bill_versions"."sequence", "bill_versions"."name") is distinct from (excluded."sequence", excluded."name") or "bill_versions"."removed_at" is not null',
+    );
+  });
+
+  it('insert-only: restores a removed row and writes nothing else, with no placeholder', () => {
+    const { set, setWhere } = buildConflictUpdate(billVersions, [], versionKey);
+
+    expect(Object.keys(set)).toEqual(['removedAt', 'updatedAt']);
+    expect(renderAssignment(set, 'removedAt')).toBe('null');
+    expect(render(setWhere)).toBe('"bill_versions"."removed_at" is not null');
+  });
+
+  it('insert-only on a table without updated_at assigns only removed_at', () => {
+    const { set, setWhere } = buildConflictUpdate(sponsorships, [], sponsorshipKey);
+
+    expect(Object.keys(set)).toEqual(['removedAt']);
+    expect(render(setWhere)).toBe('"sponsorships"."removed_at" is not null');
   });
 });

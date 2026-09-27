@@ -374,7 +374,12 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
       expect(changingAfter.updatedAt.getTime()).toBeGreaterThan(changingBefore.updatedAt.getTime());
       expect(changingAfter.party).toBe('Independent');
 
-      expect(countUpsertOutcomes(result)).toEqual({ inserted: 1, updated: 1, unchanged: 1 });
+      expect(countUpsertOutcomes(result)).toEqual({
+        inserted: 1,
+        updated: 1,
+        unchanged: 1,
+        restored: 0,
+      });
     });
 
     it('managedColumns: [] makes the call insert-only: an existing row is left untouched even when the payload differs', async () => {
@@ -615,8 +620,8 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
       ]);
       // Each call found rows written by the seed or by the other call, so each updated both.
       expect(results.map(countUpsertOutcomes)).toEqual([
-        { inserted: 0, updated: 2, unchanged: 0 },
-        { inserted: 0, updated: 2, unchanged: 0 },
+        { inserted: 0, updated: 2, unchanged: 0, restored: 0 },
+        { inserted: 0, updated: 2, unchanged: 0, restored: 0 },
       ]);
       await expectOneWriterWonEveryRow(0, keys);
       expect(await countLegislators()).toBe(keys.length);

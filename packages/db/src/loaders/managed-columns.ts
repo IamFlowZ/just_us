@@ -6,6 +6,7 @@
 import { getTableName } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { InvalidLoaderArgumentError } from '../errors.js';
+import { REMOVED_AT_COLUMN_KEY } from '../removable-table.js';
 import { listTableColumns, readRowValue, type TableColumnEntry } from './table-columns.js';
 
 /** TypeScript property keys of a table's columns, e.g. `'sourceId'`. */
@@ -15,10 +16,17 @@ export type TableColumnKey<TTable extends PgTable> = keyof TTable['_']['columns'
 export const UPDATED_AT_COLUMN_KEY = 'updatedAt';
 
 /**
- * Columns the loaders maintain themselves, so no call may manage them: the surrogate key and the
- * row timestamps.
+ * Columns the loaders maintain themselves, so no call may manage them: the surrogate key, the row
+ * timestamps, and the soft-delete mark. Set membership decides `removedAt`, not column ownership:
+ * a row a call writes is present in its source, so the loaders clear the mark whatever
+ * `managedColumns` says, and only `markRowsRemoved` sets it.
  */
-export const LOADER_OWNED_COLUMN_KEYS = ['id', 'createdAt', UPDATED_AT_COLUMN_KEY] as const;
+export const LOADER_OWNED_COLUMN_KEYS = [
+  'id',
+  'createdAt',
+  UPDATED_AT_COLUMN_KEY,
+  REMOVED_AT_COLUMN_KEY,
+] as const;
 /** One of `LOADER_OWNED_COLUMN_KEYS`. */
 export type LoaderOwnedColumnKey = (typeof LOADER_OWNED_COLUMN_KEYS)[number];
 
@@ -85,6 +93,25 @@ export function resolveManagedColumns(
   const managedKeys: ReadonlySet<string> = new Set(managedColumns);
   const naturalKeys: ReadonlySet<string> = new Set(conflictKeys);
   return columns.filter(({ key }) => managedKeys.has(key) && !naturalKeys.has(key));
+}
+
+/**
+ * Fails fast with `InvalidLoaderArgumentError` when a row sets `removedAt`, with any value, null
+ * included (`undefined` is no value, as everywhere in the loaders). A row handed to a loader is
+ * live by definition, and removal and restoration are the loaders' job. Without this check, a
+ * mapper that copied a stored row could insert a row already removed, or pin a stale mark.
+ */
+export function assertRowsLeaveRemovedAtUnset(
+  tableName: string,
+  rows: ReadonlyArray<object>,
+): void {
+  rows.forEach((row, index) => {
+    if (readRowValue(row, REMOVED_AT_COLUMN_KEY) !== undefined) {
+      throw new InvalidLoaderArgumentError(
+        `Row ${index} for "${tableName}" sets "${REMOVED_AT_COLUMN_KEY}", which the loaders maintain: leave it out (a row passed to a loader is live)`,
+      );
+    }
+  });
 }
 
 /**

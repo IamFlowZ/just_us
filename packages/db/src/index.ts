@@ -24,6 +24,7 @@ export {
 export * from './errors.js';
 export * from './loaders/index.js';
 export { applyMigrations, MIGRATION_ADVISORY_LOCK_KEY, MIGRATIONS_FOLDER } from './migrations.js';
+export * from './removable-table.js';
 export * from './schema/index.js';
 export * as schema from './schema/index.js';
 export {
