@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -146,6 +146,10 @@ same-text keys (11.7k address keys → 10.3 s). Nits: design note said "never re
 Follow-ups: M1-11 — location-key rule misses `zip5`, `zip4`, `zipPlus4`, `residentZip`, `postal`, `userLat`,
 `homeLng`; M1-12 — return an aborted waiter's token; decide post-pause burst behaviour; round-1 finding 5.
 
+Fold-in fix (2026-09-27, commit f6eaafe): `withDistinctKeys` numbers duplicates via a per-record
+`Map<base, nextNumber>`; literal `(n)` keys and `__proto__` still handled; `redactLogRecord` JSDoc states
+non-idempotence. Timing through the pino hook: 20k same-text keys 32.7 s → 45–52 ms. Suite 1,543 green.
+
 ## Log
 - 2026-09-26 created; research folded from docs/research; moved to design.
 - 2026-09-26 designer started; output expected at docs\/design\/M1-03-http-client.md.
@@ -160,3 +164,4 @@ Follow-ups: M1-11 — location-key rule misses `zip5`, `zip4`, `zipPlus4`, `resi
 - 2026-09-27 reviewer round 1: REQUEST CHANGES (rate-limiter hang with replay clock); looped back for a fix pass; reviewer re-check follows directly since the fix carries its own tests.
 - 2026-09-27 fix pass 3 complete (1,540 green); moved to review round 2 (opus).
 - 2026-09-27 reviewer round 2: APPROVE with one fold-in minor (quadratic key dedup); tiny fix pass before gate 2.
+- 2026-09-27 fold-in fix landed (1,543 green); moved to final-approval (gate 2).
