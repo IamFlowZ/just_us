@@ -41,3 +41,4 @@ GovInfo 36k/hr, Open States 10/min & 250/day (default tier), senate.gov and Cens
 
 ## Log
 - 2026-09-26 created; research folded from docs/research; moved to design.
+- 2026-09-26 designer started; output expected at docs\/design\/M1-03-http-client.md.

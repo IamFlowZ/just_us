@@ -4,7 +4,7 @@ title: Schema, migrations, and loader primitives
 milestone: M1
 status: implementation
 depends_on: [M1-01]
-branch: null
+branch: card/M1-02-schema
 approvals:
   design:
     by: Dakota
@@ -42,3 +42,4 @@ and test helpers.
 
 ## Log
 - 2026-09-26 created; design provisionally approved by Dakota; moved to implementation.
+- 2026-09-26 implementer started in worktree .claude/worktrees/M1-02-schema (branch card/M1-02-schema).
