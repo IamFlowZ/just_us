@@ -75,7 +75,7 @@ lookup *ARGS:
 
 # Data-quality report over the ingested data
 qa *ARGS:
-    {{node_ts}} packages/ingest/src/qa.ts {{ARGS}}
+    {{node_ts}} packages/ingest/src/cli.ts qa {{ARGS}}
 
 # Render the kanban board
 board *ARGS:

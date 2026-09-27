@@ -35,6 +35,8 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
   Evidence 2026-09-27 (live API): Open States gives 2026 as 2026-01-09 → 2026-04-29 (the long-session constitutional deadline; actual sine die was 2026-02-27) and 2025 as 2025-01-09 → 2025-04-29; `active` is null; only a CSV bulk export is listed. Recommendation: seed/human-verified dates win; ingest fills only null dates and records the source's dates in `raw`.
 - [ ] `terms`/`legislator_identifiers` write policy documented for ingest cards (all-or-nothing per legislator).
 
+- [ ] `migration-and-scripts.acceptance.integration.test.ts` must not mutate `process.env` (inject the connection string into `connectTestDatabase` instead); the mutation window intermittently made 23 sibling suites fail with `TEST_DATABASE_URL is not set` on main after the M1-03/M1-10 merges.
+
 ## Research
 Reviewer findings on M1-02 (see that card's Review section).
 
