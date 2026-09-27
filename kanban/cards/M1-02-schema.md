@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -53,6 +53,16 @@ databases incl. reset's same-database refusal (6). Suite: 186 tests green. Gaps:
 not exercised end to end; `drizzle-kit generate` zero-diff not asserted.
 
 ## Review
+Reviewer (opus, 2026-09-27): **REQUEST CHANGES.** Suite green (186), drizzle-kit zero-diff, worktree clean.
+1. **major** `loaders/conflict-update-assignments.ts:28` (via `upsert-by-source-key.ts:83`, `replace-child-set.ts:93`): every non-key column is set from `excluded.*`; Drizzle writes DEFAULT for omitted/undefined fields, so partial loads erase data (legislator re-upsert without email/party → nulls; list-payload bill re-upsert nulls `detail_fetched_at`/`significance`; version re-sync wipes `text_content`). Fix: callers name the columns they own; omitted = untouched; tests.
+2. **minor** `upsert-by-source-key.ts:80` → `errors.ts:55`: duplicate-key message contains `\u0000`, cannot be stored in `ingest_runs.error`.
+3. **minor** `upsert-by-source-key.ts:85,102`: results don't separate updated from unchanged; `updated_at` bumps on no-op rows, so `counts.updated/unchanged` can't be computed.
+4. **minor** `upsert-by-source-key.ts:109-117`: missing-row check runs after commit and throws plain `Error`; move inside the transaction, throw `DbError`.
+5. **minor** `votes.ts:84`, `legislation.ts:100,191`, `operations.ts:26`: indexes generated `DESC NULLS LAST`; `order by voted_on desc` can't use `votes_date_idx`. Use `.desc().nullsFirst()` or document.
+Nits: `database-admin.ts:49` db-name decoding differs from pg; `reset.ts:30` localhost vs 127.0.0.1 and `?host=`; `migrations.ts:30` unlock failure hides migrate error; `run-script.ts:14` raw AggregateError; `replace-child-set.ts:104` NOT IN list unchunked, `:28` accepts key column without unique constraint; schema exports lack JSDoc; `./testing` doesn't declare vitest.
+Checked OK: composed child-set + parent upsert share one transaction (savepoints); chunks ≤ 34k params; no string-built DML; lock released on failure; encoded passwords/sslmode survive; truncation list derived from schema; no test touches `justus`; deps/lockfile unchanged.
+Deviations: explicit constraint names, `db-seed` script, `@just-us/db/testing` export (all acceptable); `DESC NULLS LAST` (fix or document).
+Follow-ups parked on M1-09.
 
 ## Log
 - 2026-09-26 created; design provisionally approved by Dakota; moved to implementation.
@@ -60,3 +70,4 @@ not exercised end to end; `drizzle-kit generate` zero-diff not asserted.
 - 2026-09-26 implementer (inherited Fable model) killed by the 5-hour usage limit after 5 commits: schema + migration, client/migrator/scripts, loaders, seeds, tests. No hand-back received. Orchestrator running `just check` in the worktree to decide testing vs. a fix-up pass.
 - 2026-09-26 `just check` green in worktree; moved to testing (tester on sonnet).
 - 2026-09-27 tester: ready for review; moved to review (reviewer on opus).
+- 2026-09-27 reviewer: REQUEST CHANGES (1 major, 4 minor); looped back to implementation for a fix-up pass.
