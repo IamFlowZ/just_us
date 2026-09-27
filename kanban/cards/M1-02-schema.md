@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -61,6 +61,15 @@ atomic rollback (11), seed builders and no-op rerun (10), migration/scripts agai
 databases incl. reset's same-database refusal (6). Suite: 186 tests green. Gaps: `just` dotenv wiring
 not exercised end to end; `drizzle-kit generate` zero-diff not asserted.
 
+Tester round 2 (sonnet, 2026-09-27, commit 46dc5ed): 43 new tests in 7 files; all fixed-contract areas
+PASS (managedColumns semantics incl. jsonb key-order and text[] element-order comparisons; per-row
+outcomes on both loaders; insert-only mode; xmax detection inside caller transactions; storable error
+messages; natural-key upsert on legislator_identifiers; index directions). **One defect (major):** two
+concurrent `upsertBySourceKey` calls for the same keys in reversed row order on separate connections
+can deadlock (SQLSTATE 40P01); intermittent (3/20 runs); Postgres aborts one side cleanly, so no
+corruption, but a spurious ingest failure. Repro: `upsert-by-source-key.round2.integration.test.ts >
+concurrent upserts from separate connections`. Suite 292, 291 deterministic-pass.
+
 ## Review
 Reviewer (opus, 2026-09-27): **REQUEST CHANGES.** Suite green (186), drizzle-kit zero-diff, worktree clean.
 1. **major** `loaders/conflict-update-assignments.ts:28` (via `upsert-by-source-key.ts:83`, `replace-child-set.ts:93`): every non-key column is set from `excluded.*`; Drizzle writes DEFAULT for omitted/undefined fields, so partial loads erase data (legislator re-upsert without email/party → nulls; list-payload bill re-upsert nulls `detail_fetched_at`/`significance`; version re-sync wipes `text_content`). Fix: callers name the columns they own; omitted = untouched; tests.
@@ -81,3 +90,4 @@ Follow-ups parked on M1-09.
 - 2026-09-27 tester: ready for review; moved to review (reviewer on opus).
 - 2026-09-27 reviewer: REQUEST CHANGES (1 major, 4 minor); looped back to implementation for a fix-up pass.
 - 2026-09-27 fix-up complete (249 green); moved to testing round 2 (sonnet, delta-focused).
+- 2026-09-27 tester round 2: one major (concurrent-upsert deadlock); looped back to implementation for a deterministic-ordering fix.
