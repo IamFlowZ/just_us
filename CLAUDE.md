@@ -95,13 +95,15 @@ never log-and-continue silently.
 
 **Ingestion rules.** Idempotent by construction: roots upsert on `(source, source_id)`; child
 collections (sponsorships, actions, versions, vote positions) are replaced as a set inside the parent's
-transaction keyed by a natural `source_key`; the last raw payload is kept in `raw jsonb`. Legislators
+transaction keyed by a natural `source_key`; children missing from the new set are marked `removed_at`,
+never deleted; the last raw payload is kept in `raw jsonb`. Legislators
 are never deleted, only marked inactive. Every run writes an `ingest_runs` row; `--since` defaults to
 the last successful watermark minus a one-day overlap. Rate limits are enforced client-side per host.
 
 **Deletion.** Never hard-delete ingested or user data where keeping it is an option. Rows that
 vanish from a source or a set are marked `removed_at` and filtered by readers; rows that reappear are
-restored. Permitted hard deletes: expired magic-link tokens, account-deletion requests, test databases.
+restored. Readers filter with `notRemoved(table)` from `@just-us/db`. Permitted hard deletes: expired
+magic-link tokens, account-deletion requests, test databases.
 
 **Tests.** Colocated. `*.test.ts` = unit, no I/O, always runnable. `*.integration.test.ts` = needs
 `TEST_DATABASE_URL`, fails fast if the database is unreachable. Fixtures are recorded real responses

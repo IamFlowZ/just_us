@@ -18,7 +18,7 @@ the numbers so later runs have a baseline.
 ## Acceptance criteria
 - [ ] Indiana 2026: 150 legislators; ~742 bills plus resolutions; every floor roll call with positions; unresolved voter names listed and below an agreed threshold.
 - [ ] 119th Congress: 11 members; all sponsored/cosponsored bills; House and Senate roll calls for sessions 1 and 2 with Indiana positions; votes-without-bills counted (expected for the Senate).
-- [ ] `just qa` prints per-table counts, unresolved voters/sponsors, bills without versions, partial (unhydrated) bills, watermarks per scope, and the latest source update seen.
+- [ ] `just qa` prints per-table counts (live and `removed_at`-marked, per docs/design/M1-10-soft-deletes.md §4.7), unresolved voters/sponsors, bills without versions, partial (unhydrated) bills, watermarks per scope, and the latest source update seen.
 - [ ] Re-running every ingest command is a no-op (row counts and ids unchanged) and completes within quotas.
 - [ ] Results committed to `docs/research/backfill-2026-09.md`.
 - [ ] Schema decisions deferred from M1-02 (bill_actions, ingest_runs, summaries-per-version) revisited with data in hand.

@@ -10,8 +10,9 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
    `insert … on conflict (source, source_id) do update`. Internal ids never appear in URLs; `slug` does.
 2. **Two kinds of idempotency.** Root entities (legislators, bills, votes) are *upserted* by source key.
    Child collections (sponsorships, actions, versions, vote positions) are *replaced as a set* inside
-   the parent's transaction, keyed by a deterministic `source_key` or `sequence`. Set replacement handles
-   withdrawals and corrections without tombstones.
+   the parent's transaction, keyed by a deterministic `source_key` or `sequence`. Children missing from the new set are
+   marked `removed_at` (rule 6) and restored in place if they reappear, so withdrawals and corrections
+   keep their history.
 3. **Keep the raw payload.** Ingested roots keep the last source payload in `raw jsonb` so mappings can be
    re-run without re-fetching. Indiana scale makes this cheap (low thousands of rows per session).
 4. **Closed vocabularies are Postgres enums; open ones are text.** Level, chamber, vote option, review
@@ -19,13 +20,15 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
    because the sources' vocabularies differ and drift.
 5. **Time is explicit.** `timestamptz` for instants, `date` for legislative dates (sources are often
    date-only). Root entities carry `created_at`/`updated_at`; set-replaced children (actions,
-   sponsorships, versions, vote positions, identifiers, subscriber_districts) and append-only rows
+   sponsorships, versions, vote positions, subscriber_districts) and append-only rows
    (sends, tokens, summaries, ingest_runs) carry only what the DDL below shows. Ingested roots carry
    `source_updated_at` for change detection and `--since` watermarks.
 6. **Soft deletes.** Nothing ingested or user-supplied is hard-deleted while keeping it is an option
-   (Dakota, 2026-09-27). Set-replaced children and vanish-prone rows carry `removed_at timestamptz`
-   (added by M1-10); readers filter `removed_at is null`; a reappearing row is restored, not re-created.
-   Permitted hard deletes: expired magic-link tokens, account-deletion requests, test databases.
+   (Dakota, 2026-09-27). `bill_actions`, `bill_versions`, `sponsorships`, `vote_positions`, `votes`,
+   `terms`, and `subscriber_districts` carry `removed_at timestamptz` (M1-10); a reappearing row is
+   restored, not re-created. Readers filter with `notRemoved(table)` for every removable table on the
+   join path, so a row under a removed parent is hidden too. Permitted hard deletes: expired magic-link
+   tokens, account-deletion requests, test databases.
 7. **Privacy by schema.** Subscribers link to district rows. There is no column for address, ZIP,
    coordinates, or IP. If a field for those is ever proposed it needs its own card and consent copy.
 
@@ -132,6 +135,7 @@ create table terms (
                                                  -- A successor starting 2027-01-03 means end_on 2027-01-02.
                                                  -- "Current on D" ⇔ start_on ≤ D and (end_on is null or D ≤ end_on).
   source_ref     text,                           -- 'congress:119' | 'openstates:current_role' | 'congress_legislators'
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   unique (legislator_id, district_id, start_on)
@@ -204,6 +208,7 @@ create table bill_actions (
   classification text[] not null default '{}',   -- Open States classes ('passage','reading-3',…) or mapped federal actionCode
   source_key     text not null,                  -- deterministic per source (order, or hash of date+code+text)
   raw            jsonb,
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   unique (bill_id, source_key)
 );
 create index bill_actions_date_idx on bill_actions (acted_on);
@@ -221,6 +226,7 @@ create table bill_versions (
   text_content    text,                          -- fetched on demand for summarization
   text_sha256     text,
   text_fetched_at timestamptz,
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
   unique (bill_id, source_key)
@@ -239,6 +245,7 @@ create table sponsorships (
   withdrawn_on          date,
   is_original_cosponsor boolean,
   source_key            text not null,
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   unique (bill_id, source_key)
 );
 create index sponsorships_legislator_idx on sponsorships (legislator_id, sponsored_on desc);
@@ -282,6 +289,7 @@ create table votes (
   source_url           text,
   source_updated_at    timestamptz,               -- Senate modify_date (lags the vote by weeks; see research)
   content_sha256       text,                      -- hash of the source document; cheap change detection
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   raw                  jsonb,
   created_at           timestamptz not null default now(),
   updated_at           timestamptz not null default now(),
@@ -299,6 +307,7 @@ create table vote_positions (
   option         vote_option not null,
   raw_option     text not null,                    -- 'Yea' | 'Nay' | 'Not Voting' | 'Excused' …
   party          text,
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   unique (vote_id, voter_key)
 );
 create index vote_positions_legislator_idx on vote_positions (legislator_id, vote_id);
@@ -362,6 +371,7 @@ create unique index subscribers_email_idx on subscribers (lower(email));
 create table subscriber_districts (
   subscriber_id uuid not null references subscribers(id) on delete cascade,
   district_id   uuid not null references districts(id),
+  removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   primary key (subscriber_id, district_id)
 );
 
@@ -414,7 +424,7 @@ create table ingest_runs (
   started_at  timestamptz not null default now(),
   finished_at timestamptz,
   status      run_status not null default 'running',
-  counts      jsonb not null default '{}',   -- { fetched, inserted, updated, unchanged, skipped, failed }
+  counts      jsonb not null default '{}',   -- { fetched, inserted, updated, unchanged, restored, removed, skipped, failed }
   watermark   timestamptz,            -- max source_updated_at seen; next run's default --since
   error       text
 );
@@ -434,7 +444,9 @@ upsertBySourceKey(executor, table, rows, { managedColumns, maxRowsPerStatement? 
 replaceChildSet(executor, { table, parentColumn, childKeyColumn, parentId, rows, managedColumns, maxRowsPerStatement? })
   : Promise<{ rows: readonly { id; childKey; outcome }[]; removedCount; restoredCount }>
 upsertByNaturalKey(executor, table, rows, { conflictTarget: [col, ...cols], managedColumns, maxRowsPerStatement? })
-  : Promise<{ inserted; updated; unchanged }>   // counts only: tables like legislator_identifiers have no id
+  : Promise<{ inserted; updated; unchanged; restored }>   // counts only: tables like legislator_identifiers have no id
+markRowsRemoved(executor, { table, scope, keyColumn, keepKeys }): Promise<{ removedKeys }>  // the only writer of removed_at
+notRemoved(table): SQL   // read predicate; apply to every removable table on the join path
 ```
 
 Soft deletes (M1-10): `replaceChildSet` marks stale rows `removed_at = now()` (only while null) via
@@ -449,7 +461,7 @@ bill_actions, bill_versions, sponsorships, vote_positions, votes, terms, subscri
 
 Concurrency: every loader sorts rows by conflict key before writing so concurrent writers acquire row
 locks in the same order; `replaceChildSet` additionally takes `pg_advisory_xact_lock` on
-(table, parent id) because its DELETE can otherwise cross-lock with a concurrent run for the same
+(table, parent id) because its stale-row UPDATE can otherwise cross-lock with a concurrent run for the same
 parent. Callers running loaders concurrently for overlapping keys must still retry the enclosing
 transaction on SQLSTATE 40P01/40001; ingest commands avoid the situation with a per-scope advisory lock.
 `conflictTarget` must list columns in the constraint's order (documented, not enforced).

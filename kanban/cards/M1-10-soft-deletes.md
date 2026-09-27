@@ -2,7 +2,7 @@
 id: M1-10
 title: Soft deletes for set-replaced rows
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-02]
 branch: card/M1-10-soft-deletes
 approvals:
@@ -69,6 +69,17 @@ docs/design/schema.md; the doc on `main` was already updated (a121697) and the o
 M1-04/05/06/07 designs.
 
 ## Review
+Reviewer (opus, 2026-09-27): **APPROVE.** `just check` green (646 tests), drizzle-kit zero-diff, lockfile
+unchanged, all changes inside packages/db. Verified: restore is atomic (`removed_at = null` in the same ON
+CONFLICT SET; write condition `IS DISTINCT FROM … OR removed_at IS NOT NULL`); `UpsertRowMissingError` is
+unreachable in a legitimate race (the conflicting row is locked even when the WHERE is false); `keepKeys`
+travels as one array parameter; `notRemoved` composes in `where`, joins and aliases with no N+1; 0001 is
+seven additive ADD COLUMNs; `withDeletesForbidden` is a statement-level BEFORE DELETE trigger (misses
+TRUNCATE by design). Minors, parked on M1-09: `keepKeys` elements unvalidated (a null disables marking
+silently); nested `withDeletesForbidden` drops the outer triggers (DROP FUNCTION CASCADE); `notRemoved` has no
+ancestor mapping (add a foreign-key walking test); `scope` of `[source]` alone would mark other bills' votes
+(require an FK column); nit: the convention grep also bans `Map`/`Set` `.delete(`. Doc edits from design §1.3
+applied on `main` by the orchestrator (schema.md rules 2/5/6, DDL `removed_at`, loader contract; CLAUDE.md).
 
 ## Log
 - 2026-09-27 created from Dakota's soft-delete preference (M1-06 Q4).
@@ -76,3 +87,4 @@ M1-04/05/06/07 designs.
 - 2026-09-27 Dakota approved the design; moved to implementation on branch card/M1-10-soft-deletes.
 - 2026-09-27 implementation complete (418 green on justus_m1_10_test); moved to testing (sonnet).
 - 2026-09-27 tester: no code defects (646 green); addenda written; moved to review (opus).
+- 2026-09-27 reviewer: APPROVE; design §1.3 doc edits applied on main; moved to final-approval (gate 2).

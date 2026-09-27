@@ -21,7 +21,11 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 - [ ] `testing/lock-contention.ts` releases earlier holders when a later stage throws (no 20 s hang, real error surfaced).
 - [ ] `replaceChildSet` JSDoc states its guarantees hold under READ COMMITTED only.
 - [ ] `database-admin.ts` database-name decoding matches pg when a malformed `%` or space appears elsewhere in the URL.
-- [ ] Note for PG 18: switch inserted/updated detection to `RETURNING old/new`.
+- [ ] Note for PG 18: switch inserted/updated detection to `RETURNING old/new` (also removes the three soft-delete pre-reads).
+- [ ] M1-10 review minors: validate `keepKeys` elements in `markRowsRemoved` (a null silently disables marking); give each `withDeletesForbidden` call its own trigger function (nested calls currently drop the outer guard); add a test walking `getTableConfig().foreignKeys` that pins the removable-parent edges `notRemoved` relies on; require a foreign-key column in `markRowsRemoved`'s `scope`; narrow the convention grep so `Map`/`Set` `.delete(` is allowed.
+- [x] Decision recorded (M1-10 review): `summaries` stay attached to their `bill_versions`; nothing cascades because versions are never deleted.
+- [ ] The insert-only placeholder item above now applies only to non-removable tables (`conflict-update.ts:50-55`).
+- [ ] M1-06 tests must prove another bill's votes are untouched by a scoped replace.
 - [ ] `packages/db` scripts adopt `loadEnv()` and the shared error base from M1-03 (M1-03 open question 2).
 - [ ] `db-reset` refuses to run against a non-local host unless `--i-know-this-is-remote` is passed.
 - [ ] `just check` asserts `drizzle-kit generate` produces no diff (schema and committed migration agree).
@@ -45,3 +49,4 @@ Reviewer findings on M1-02 (see that card's Review section).
 ## Log
 - 2026-09-27 created from the M1-02 review.
 - 2026-09-27 added round-2 review follow-ups.
+- 2026-09-27 added M1-10 review follow-ups.

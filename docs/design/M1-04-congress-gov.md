@@ -1566,3 +1566,5 @@ Implement this card against the M1-10 loader contract (docs/design/schema.md, "L
   queries, the QA report, and any "current terms" resolution.
 - Vanished Indiana vote events (M1-06 Q4) are therefore marked, not deleted; corrected federal terms (M1-04)
   are marked and re-created rows are restored.
+See the M1-10 design for details: §4.5 (scoped set replacement outside `replaceChildSet`), §4.7 (readers
+that must adopt `notRemoved`), §4.9 (these addenda).
