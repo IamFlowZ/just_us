@@ -28,6 +28,7 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 - [ ] Migration advisory-lock waits do not silently eat the 30 s test `hookTimeout` (explicit lock timeout with a clear error).
 - [ ] Decision recorded: when `replaceChildSet` drops a `bill_versions` row, its `summaries` cascade-delete today. Keep (versions are re-created with the same `source_key`, so summaries should be re-attached, not deleted) or change to a soft link?
 - [ ] Decision recorded: seed vs. ingest ownership of `legislative_sessions` dates (seed writes provisional dates; Open States/Congress ingest overwrites them?).
+  Evidence 2026-09-27 (live API): Open States gives 2026 as 2026-01-09 → 2026-04-29 (the long-session constitutional deadline; actual sine die was 2026-02-27) and 2025 as 2025-01-09 → 2025-04-29; `active` is null; only a CSV bulk export is listed. Recommendation: seed/human-verified dates win; ingest fills only null dates and records the source's dates in `raw`.
 - [ ] `terms`/`legislator_identifiers` write policy documented for ingest cards (all-or-nothing per legislator).
 
 ## Research
