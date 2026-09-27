@@ -432,15 +432,20 @@ loader sets `updated_at` itself and skips rows whose managed columns are unchang
 upsertBySourceKey(executor, table, rows, { managedColumns, maxRowsPerStatement? })
   : Promise<readonly { id; source; sourceId; outcome: 'inserted' | 'updated' | 'unchanged' }[]>
 replaceChildSet(executor, { table, parentColumn, childKeyColumn, parentId, rows, managedColumns, maxRowsPerStatement? })
-  : Promise<{ rows: readonly { id; childKey; outcome }[]; deletedCount }>
+  : Promise<{ rows: readonly { id; childKey; outcome }[]; removedCount; restoredCount }>
 upsertByNaturalKey(executor, table, rows, { conflictTarget: [col, ...cols], managedColumns, maxRowsPerStatement? })
   : Promise<{ inserted; updated; unchanged }>   // counts only: tables like legislator_identifiers have no id
 ```
 
-Soft deletes (M1-10, pending): `replaceChildSet` will mark stale rows `removed_at = now()` instead of
-deleting them, restore reappearing rows, and report `removedCount`/`restoredCount`; outcomes gain
-`restored`. Tables gaining `removed_at`: bill_actions, bill_versions, sponsorships, vote_positions,
-votes, legislator_identifiers, subscriber_districts.
+Soft deletes (M1-10): `replaceChildSet` marks stale rows `removed_at = now()` (only while null) via
+`markRowsRemoved(executor, { table, scope, keyColumn, keepKeys })`, restores reappearing rows in place
+(`removed_at = null`, insert-only mode too) and returns `{ rows, removedCount, restoredCount }`.
+`upsertBySourceKey` and `upsertByNaturalKey` restore as well; `upsertByNaturalKey` returns
+`{ inserted, updated, unchanged, restored }`. `removed_at` is loader-owned and may not appear in
+`managedColumns`. Outcomes: `UPSERT_OUTCOMES = inserted | updated | unchanged | restored`;
+`LOAD_OUTCOMES` adds `removed`. Readers use `notRemoved(table)` (also exported: `isRemovableTable`,
+`listRemovableTables`); tests can wrap a scope in `withDeletesForbidden`. Removable tables:
+bill_actions, bill_versions, sponsorships, vote_positions, votes, terms, subscriber_districts.
 
 Concurrency: every loader sorts rows by conflict key before writing so concurrent writers acquire row
 locks in the same order; `replaceChildSet` additionally takes `pg_advisory_xact_lock` on

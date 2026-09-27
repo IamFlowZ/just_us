@@ -44,7 +44,9 @@ The main Claude Code session is the orchestrator. It never does stage work itsel
    keeps card files out of branch merges.
 4. Stops at gates and reports to you with a short summary and what to look at.
 5. Runs independent cards in parallel (one worktree per card), never two agents on one card.
-6. Creates the worktree and branch (`card/<id>-<slug>`) before spawning the implementer; the tester
+6. Creates the worktree and branch (`card/<id>-<slug>`) before spawning the implementer, and when the card
+   changes migrations, points the worktree's `.env` at its own test database (`justus_<id>_test`) so
+   parallel cards on different migration levels do not break each other's suites; the tester
    and reviewer work in the same worktree; the orchestrator squash-merges after final approval.
 
 Once the stage prompts are stable (after Milestone 1), the same pipeline can be codified as

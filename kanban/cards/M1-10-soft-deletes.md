@@ -2,7 +2,7 @@
 id: M1-10
 title: Soft deletes for set-replaced rows
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-02]
 branch: card/M1-10-soft-deletes
 approvals:
@@ -45,6 +45,17 @@ database where it is not an option to keep it." Current loader contract: docs/de
 1. Table list: add `terms`, drop `legislator_identifiers` (see the amended AC above). [Accept; AC already amended. Say no to revert.]
 
 ## Implementation log
+Implementer (opus, 2026-09-27), 6 commits on `card/M1-10-soft-deletes`: `removedAtColumn()` on the seven
+tables; migration `0001_soft_deletes.sql` (seven additive ADD COLUMNs; 0000 untouched; zero-diff confirmed);
+`removable-table.ts` (`notRemoved`, `isRemovableTable`, `listRemovableTables`); `mark-rows-removed.ts`;
+`replaceChildSet` → `{ rows, removedCount, restoredCount }`; `upsertByNaturalKey` → `{ inserted, updated,
+unchanged, restored }`; outcomes `inserted|updated|unchanged|restored` (+`removed` in `LOAD_OUTCOMES`);
+`IngestRunCounts` gains `restored`/`removed`; `withDeletesForbidden` in `/testing`. No `delete(` in loaders.
+Tests 316 → 418 (48 files), ~40 moved to the new contract, none removed; concurrency 10/10; `just check`
+green against the isolated database `justus_m1_10_test`. Deviations (acceptable): `listRemovableTables`
+sorts by name; natural-key restore detection compares Postgres-rendered key tuples; unchanged-row lookup
+on removable tables applies `notRemoved` and throws `UpsertRowMissingError` on a broken invariant;
+`withDeletesForbidden` rejects an empty list. Schema-doc §1.3 wording updated by the orchestrator.
 
 ## Test report
 
@@ -54,3 +65,4 @@ database where it is not an option to keep it." Current loader contract: docs/de
 - 2026-09-27 created from Dakota's soft-delete preference (M1-06 Q4).
 - 2026-09-27 design delivered; AC table list amended; moved to design-approval (gate 1).
 - 2026-09-27 Dakota approved the design; moved to implementation on branch card/M1-10-soft-deletes.
+- 2026-09-27 implementation complete (418 green on justus_m1_10_test); moved to testing (sonnet).
