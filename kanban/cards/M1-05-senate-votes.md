@@ -51,3 +51,4 @@ identifiers), and vote positions resolved to legislators. Runs under `ingest fed
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; bill-linking AC reworded to the product rule; moved to design-approval (gate 1).
+- 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).

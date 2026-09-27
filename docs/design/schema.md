@@ -18,7 +18,9 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
    status, subscriber/send status are enums. Party, sponsorship role, action classification stay text
    because the sources' vocabularies differ and drift.
 5. **Time is explicit.** `timestamptz` for instants, `date` for legislative dates (sources are often
-   date-only). Every table has `created_at`/`updated_at`; ingested tables also carry
+   date-only). Root entities carry `created_at`/`updated_at`; set-replaced children (actions,
+   sponsorships, versions, vote positions, identifiers, subscriber_districts) and append-only rows
+   (sends, tokens, summaries, ingest_runs) carry only what the DDL below shows. Ingested roots carry
    `source_updated_at` for change detection and `--since` watermarks.
 6. **Privacy by schema.** Subscribers link to district rows. There is no column for address, ZIP,
    coordinates, or IP. If a field for those is ever proposed it needs its own card and consent copy.
@@ -413,6 +415,22 @@ create table ingest_runs (
   error       text
 );
 create index ingest_runs_scope_idx on ingest_runs (scope, started_at desc);
+```
+
+## Loader contract (settled in the M1-02 review, 2026-09-27)
+
+Every loader takes a required `managedColumns` list. On conflict only those columns are overwritten
+from the incoming row; anything not listed keeps its stored value ("omitted = untouched"). The
+loader sets `updated_at` itself and skips rows whose managed columns are unchanged (no write, no
+`updated_at` bump). `managedColumns: []` means insert-if-absent. Signatures:
+
+```ts
+upsertBySourceKey(executor, table, rows, { managedColumns, maxRowsPerStatement? })
+  : Promise<readonly { id; source; sourceId; outcome: 'inserted' | 'updated' | 'unchanged' }[]>
+replaceChildSet(executor, { table, parentColumn, childKeyColumn, parentId, rows, managedColumns, maxRowsPerStatement? })
+  : Promise<{ rows: readonly { id; childKey; outcome }[]; deletedCount }>
+upsertByNaturalKey(executor, table, rows, { conflictTarget: [col, ...cols], managedColumns, maxRowsPerStatement? })
+  : Promise<{ inserted; updated; unchanged }>   // counts only: tables like legislator_identifiers have no id
 ```
 
 ## Notes on specific decisions

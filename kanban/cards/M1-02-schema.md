@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -43,8 +43,17 @@ Orchestrator verified `just check` in the worktree: 13 files, 76 tests green, Bi
 changes. No implementer hand-back (agent killed by usage limit), so the deviation list is owed by the
 tester and reviewer.
 
+## Fix-up pass (2026-09-27, opus)
+All five review findings fixed in 12 commits (bd50fd0 … 39d096b): required `managedColumns` on every
+loader ("omitted = untouched"); duplicate-key messages storable; unchanged rows skipped with per-row
+`outcome`; missing-row check inside the transaction as `UpsertRowMissingError`; descending indexes
+`NULLS FIRST` with the migration regenerated in place (drizzle-kit zero-diff confirmed, planner uses
+`votes_date_idx`). `upsertByNaturalKey` exported (M1-04 R1). Five nits taken; vitest declaration
+skipped (lockfile). Suite 186 → 249 tests, `just check` green. Design rule 5 wording corrected in
+docs/design/schema.md; loader contract addendum appended to the M1-04/05/06 designs.
+
 ## Test report
-Tester (sonnet, 2026-09-27): all 7 acceptance criteria PASS; no design-vs-implementation mismatches;
+Tester round 1 (sonnet, 2026-09-27): all 7 acceptance criteria PASS; no design-vs-implementation mismatches;
 no defects. Added 7 files / 110 tests: schema conformance against the design via information_schema
 (74: every column type/nullability/default, enum value sets, 20 FKs' on-delete rules, every
 unique/partial index by column set and predicate), constraint behaviour (9), loader idempotency and
@@ -71,3 +80,4 @@ Follow-ups parked on M1-09.
 - 2026-09-26 `just check` green in worktree; moved to testing (tester on sonnet).
 - 2026-09-27 tester: ready for review; moved to review (reviewer on opus).
 - 2026-09-27 reviewer: REQUEST CHANGES (1 major, 4 minor); looped back to implementation for a fix-up pass.
+- 2026-09-27 fix-up complete (249 green); moved to testing round 2 (sonnet, delta-focused).

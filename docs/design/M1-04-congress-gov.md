@@ -1527,3 +1527,24 @@ Verification to do while recording, with results noted in the implementation log
 3. **Where R1 lands.** Exporting `upsertReferenceRows` from `@just-us/db` (ideally as `upsertByNaturalKey`) is a
    one-line change. Fold it into M1-02 before that card merges, or let the M1-04 implementer make it on the M1-04
    branch?
+
+---
+
+## Addendum (orchestrator, 2026-09-27): loader contract after the M1-02 review
+
+The M1-02 review changed the `@just-us/db` loader primitives. Implement this card against the final
+contract below, which supersedes any loader assumptions in the sections above:
+
+- Every loader takes a required `managedColumns` list; only those columns are overwritten on conflict,
+  everything else keeps its stored value. A row with `undefined` for a listed column is rejected before
+  any write. `managedColumnsFromPayload(payload, excludedKeys?)` derives the list from a payload.
+- Unchanged rows are skipped in SQL (no write, no `updated_at` bump); every row reports
+  `outcome: 'inserted' | 'updated' | 'unchanged'`, and `countUpsertOutcomes` totals them for `ingest_runs`.
+- `managedColumns: []` is insert-if-absent, which is how partial `bills` rows for voted-on bills are
+  created without a bespoke loader.
+- `upsertByNaturalKey(executor, table, rows, { conflictTarget, managedColumns })` is exported and returns
+  counts only (no ids); follow it with a SELECT when an id is needed (e.g. sessions).
+- Names: the option is `managedColumns` (not `managedKeys`, not `preserveOnConflict`). `wasInserted` and
+  `buildConflictUpdateAssignments` no longer exist.
+- Any carry-forward logic this design added to protect hydrated columns from partial re-loads is now
+  unnecessary: list only the columns the step actually knows.

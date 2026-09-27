@@ -55,3 +55,4 @@ bills with sponsorships/actions/versions/votes, through two input adapters (API 
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
+- 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
