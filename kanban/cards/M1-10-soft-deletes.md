@@ -2,7 +2,7 @@
 id: M1-10
 title: Soft deletes for set-replaced rows
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-02]
 branch: null
 approvals:
@@ -18,7 +18,7 @@ Apply Dakota's convention: never hard-delete ingested or user data where keeping
 before M1-04, M1-05, M1-06, M1-07 are implemented, since they build on the loader contract.
 
 ## Acceptance criteria
-- [ ] Migration `0001` adds `removed_at timestamptz` (nullable, indexed where read paths need it) to every set-replaced or vanish-prone table: `bill_actions`, `bill_versions`, `sponsorships`, `vote_positions`, `votes`, `legislator_identifiers`, `subscriber_districts`. The design states, per table, why it is or is not included.
+- [ ] Migration `0001` adds `removed_at timestamptz` (nullable) to every set-replaced or vanish-prone table: `bill_actions`, `bill_versions`, `sponsorships`, `vote_positions`, `votes`, `terms`, `subscriber_districts`. The design states, per table, why it is or is not included. (Amended 2026-09-27 on the designer's recommendation: `terms` added because M1-04 deletes corrected terms; `legislator_identifiers` dropped because no writer removes identifiers and its global `unique (scheme, value)` would block reassignment if removed rows lingered. No new indexes: read paths use existing ones.)
 - [ ] `replaceChildSet` marks stale rows `removed_at = now()` (only when null), restores reappearing rows (`removed_at = null`, outcome `restored`), and reports `removedCount`/`restoredCount` instead of `deletedCount`. No `DELETE` statement remains in the loaders.
 - [ ] A shared read helper (e.g. `notRemoved(table)`) exists and the design lists which future queries must use it; the `lookup` and `qa` designs are cross-referenced.
 - [ ] The convention is documented in CLAUDE.md and docs/design/schema.md, including the short list of permitted hard deletes (expired magic-link tokens, account-deletion requests, test databases).
@@ -31,6 +31,15 @@ database where it is not an option to keep it." Current loader contract: docs/de
 ("Loader contract"); implementation: packages/db/src/loaders/replace-child-set.ts.
 
 ## Design
+`docs/design/M1-10-soft-deletes.md` (designer hand-back, 2026-09-27):
+- Migration `0001_soft_deletes`: seven additive `ADD COLUMN "removed_at" timestamptz`; unique constraints unchanged so restore-in-place works.
+- `replaceChildSet` returns `{ rows, removedCount, restoredCount }`; new `markRowsRemoved(executor, { table, scope, keyColumn, keepKeys })` sets `now()` only while null. Restore happens inside the sorted ON CONFLICT (`removed_at = null`, insert-only mode too); a pre-read under the existing advisory lock labels rows `restored`. `upsertBySourceKey` (votes) and `upsertByNaturalKey` (terms, subscriber_districts) restore too. `removedAt` is loader-owned; callers never list it. No DELETE remains in the loaders.
+- Outcomes `inserted | updated | unchanged | restored`; `LOAD_OUTCOMES` adds `removed`.
+- `notRemoved(table)` applies to the table and every removable ancestor; readers in M1-07/M1-08/ingest listed in §4.7 with addenda text in §4.9; `withDeletesForbidden` test helper. About 40 existing tests change contract.
+- No new dependencies.
+
+**Open question for Dakota** (orchestrator's position in brackets):
+1. Table list: add `terms`, drop `legislator_identifiers` (see the amended AC above). [Accept; AC already amended. Say no to revert.]
 
 ## Implementation log
 
@@ -40,3 +49,4 @@ database where it is not an option to keep it." Current loader contract: docs/de
 
 ## Log
 - 2026-09-27 created from Dakota's soft-delete preference (M1-06 Q4).
+- 2026-09-27 design delivered; AC table list amended; moved to design-approval (gate 1).
