@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
@@ -30,6 +30,18 @@ House roll calls via `house-vote` with per-member positions; the `ingest federal
 `docs/research/congress-gov-api.md`.
 
 ## Design
+`docs/design/M1-04-congress-gov.md` (designer hand-back, 2026-09-27):
+- Client: URL builders always append `format=json`; the key travels as an `X-Api-Key` header (a query key would be logged and hashed into fixture names); local limit/offset paging; zod DTOs; vote counts summed from `/members`; Clerk XML fallback.
+- Pure mappers; Indiana-only people rows; GovInfo `text_url` derived with zero GovInfo calls; one `terms` row per congress (start Jan 3 of startYear, inclusive `end_on`, chained on re-election).
+- Bills: re-list the 22 member lists; updated-bills feed ∩ tracked → full refresh of the bill (not `/cosponsors?fromDateTime`, which misses withdrawals); budgeted `--hydrate` queue with a text-missing tier (the feed ignores text-only updates).
+- Watermark held back by failed items; votes stop at known-unchanged; advisory lock per scope; circuit breaker; exit codes.
+- Schema deltas: none. Requests: M1-02 exports `upsertReferenceRows` as `upsertByNaturalKey` (R1, sent to the M1-02 fix-up implementer). New dependencies: none.
+- Orchestrator note: the design worked around the upsert-overwrites-omitted-columns flaw that the M1-02 review is fixing (`managedColumns` contract); the design's loader section must be re-aligned to the new signatures before implementation.
+
+**Open questions for Dakota** (orchestrator's recommendation in brackets):
+1. Cosponsor dates on partial rows: member lists carry no cosponsorship date, so `--only bills` without `--hydrate` leaves `sponsored_on`/`is_original_cosponsor` null until hydration. Alternative: fetch `/cosponsors` for each newly discovered cosponsored bill (+~2,500 requests once for the 119th, then 10–30/day). [Fetch at discovery. The weekly digest needs the date a cosponsorship happened; the cost is ~30 minutes of quota once.]
+2. Store sponsorships and vote positions for Indiana members only, or for everyone? Indiana-only keeps tables ~20× / ~48× smaller and makes every null `legislator_id` a real resolution failure; bill/vote pages then cannot list non-Indiana names from our DB. [Indiana-only for MVP; chamber outcome lives in the vote counts. Same policy for M1-05.]
+3. Where the `upsertByNaturalKey` export lands. [Folded into the M1-02 fix-up pass.]
 
 ## Implementation log
 
@@ -39,3 +51,4 @@ House roll calls via `house-vote` with per-member positions; the `ingest federal
 
 ## Log
 - 2026-09-26 created; research done; moved to design.
+- 2026-09-27 design delivered; moved to design-approval (gate 1).
