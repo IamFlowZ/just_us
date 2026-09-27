@@ -43,6 +43,10 @@ House roll calls via `house-vote` with per-member positions; the `ingest federal
 2. Store sponsorships and vote positions for Indiana members only, or for everyone? Indiana-only keeps tables ~20× / ~48× smaller and makes every null `legislator_id` a real resolution failure; bill/vote pages then cannot list non-Indiana names from our DB. [Indiana-only for MVP; chamber outcome lives in the vote counts. Same policy for M1-05.]
 3. Where the `upsertByNaturalKey` export lands. [Folded into the M1-02 fix-up pass.]
 
+## Coordination items from M1-05 (fold into the design re-alignment)
+DST rule for the 02:30 re-check; Guilty/Not Guilty vote options; `lastSuccessfulFullPass`; a `'not-published'`
+skip reason; senate.gov `SourceDataError` values; extract `ensurePartialBill` for shared use.
+
 ## Implementation log
 
 ## Test report
