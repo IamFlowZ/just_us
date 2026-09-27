@@ -1,0 +1,65 @@
+/**
+ * Vitest wiring for integration tests: one call at the top of a `describe` (or file) gives a
+ * migrated, locked test database whose tables are truncated before every test.
+ */
+import type pg from 'pg';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
+import type { Database } from '../client.js';
+import { applyMigrations } from '../migrations.js';
+import {
+  acquireTestDatabaseLock,
+  connectTestDatabase,
+  type TestDatabase,
+  truncateAllTables,
+} from './test-database.js';
+
+/** Lazy access to the database `useTestDatabase` connects in `beforeAll`. */
+export interface TestDatabaseAccess {
+  /** Available inside tests and hooks once `beforeAll` has run. */
+  readonly db: Database;
+  readonly pool: pg.Pool;
+}
+
+/**
+ * Registers `beforeAll` (connect, take the file lock, migrate), `beforeEach` (truncate every
+ * table), and `afterAll` (release, disconnect). Migration is idempotent, so every file can call
+ * this and the schema is only applied once per database.
+ */
+export function useTestDatabase(): TestDatabaseAccess {
+  let connected: TestDatabase | undefined;
+  let releaseLock: (() => Promise<void>) | undefined;
+
+  const current = (): TestDatabase => {
+    if (connected === undefined) {
+      throw new Error(
+        'useTestDatabase(): the database is only available inside tests and hooks, after beforeAll has run',
+      );
+    }
+    return connected;
+  };
+
+  beforeAll(async () => {
+    const testDatabase = await connectTestDatabase();
+    connected = testDatabase;
+    releaseLock = await acquireTestDatabaseLock(testDatabase.pool);
+    await applyMigrations(testDatabase);
+  });
+
+  beforeEach(async () => {
+    await truncateAllTables(current().db);
+  });
+
+  afterAll(async () => {
+    await releaseLock?.();
+    await connected?.close();
+  });
+
+  return {
+    get db(): Database {
+      return current().db;
+    },
+    get pool(): pg.Pool {
+      return current().pool;
+    },
+  };
+}

@@ -1,0 +1,26 @@
+/**
+ * The sessions tracked at launch. Ingest upserts sessions from the sources later; the seed just
+ * makes sure the rows bills and votes reference exist on a fresh database.
+ */
+import type { LegislativeSessionInsert } from '../schema/legislation.js';
+
+/** `federal:119` and `state:2026`; `is_active` is set on insert only (see `seedAll`). */
+export const SEEDED_LEGISLATIVE_SESSIONS: ReadonlyArray<LegislativeSessionInsert> = [
+  {
+    level: 'federal',
+    identifier: '119',
+    name: '119th Congress',
+    classification: 'regular',
+    startOn: '2025-01-03',
+    endOn: '2027-01-03',
+  },
+  {
+    level: 'state',
+    identifier: '2026',
+    name: '2026 Regular Session',
+    classification: 'regular',
+    startOn: '2025-11-18',
+    endOn: '2026-02-27',
+    isActive: true,
+  },
+];

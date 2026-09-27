@@ -9,13 +9,19 @@
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "development": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
     }
   },
   "scripts": {
     "typecheck": "tsc -b",
     "generate": "drizzle-kit generate",
     "migrate": "node --conditions=development --import tsx src/migrate.ts",
-    "reset": "node --conditions=development --import tsx src/reset.ts"
+    "reset": "node --conditions=development --import tsx src/reset.ts",
+    "seed": "node --conditions=development --import tsx src/seed.ts"
   },
   "dependencies": {
     "@just-us/shared": "0.0.0",

@@ -1,0 +1,149 @@
+/**
+ * Independent acceptance tests for card M1-02's migration, reset, and connectivity criteria:
+ *   - "`just db-migrate` applies the generated migration to a fresh database; the migration is committed."
+ *   - "`just db-reset` drops and recreates dev + test databases and migrates both."
+ *   - "Integration tests fail fast with a clear message when TEST_DATABASE_URL is unreachable."
+ *
+ * `migrate.ts` and `reset.ts` read DATABASE_URL/TEST_DATABASE_URL from the environment rather than
+ * hard-coding `justus`/`justus_test` (confirmed by reading the scripts), so both are exercised here
+ * as real child processes against disposable, randomly-named throwaway databases on the same
+ * Postgres server as TEST_DATABASE_URL — never against the shared dev or test database.
+ */
+import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { describe, expect, it } from 'vitest';
+import { createDatabase } from './client.js';
+import { dropDatabase, recreateDatabase } from './database-admin.js';
+import { TestDatabaseUnavailableError } from './errors.js';
+import { applyMigrations, MIGRATIONS_FOLDER } from './migrations.js';
+import { withFreshDatabase } from './testing/fresh-database.js';
+import {
+  connectTestDatabase,
+  resolveTestDatabaseConnectionString,
+  TEST_DATABASE_URL_VARIABLE,
+} from './testing/test-database.js';
+
+const execFileAsync = promisify(execFile);
+/** `packages/db`, resolved from this file's own location (`packages/db/src/`) so it works from any cwd. */
+const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
+/** Every table docs/design/schema.md documents (cross-checked in schema-conformance.*.test.ts). */
+const EXPECTED_TABLE_COUNT = 18;
+
+function scratchDatabaseUrl(baseConnectionString: string, label: string): string {
+  const url = new URL(baseConnectionString);
+  url.pathname = `/justus_test_m1_02_scratch_${label}_${randomBytes(4).toString('hex')}`;
+  return url.toString();
+}
+
+async function countBaseTables(connectionString: string): Promise<number> {
+  const handle = createDatabase({ connectionString, maxConnections: 1 });
+  try {
+    const result = await handle.pool.query<{ count: number }>(
+      `select count(*)::int as count from information_schema.tables
+       where table_schema = 'public' and table_type = 'BASE TABLE'`,
+    );
+    return result.rows[0]?.count ?? 0;
+  } finally {
+    await handle.close();
+  }
+}
+
+function runScript(scriptPath: string, env: Record<string, string | undefined>) {
+  return execFileAsync(
+    process.execPath,
+    ['--conditions=development', '--import', 'tsx', scriptPath],
+    { cwd: PACKAGE_ROOT, env: { ...process.env, ...env } },
+  );
+}
+
+describe('migration and scripts: acceptance (M1-02)', () => {
+  it('applying migrations to an already-migrated database is a no-op', async () => {
+    await withFreshDatabase(async ({ handle, connectionString }) => {
+      await applyMigrations(handle);
+      const tablesAfterFirst = await countBaseTables(connectionString);
+      const migrationsAfterFirst = await handle.pool.query<{ count: number }>(
+        'select count(*)::int as count from drizzle.__drizzle_migrations',
+      );
+      expect(migrationsAfterFirst.rows[0]?.count).toBe(1);
+      expect(tablesAfterFirst).toBe(EXPECTED_TABLE_COUNT);
+
+      await applyMigrations(handle);
+
+      const tablesAfterSecond = await countBaseTables(connectionString);
+      const migrationsAfterSecond = await handle.pool.query<{ count: number }>(
+        'select count(*)::int as count from drizzle.__drizzle_migrations',
+      );
+      expect(migrationsAfterSecond.rows[0]?.count).toBe(1);
+      expect(tablesAfterSecond).toBe(EXPECTED_TABLE_COUNT);
+    });
+  }, 60_000);
+
+  it('the generated migration file is committed, not just present on disk', async () => {
+    const migrationFile = join(MIGRATIONS_FOLDER, '0000_initial_schema.sql');
+    const { stdout } = await execFileAsync('git', ['ls-files', '--error-unmatch', migrationFile], {
+      cwd: PACKAGE_ROOT,
+    });
+    expect(stdout.trim().length).toBeGreaterThan(0);
+  });
+
+  it('the migrate script applies the migration to a fresh, disposable database (just db-migrate)', async () => {
+    const baseUrl = resolveTestDatabaseConnectionString();
+    const targetUrl = scratchDatabaseUrl(baseUrl, 'migrate');
+    // migrate.ts only migrates; it does not create the database, so create it empty first.
+    await recreateDatabase(targetUrl);
+    try {
+      await runScript('src/migrate.ts', { DATABASE_URL: targetUrl });
+      expect(await countBaseTables(targetUrl)).toBe(EXPECTED_TABLE_COUNT);
+    } finally {
+      await dropDatabase(targetUrl);
+    }
+  }, 30_000);
+
+  it('the reset script drops, recreates, and migrates two disposable databases (just db-reset)', async () => {
+    const baseUrl = resolveTestDatabaseConnectionString();
+    const devUrl = scratchDatabaseUrl(baseUrl, 'reset_dev');
+    const testUrl = scratchDatabaseUrl(baseUrl, 'reset_test');
+    try {
+      await runScript('src/reset.ts', { DATABASE_URL: devUrl, TEST_DATABASE_URL: testUrl });
+      expect(await countBaseTables(devUrl)).toBe(EXPECTED_TABLE_COUNT);
+      expect(await countBaseTables(testUrl)).toBe(EXPECTED_TABLE_COUNT);
+    } finally {
+      await dropDatabase(devUrl);
+      await dropDatabase(testUrl);
+    }
+  }, 30_000);
+
+  it('the reset script refuses when DATABASE_URL and TEST_DATABASE_URL name the same database', async () => {
+    const baseUrl = resolveTestDatabaseConnectionString();
+    const sameUrl = scratchDatabaseUrl(baseUrl, 'reset_same');
+    // No pre-create and no cleanup needed: the equality check runs before either database is
+    // touched, so this never creates `sameUrl`.
+    await expect(
+      runScript('src/reset.ts', { DATABASE_URL: sameUrl, TEST_DATABASE_URL: sameUrl }),
+    ).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('must be different databases'),
+    });
+  }, 30_000);
+
+  it('connectTestDatabase fails fast with an actionable message when the port is unreachable', async () => {
+    const originalUrl = process.env[TEST_DATABASE_URL_VARIABLE];
+    // Port 1 is a reserved, unlisted port: connections to it refuse immediately rather than hang.
+    process.env[TEST_DATABASE_URL_VARIABLE] = 'postgres://justus:justus@localhost:1/justus_test';
+    try {
+      const startedAt = Date.now();
+      await expect(connectTestDatabase()).rejects.toBeInstanceOf(TestDatabaseUnavailableError);
+      expect(Date.now() - startedAt).toBeLessThan(10_000);
+      await expect(connectTestDatabase()).rejects.toThrow(/just up/);
+    } finally {
+      if (originalUrl === undefined) {
+        delete process.env[TEST_DATABASE_URL_VARIABLE];
+      } else {
+        process.env[TEST_DATABASE_URL_VARIABLE] = originalUrl;
+      }
+    }
+  });
+});

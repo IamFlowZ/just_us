@@ -60,6 +60,10 @@ db-migrate:
 db-reset:
     npm run -w @just-us/db reset
 
+# Seed Indiana district rows and the tracked legislative sessions into DATABASE_URL (idempotent)
+db-seed:
+    npm run -w @just-us/db seed
+
 # Ingest CLI, e.g. `just ingest federal --congress 119 --since 2026-09-01`
 ingest *ARGS:
     {{node_ts}} packages/ingest/src/cli.ts {{ARGS}}
