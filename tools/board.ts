@@ -110,6 +110,25 @@ function unmetDependencies(card: Card, byId: ReadonlyMap<string, Card>): readonl
   return card.dependsOn.filter((dep) => byId.get(dep)?.status !== 'done');
 }
 
+function isApprovedAtGate(card: Card, status: CardStatus): boolean {
+  if (status === 'design-approval') {
+    return card.designApproved;
+  }
+  if (status === 'final-approval') {
+    return card.finalApproved;
+  }
+  return false;
+}
+
+/** A gate column needs Dakota only while at least one card in it lacks its approval. */
+function gateLabel(status: CardStatus, column: readonly Card[]): string {
+  if (!HUMAN_GATES.has(status)) {
+    return '';
+  }
+  const pending = column.filter((card) => !isApprovedAtGate(card, status));
+  return pending.length > 0 ? '  ← needs Dakota' : '  (approved; blocked on dependencies)';
+}
+
 export function renderBoard(cards: readonly Card[]): string {
   const byId = new Map(cards.map((card) => [card.id, card]));
   const lines: string[] = [];
@@ -118,13 +137,13 @@ export function renderBoard(cards: readonly Card[]): string {
     if (column.length === 0) {
       continue;
     }
-    const gate = HUMAN_GATES.has(status) ? '  ← needs Dakota' : '';
-    lines.push(`${status.toUpperCase()} (${column.length})${gate}`);
+    lines.push(`${status.toUpperCase()} (${column.length})${gateLabel(status, column)}`);
     for (const card of column) {
       const waits = unmetDependencies(card, byId);
       const suffix = waits.length > 0 && status !== 'done' ? `  waits on ${waits.join(', ')}` : '';
       const branch = card.branch ? `  [${card.branch}]` : '';
-      lines.push(`  ${card.id}  ${card.title}${branch}${suffix}`);
+      const approved = isApprovedAtGate(card, status) ? '  ✓ approved' : '';
+      lines.push(`  ${card.id}  ${card.title}${branch}${approved}${suffix}`);
     }
     lines.push('');
   }

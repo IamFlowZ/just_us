@@ -84,4 +84,19 @@ describe('renderBoard', () => {
     const output = renderBoard([card({ id: 'M1-03', status: 'design-approval' })]);
     expect(output).toContain('DESIGN-APPROVAL (1)  ← needs Dakota');
   });
+
+  it('stops asking for Dakota once every card in a gate column is approved', () => {
+    const output = renderBoard([
+      card({
+        id: 'M1-04',
+        title: 'Congress',
+        status: 'design-approval',
+        designApproved: true,
+        dependsOn: ['M1-03'],
+      }),
+      card({ id: 'M1-03', title: 'Http', status: 'implementation' }),
+    ]);
+    expect(output).toContain('DESIGN-APPROVAL (1)  (approved; blocked on dependencies)');
+    expect(output).toContain('  M1-04  Congress  ✓ approved  waits on M1-03');
+  });
 });
