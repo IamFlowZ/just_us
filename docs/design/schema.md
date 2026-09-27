@@ -433,6 +433,13 @@ upsertByNaturalKey(executor, table, rows, { conflictTarget: [col, ...cols], mana
   : Promise<{ inserted; updated; unchanged }>   // counts only: tables like legislator_identifiers have no id
 ```
 
+Concurrency: every loader sorts rows by conflict key before writing so concurrent writers acquire row
+locks in the same order; `replaceChildSet` additionally takes `pg_advisory_xact_lock` on
+(table, parent id) because its DELETE can otherwise cross-lock with a concurrent run for the same
+parent. Callers running loaders concurrently for overlapping keys must still retry the enclosing
+transaction on SQLSTATE 40P01/40001; ingest commands avoid the situation with a per-scope advisory lock.
+`conflictTarget` must list columns in the constraint's order (documented, not enforced).
+
 ## Notes on specific decisions
 
 - **Bill hydration.** Per-member "sponsored/cosponsored legislation" endpoints give enough to create a

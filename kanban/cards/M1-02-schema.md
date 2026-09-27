@@ -2,7 +2,7 @@
 id: M1-02
 title: Schema, migrations, and loader primitives
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-01]
 branch: card/M1-02-schema
 approvals:
@@ -70,8 +70,14 @@ can deadlock (SQLSTATE 40P01); intermittent (3/20 runs); Postgres aborts one sid
 corruption, but a spurious ingest failure. Repro: `upsert-by-source-key.round2.integration.test.ts >
 concurrent upserts from separate connections`. Suite 292, 291 deterministic-pass.
 
+Deadlock fix (2026-09-27, opus, b15e1eb + e517545): pure `sortByConflictKey` applied in all three loaders
+(results still returned in caller order); `replaceChildSet` takes `pg_advisory_xact_lock(table, parent)`
+because the DELETE cross-locks regardless of row order; JSDoc Concurrency bullets; staged lock-contention
+test helper (`runWritersBehindLocks`) reproduces the old deadlock 100% and passes 20/20 after. Suite 315
+tests in 40 files, `just check` green.
+
 ## Review
-Reviewer (opus, 2026-09-27): **REQUEST CHANGES.** Suite green (186), drizzle-kit zero-diff, worktree clean.
+Reviewer round 1 (opus, 2026-09-27): **REQUEST CHANGES.** Suite green (186), drizzle-kit zero-diff, worktree clean.
 1. **major** `loaders/conflict-update-assignments.ts:28` (via `upsert-by-source-key.ts:83`, `replace-child-set.ts:93`): every non-key column is set from `excluded.*`; Drizzle writes DEFAULT for omitted/undefined fields, so partial loads erase data (legislator re-upsert without email/party → nulls; list-payload bill re-upsert nulls `detail_fetched_at`/`significance`; version re-sync wipes `text_content`). Fix: callers name the columns they own; omitted = untouched; tests.
 2. **minor** `upsert-by-source-key.ts:80` → `errors.ts:55`: duplicate-key message contains `\u0000`, cannot be stored in `ingest_runs.error`.
 3. **minor** `upsert-by-source-key.ts:85,102`: results don't separate updated from unchanged; `updated_at` bumps on no-op rows, so `counts.updated/unchanged` can't be computed.
@@ -91,3 +97,4 @@ Follow-ups parked on M1-09.
 - 2026-09-27 reviewer: REQUEST CHANGES (1 major, 4 minor); looped back to implementation for a fix-up pass.
 - 2026-09-27 fix-up complete (249 green); moved to testing round 2 (sonnet, delta-focused).
 - 2026-09-27 tester round 2: one major (concurrent-upsert deadlock); looped back to implementation for a deterministic-ordering fix.
+- 2026-09-27 deadlock fix complete (315 green); moved to review round 2.
