@@ -2,9 +2,9 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-02, M1-03]
-branch: null
+branch: card/M1-04-congress-gov
 approvals:
   design:
     by: Dakota
@@ -64,3 +64,4 @@ skip reason; senate.gov `SourceDataError` values; extract `ensurePartialBill` fo
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
+- 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-04-congress-gov (test db justus_m1_04_test).

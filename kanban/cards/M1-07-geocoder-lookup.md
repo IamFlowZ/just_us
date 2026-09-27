@@ -2,9 +2,9 @@
 id: M1-07
 title: Census geocoder, district resolution, and lookup CLI
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-02, M1-03]
-branch: null
+branch: card/M1-07-geocoder-lookup
 approvals:
   design:
     by: Dakota
@@ -54,3 +54,4 @@ a. no objection
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; AC fixture addresses amended; moved to design-approval (gate 1).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
+- 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-07-geocoder-lookup (test db justus_m1_07_test).

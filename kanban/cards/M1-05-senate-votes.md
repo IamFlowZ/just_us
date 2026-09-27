@@ -2,9 +2,9 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-02, M1-03]
-branch: null
+branch: card/M1-05-senate-votes
 approvals:
   design:
     by: Dakota
@@ -58,3 +58,4 @@ a. follow recommendation
 - 2026-09-27 design delivered; bill-linking AC reworded to the product rule; moved to design-approval (gate 1).
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
+- 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-05-senate-votes (test db justus_m1_05_test).

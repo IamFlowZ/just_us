@@ -2,9 +2,9 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-02, M1-03]
-branch: null
+branch: card/M1-06-open-states
 approvals:
   design:
     by: Dakota
@@ -67,3 +67,4 @@ a. agree
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
+- 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-06-open-states (test db justus_m1_06_test).
