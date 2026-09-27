@@ -65,8 +65,9 @@ ingest *ARGS:
     {{node_ts}} packages/ingest/src/cli.ts {{ARGS}}
 
 # Address lookup CLI, e.g. `just lookup "200 W Washington St, Indianapolis, IN 46204"`
+# The leading @ stops just from echoing the command line, which would print the address to stderr.
 lookup *ARGS:
-    {{node_ts}} packages/geo/src/cli.ts {{ARGS}}
+    @{{node_ts}} packages/geo/src/cli.ts {{ARGS}}
 
 # Data-quality report over the ingested data
 qa *ARGS:

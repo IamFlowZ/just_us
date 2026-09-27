@@ -121,8 +121,10 @@ create table terms (
   district_id    uuid not null references districts(id),
   chamber        chamber not null,
   party          text,                           -- party during this term (people switch)
-  start_on       date not null,
-  end_on         date,                           -- null = current
+  start_on       date not null,                  -- first day in office (inclusive)
+  end_on         date,                           -- LAST day in office (inclusive); null = current.
+                                                 -- A successor starting 2027-01-03 means end_on 2027-01-02.
+                                                 -- "Current on D" ⇔ start_on ≤ D and (end_on is null or D ≤ end_on).
   source_ref     text,                           -- 'congress:119' | 'openstates:current_role' | 'congress_legislators'
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
