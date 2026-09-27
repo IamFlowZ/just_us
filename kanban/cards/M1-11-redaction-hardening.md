@@ -1,0 +1,38 @@
+---
+id: M1-11
+title: Address-redaction hardening (residuals from M1-03 fuzzing)
+milestone: M1
+status: backlog
+depends_on: [M1-03]
+branch: null
+approvals:
+  design: null
+  final: null
+created: 2026-09-27
+updated: 2026-09-27
+---
+## Goal
+The logger's street-address redaction is a safety net behind the structural guards (no query strings or body
+previews for the Census host; the lookup CLI never logs the address). Two fuzz rounds on M1-03 closed the
+realistic leaks; this card collects the residual forms and performance worst cases so they are decided, not
+forgotten.
+
+## Acceptance criteria
+- [ ] Decide and document each residual: all-lowercase typeless addresses; lowercase Run/Way streets without state+ZIP; spelled-out house numbers; triple percent-encoding; military PSC/APO; cities over three words (tail leaks); an escaped line break between street and city (tail currently kept as a bare city/state/ZIP).
+- [ ] Title-case strings right after a legislative prefix: measure false-positive rate on real bill titles from the 119th Congress and Indiana 2026 (after M1-04/M1-06 land) and tune the guard.
+- [ ] Worst-case performance: bare-number floods (313 ms per 256 KiB) and bill-number floods (74 ms) either bounded below 100 ms or documented as acceptable with a log-line size cap.
+- [ ] A property/fuzz test (deterministic seed) generating addresses from a grammar, run in `just check`.
+
+## Research
+Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test report and Fix pass sections).
+
+## Design
+
+## Implementation log
+
+## Test report
+
+## Review
+
+## Log
+- 2026-09-27 created from M1-03 fuzz residuals.

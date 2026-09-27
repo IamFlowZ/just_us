@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -101,6 +101,17 @@ standing in for spaces (`&nbsp;`, `&#32;`) defeat `\s+`; (3) double-JSON-seriali
 into the two characters `\n`, splitting the address so the whole thing leaks. Minor: `%uXXXX` never decoded.
 No false positives across the full negative battery. Performance fine (256 KiB in 10–60 ms).
 
+## Fix pass 2 (2026-09-27, opus; commits dc51b0b, 8e18f7e)
+Street evidence beats prefix evidence: a legislative prefix protects a number only when no strong street follows
+(abbreviated type any case; capitalised spelled-out type; route or county grid right after the number; any street
+followed by state+ZIP); `SR` counts only in capitals. `percent-decoding.ts` became `text-normalisation.ts`: also
+decodes `%uXXXX`, named/numeric HTML entities, and JSON `\n`/`\r`/`\t` escapes; two rounds max; never throws.
+All 22 round-2 reds green; suite 1,484 green. Accepted false positives (privacy over log readability): a prefix
+plus number directly followed by a street-shaped title loses the number ("SB 5 state road 37 relinquishment",
+"H.R. 1234 Pennsylvania Avenue Act"). Decision (orchestrator): an escaped line break joins street parts but does
+not pull in a city/unit on the next line; the bare tail is not an address. Performance: realistic 256 KiB lines
+10–38 ms; worst cases 156–313 ms (bare-number floods) and 74 ms (bill-number floods). Residual hardening → M1-11.
+
 ## Review
 
 ## Log
@@ -113,3 +124,4 @@ No false positives across the full negative battery. Performance fine (256 KiB i
 - 2026-09-27 tester round 1: AC 6 fails (2 redaction majors); looped back to implementation for a focused fix.
 - 2026-09-27 redaction fix complete (1,302 green); moved to testing round 2 (sonnet, redaction fuzz).
 - 2026-09-27 tester round 2: three redaction majors; looped back to implementation (fix pass 2). Orchestrator rule: after this pass, residual exotic encodings go to a follow-up card rather than blocking M1-03.
+- 2026-09-27 fix pass 2 complete (1,484 green); moved to review (opus). Residual redaction hardening tracked on M1-11.
