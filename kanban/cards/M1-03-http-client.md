@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -70,6 +70,18 @@ host flag (false for Census); `unitedstates.github.io` registered; undici `termi
 error; body reads race the timeout; `getXml` sniffs HTML; `HTTP_FIXTURE_INVALID` code; option fields accept
 explicit `undefined`; network error messages address-scrubbed.
 
+## Fix pass (2026-09-27, opus; commits 5a78756, 87f44e6)
+Redaction now matches the original string and up to two percent-decoded rounds (`%XX` as UTF-8, `+` as space),
+replacing only the original characters behind each match; malformed escapes stay literal. Pattern consumes the
+whole tail: pre/post-directionals, full street-type list, State Road/SR/US routes and county grids, units,
+city/state/ZIP+4/country, PO boxes, rural routes, `&city=&state=&zip=` query fields; typeless streets only with a
+capitalised state and ZIP. False-positive guards: no house number after bill/roll-call prefixes or inside
+dashed/timed numbers; Run/Pass/Way streets need capitals or state+ZIP; bare "SR 37" needs a direction or hyphen.
+Case-insensitivity via an `anyCase()` helper (V8 mis-scoped `(?-i:)`). Vector table: 92 whole addresses + 15
+in-context positives, 81 negatives (old pattern failed 50/5/3). Deliberately unmatched: all-lowercase typeless
+addresses, "2026 SR 37", spelled-out house numbers, triple encoding, military PSC/APO; cities over three words leak
+the tail. Suite 1,302 green.
+
 ## Test report
 Tester round 1 (sonnet, 2026-09-27, commit 5432b55): 18 acceptance files, 360 cases. AC 1–5 PASS (env fail-fast;
 token bucket; 429 Retry-After seconds/date/cap; 5xx jitter bounds; network retry; non-retryable 4xx; timeout
@@ -91,3 +103,4 @@ rendering untested; regex not fuzzed beyond the design vectors plus the two atta
 - 2026-09-27 moved to implementation on branch card/M1-03-http-client.
 - 2026-09-27 implementation complete (629 green); moved to testing (sonnet).
 - 2026-09-27 tester round 1: AC 6 fails (2 redaction majors); looped back to implementation for a focused fix.
+- 2026-09-27 redaction fix complete (1,302 green); moved to testing round 2 (sonnet, redaction fuzz).
