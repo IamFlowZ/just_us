@@ -2,7 +2,7 @@
 id: M1-03
 title: Shared HTTP client, env config, logger, error base
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-01]
 branch: card/M1-03-http-client
 approvals:
@@ -113,6 +113,22 @@ not pull in a city/unit on the next line; the bare tail is not an address. Perfo
 10–38 ms; worst cases 156–313 ms (bare-number floods) and 74 ms (bill-number floods). Residual hardening → M1-11.
 
 ## Review
+Reviewer round 1 (opus, 2026-09-27): **REQUEST CHANGES.** Suite 1,484 green, lockfile and both dependency moves
+fine, all ten deviations acceptable, Secret/redaction/normalisation/XML/abort/redirect behaviour verified.
+1. **major** `http/rate-limiter.ts:30-32`: the pause loop re-reads `clock.now()` after sleeping; with the replay
+   clock the designs prescribe (`sleep` resolves without advancing `now`) any 429/503 with a positive delay loops
+   forever in microtasks (verified: 503 `Retry-After: 30` then 200 never reaches the second fetch). Fix: local
+   cursor advanced by the sleep amount; instant-clock 503→200 test; optionally export `instantClock()`.
+2. **minor** same loop + `token-bucket.ts:44,57`: a pause releases all queued waiters at once (burst violated
+   after a pause); fix with 1.
+3. **minor** `logging/redaction.ts:508-510,:22`: object keys are never scrubbed; `zip_code`/`postcode`/`latLng`
+   keys pass. Folded into the fix pass.
+4. **minor** `daily-budget-tracker.ts:66`, `http-client.ts:593`: budget `consume()` ignores the caller signal
+   (a hung `onConsumed` survives abort); budget taken before the limiter wait and never refunded — safe and
+   test-pinned; document in JSDoc (folded) and note for M1-06.
+5. **minor** `http-client.ts:555-563`: Retry-After above the 120 s cap gives up without pausing the host, so
+   the next request burns an attempt and budget; a 429 without Retry-After can retry at ~0 ms. → M1-12.
+Follow-ups: M1-09 (`packages/db` still reads `process.env`), M1-11 (residual redaction), M1-12 (retry policy).
 
 ## Log
 - 2026-09-26 created; research folded from docs/research; moved to design.
@@ -125,3 +141,4 @@ not pull in a city/unit on the next line; the bare tail is not an address. Perfo
 - 2026-09-27 redaction fix complete (1,302 green); moved to testing round 2 (sonnet, redaction fuzz).
 - 2026-09-27 tester round 2: three redaction majors; looped back to implementation (fix pass 2). Orchestrator rule: after this pass, residual exotic encodings go to a follow-up card rather than blocking M1-03.
 - 2026-09-27 fix pass 2 complete (1,484 green); moved to review (opus). Residual redaction hardening tracked on M1-11.
+- 2026-09-27 reviewer round 1: REQUEST CHANGES (rate-limiter hang with replay clock); looped back for a fix pass; reviewer re-check follows directly since the fix carries its own tests.
