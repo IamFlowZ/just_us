@@ -1,0 +1,37 @@
+---
+id: M1-08
+title: Backfill 2026 Indiana session and 119th Congress; QA report
+milestone: M1
+status: backlog
+depends_on: [M1-04, M1-05, M1-06, M1-07]
+branch: null
+approvals:
+  design: null
+  final: null
+created: 2026-09-26
+updated: 2026-09-26
+---
+## Goal
+Run the pipeline end to end against real sources, ship `just qa`, fix what it surfaces, and record
+the numbers so later runs have a baseline.
+
+## Acceptance criteria
+- [ ] Indiana 2026: 150 legislators; ~742 bills plus resolutions; every floor roll call with positions; unresolved voter names listed and below an agreed threshold.
+- [ ] 119th Congress: 11 members; all sponsored/cosponsored bills; House and Senate roll calls for sessions 1 and 2 with Indiana positions; votes-without-bills counted (expected for the Senate).
+- [ ] `just qa` prints per-table counts, unresolved voters/sponsors, bills without versions, partial (unhydrated) bills, watermarks per scope, and the latest source update seen.
+- [ ] Re-running every ingest command is a no-op (row counts and ids unchanged) and completes within quotas.
+- [ ] Results committed to `docs/research/backfill-2026-09.md`.
+- [ ] Schema decisions deferred from M1-02 (bill_actions, ingest_runs, summaries-per-version) revisited with data in hand.
+
+## Research
+
+## Design
+
+## Implementation log
+
+## Test report
+
+## Review
+
+## Log
+- 2026-09-26 created.

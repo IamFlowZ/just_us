@@ -1,0 +1,29 @@
+{
+  "name": "@just-us/db",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Drizzle schema, migrations, client, and idempotent loader primitives.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -b",
+    "generate": "drizzle-kit generate",
+    "migrate": "node --conditions=development --import tsx src/migrate.ts",
+    "reset": "node --conditions=development --import tsx src/reset.ts"
+  },
+  "dependencies": {
+    "@just-us/shared": "0.0.0",
+    "drizzle-orm": "^0.45.3",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11"
+  }
+}

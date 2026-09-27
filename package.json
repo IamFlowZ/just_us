@@ -1,0 +1,31 @@
+{
+  "name": "just-us",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plain-English record of what Indiana's legislators do: bills, votes, and what they mean.",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "vitest run --passWithNoTests",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "board": "node --conditions=development --import tsx tools/board.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.14",
+    "@types/node": "^24.19.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.5"
+  }
+}

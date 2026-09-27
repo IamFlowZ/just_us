@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: just_us_postgres
+    environment:
+      POSTGRES_USER: justus
+      POSTGRES_PASSWORD: justus
+      POSTGRES_DB: justus
+    ports:
+      # 5433 on the host to avoid colliding with a locally installed Postgres
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U justus -d justus"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

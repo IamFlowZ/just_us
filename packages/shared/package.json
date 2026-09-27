@@ -1,0 +1,24 @@
+{
+  "name": "@just-us/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cross-cutting concerns: env config, logging, HTTP client with rate limiting and retries, error types.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "pino": "^10.3.1",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.1.3"
+  }
+}

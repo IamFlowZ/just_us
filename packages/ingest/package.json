@@ -1,0 +1,23 @@
+{
+  "name": "@just-us/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Source clients (Congress.gov, senate.gov, Open States), mappers, loaders, and the `ingest` CLI.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@just-us/db": "0.0.0",
+    "@just-us/shared": "0.0.0",
+    "commander": "^15.0.0",
+    "fast-xml-parser": "^5.11.1"
+  }
+}

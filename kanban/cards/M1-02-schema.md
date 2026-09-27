@@ -1,0 +1,44 @@
+---
+id: M1-02
+title: Schema, migrations, and loader primitives
+milestone: M1
+status: implementation
+depends_on: [M1-01]
+branch: null
+approvals:
+  design:
+    by: Dakota
+    date: 2026-09-26
+    note: "Provisional. Dakota: 'i gave everything a cursory read, but i'll need to see action before making a decision'. Proceed on docs/design/schema.md; revisit table set (bill_actions, ingest_runs, summaries-per-version) at M1-08 QA."
+  final: null
+created: 2026-09-26
+updated: 2026-09-26
+---
+## Goal
+`packages/db`: Drizzle schema implementing `docs/design/schema.md`, the first migration, a client
+factory, idempotent loader primitives, seeds for Indiana's district rows and legislative sessions,
+and test helpers.
+
+## Acceptance criteria
+- [ ] `just db-migrate` applies the generated migration to a fresh database; the migration is committed.
+- [ ] Every table, enum, index, and constraint in `docs/design/schema.md` exists (or a documented, justified deviation is listed in the hand-back).
+- [ ] `upsertBySourceKey` and `replaceChildSet` loader primitives exist with integration tests proving idempotency: running the same load twice yields identical row counts and identical ids.
+- [ ] Seed inserts 160 Indiana district rows (9 CD, 1 US Senate statewide, 50 SD, 100 HD) with `census_geoid` and `code`, plus sessions `federal:119` and `state:2026`; seeding twice is a no-op.
+- [ ] `just db-reset` drops and recreates dev + test databases and migrates both.
+- [ ] Integration tests fail fast with a clear message when `TEST_DATABASE_URL` is unreachable.
+- [ ] `just check` green.
+
+## Research
+`docs/research/*.md` (identifier schemes, vote shapes, session identifiers).
+
+## Design
+`docs/design/schema.md` (annotated DDL) — provisionally approved, see frontmatter.
+
+## Implementation log
+
+## Test report
+
+## Review
+
+## Log
+- 2026-09-26 created; design provisionally approved by Dakota; moved to implementation.
