@@ -2,7 +2,7 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-05-senate-votes
 approvals:
@@ -108,6 +108,14 @@ Follow-ups (M1-08): run the crosswalk once then sessions newest-first; map count
 identifier conflicts; consolidation deltas (`abandonStaleRuns` scope, null watermark, `SourceDataError` fields,
 canonical-JSON vs byte hashes).
 
+Fix pass 2 (2026-09-28, opus; be3e690, d8eb1f5, 5e093f1): `menu-loss-guard.ts` runs after planning and before any
+detail fetch, throwing `SourceDataError` `menu-lost-votes` on `empty-menu` (no entries but stored live votes),
+`stale-menu` (Last-Modified earlier than the previous watermark, a stand-in since the schema stores no previous
+Last-Modified), or `too-many-vanished` (> `MAX_VANISHED_VOTES_PER_FULL_PASS`, default 5, overridable per run); a
+refused run fails with zero counts, marks nothing, holds the watermark, records no full pass. A redirecting menu for
+a session with stored votes fails (`menu-unavailable`); one with none stays a no-op. Partial bills get `source_url`
+via a `billWebUrl` matching M1-04's format exactly. Two full-pass tests updated for the new contract. 530 → 567 green.
+
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; bill-linking AC reworded to the product rule; moved to design-approval (gate 1).
@@ -118,3 +126,4 @@ canonical-JSON vs byte hashes).
 - 2026-09-27 tester: 1 major (vanished votes not marked), 1 minor; looped back to implementation; review follows directly.
 - 2026-09-28 fix landed (530 green); moved to review (opus).
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (unguarded full-pass removal); looped back for a fix pass; re-review follows.
+- 2026-09-28 fix pass 2 landed (567 green); moved to review round 2 (opus).
