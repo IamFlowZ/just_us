@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-02, M1-03]
 branch: card/M1-04-congress-gov
 approvals:
@@ -54,6 +54,26 @@ DST rule for the 02:30 re-check; Guilty/Not Guilty vote options; `lastSuccessful
 skip reason; senate.gov `SourceDataError` values; extract `ensurePartialBill` for shared use.
 
 ## Implementation log
+Implementer (opus, 2026-09-27), 12 commits on `card/M1-04-congress-gov`, clean, no new deps. `common/` (errors,
+watermark, item results/counts incl. restored/removed, `ingest_runs` recorder with `lastSuccessfulFullPass`,
+dry-run variant and stale-run abandonment, advisory lock, session lookup, legislator lookup by identifier,
+`insertBillIfAbsent` with `managedColumns: []`); `federal/` (calendar, Eastern time with the DST rule, bill types,
+GovInfo text URLs, options, Congress.gov + House Clerk clients with zod schemas, pure mappers, store with
+`ensurePartialBill` and dry-run writer, steps, `run-federal-ingest.ts`, fixture recorder, test helpers);
+`commands/federal.ts`. Senate seam `federal/senate-step.ts`: `SenateVotesStep = (FederalVotesContext) =>
+Promise<StepOutcome>` with context `{ database, http, dependencies, options }` and outcome `{ reports }`; default
+stub logs "not wired (M1-08)". CLI `just ingest federal [--congress n] [--since date] [--only members|bills|votes]
+[--hydrate [n|all]] [--dry-run]`; exit 0 / 1 (step failed or lock held) / 2 (usage, missing key) / 3 (some items
+failed). Live requests: 117 for recording (109 Congress.gov, 8 Clerk), 131+6 exploring, 24 for a live members
+run into a scratch database (matched fixtures); key never in fixtures. Tests 319 unit + 66 integration; `just
+check` 2,259 green. Deviations: live house-vote list is unordered → read in full (≤ 3 requests) then walked
+newest-first with the stop rule; in cosponsored lists `introducedDate` is the cosponsorship date so such partial
+bills leave `introduced_on` null until hydration; cosponsor dates fetched only for new cosponsorships; nothing
+exported from `index.ts` (ownership); integration tests use a throwaway database per file instead of
+`useTestDatabase()` (lock timeouts); text columns reset only when `text_url` changes; identical CRS texts stored
+once; hydration-queue ordering in TypeScript; `fromDateTime` `%3A`-encoded; empty delegation fails the members
+step. Requests: M1-08 wires the Senate step, exports the public surface, repoints M1-05 to `common/*`; db/root:
+lock timeout (M1-09); optional `just record-federal-fixtures`.
 
 ## Test report
 
@@ -65,3 +85,4 @@ skip reason; senate.gov `SourceDataError` values; extract `ensurePartialBill` fo
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-04-congress-gov (test db justus_m1_04_test).
+- 2026-09-27 implementation complete (385 tests green); moved to testing (sonnet).
