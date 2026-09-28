@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-04-congress-gov
 approvals:
@@ -89,6 +89,28 @@ walk stops early. Observation: the Clerk probe treats a 30x redirect like an end
 a backfill) — confirm intent in review.
 
 ## Review
+Reviewer round 1 (opus, 2026-09-28): **REQUEST CHANGES.** 567 green, tsc/Biome clean, no key in fixtures, no new
+deps, worktree clean.
+1. **major** `federal/steps/bills-step.ts:195,216`: a failed refresh holds the watermark at
+   `updateDateIncludingText` while the feed filters on `updateDate`; a text update that fails is never retried
+   (H.R. 5103 fixture shows a 36-day gap between the two dates). Fix: hold at `utcMidnight(item.updateDate)` + test.
+2. **minor** `federal/steps/house-votes-step.ts:280-286`: the unordered branch buffers the whole list but still
+   stops at the stop rule, so corrections to older votes and Clerk-fallback upgrades below the stop point are never
+   fetched. Fix: walk every item, count only walked ones (also fixes the tester's `fetched` minor).
+3. **minor** `house-votes-step.ts:323`: the Clerk probe ends on any not-found incl. redirects (persistent redirect
+   stalls every probe silently) and `unexpected-content` misses neither end the probe nor trip the breaker. Fix: end
+   only on a 404 status; count redirect/unexpected-content as failed items, warn, stop.
+4. **minor** `federal/store/dry-run-writer.ts:32-34`: sentinel `dry-run:congress:N` reaches uuid filters (22P02), so
+   `--dry-run` fails for a congress without a session row. Fix: nil UUID as M1-05 does.
+5. nit `federal/mappers/sponsorship-keys.ts:21-24`: a withdrawn-then-rejoined cosponsor gets a new key/id; key as
+   `cosponsor:{bioguide}:{date}` now that discovery fetches dates.
+Sound: every `managedColumns` list; discovery never overwrites hydrated bills; restored/removed reach `ingest_runs`;
+failed `/cosponsors` retried next run; Clerk→house-vote upgrade keeps ids; Indiana-only; key header-only; dry run
+writes nothing; abandonment only when the lock connection dies. Follow-ups: M1-08 Senate adapter details (build
+deps from the seam context; call M1-05 per session newest-first; pad counts to `FederalRunCounts`; fix the stale
+example in `senate-step.ts:5-10`; run under the federal lock; repoint `support/*` to `common/*`; export the index);
+M1-08 QA: withdrawn items in cosponsored lists force-refresh bills every run (`federal-reader.ts:220`); new policy
+item: cap how old a watermark hold can get; M1-09: clean up per-file test databases left by killed runs.
 
 ## Log
 - 2026-09-26 created; research done; moved to design.
@@ -98,3 +120,4 @@ a backfill) — confirm intent in review.
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-04-congress-gov (test db justus_m1_04_test).
 - 2026-09-27 implementation complete (385 tests green); moved to testing (sonnet).
 - 2026-09-28 tester: no blocking defects (567 green); moved to review (opus).
+- 2026-09-28 reviewer round 1: REQUEST CHANGES (watermark hold on the wrong date field); looped back; re-review follows.

@@ -26,6 +26,8 @@ the numbers so later runs have a baseline.
 
 - [ ] Senate step: run the crosswalk once, then sessions newest-first; map its counts to `FederalRunCounts`; QA lists identifier conflicts; decide how a permanently failing vote stops pinning the watermark (M1-05 review).
 
+- [ ] Federal watermark policy: cap how old a hold can get (a bill that always fails must not grow the feed window forever); withdrawn items in cosponsored lists must not force-refresh bills every run (`federal-reader.ts:220`) (M1-04 review).
+
 ## Research
 
 ## Design

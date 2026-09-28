@@ -38,6 +38,8 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 - [ ] `migration-and-scripts.acceptance.integration.test.ts` must not mutate `process.env` (inject the connection string into `connectTestDatabase` instead); the mutation window intermittently made 23 sibling suites fail with `TEST_DATABASE_URL is not set` on main after the M1-03/M1-10 merges.
 - [ ] Export `INDIANA_STATE_FIPS` from `@just-us/db` and remove geo's local copy (M1-07 review).
 
+- [ ] Clean up per-file throwaway test databases left behind by killed test runs (M1-04 review).
+
 ## Research
 Reviewer findings on M1-02 (see that card's Review section).
 
