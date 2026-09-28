@@ -2,7 +2,7 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-02, M1-03]
 branch: card/M1-05-senate-votes
 approvals:
@@ -116,6 +116,16 @@ refused run fails with zero counts, marks nothing, holds the watermark, records 
 a session with stored votes fails (`menu-unavailable`); one with none stays a no-op. Partial bills get `source_url`
 via a `billWebUrl` matching M1-04's format exactly. Two full-pass tests updated for the new contract. 530 → 567 green.
 
+Reviewer round 2 (opus, 2026-09-28): **APPROVE.** 567/567, tsc/Biome clean, tree clean, lockfile unchanged. All
+three round-1 findings fixed: the guard runs before any detail fetch and the only marking call depends on a plan that
+exists only on full passes; a refused run is `failed` with a null watermark and lookups read only `succeeded` rows;
+redirect handling and `source_url` verified against M1-04. `stale-menu` judged sound (false positives only if
+Last-Modified goes backward, loud and self-clearing); keep the absolute threshold of 5, optionally also refuse above
+25% of stored votes. New minor → M1-08: a recurring refusal freezes the latest session (every run becomes a full pass;
+the override is API-only and `stale-menu` has none) — add CLI overrides or fall back to a non-marking incremental
+plan; store the menu's own Last-Modified so `stale-menu` stops using the watermark as a stand-in. M1-12: alert on
+both invariants.
+
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; bill-linking AC reworded to the product rule; moved to design-approval (gate 1).
@@ -127,3 +137,4 @@ via a `billWebUrl` matching M1-04's format exactly. Two full-pass tests updated 
 - 2026-09-28 fix landed (530 green); moved to review (opus).
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (unguarded full-pass removal); looped back for a fix pass; re-review follows.
 - 2026-09-28 fix pass 2 landed (567 green); moved to review round 2 (opus).
+- 2026-09-28 reviewer round 2: APPROVE; moved to final-approval (gate 2).

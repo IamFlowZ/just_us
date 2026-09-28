@@ -29,6 +29,8 @@ the numbers so later runs have a baseline.
 - [ ] Federal watermark policy: cap how old a hold can get (a bill that always fails must not grow the feed window forever); withdrawn items in cosponsored lists must not force-refresh bills every run (`federal-reader.ts:220`) (M1-04 review).
 - [ ] QA counts vote positions only under live votes (re-keyed Indiana votes leave live positions under removed parents); consolidate `indiana/support/ingest-run-log.ts` (M1-06 review).
 
+- [ ] Senate menu-loss guard: a recurring refusal must not freeze the session — add CLI overrides (`--max-vanished`, `--allow-stale-menu`) or fall back to a non-marking incremental plan after a refusal; store the menu's own Last-Modified per scope so `stale-menu` compares like with like (M1-05 review round 2).
+
 ## Research
 
 ## Design

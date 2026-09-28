@@ -23,6 +23,8 @@ Small `packages/shared` refinements the M1-03 reviewer judged out of scope for t
 - [ ] Drop `meta.bodySha256` from miss context when the host policy has `captureBodyPreview: false` (a Census redirect/HTML body can contain the address, so the hash is address-derived) — M1-07 review.
 - [ ] Daily budget rollover: a run that crosses midnight UTC must reset its consumed count for the new day (M1-06 review).
 
+- [ ] Operational alerting hook for `SourceDataError` invariants (`menu-lost-votes`, `menu-unavailable`) so a refused Senate pass is noticed (M1-05 review round 2).
+
 ## Research
 M1-03 review round 1 findings 4 and 5 (see that card).
 
