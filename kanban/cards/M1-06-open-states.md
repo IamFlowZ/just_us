@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-02, M1-03]
 branch: card/M1-06-open-states
 approvals:
@@ -57,6 +57,21 @@ a. agree
    → Resolved 2026-09-27: OPENSTATES_API_KEY is in `.env` and verified live; bulk zip URLs come from the jurisdiction endpoint's `downloads[]`.
 
 ## Implementation log
+Implementer (opus, 2026-09-27), 9 commits on `card/M1-06-open-states`, no new deps. `indiana/client/` (DTOs, URL
+builders, client, 11 fixtures); `indiana/bulk/` (zip reader on node:zlib, CSV + Python-literal parsers, archive
+reader, record assembly, 4 zip fixtures); `indiana/{records,map,resolve}/` (pure mappers, term planner, motion
+kinds, vote keys, resolver); `indiana/{load,support}/` (loaders; `support/ingest-run-log.ts` has TODO(M1-08));
+`indiana/command/` + `commands/indiana.ts`. Usage: `just ingest indiana [--session S] [--since D | --full |
+--from-bulk PATH|URL | --bill HB1065…] [--dry-run] [--record-fixtures DIR]`; exit 0/1/75 (quota stop). Live
+requests: 17 (11 fixtures incl. all 4 people pages for the 153-person roster; 6 for a CLI smoke run); one CSV zip
+download. Tests: 45 ingest files / 520 tests (490 unit, 30 integration) incl. re-run no-op under
+`withDeletesForbidden`, vanished vote marked and restored, other bill untouched, bulk-then-API identical ids, quota
+stop. Full suite 2,394 green with `--no-file-parallelism`; default parallel run hit the cross-worktree hook
+timeouts (M1-09). Deviations: `motion_kind` falls back to the action citing the same roll call (`other` 163 → 22
+on the 2026 export); budget via `dailyBudgets` (`consumedToday`/`onConsumed`) matching M1-03's implementation;
+roster loads in one batched transaction; per-bill advisory transaction lock; "Mr. Speaker" by elimination with a
+term-started-by-vote-date check (upstream now aliases it to Huston); real-format fixes (uppercase `IN` in bulk
+archives, version key = lowest print number, website = latest IGA page).
 
 ## Test report
 
@@ -68,3 +83,4 @@ a. agree
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-06-open-states (test db justus_m1_06_test).
+- 2026-09-27 implementation complete (520 ingest tests green); moved to testing (sonnet).
