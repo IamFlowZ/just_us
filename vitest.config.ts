@@ -15,7 +15,9 @@ export default defineConfig({
     environment: 'node',
     include: ['packages/*/src/**/*.test.ts', 'tools/**/*.test.ts'],
     passWithNoTests: true,
-    testTimeout: 20_000,
-    hookTimeout: 30_000,
+    // Generous because integration files serialize on a per-database advisory lock and several
+    // worktrees may run suites against one Postgres at once (see kanban M1-09).
+    testTimeout: 60_000,
+    hookTimeout: 120_000,
   },
 });
