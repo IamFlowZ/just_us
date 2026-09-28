@@ -60,6 +60,18 @@ drift. Full-suite `just check` failed only on advisory-lock hook timeouts under 
 (root `hookTimeout` raised to 120 s on main; M1-09).
 
 ## Test report
+Tester round 1 (sonnet, 2026-09-27, commit c00686a): 11 files / 215 tests (325 → 541). All acceptance criteria PASS
+independently (fixtures 7/46/97, 7/46/97, 3/16/82, 9/44/62; layer regexes any number/year; missing layer and
+ZZZ/18ZZ typed; no-match/ambiguous typed; four districts incl. IN-US-SEN; five current legislators incl. `end_on`
+boundaries and removed/restored terms; live canary once, no Census drift). **Privacy verdict: no leak** across
+trace logs, stdout, stderr, error messages and context on every path. **Defects (all in the root justfile, none in
+TS):** the `lookup` recipe spliced `{{ARGS}}` unquoted into the shell — command injection via `;` (blocker) and
+backticks (blocker), `$VAR` expansion (major), silent truncation at ` #` (major), apostrophe crashing the recipe
+(major). Repro file: `command/lookup-cli-quoting.acceptance.test.ts`. Orchestrator fix on main (89c828d,
+cherry-picked here as a35bac3): `set positional-arguments := true` and `"$@"` in every variadic recipe. After the
+fix the five injection tests pass; one "harness sanity" test still fails because it encoded the old splicing (a
+whitespace-only argument used to vanish; it now reaches the CLI verbatim and yields the empty-address usage
+message, still exit 2) — tester round 2 updates it.
 
 ## Review
 
@@ -69,3 +81,4 @@ drift. Full-suite `just check` failed only on advisory-lock hook timeouts under 
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-07-geocoder-lookup (test db justus_m1_07_test).
 - 2026-09-27 implementation complete (325 geo tests green); moved to testing (sonnet).
+- 2026-09-27 tester round 1: TS solid, privacy clean; justfile argument splicing defects fixed by the orchestrator on main and cherry-picked; round-2 mini-pass to update the one test encoding the old behaviour.
