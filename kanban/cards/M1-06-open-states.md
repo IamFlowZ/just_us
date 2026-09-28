@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-06-open-states
 approvals:
@@ -115,6 +115,19 @@ request headers never recorded. Follow-ups: M1-08 QA counts positions only under
 outside it) and correct `upsertBySourceKey`'s JSDoc; M1-12 daily budget rollover at midnight UTC; docs: Indiana
 `source_id` format and the `motion_kind` list in schema.md (done by the orchestrator).
 
+Fix pass (2026-09-28, opus; 5c3414a, 9fcdbdd, f57ef34, 6e930e1, 34083c7, 9ef01f2, c165c5c): Speaker elimination
+requires every other position resolved AND seats held on `votedOn` (closed terms count) = printed names; a stored
+match beats elimination; re-resolution reads the source's own counts from `votes.raw`; `VoterDirectoryEntry.openTerm`
+→ `terms`. Key test uses a random UUID. Stale bulk check compares `detail_fetched_at`; an older archive is refused
+before any request or write (`OPENSTATES_BULK_ARCHIVE_STALE`); re-running the same archive is accepted. Vote key
+conflicts → `OpenStatesVoteKeyConflictError` counted as `load-conflict` (a vote already removed from the other bill
+may move). Duplicate person ids dropped from the directory with a `personIdConflicts` count. Watermark held at the
+oldest failed `updated_at` (schema failures too); budget meter resets at UTC midnight and persists
+`apiRequestsAfterStartDay`. Nits done. Ingest 884 → 915 (80 files); whole-repo suite 2,789 green in the worktree.
+QA notes: a first sync after a mid-session Speaker change can still name the replacement (only a stored match or
+upstream id prevents it); a bill that keeps failing pins the incremental window; a run spanning two midnights is
+undercounted.
+
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
@@ -124,3 +137,4 @@ outside it) and correct `upsertBySourceKey`'s JSDoc; M1-12 daily budget rollover
 - 2026-09-27 implementation complete (520 ingest tests green); moved to testing (sonnet).
 - 2026-09-28 tester: no defects (884 green); moved to review (opus) with a note to scrutinise all tester commits.
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (Mr. Speaker fail-closed; key-reading test); looped back; re-review follows.
+- 2026-09-28 fix pass landed (915 green); moved to review round 2 (opus).
