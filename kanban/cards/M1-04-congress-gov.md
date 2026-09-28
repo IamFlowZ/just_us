@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-02, M1-03]
 branch: card/M1-04-congress-gov
 approvals:
@@ -122,6 +122,19 @@ back weeks (more feed pages); Clerk-sourced or changed votes are re-fetched ever
 vote pins the votes watermark; cosponsor rows loaded under old keys are replaced once with new ids. Design §4.3,
 §4.5–4.7 and the key spec are superseded (addendum by the orchestrator).
 
+Reviewer round 2 (opus, 2026-09-28): **APPROVE.** 577/577 (58 files), tsc/Biome clean (one pre-existing warning
+from main), tree clean, lockfile/fixtures unchanged. All five round-1 findings fixed: hold at
+`utcMidnight(item.updateDate)` (the text date only raises the base, capped by request time with the one-day overlap);
+stop rule confined to the ordered branch (cost for a 1,100-vote session: 5 list pages + 0 per unchanged vote, 1 per
+new/changed/Clerk-sourced vote, 2 on a `/members` miss); probe ends only on a 404 status, soft-404 HTML is a failed
+roll; nil UUID cannot collide with `gen_random_uuid()` ids; cosponsor rejoin keeps the first key, `:undated` becomes
+dated exactly once. No regressions in managedColumns, the partial-never-overwrites-hydrated guard, Indiana-only,
+header-only key, abandonment. Nit: no test for the `:undated` → dated transition (suggested 3-run test). Follow-ups
+→ M1-08 QA: `ingest_runs.removed` includes one-time re-keys; count Clerk-sourced votes (`source_updated_at is
+null`) and add a backoff if non-trivial; `DRY_RUN_SESSION_ID` defined in both M1-04 and M1-05 (move to `common/`);
+thrown item-class Clerk failures still continue the probe up to 1,000 times. Digest (M4): count cosponsorship events
+by (bill, legislator, sponsored_on) over live rows.
+
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
@@ -132,3 +145,4 @@ vote pins the votes watermark; cosponsor rows loaded under old keys are replaced
 - 2026-09-28 tester: no blocking defects (567 green); moved to review (opus).
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (watermark hold on the wrong date field); looped back; re-review follows.
 - 2026-09-28 fix pass landed (577 green); moved to review round 2 (opus).
+- 2026-09-28 reviewer round 2: APPROVE; moved to final-approval (gate 2).

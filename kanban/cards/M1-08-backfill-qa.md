@@ -31,6 +31,8 @@ the numbers so later runs have a baseline.
 
 - [ ] Senate menu-loss guard: a recurring refusal must not freeze the session — add CLI overrides (`--max-vanished`, `--allow-stale-menu`) or fall back to a non-marking incremental plan after a refusal; store the menu's own Last-Modified per scope so `stale-menu` compares like with like (M1-05 review round 2).
 
+- [ ] QA: read `ingest_runs.removed` knowing it includes one-time cosponsor re-keys; count Clerk-sourced votes (`source_updated_at is null`) and back off if non-trivial; move `DRY_RUN_SESSION_ID` to `common/` (defined in both M1-04 and M1-05); make thrown item-class Clerk failures stop the probe (M1-04 review round 2). Add the 3-run `:undated` → dated cosponsor transition test.
+
 ## Research
 
 ## Design
