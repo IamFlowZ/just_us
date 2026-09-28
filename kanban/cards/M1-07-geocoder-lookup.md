@@ -2,7 +2,7 @@
 id: M1-07
 title: Census geocoder, district resolution, and lookup CLI
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-07-geocoder-lookup
 approvals:
@@ -73,6 +73,9 @@ fix the five injection tests pass; one "harness sanity" test still fails because
 whitespace-only argument used to vanish; it now reaches the CLI verbatim and yields the empty-address usage
 message, still exit 2) — tester round 2 updates it.
 
+Tester round 2 (sonnet, commit bcc05e6): whitespace-only argument now asserts exit 2 with the empty-address message
+(verified live), sibling zero-argument case added; 541 green, 1 skipped; typecheck and lint clean.
+
 ## Review
 
 ## Log
@@ -82,3 +85,4 @@ message, still exit 2) — tester round 2 updates it.
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-07-geocoder-lookup (test db justus_m1_07_test).
 - 2026-09-27 implementation complete (325 geo tests green); moved to testing (sonnet).
 - 2026-09-27 tester round 1: TS solid, privacy clean; justfile argument splicing defects fixed by the orchestrator on main and cherry-picked; round-2 mini-pass to update the one test encoding the old behaviour.
+- 2026-09-27 tester round 2 done (541 green); moved to review (opus).
