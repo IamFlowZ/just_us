@@ -2,7 +2,7 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-05-senate-votes
 approvals:
@@ -68,6 +68,15 @@ secret-session entries never fetched, counted skipped; partial bill for every bi
 failures return a failed report.
 
 ## Test report
+Tester (sonnet, 2026-09-27): 15 new files / 203 tests (201 pass, 2 left red as repros); all seven acceptance areas
+PASS independently (crosswalk incl. S391/S429; menu parsing incl. secret-session entries; detail parsing incl. DST
+vectors and host-TZ independence; partial bills never overwrite hydrated ones; 304-then-200 watermark; redirect-to-
+HTML never reaches zod; attack list incl. Jan-3 rollover). Suite 520/522. **Defects:** (1) **major** — a vote
+missing from the menu on a full pass is only warned about, never marked `removed_at` (`plan-vote-fetches.ts`
+misreads the M1-10 addendum; the implementer's own test asserts the opposite); restore and `notRemoved` paths work
+once a row is marked. Repro: `senate-votes-step.soft-delete.acceptance.integration.test.ts › "DEFECT: a vote
+missing from the menu…"`. (2) **minor** — `VoteFetchPlan.fetches` documented ascending but the menu-driven branch
+does not sort (`plan-vote-fetches.acceptance.test.ts`). No live network used.
 
 ## Review
 
@@ -78,3 +87,4 @@ failures return a failed report.
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-05-senate-votes (test db justus_m1_05_test).
 - 2026-09-27 implementation complete (318 tests green); moved to testing (sonnet).
+- 2026-09-27 tester: 1 major (vanished votes not marked), 1 minor; looped back to implementation; review follows directly.
