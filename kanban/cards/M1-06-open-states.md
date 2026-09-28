@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-02, M1-03]
 branch: card/M1-06-open-states
 approvals:
@@ -128,6 +128,18 @@ QA notes: a first sync after a mid-session Speaker change can still name the rep
 upstream id prevents it); a bill that keeps failing pins the incremental window; a run spanning two midnights is
 undercounted.
 
+Reviewer round 2 (opus, 2026-09-28): **APPROVE.** 915/915 (80 files), tsc clean, Biome baseline, tree clean,
+lockfile unchanged; the real key appears in no file or commit on any branch. All six round-1 findings fixed: seat
+count reads live terms with inclusive `end_on` (a vacancy either finds the Speaker with 99 seats/99 names or fails
+closed; no counts in `raw` → fails closed); stored match excludes removed rows and is read per vote; stale archive
+refused before any write or request using two upstream timestamps; vote-key conflict rolls the whole bill back and
+surfaces on the original bill; duplicate ids dropped; watermark hold like the federal step; the two-midnight
+undercount is acceptable (worst case a clean 429 → exit 75). Remaining minors → follow-ups: a Speaker who left
+before our first sync, with a replacement whose first-sync start predates their real start, can be credited (cannot
+happen for 2026 or later); `load-conflict` is only inside the total `failed` count and a vote moving between bills
+is not logged. **Scheduling:** run the production 2026 first sync before Nov 4, 2026, or every 2026 "Mr. Speaker"
+stays undetermined.
+
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
@@ -138,3 +150,4 @@ undercounted.
 - 2026-09-28 tester: no defects (884 green); moved to review (opus) with a note to scrutinise all tester commits.
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (Mr. Speaker fail-closed; key-reading test); looped back; re-review follows.
 - 2026-09-28 fix pass landed (915 green); moved to review round 2 (opus).
+- 2026-09-28 reviewer round 2: APPROVE; moved to final-approval (gate 2).

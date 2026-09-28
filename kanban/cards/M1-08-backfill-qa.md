@@ -33,6 +33,8 @@ the numbers so later runs have a baseline.
 
 - [ ] QA: read `ingest_runs.removed` knowing it includes one-time cosponsor re-keys; count Clerk-sourced votes (`source_updated_at is null`) and back off if non-trivial; move `DRY_RUN_SESSION_ID` to `common/` (defined in both M1-04 and M1-05); make thrown item-class Clerk failures stop the probe (M1-04 review round 2). Add the 3-run `:undated` → dated cosponsor transition test.
 
+- [ ] **Hard date:** the production Indiana 2026 first sync runs before Nov 4, 2026 (after that every seat dates from 2026-11-04 and every 2026 "Mr. Speaker" stays undetermined). QA: flag more than one legislator credited as "Mr. Speaker" per session and chamber; failure counts per kind; warn when a vote moves between bills (M1-06 review round 2).
+
 ## Research
 
 ## Design
