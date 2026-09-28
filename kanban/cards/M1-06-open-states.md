@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-06-open-states
 approvals:
@@ -86,6 +86,34 @@ its turn limit; the tester re-verified everything independently and de-duplicate
 scrutinise every tester commit on the branch, not only the final one.
 
 ## Review
+Reviewer round 1 (opus, 2026-09-28): **REQUEST CHANGES.** 884 green (77 files), tsc/Biome clean, lockfile matches
+main, worktree clean. Commit audit: 9 implementer commits (399fbed…dd850ce) + 3 fork/tester commits touching only
+32 `*.test.ts` files; no source changed after dd850ce; API key in no file or message; no test touches the network.
+1. **major** `resolve/resolve-vote-positions.ts:151-177,228-234`: "Mr. Speaker" does not fail closed — one
+   unmatched member with an open seat suffices, so a departed/changed Speaker or an early-seated member gets the
+   vote, and the rule runs before the stored earlier match so a `--full` rerun overwrites a correct match
+   (reproduced). The DB-only rerun (`load/reresolve-unresolved.ts:81`) sums back-filled counts, weakening the
+   missing-names check. Fix: require every other position resolved AND the chamber's open-seat count on `votedOn`
+   to equal the number of positions; prefer the stored match; tests.
+2. **major** (fork commit 6178cfb) `client/api-key-security.acceptance.test.ts:20-27`: reads the real key from
+   `.env`, fails without one, and a failing `not.toContain(rawKey)` would print the key. Fix: `createSecret(...,
+   randomUUID())`.
+3. **minor** `command/bills-step.ts:169-174,459-460`: bulk stale check compares `source_updated_at`, which new votes
+   never change, so an older archive marks later votes removed and moves the watermark back. Fix: compare
+   `detail_fetched_at`, refuse archives older than the watermark.
+4. **minor** `load/load-bill-bundle.ts:68,227`: a roll-call key stored under another bill is silently moved and
+   moved back on the other bill's next load. Fix: fail the bill as `load-conflict`.
+5. **minor** `resolve/voter-directory.ts:116`: plain `Error` when two stored legislators claim one person id blocks
+   every run. Fix: record an issue, drop that id, continue.
+6. **minor** `bills-step.ts:162-167`, `commands/indiana.ts:87`: failed bills still move the watermark forward
+   (retried only within the one-day overlap); a run crossing midnight UTC undercounts the next day's budget.
+Nits: shared JSDoc on `EMPTY_PEOPLE_COUNTS`/`EMPTY_BILLS_COUNTS`; empty Senate presiding-officer list uncommented;
+people `restored` counts restored terms twice. Verified: quota stop, completeness guard, term dates, `managedColumns`,
+per-bill mark-then-upsert, other bills untouched, UTC vs Indiana timestamps, `--record-fixtures` explicit only,
+request headers never recorded. Follow-ups: M1-08 QA counts positions only under live votes and consolidates
+`support/ingest-run-log.ts`; M1-09 decide the run-level lock item (only a per-bill lock exists; the DB-only rerun is
+outside it) and correct `upsertBySourceKey`'s JSDoc; M1-12 daily budget rollover at midnight UTC; docs: Indiana
+`source_id` format and the `motion_kind` list in schema.md (done by the orchestrator).
 
 ## Log
 - 2026-09-26 created; research done; moved to design.
@@ -95,3 +123,4 @@ scrutinise every tester commit on the branch, not only the final one.
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-06-open-states (test db justus_m1_06_test).
 - 2026-09-27 implementation complete (520 ingest tests green); moved to testing (sonnet).
 - 2026-09-28 tester: no defects (884 green); moved to review (opus) with a note to scrutinise all tester commits.
+- 2026-09-28 reviewer round 1: REQUEST CHANGES (Mr. Speaker fail-closed; key-reading test); looped back; re-review follows.

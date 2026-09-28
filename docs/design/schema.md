@@ -259,7 +259,8 @@ create table votes (
   level                government_level not null,
   chamber              chamber not null,
   source               source_system not null,   -- congress_gov | house_clerk | senate_gov | openstates
-  source_id            text not null,            -- House '119-2-123' | Senate '119-2-00123' | 'ocd-vote/<uuid>'
+  source_id            text not null,            -- House '119-2-123' | Senate '119-2-00123'
+                                                  -- | Indiana natural key 'in:{session}:{chamber}:rc:{n}' (hash fallback when no roll-call number)
   session_id           uuid not null references legislative_sessions(id),
   bill_id              uuid references bills(id),  -- NULL is legitimate: nominations, cloture, motions, amendments
   roll_call_number     integer,
@@ -268,8 +269,9 @@ create table votes (
   voted_at             timestamptz,               -- when the source gives a time
   question             text not null,             -- source wording: 'On Passage' | 'On the Cloture Motion'
                                                   -- | 'HB 1065 - Niemeyer - 3rd Reading'
-  motion_kind          text,                      -- normalized: passage | amendment | cloture | concurrence
-                                                  -- | nomination | procedural | other (parsed; Indiana gives no classification)
+  motion_kind          text,                      -- normalized: passage | amendment | cloture | concurrence | conference_report
+                                                  -- | nomination | procedural | other (parsed from motion text; Indiana gives no
+                                                  -- classification, so third reading → passage, 2nd-reading roll calls → amendment)
   description          text,
   motion_classification text[] not null default '{}',
   result               text not null,             -- source wording: 'Passed', 'Agreed to', 'Confirmed', …

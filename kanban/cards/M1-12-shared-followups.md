@@ -21,6 +21,7 @@ Small `packages/shared` refinements the M1-03 reviewer judged out of scope for t
 - [ ] `packages/shared` JSDoc states the budget-before-limiter ordering.
 - [ ] Return an aborted waiter's reserved token to the bucket (10 aborted Open States waiters currently add ~60 s for the next caller); decide whether a host pause should empty the bucket or let up to `burst` callers leave together when it ends.
 - [ ] Drop `meta.bodySha256` from miss context when the host policy has `captureBodyPreview: false` (a Census redirect/HTML body can contain the address, so the hash is address-derived) — M1-07 review.
+- [ ] Daily budget rollover: a run that crosses midnight UTC must reset its consumed count for the new day (M1-06 review).
 
 ## Research
 M1-03 review round 1 findings 4 and 5 (see that card).
