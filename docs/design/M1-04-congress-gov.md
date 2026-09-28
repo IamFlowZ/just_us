@@ -1568,3 +1568,17 @@ Implement this card against the M1-10 loader contract (docs/design/schema.md, "L
   are marked and re-created rows are restored.
 See the M1-10 design for details: §4.5 (scoped set replacement outside `replaceChildSet`), §4.7 (readers
 that must adopt `notRemoved`), §4.9 (these addenda).
+
+---
+
+## Addendum (orchestrator, 2026-09-28): post-review corrections
+
+Superseding §4.3, §4.5–4.7 and the sponsorship key spec, per the review of `card/M1-04-congress-gov`:
+- A failed refresh holds the bills watermark at `utcMidnight(item.updateDate)` (the field the feed filters on), not
+  `updateDateIncludingText`.
+- Unordered house-vote lists are read in full and every buffered item is walked; `fetched` counts walked items.
+  Ordered lists still page newest-first with the stop rule.
+- The Clerk probe ends only on a 404 status; a redirect or non-XML body is a failed roll (warn, stop the probe).
+- Dry runs use the nil UUID as the session sentinel.
+- Cosponsor source keys are `cosponsor:{bioguide}:{sponsorshipDate}` (`:undated` until the date is known); sponsor
+  keys are unchanged.

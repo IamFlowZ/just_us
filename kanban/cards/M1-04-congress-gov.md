@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-04-congress-gov
 approvals:
@@ -112,6 +112,16 @@ example in `senate-step.ts:5-10`; run under the federal lock; repoint `support/*
 M1-08 QA: withdrawn items in cosponsored lists force-refresh bills every run (`federal-reader.ts:220`); new policy
 item: cap how old a watermark hold can get; M1-09: clean up per-file test databases left by killed runs.
 
+Fix pass (2026-09-28, opus; 5838a4a, 33eaa9b, 590246b, bd3c671, 9c6a9ee): failed refresh holds the watermark at
+`utcMidnight(item.updateDate)` (H.R. 5103 test: 06-24 vs 07-30, re-fetched next run); unordered vote lists walked
+to the end with `fetched` = items walked (ordered lists still stop early); only a 404 ends the Clerk probe, a redirect
+or non-XML body is a failed roll that warns and stops; `DRY_RUN_SESSION_ID` is the nil UUID (118th dry run writes
+nothing); cosponsor keys `cosponsor:{bioguide}:{date}` (`:undated` until known), sponsor keys unchanged. Three tester
+tests updated for the corrected contracts. 567 → 577 green. QA notes: one failed refresh can pull the bills window
+back weeks (more feed pages); Clerk-sourced or changed votes are re-fetched every run; a persistently failing old
+vote pins the votes watermark; cosponsor rows loaded under old keys are replaced once with new ids. Design §4.3,
+§4.5–4.7 and the key spec are superseded (addendum by the orchestrator).
+
 ## Log
 - 2026-09-26 created; research done; moved to design.
 - 2026-09-27 design delivered; moved to design-approval (gate 1).
@@ -121,3 +131,4 @@ item: cap how old a watermark hold can get; M1-09: clean up per-file test databa
 - 2026-09-27 implementation complete (385 tests green); moved to testing (sonnet).
 - 2026-09-28 tester: no blocking defects (567 green); moved to review (opus).
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (watermark hold on the wrong date field); looped back; re-review follows.
+- 2026-09-28 fix pass landed (577 green); moved to review round 2 (opus).
