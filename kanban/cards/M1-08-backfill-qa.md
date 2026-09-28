@@ -24,6 +24,8 @@ the numbers so later runs have a baseline.
 - [ ] Schema decisions deferred from M1-02 (bill_actions, ingest_runs, summaries-per-version) revisited with data in hand.
 - [ ] Re-check `ingest federal`, `ingest indiana`, `qa` and `board` through `just` after the positional-arguments change (`"$@"`): quoted multi-word arguments now arrive as one argv word (M1-07 review). Wire M1-05's `runSenateVotesStep` into M1-04's `SenateVotesStep` seam; consolidate the `TODO(M1-08)` support helpers in `federal/senate/support/` and `indiana/support/` into `common/`; export the ingest public surface from `packages/ingest/src/index.ts`.
 
+- [ ] Senate step: run the crosswalk once, then sessions newest-first; map its counts to `FederalRunCounts`; QA lists identifier conflicts; decide how a permanently failing vote stops pinning the watermark (M1-05 review).
+
 ## Research
 
 ## Design

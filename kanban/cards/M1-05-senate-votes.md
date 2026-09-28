@@ -2,7 +2,7 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-05-senate-votes
 approvals:
@@ -88,6 +88,25 @@ would mark every vote until the next good menu restores them. Design conflict re
 (addendum on the M1-05 design).
 
 ## Review
+Reviewer round 1 (opus, 2026-09-28): **REQUEST CHANGES.** 530/530, tsc/Biome clean, no new deps, real fixtures.
+1. **major** `senate-votes-session.ts:371-385`, `plan-vote-fetches.ts:127-146`: nothing guards the full-pass
+   removal; the schema accepts `votes: ''`, so an empty, truncated or stale (CDN) menu marks every live vote in the
+   session, and since they are no longer "known", 304 incremental runs never re-fetch them. Fix: before fetching
+   details throw `SourceDataError` (`menu-lost-votes`) when the menu is empty, its Last-Modified precedes the
+   previous one, or more than ~5 votes would be marked; nothing marked, watermark held, next run retries.
+2. **minor** `senate-votes-session.ts:287-296`: a redirecting menu for a scope with stored votes succeeds at info
+   level with `since` null and counts as the week's full pass.
+3. **minor** `support/partial-bill.ts:41-54`: M1-05 leaves `source_url` null where M1-04 sets `billWebUrl(key)`;
+   everything else (source id, slug, identifier, chamber, type, number, session row) is identical.
+4. minor (accepted): a reassigned LIS id keeps the old mapping and counts the new claim `failed` each run —
+   acceptable since LIS ids are never reused.
+5. minor → follow-up: a permanently failing vote pins the watermark at its date forever.
+Verified: removal scope cannot reach House votes or other sessions/congresses; keep keys come from this run's
+menu; only a succeeded run advances the watermark; one transaction per vote; hash compared before writes; DST,
+`voted_on`, January rollover, `modify_date` correct; 30x never parsed; both hosts at 2 req/s.
+Follow-ups (M1-08): run the crosswalk once then sessions newest-first; map counts to `FederalRunCounts`; QA lists
+identifier conflicts; consolidation deltas (`abandonStaleRuns` scope, null watermark, `SourceDataError` fields,
+canonical-JSON vs byte hashes).
 
 ## Log
 - 2026-09-26 created; research done; moved to design.
@@ -98,3 +117,4 @@ would mark every vote until the next good menu restores them. Design conflict re
 - 2026-09-27 implementation complete (318 tests green); moved to testing (sonnet).
 - 2026-09-27 tester: 1 major (vanished votes not marked), 1 minor; looped back to implementation; review follows directly.
 - 2026-09-28 fix landed (530 green); moved to review (opus).
+- 2026-09-28 reviewer round 1: REQUEST CHANGES (unguarded full-pass removal); looped back for a fix pass; re-review follows.
