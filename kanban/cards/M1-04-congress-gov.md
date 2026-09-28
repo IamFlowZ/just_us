@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-04-congress-gov
 approvals:
@@ -76,6 +76,17 @@ step. Requests: M1-08 wires the Senate step, exports the public surface, repoint
 lock timeout (M1-09); optional `just record-federal-fixtures`.
 
 ## Test report
+Tester (sonnet, 2026-09-28): every acceptance criterion PASS with independently derived tests; 19 new files / 182 tests;
+suite 385 → 567 (56 files); typecheck/lint clean; zero live requests. Covered: members incl. re-election chaining and
+soft-delete round trip; partial bills, Indiana sponsorships, cosponsor dates at discovery, hydration incl. hjres/
+sconres GovInfo URLs and CRS current-slot vs LLM; `--since` feed ∩ tracked incl. short-circuit; votes with the
+unordered-list walk (mid-list new votes, changed old votes, shrinking lists), stop rule at the exact boundary, Clerk
+fallback and in-place upgrade, double-transport failure; `format=json`, local pagination, key only in the header;
+`ingest_runs` counts; one failing bill does not abort; Senate seam stub and throwing-step behaviour; idempotency.
+Minors (pinned, no source change): `crsHtmlToMarkdown` leaves a stray space after a closing `**`/`*` and after an
+empty inline tag; for unordered house-vote sessions `counts.fetched` reports the whole buffered list even when the
+walk stops early. Observation: the Clerk probe treats a 30x redirect like an end-of-list 404 (silent truncation of
+a backfill) — confirm intent in review.
 
 ## Review
 
@@ -86,3 +97,4 @@ lock timeout (M1-09); optional `just record-federal-fixtures`.
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-04-congress-gov (test db justus_m1_04_test).
 - 2026-09-27 implementation complete (385 tests green); moved to testing (sonnet).
+- 2026-09-28 tester: no blocking defects (567 green); moved to review (opus).

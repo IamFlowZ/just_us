@@ -1647,3 +1647,15 @@ Implement this card against the M1-10 loader contract (docs/design/schema.md, "L
   are marked and re-created rows are restored.
 See the M1-10 design for details: §4.5 (scoped set replacement outside `replaceChildSet`), §4.7 (readers
 that must adopt `notRemoved`), §4.9 (these addenda).
+
+---
+
+## Addendum (orchestrator, 2026-09-28): vanished votes are marked, not warned about
+
+The M1-10 design's §4.9 bullet for this card ("keep `knownMissingFromMenu` as it is … not marked") contradicted
+the soft-delete convention and is superseded. On a full pass (weekly, `refresh`, or first run) any previously
+loaded vote absent from a complete 200 menu is marked `removed_at` via `markRowsRemoved` scoped to
+(`senate_gov`, session, `congress_session`), with every menu entry (secret-session entries included) as keep-keys;
+incremental runs never mark; a redirecting menu marks nothing; reappearing votes are restored. Positions are not
+touched and are hidden through the removed parent. Known hazard: an empty-but-valid menu would mark the whole
+session until the next good menu restores it; M1-08's QA report surfaces `removed` counts per run.

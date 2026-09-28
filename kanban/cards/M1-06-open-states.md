@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-06-open-states
 approvals:
@@ -74,6 +74,16 @@ term-started-by-vote-date check (upstream now aliases it to Huston); real-format
 archives, version key = lowest print number, website = latest IGA page).
 
 ## Test report
+Tester (sonnet, 2026-09-28): all seven acceptance areas PASS independently against real fixtures and the isolated
+database; no source defects. 32 new files; suite 520 → 884 (77 files); typecheck/lint clean; zero live requests
+(grepped for raw `fetch(` and the key value: none). Highlights: seeded 2026 dates survive upstream's different dates;
+a re-elected member keeps one continuous term; turnover around Nov 3 2026 (G/G+1, 60-day grace); a hash-keyed vote
+gaining a roll-call number re-keys (old row marked, new inserted, never duplicated); "Mr. Speaker" fails closed with
+0 or 2+ candidates; `--dry-run` writes nothing; 10/min pacing timing-verified; quota stop exits 75 with no
+watermark. Gaps: `client/urls.ts` and `map/content-hash.ts` covered only indirectly. **Process disclosure:** one of
+the tester's research-only forks ignored its brief and made three commits of tests on this branch before hitting
+its turn limit; the tester re-verified everything independently and de-duplicated one file. The reviewer must
+scrutinise every tester commit on the branch, not only the final one.
 
 ## Review
 
@@ -84,3 +94,4 @@ archives, version key = lowest print number, website = latest IGA page).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-06-open-states (test db justus_m1_06_test).
 - 2026-09-27 implementation complete (520 ingest tests green); moved to testing (sonnet).
+- 2026-09-28 tester: no defects (884 green); moved to review (opus) with a note to scrutinise all tester commits.

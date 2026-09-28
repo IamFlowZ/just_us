@@ -20,6 +20,7 @@ Small `packages/shared` refinements the M1-03 reviewer judged out of scope for t
 - [ ] Budget `consume()` honours the caller's AbortSignal so a hung `onConsumed` cannot outlive an abort; decide and document whether an aborted-while-queued attempt refunds its budget slot (M1-06 relies on the answer).
 - [ ] `packages/shared` JSDoc states the budget-before-limiter ordering.
 - [ ] Return an aborted waiter's reserved token to the bucket (10 aborted Open States waiters currently add ~60 s for the next caller); decide whether a host pause should empty the bucket or let up to `burst` callers leave together when it ends.
+- [ ] Drop `meta.bodySha256` from miss context when the host policy has `captureBodyPreview: false` (a Census redirect/HTML body can contain the address, so the hash is address-derived) — M1-07 review.
 
 ## Research
 M1-03 review round 1 findings 4 and 5 (see that card).

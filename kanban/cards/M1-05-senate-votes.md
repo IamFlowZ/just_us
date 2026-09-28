@@ -2,7 +2,7 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-05-senate-votes
 approvals:
@@ -78,6 +78,15 @@ once a row is marked. Repro: `senate-votes-step.soft-delete.acceptance.integrati
 missing from the menu…"`. (2) **minor** — `VoteFetchPlan.fetches` documented ascending but the menu-driven branch
 does not sort (`plan-vote-fetches.acceptance.test.ts`). No live network used.
 
+Fix pass (2026-09-28, opus; commits fc47055, 58fe07f): on a FULL pass only, after per-vote loads and before relink,
+`markRowsRemoved(votes)` scoped to `senate_gov` + session row + `congress_session`, keep-keys = every menu entry
+(secret-session entries included); marked votes count as `removed`; positions untouched (hidden via parent).
+Incremental runs never mark; a redirecting menu marks nothing; dry run only reports. Planner now sorts fetches
+ascending in both branches. Suite 520/522 → 530/530. Reviewer note from the implementer: an empty-but-valid menu
+would mark every vote until the next good menu restores them. Design conflict resolved by the orchestrator: M1-10
+§4.9 told M1-05 to keep `knownMissingFromMenu` unmarked; that bullet contradicted the convention and is superseded
+(addendum on the M1-05 design).
+
 ## Review
 
 ## Log
@@ -88,3 +97,4 @@ does not sort (`plan-vote-fetches.acceptance.test.ts`). No live network used.
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-05-senate-votes (test db justus_m1_05_test).
 - 2026-09-27 implementation complete (318 tests green); moved to testing (sonnet).
 - 2026-09-27 tester: 1 major (vanished votes not marked), 1 minor; looped back to implementation; review follows directly.
+- 2026-09-28 fix landed (530 green); moved to review (opus).

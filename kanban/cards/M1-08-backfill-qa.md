@@ -22,6 +22,7 @@ the numbers so later runs have a baseline.
 - [ ] Re-running every ingest command is a no-op (row counts and ids unchanged) and completes within quotas.
 - [ ] Results committed to `docs/research/backfill-2026-09.md`.
 - [ ] Schema decisions deferred from M1-02 (bill_actions, ingest_runs, summaries-per-version) revisited with data in hand.
+- [ ] Re-check `ingest federal`, `ingest indiana`, `qa` and `board` through `just` after the positional-arguments change (`"$@"`): quoted multi-word arguments now arrive as one argv word (M1-07 review). Wire M1-05's `runSenateVotesStep` into M1-04's `SenateVotesStep` seam; consolidate the `TODO(M1-08)` support helpers in `federal/senate/support/` and `indiana/support/` into `common/`; export the ingest public surface from `packages/ingest/src/index.ts`.
 
 ## Research
 

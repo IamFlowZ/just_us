@@ -23,6 +23,7 @@ forgotten.
 - [ ] Worst-case performance: bare-number floods (313 ms per 256 KiB) and bill-number floods (74 ms) either bounded below 100 ms or documented as acceptable with a log-line size cap.
 - [ ] A property/fuzz test (deterministic seed) generating addresses from a grammar, run in `just check`.
 - [ ] Location-key rule: add `zip5`, `zip4`, `zipPlus4`, `residentZip`, `postal`, `userLat`, `homeLng` and similar compound forms (M1-03 review round 2).
+- [ ] geo's no-leak harness reads logs after `createLogger`'s redaction hook; build the harness logger without `hooks.streamWrite` and assert each line is unchanged by `redactSerializedLogLine`, so the tests prove the controls, not the safety net (M1-07 review). Also: first Ctrl-C after the Census answered should exit 130; move the `just`-spawning quoting test to integration tier; add a 2026-11-04T04:30Z handover-date case; use `MAX_RECENT_ACTIVITY_LIMIT` in messages; record fixtures to a temp dir before checking.
 
 ## Research
 Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test report and Fix pass sections).

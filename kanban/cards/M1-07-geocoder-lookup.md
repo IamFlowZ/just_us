@@ -2,7 +2,7 @@
 id: M1-07
 title: Census geocoder, district resolution, and lookup CLI
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-02, M1-03]
 branch: card/M1-07-geocoder-lookup
 approvals:
@@ -77,6 +77,21 @@ Tester round 2 (sonnet, commit bcc05e6): whitespace-only argument now asserts ex
 (verified live), sibling zero-argument case added; 541 green, 1 skipped; typecheck and lint clean.
 
 ## Review
+Reviewer (opus, 2026-09-28): **APPROVE.** 541 green / 1 skipped; typecheck clean; lockfile matches main; `git status`
+clean. **Privacy clean:** the address is revealed only in `buildGeocoderUrl`; the Census host policy has
+`logQueryString: false` and `captureBodyPreview: false`; zod strips echo/coordinates/components; endpoints,
+`attempts` and `cause` never carry the query string; the stdout confirmation line and `--json` `matchedAddress` are
+the only documented reveals; the recorder is never imported; Ctrl-C → 130 with an address-free stderr. Correctness
+verified: §4.2 check order, CDSESSN digits = key ordinal, 111th–113th accepted, 4-digit years, 18ZZ/18ZZZ caught,
+zero-padded codes from the seed, IN-US-SEN always included, cycle-filtered district reads, inclusive `end_on`,
+`notRemoved` on terms/sponsorships/vote_positions and the votes join, vacancies/overlaps reported, `--limit` 0–50,
+exit codes 2–9/130, `"$@"` consistent across recipes. Minors → M1-11/M1-12/M1-08: no-leak harness reads logs after
+redaction (proves the safety net, not the controls; build the harness logger without the hook); first Ctrl-C after
+the Census answered exits 1 after the pg timeout instead of 130; the quoting test spawns `just` at unit tier (move
+to integration, stub fetch); address-path tests all at 15:00Z (add a 2026-11-04T04:30Z handover case); "0–50"
+hard-coded; recorder writes fixtures before checking them. Follow-ups: M1-12 drop `meta.bodySha256` from miss
+context when `captureBodyPreview` is false; M1-09 export `INDIANA_STATE_FIPS`; M1-08 re-check `ingest`/`qa` through
+`just` after the positional-arguments change.
 
 ## Log
 - 2026-09-26 created; research done; moved to design.
@@ -86,3 +101,4 @@ Tester round 2 (sonnet, commit bcc05e6): whitespace-only argument now asserts ex
 - 2026-09-27 implementation complete (325 geo tests green); moved to testing (sonnet).
 - 2026-09-27 tester round 1: TS solid, privacy clean; justfile argument splicing defects fixed by the orchestrator on main and cherry-picked; round-2 mini-pass to update the one test encoding the old behaviour.
 - 2026-09-27 tester round 2 done (541 green); moved to review (opus).
+- 2026-09-28 reviewer: APPROVE; moved to final-approval (gate 2).
