@@ -2,7 +2,7 @@
 id: M1-05
 title: senate.gov roll calls and identifier crosswalk
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-02, M1-03]
 branch: card/M1-05-senate-votes
 approvals:
@@ -48,6 +48,24 @@ a. yes
 a. follow recommendation 
 
 ## Implementation log
+Implementer (opus, 2026-09-27), 10 commits on `card/M1-05-senate-votes`, no new deps. Client
+(`federal/senate/{senate-gov-urls,roll-call-vote-schema,vote-menu-schema,cvc-member-data-schema,senate-gov-client}`,
+`crosswalk/congress-legislators-{schema,client}`, dev recorder); pure modules (timestamps with the DST rule, menu
+dates, question, bill reference, vote classification, XML invariants, menu/vote mappers, fetch planner, identifier
+mapping/planning); loader/command (`senate-votes-{reader,writer,session,step,dependencies}`, `load-senate-vote`,
+`relink-senate-positions`, `step-report`, `crosswalk/legislator-crosswalk`). Entry point
+`runSenateVotesStep(deps: { db; http; logger; clock }, options: { congress; session: 1|2; since?; refresh?;
+dryRun? }) → { crosswalk, votes }` (caller holds the ingest lock, runs after members). Every file in
+`federal/senate/support/` carries TODO(M1-08) for consolidation with M1-04's `common/`. Fixtures: menus 119-2,
+119-1, 116-2 (incl. a secret-session entry), 120-1/120-2 as recorded 302s; details 119-2 00009/00050/00073/00225
+(en bloc)/00228/00241 (nomination)/00242 (amendment)/00244 (both Indiana senators), 119-1-00015, 116-2-00033/
+00292, 00999 (301); cvc; legislators-current trimmed. Tests 273 unit + 45 integration green; a live check of all
+244 votes of 119-2 and 66 of 119-1 found no invariant failures. Full suite 2,193 green with
+`--hookTimeout=300000`. Deviations: per-session entry point (weekly full pass applies to the latest session;
+`refresh` covers older); Indiana-only positions with the tally checked over all 100; concurrence rule
+`/\bConcur(?:ring|rence)?\b/` (the design's `/\bConcur/` misclassified vote 244 "On the Concurrent Resolution");
+secret-session entries never fetched, counted skipped; partial bill for every bill-type document; crosswalk
+failures return a failed report.
 
 ## Test report
 
@@ -59,3 +77,4 @@ a. follow recommendation
 - 2026-09-27 loader-contract addendum appended to the design (managedColumns; see docs/design/schema.md).
 - 2026-09-27 Dakota answered the open questions inline (lines starting 'a.'); design approved (gate 1).
 - 2026-09-27 M1-02/M1-03/M1-10 merged; moved to implementation on branch card/M1-05-senate-votes (test db justus_m1_05_test).
+- 2026-09-27 implementation complete (318 tests green); moved to testing (sonnet).
