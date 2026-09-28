@@ -1,4 +1,7 @@
 set dotenv-load := true
+# Recipe arguments arrive as shell positionals ("$@"), never spliced into the command line, so an
+# address containing ; ` $ # or an apostrophe is passed through verbatim instead of being interpreted.
+set positional-arguments := true
 
 # Standalone docker-compose is installed here; fall back to the docker plugin elsewhere.
 compose := if `command -v docker-compose >/dev/null 2>&1 && echo yes || echo no` == "yes" { "docker-compose" } else { "docker compose" }
@@ -43,7 +46,7 @@ fix:
 
 # Run tests (integration tests need `just up`)
 test *ARGS:
-    npx vitest run --passWithNoTests {{ARGS}}
+    npx vitest run --passWithNoTests "$@"
 
 # Typecheck, lint, test. main must always pass this.
 check: typecheck lint test
@@ -66,21 +69,21 @@ db-seed:
 
 # Ingest CLI, e.g. `just ingest federal --congress 119 --since 2026-09-01`
 ingest *ARGS:
-    {{node_ts}} packages/ingest/src/cli.ts {{ARGS}}
+    {{node_ts}} packages/ingest/src/cli.ts "$@"
 
 # Address lookup CLI, e.g. `just lookup "200 W Washington St, Indianapolis, IN 46204"`
 # The leading @ stops just from echoing the command line, which would print the address to stderr.
 lookup *ARGS:
-    @{{node_ts}} packages/geo/src/cli.ts {{ARGS}}
+    @{{node_ts}} packages/geo/src/cli.ts "$@"
 
 # Data-quality report over the ingested data
 qa *ARGS:
-    {{node_ts}} packages/ingest/src/cli.ts qa {{ARGS}}
+    {{node_ts}} packages/ingest/src/cli.ts qa "$@"
 
 # Render the kanban board
 board *ARGS:
-    {{node_ts}} tools/board.ts {{ARGS}}
+    {{node_ts}} tools/board.ts "$@"
 
 # Print one card, e.g. `just card M1-04`
 card ID:
-    {{node_ts}} tools/board.ts card {{ID}}
+    {{node_ts}} tools/board.ts card "$1"
