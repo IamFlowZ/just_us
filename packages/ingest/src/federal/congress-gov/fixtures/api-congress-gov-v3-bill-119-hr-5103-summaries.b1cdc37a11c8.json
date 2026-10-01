@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:18.739Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/5103/summaries?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:18 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:39:18 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19772",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 1\n    },\n    \"request\": {\n        \"billNumber\": \"5103\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/5103?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"summaries\": [\n        {\n            \"actionDate\": \"2025-09-03\",\n            \"actionDesc\": \"Introduced in House\",\n            \"text\": \"<p><strong>Make the District of Columbia Safe and Beautiful Act&nbsp;</strong></p><p>This bill establishes a commission in the executive branch to<em></em> advise on&nbsp;certain criminal and immigration matters in the District of Columbia (DC). It also establishes a federal program to ensure that  commonly visited areas in DC are cleaned and maintained.&nbsp;(On March 27, 2025, President Donald Trump&nbsp;issued an executive order titled&nbsp;<em>Making the District of Columbia Safe and Beautiful</em>, which established a similar task force and program.)</p><p>First, the&nbsp;bill establishes a commission made up of representatives from the U.S. Attorneys' Offices for DC, Maryland, and Virginia; specified federal agencies; and other designated federal&nbsp;entities.&nbsp;The commission&nbsp;must recommend actions to, among other tasks,&nbsp;address enforcement of federal immigration law in DC, facilitate the provision of federal resources to reduce crime, and assist with recruitment and retention of DC's Metropolitan Police Department officers.</p><p>Next, the bill directs the Department of the Interior to establish a program to coordinate and maintain the cleanliness of commonly visited areas in DC,&nbsp;including monuments, parks, and roads. The program must also restore damaged or removed federal public monuments and similar properties.</p><p>The bill's provisions terminate on January 2, 2029.</p>\",\n            \"updateDate\": \"2025-09-11T20:20:56Z\",\n            \"versionCode\": \"00\"\n        }\n    ]\n}"
+  }
+}

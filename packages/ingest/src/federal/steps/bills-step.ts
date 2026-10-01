@@ -1,0 +1,321 @@
+/**
+ * The bills step (`federal:bills:{c}`):
+ *   A. discovery: every tracked member's sponsored/cosponsored lists → partial rows + tracked-state
+ *      sponsorships (cosponsor dates from `/cosponsors`, fetched for new cosponsorships only);
+ *   B. feed: `/bill/{c}?fromDateTime=since&toDateTime=runStart` ∩ tracked bills;
+ *   C. refresh: re-hydrate updated hydrated bills (and those with a new tracked pair), unbudgeted;
+ *   D. hydrate: up to `--hydrate` bills from the queue;
+ *   E. counts and the watermark.
+ */
+import { NoTrackedMembersError } from '../../common/errors.js';
+import type { ItemResult } from '../../common/item-results.js';
+import { resolveSince } from '../../common/watermark.js';
+import { type BillKey, billKeyFromParts, billSourceId } from '../bill-types.js';
+import { congressForDate } from '../calendar.js';
+import { compareCodeUnits } from '../compare.js';
+import { MEMBER_LEGISLATION_RELATIONS } from '../congress-gov/congress-gov-urls.js';
+import { utcMidnight } from '../eastern-time.js';
+import { billsScope, FEDERAL_SOURCE, type FederalIngestOptions } from '../federal-options.js';
+import {
+  type CosponsorDetail,
+  type DiscoveredBill,
+  groupDiscoveredBills,
+  type MemberLegislationList,
+  mapPartialBill,
+  trackedCosponsorDetails,
+} from '../mappers/member-legislation-mapper.js';
+import { hydratedPairKey, type StoredBill } from '../store/federal-reader.js';
+import { hydrateBill } from './hydrate-bill.js';
+import { isBillRefreshDue, mergeHydrationQueue } from './hydration-queue.js';
+import {
+  type FederalDependencies,
+  loadedOutcome,
+  processItem,
+  runStep,
+  type StepExecution,
+  type StepReport,
+  TRACKED_STATE_CODE,
+} from './step-runner.js';
+
+interface RefreshRequest {
+  readonly key: BillKey;
+  readonly force: boolean;
+  /** Where a failed refresh holds the watermark: the feed item's updateDate (null when only discovery asked). */
+  readonly hold: Date | null;
+}
+
+/**
+ * Cosponsor details for a discovered bill: the stored ones when every tracked cosponsor is already
+ * dated on the partial row, else one `/cosponsors` fetch (all pages) for the bill (Dakota, gate 1:
+ * fetch cosponsors at discovery).
+ */
+async function cosponsorDetailsFor(
+  deps: FederalDependencies,
+  bill: DiscoveredBill,
+  stored: StoredBill | undefined,
+): Promise<ReadonlyMap<string, CosponsorDetail>> {
+  const cosponsorIds = bill.pairs
+    .filter((pair) => pair.role === 'cosponsor')
+    .map((pair) => pair.member.bioguideId);
+  if (cosponsorIds.length === 0) {
+    return new Map();
+  }
+  const storedDetails = new Map(
+    (stored?.partial?.sponsorships ?? []).flatMap(
+      (sponsorship): readonly (readonly [string, CosponsorDetail])[] => {
+        const bioguideId = sponsorship.sourceKey.split(':')[1];
+        return sponsorship.role === 'cosponsor' &&
+          bioguideId !== undefined &&
+          sponsorship.sponsoredOn !== null &&
+          sponsorship.isOriginalCosponsor !== null
+          ? [
+              [
+                bioguideId,
+                {
+                  sponsoredOn: sponsorship.sponsoredOn,
+                  withdrawnOn: sponsorship.withdrawnOn,
+                  isOriginalCosponsor: sponsorship.isOriginalCosponsor,
+                },
+              ],
+            ]
+          : [];
+      },
+    ),
+  );
+  if (cosponsorIds.every((bioguideId) => storedDetails.has(bioguideId))) {
+    return storedDetails;
+  }
+  const cosponsors = await deps.congressGov.listBillCosponsors(bill.key);
+  return trackedCosponsorDetails(cosponsors.items, TRACKED_STATE_CODE);
+}
+
+async function executeBillsStep(
+  deps: FederalDependencies,
+  options: FederalIngestOptions,
+  since: Date | undefined,
+): Promise<StepExecution> {
+  const runStart = new Date(deps.clock.now());
+  const { congress } = options;
+  const results: ItemResult[] = [];
+  const seen: Date[] = [];
+  const examined = new Set<string>();
+  const record = (result: ItemResult): void => {
+    results.push(result);
+    if (result.kind === 'loaded' && result.seenUpdate !== null && since !== undefined) {
+      seen.push(result.seenUpdate);
+    }
+  };
+  try {
+    const sessionId = await deps.writer.ensureCongressSession(congress);
+    const legislatorIds = await deps.reader.legislatorIdsByBioguide();
+    let stored = await deps.reader.storedBills(sessionId);
+    const pairs = await deps.reader.hydratedIndianaPairs(sessionId);
+    const tracked = await deps.reader.trackedMembers(congress);
+    const refresh = new Map<string, RefreshRequest>();
+
+    // A. Discovery. Any list failure fails the step: partial sponsorship sets come from these lists.
+    if (tracked.length === 0) {
+      if (congress === congressForDate(runStart)) {
+        throw new NoTrackedMembersError(congress);
+      }
+      deps.logger.info({ congress }, 'no tracked members for a past congress; skipping discovery');
+    } else {
+      const lists: MemberLegislationList[] = [];
+      for (const member of tracked) {
+        for (const relation of MEMBER_LEGISLATION_RELATIONS) {
+          const list = await deps.congressGov.listMemberLegislation(member.bioguideId, relation);
+          lists.push({ member, relation, items: list.items });
+        }
+      }
+      const discovery = groupDiscoveredBills(lists, congress);
+      for (const skipped of discovery.skipped) {
+        results.push({
+          kind: 'skipped',
+          key: `${skipped.bioguideId}:${skipped.detail}`,
+          reason: skipped.reason,
+        });
+        if (skipped.reason === 'unknown-legislation') {
+          deps.logger.warn(
+            { bioguideId: skipped.bioguideId, detail: skipped.detail },
+            'unclassifiable legislation listing skipped',
+          );
+        }
+      }
+      for (const bill of discovery.bills) {
+        const sourceId = billSourceId(bill.key);
+        examined.add(sourceId);
+        const storedBill = stored.get(sourceId);
+        if (storedBill !== undefined && storedBill.detailFetchedAt !== null) {
+          // Hydration owns this row. A new tracked pair means the §4.4 short-circuit must be bypassed.
+          const missingPair = bill.pairs.some(
+            (pair) => !pairs.has(hydratedPairKey(sourceId, pair.role, pair.member.bioguideId)),
+          );
+          if (missingPair) {
+            refresh.set(sourceId, { key: bill.key, force: true, hold: null });
+          } else {
+            results.push({
+              ...loadedOutcome({ outcome: 'unchanged', removed: 0, restored: 0 }),
+              key: sourceId,
+            });
+          }
+          continue;
+        }
+        results.push(
+          await processItem({
+            key: sourceId,
+            previous: results,
+            holdWatermarkAt: null,
+            logger: deps.logger,
+            run: async () => {
+              const cosponsorDetails = await cosponsorDetailsFor(deps, bill, storedBill);
+              const loaded = await deps.writer.loadPartialBill(
+                mapPartialBill(bill, { sessionId, cosponsorDetails }),
+                storedBill,
+              );
+              return loadedOutcome(loaded);
+            },
+          }),
+        );
+      }
+      stored = await deps.reader.storedBills(sessionId);
+    }
+
+    // B. The update feed ∩ tracked bills (an initial run has nothing hydrated to refresh).
+    const feedUpdatedPartials: BillKey[] = [];
+    if (since !== undefined) {
+      const feed = await deps.congressGov.listUpdatedBills(congress, { from: since, to: runStart });
+      for (const item of feed.items) {
+        const key = billKeyFromParts(item.congress, item.type, item.number);
+        if (key === undefined || key.congress !== congress) {
+          deps.logger.debug(
+            { type: item.type, number: item.number },
+            'feed item is not a bill of this congress',
+          );
+          continue;
+        }
+        seen.push(utcMidnight(item.updateDateIncludingText));
+        const sourceId = billSourceId(key);
+        const storedBill = stored.get(sourceId);
+        if (storedBill === undefined) {
+          continue;
+        }
+        examined.add(sourceId);
+        if (storedBill.detailFetchedAt === null) {
+          if (!feedUpdatedPartials.some((partial) => billSourceId(partial) === sourceId)) {
+            feedUpdatedPartials.push(key);
+          }
+        } else if (
+          isBillRefreshDue({
+            listedUpdateDate: item.updateDateIncludingText,
+            detailFetchedAt: storedBill.detailFetchedAt,
+          })
+        ) {
+          refresh.set(sourceId, {
+            key,
+            force: refresh.get(sourceId)?.force ?? false,
+            // The feed selects on updateDate, never on updateDateIncludingText (which is later
+            // whenever text followed the last action). Holding at the later date could start the
+            // next window after the only date the feed lists this bill under.
+            hold: utcMidnight(item.updateDate),
+          });
+        }
+      }
+    }
+
+    // C. Refresh: bills known to have changed are not budgeted.
+    const refreshedKeys = [...refresh.keys()].toSorted(compareCodeUnits);
+    for (const sourceId of refreshedKeys) {
+      const request = refresh.get(sourceId);
+      if (request === undefined) {
+        continue;
+      }
+      examined.add(sourceId);
+      record(
+        await processItem({
+          key: sourceId,
+          previous: results,
+          holdWatermarkAt: request.hold,
+          logger: deps.logger,
+          run: () =>
+            hydrateBill(deps, {
+              key: request.key,
+              stored: stored.get(sourceId),
+              force: request.force,
+              tag: 'refreshed',
+              sessionId,
+              legislatorIds,
+            }),
+        }),
+      );
+    }
+
+    // D. Hydration, budgeted.
+    if (options.hydrationBudget > 0) {
+      const alreadyRefreshed = new Set(refreshedKeys);
+      const candidates = await deps.reader.hydrationCandidates({
+        sessionId,
+        now: runStart,
+        limit: options.hydrationBudget + feedUpdatedPartials.length + alreadyRefreshed.size,
+      });
+      const queue = mergeHydrationQueue({
+        feedUpdatedPartials: feedUpdatedPartials.filter(
+          (key) => !alreadyRefreshed.has(billSourceId(key)),
+        ),
+        candidates: candidates.filter(
+          (candidate) => !alreadyRefreshed.has(billSourceId(candidate.key)),
+        ),
+        budget: options.hydrationBudget,
+      });
+      for (const candidate of queue) {
+        const sourceId = billSourceId(candidate.key);
+        examined.add(sourceId);
+        const storedBill = stored.get(sourceId);
+        record(
+          await processItem({
+            key: sourceId,
+            previous: results,
+            holdWatermarkAt: null,
+            logger: deps.logger,
+            run: () =>
+              hydrateBill(deps, {
+                key: candidate.key,
+                stored: storedBill,
+                force: false,
+                tag:
+                  storedBill === undefined || storedBill.detailFetchedAt === null
+                    ? 'hydrated'
+                    : 'refreshed',
+                sessionId,
+                legislatorIds,
+              }),
+          }),
+        );
+      }
+    }
+
+    // E. An initial run's discovery is a complete snapshot as of runStart.
+    if (since === undefined) {
+      seen.push(runStart);
+    }
+    return { results, fetched: examined.size, seen };
+  } catch (error) {
+    return { results, fetched: examined.size, seen, stepError: error };
+  }
+}
+
+/** Runs the bills step. */
+export async function runBillsStep(
+  deps: FederalDependencies,
+  options: FederalIngestOptions,
+): Promise<StepReport> {
+  const scope = billsScope(options.congress);
+  const previousWatermark = await deps.runs.lastSuccessfulWatermark(FEDERAL_SOURCE, scope);
+  const since = resolveSince({
+    explicitSince: options.explicitSince,
+    lastSuccessfulWatermark: previousWatermark,
+  });
+  return runStep(
+    { runs: deps.runs, logger: deps.logger, quota: deps.congressGov.rateLimitStatus },
+    { scope, since, previousWatermark, execute: () => executeBillsStep(deps, options, since) },
+  );
+}

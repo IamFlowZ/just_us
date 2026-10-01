@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:47.736Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/M001233/cosponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:47 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:47 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19845",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"cosponsoredLegislation\":[{\"congress\":119,\"introducedDate\":\"2026-09-24\",\"latestAction\":{\"actionDate\":\"2026-09-24\",\"text\":\"Referred to the House Committee on Veterans' Affairs.\"},\"number\":\"10556\",\"policyArea\":{\"name\":null},\"title\":\"To amend title 38, United States Code, to prohibit the appointment or retention of Department of Veterans Affairs employees who knowingly committed fraud involving Federal funds.\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/119/hr/10556?format=json\"}],\"pagination\":{\"count\":227},\"request\":{\"bioguideId\":\"m001233\",\"contentType\":\"application/json\",\"format\":\"json\"}}"
+  }
+}

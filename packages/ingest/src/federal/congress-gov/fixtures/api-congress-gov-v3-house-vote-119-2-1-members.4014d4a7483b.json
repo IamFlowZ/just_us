@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:44.715Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/house-vote/119/2/1/members?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:44 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:19:21 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19828",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"houseRollCallVoteMemberVotes\":{\"congress\":119,\"identifier\":119220261,\"result\":\"Passed\",\"results\":[{\"bioguideID\":\"A000055\",\"firstName\":\"Robert\",\"lastName\":\"Aderholt\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"AL\"},{\"bioguideID\":\"A000148\",\"firstName\":\"Jake\",\"lastName\":\"Auchincloss\",\"voteCast\":\"Present\",\"voteParty\":\"D\",\"voteState\":\"MA\"},{\"bioguideID\":\"A000369\",\"firstName\":\"Mark\",\"lastName\":\"Amodei\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"NV\"},{\"bioguideID\":\"A000370\",\"firstName\":\"Alma\",\"lastName\":\"Adams\",\"voteCast\":\"Present\",\"voteParty\":\"D\",\"voteState\":\"NC\"},{\"bioguideID\":\"A000371\",\"firstName\":\"Pete\",\"lastName\":\"Aguilar\",\"voteCast\":\"Present\",\"voteParty\":\"D\",\"voteState\":\"CA\"},{\"bioguideID\":\"B001307\",\"firstName\":\"James\",\"lastName\":\"Baird\",\"voteCast\":\"Not Voting\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"C001072\",\"firstName\":\"André\",\"lastName\":\"Carson\",\"voteCast\":\"Present\",\"voteParty\":\"D\",\"voteState\":\"IN\"},{\"bioguideID\":\"H001093\",\"firstName\":\"Erin\",\"lastName\":\"Houchin\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"M001214\",\"firstName\":\"Frank\",\"lastName\":\"Mrvan\",\"voteCast\":\"Present\",\"voteParty\":\"D\",\"voteState\":\"IN\"},{\"bioguideID\":\"M001233\",\"firstName\":\"Mark\",\"lastName\":\"Messmer\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"S000929\",\"firstName\":\"Victoria\",\"lastName\":\"Spartz\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"S001188\",\"firstName\":\"Marlin\",\"lastName\":\"Stutzman\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"S001229\",\"firstName\":\"Jefferson\",\"lastName\":\"Shreve\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"Y000067\",\"firstName\":\"Rudy\",\"lastName\":\"Yakym\",\"voteCast\":\"Present\",\"voteParty\":\"R\",\"voteState\":\"IN\"}],\"rollCallNumber\":1,\"sessionNumber\":2,\"sourceDataURL\":\"https://clerk.house.gov/evs/2026/roll001.xml\",\"startDate\":\"2026-01-06T18:58:00-05:00\",\"updateDate\":\"2026-01-07T18:53:12-05:00\",\"voteQuestion\":\"Call of the House\",\"voteType\":\"Quorum\"},\"request\":{\"congress\":\"119\",\"contentType\":\"application/json\",\"format\":\"json\",\"session\":\"2\"}}"
+  }
+}

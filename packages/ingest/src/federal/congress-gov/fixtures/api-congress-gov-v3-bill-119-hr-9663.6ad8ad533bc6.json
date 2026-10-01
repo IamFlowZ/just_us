@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:01.452Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/9663?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:01 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:39:01 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19796",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9663/actions?format=json\"\n        },\n        \"committees\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9663/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"constitutionalAuthorityStatementText\": \"<pre>\\n[Congressional Record Volume 172, Number 114 (Tuesday, July 14, 2026)]\\n[House]\\nFrom the Congressional Record Online through the Government Publishing Office [<a href=\\\"https://www.gpo.gov\\\">www.gpo.gov</a>]\\nBy Mr. BAIRD:\\nH.R. 9663.\\nCongress has the power to enact this legislation pursuant\\nto the following:\\nArticle 1, Section 8, Clause 3 (Commerce Clause)\\n[Page H4467]\\n</pre>\",\n        \"introducedDate\": \"2026-07-14\",\n        \"latestAction\": {\n            \"actionDate\": \"2026-07-14\",\n            \"text\": \"Referred to the House Committee on Science, Space, and Technology.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/house-bill/9663\",\n        \"number\": \"9663\",\n        \"originChamber\": \"House\",\n        \"originChamberCode\": \"H\",\n        \"policyArea\": {\n            \"name\": \"Environmental Protection\"\n        },\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"B001307\",\n                \"district\": 4,\n                \"firstName\": \"James\",\n                \"fullName\": \"Rep. Baird, James R. [R-IN-4]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Baird\",\n                \"middleName\": \"R.\",\n                \"party\": \"R\",\n                \"state\": \"IN\",\n                \"url\": \"https://api.congress.gov/v3/member/B001307?format=json\"\n            }\n        ],\n        \"subjects\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9663/subjects?format=json\"\n        },\n        \"textVersions\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9663/text?format=json\"\n        },\n        \"title\": \"State Standing Committee Act\",\n        \"titles\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9663/titles?format=json\"\n        },\n        \"type\": \"HR\",\n        \"updateDate\": \"2026-07-15T19:59:33Z\",\n        \"updateDateIncludingText\": \"2026-07-15T19:59:33Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"9663\",\n        \"billType\": \"hr\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

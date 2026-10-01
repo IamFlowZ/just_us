@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:11.352Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/s/3525/text?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:11 GMT",
+      "last-modified": "Sun, 27 Sep 2026 22:56:17 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19782",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 1\n    },\n    \"request\": {\n        \"billNumber\": \"3525\",\n        \"billType\": \"s\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/s/3525?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"textVersions\": [\n        {\n            \"date\": \"2025-12-17T05:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/s3525/BILLS-119s3525is.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/s3525/BILLS-119s3525is.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/s3525/BILLS-119s3525is.xml\"\n                }\n            ],\n            \"type\": \"Introduced in Senate\"\n        }\n    ]\n}"
+  }
+}

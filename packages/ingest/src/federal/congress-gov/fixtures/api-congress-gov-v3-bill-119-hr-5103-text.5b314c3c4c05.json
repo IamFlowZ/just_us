@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:17.834Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/5103/text?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:17 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:33:05 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19773",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 4\n    },\n    \"request\": {\n        \"billNumber\": \"5103\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/5103?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"textVersions\": [\n        {\n            \"date\": \"2026-06-16T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103pcs.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103pcs.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103pcs.xml\"\n                }\n            ],\n            \"type\": \"Placed on Calendar Senate\"\n        },\n        {\n            \"date\": \"2026-03-25T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103eh.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103eh.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103eh.xml\"\n                }\n            ],\n            \"type\": \"Engrossed in House\"\n        },\n        {\n            \"date\": \"2026-01-14T05:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103rh.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103rh.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103rh.xml\"\n                }\n            ],\n            \"type\": \"Reported in House\"\n        },\n        {\n            \"date\": \"2025-09-03T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103ih.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103ih.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr5103/BILLS-119hr5103ih.xml\"\n                }\n            ],\n            \"type\": \"Introduced in House\"\n        }\n    ]\n}"
+  }
+}

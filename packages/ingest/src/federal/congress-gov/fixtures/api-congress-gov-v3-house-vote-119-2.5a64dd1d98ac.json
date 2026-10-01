@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:34.263Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/house-vote/119/2?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:34 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:05:09 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19833",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"houseRollCallVotes\":[{\"congress\":119,\"identifier\":11922026306,\"legislationNumber\":\"210\",\"legislationType\":\"HJRES\",\"legislationUrl\":\"https://www.congress.gov/bill/119/house-joint-resolution/210\",\"result\":\"Passed\",\"rollCallNumber\":306,\"sessionNumber\":2,\"sourceDataURL\":\"https://clerk.house.gov/evs/2026/roll306.xml\",\"startDate\":\"2026-09-15T22:21:00-04:00\",\"updateDate\":\"2026-09-16T21:39:16-04:00\",\"url\":\"https://api.congress.gov/v3/house-vote/119/2/306\",\"voteType\":\"Yea-and-Nay\"},{\"amendmentAuthor\":\"Austin Scott of Georgia Amendment\",\"amendmentNumber\":\"175\",\"amendmentType\":\"HAMDT\",\"congress\":119,\"identifier\":11922026123,\"legislationUrl\":\"https://www.congress.gov/amendment/119/house-amendment/175\",\"result\":\"Failed\",\"rollCallNumber\":123,\"sessionNumber\":2,\"sourceDataURL\":\"https://clerk.house.gov/evs/2026/roll123.xml\",\"startDate\":\"2026-04-17T01:22:00-04:00\",\"updateDate\":\"2026-04-18T01:09:14-04:00\",\"url\":\"https://api.congress.gov/v3/house-vote/119/2/123\",\"voteType\":\"Yea-and-Nay\"},{\"congress\":119,\"identifier\":119220261,\"result\":\"Passed\",\"rollCallNumber\":1,\"sessionNumber\":2,\"sourceDataURL\":\"https://clerk.house.gov/evs/2026/roll001.xml\",\"startDate\":\"2026-01-06T18:58:00-05:00\",\"updateDate\":\"2026-01-07T18:53:12-05:00\",\"url\":\"https://api.congress.gov/v3/house-vote/119/2/1\",\"voteType\":\"Quorum\"},{\"congress\":119,\"identifier\":11922026100,\"legislationNumber\":\"5103\",\"legislationType\":\"HR\",\"legislationUrl\":\"https://www.congress.gov/bill/119/house-bill/5103\",\"result\":\"Failed\",\"rollCallNumber\":100,\"sessionNumber\":2,\"sourceDataURL\":\"https://clerk.house.gov/evs/2026/roll100.xml\",\"startDate\":\"2026-03-25T15:22:00-04:00\",\"updateDate\":\"2026-03-26T15:08:21-04:00\",\"url\":\"https://api.congress.gov/v3/house-vote/119/2/100\",\"voteType\":\"Yea-and-Nay\"}],\"pagination\":{\"count\":314,\"next\":\"https://api.congress.gov/v3/house-vote/119/2?offset=250&limit=250&format=json\"},\"request\":{\"congress\":\"119\",\"contentType\":\"application/json\",\"format\":\"json\",\"session\":\"2\"}}"
+  }
+}

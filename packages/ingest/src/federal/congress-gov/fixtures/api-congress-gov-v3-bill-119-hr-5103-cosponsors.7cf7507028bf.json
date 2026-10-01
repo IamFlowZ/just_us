@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:16.387Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/5103/cosponsors?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:16 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:33:05 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19775",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"cosponsors\": [\n        {\n            \"bioguideId\": \"H001077\",\n            \"district\": 3,\n            \"firstName\": \"Clay\",\n            \"fullName\": \"Rep. Higgins, Clay [R-LA-3]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Higgins\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-09-09\",\n            \"state\": \"LA\",\n            \"url\": \"https://api.congress.gov/v3/member/H001077?format=json\"\n        },\n        {\n            \"bioguideId\": \"C000059\",\n            \"district\": 41,\n            \"firstName\": \"Ken\",\n            \"fullName\": \"Rep. Calvert, Ken [R-CA-41]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Calvert\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-09-09\",\n            \"state\": \"CA\",\n            \"url\": \"https://api.congress.gov/v3/member/C000059?format=json\"\n        },\n        {\n            \"bioguideId\": \"C001129\",\n            \"district\": 10,\n            \"firstName\": \"Mike\",\n            \"fullName\": \"Rep. Collins, Mike [R-GA-10]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Collins\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-09-16\",\n            \"state\": \"GA\",\n            \"url\": \"https://api.congress.gov/v3/member/C001129?format=json\"\n        },\n        {\n            \"bioguideId\": \"G000591\",\n            \"district\": 3,\n            \"firstName\": \"Michael\",\n            \"fullName\": \"Rep. Guest, Michael [R-MS-3]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Guest\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-12-04\",\n            \"state\": \"MS\",\n            \"url\": \"https://api.congress.gov/v3/member/G000591?format=json\"\n        }\n    ],\n    \"pagination\": {\n        \"count\": 4,\n        \"countIncludingWithdrawnCosponsors\": 4\n    },\n    \"request\": {\n        \"billNumber\": \"5103\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/5103?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:49.048Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/S000929/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:49 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:49 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19844",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":49},\"request\":{\"bioguideId\":\"s000929\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"amendmentNumber\":\"467\",\"congress\":118,\"introducedDate\":\"2023-09-28\",\"latestAction\":{\"actionDate\":\"2023-09-28\",\"actionTime\":\"18:06:52\",\"text\":\"On agreeing to the Spartz amendment (A032) Failed by recorded vote: 188 - 242 (Roll no. 484).\"},\"type\":null,\"url\":\"https://api.congress.gov/v3/amendment/118/hamdt/467?format=json\"}]}"
+  }
+}

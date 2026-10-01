@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:29.287Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/B001307/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:29 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:11:20 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19854",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":44},\"request\":{\"bioguideId\":\"b001307\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"congress\":119,\"introducedDate\":\"2026-05-04\",\"latestAction\":{\"actionDate\":\"2026-05-04\",\"text\":\"Referred to the House Committee on Foreign Affairs.\"},\"number\":\"8648\",\"policyArea\":{\"name\":\"International Affairs\"},\"title\":\"FORGE Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/119/hr/8648?format=json\"},{\"congress\":119,\"introducedDate\":\"2026-07-14\",\"latestAction\":{\"actionDate\":\"2026-07-14\",\"text\":\"Referred to the House Committee on Science, Space, and Technology.\"},\"number\":\"9663\",\"policyArea\":{\"name\":\"Environmental Protection\"},\"title\":\"State Standing Committee Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/119/hr/9663?format=json\"},{\"congress\":119,\"introducedDate\":\"2026-01-21\",\"latestAction\":{\"actionDate\":\"2026-03-26\",\"text\":\"Became Private Law No: 119-2.\"},\"number\":\"7194\",\"policyArea\":{\"name\":\"Armed Forces and National Security\"},\"title\":\"Nicholas Dockery Medal of Honor Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/119/hr/7194?format=json\"},{\"congress\":118,\"introducedDate\":\"2024-09-06\",\"latestAction\":{\"actionDate\":\"2024-09-11\",\"text\":\"Ordered to be Reported by Voice Vote.\"},\"number\":\"9466\",\"policyArea\":{\"name\":\"Science, Technology, Communications\"},\"title\":\"AI Development Practices Act of 2024\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/118/hr/9466?format=json\"}]}"
+  }
+}

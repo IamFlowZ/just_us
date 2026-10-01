@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:42.502Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/M001233/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:42 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:42 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19846",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":17},\"request\":{\"bioguideId\":\"m001233\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[]}"
+  }
+}

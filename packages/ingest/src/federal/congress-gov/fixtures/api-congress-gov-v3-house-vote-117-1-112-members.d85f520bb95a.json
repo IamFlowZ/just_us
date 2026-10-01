@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:45.301Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/house-vote/117/1/112/members?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:45 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:19:39 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19826",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"houseRollCallVoteMemberVotes\":{\"congress\":117,\"identifier\":11712021112,\"legislationNumber\":\"1002\",\"legislationType\":\"HR\",\"legislationUrl\":\"https://www.congress.gov/bill/117/house-bill/1002\",\"result\":\"Passed\",\"results\":[{\"bioguideID\":\"S001168\",\"firstName\":\"John\",\"lastName\":\"Sarbanes\",\"voteCast\":\"Yea\",\"voteParty\":\"D\",\"voteState\":\"MD\"},{\"bioguideID\":\"S001199\",\"firstName\":\"Lloyd\",\"lastName\":\"Smucker\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"PA\"},{\"bioguideID\":\"R000610\",\"firstName\":\"Guy\",\"lastName\":\"Reschenthaler\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"PA\"},{\"bioguideID\":\"S001205\",\"firstName\":\"Mary Gay\",\"lastName\":\"Scanlon\",\"voteCast\":\"Yea\",\"voteParty\":\"D\",\"voteState\":\"PA\"},{\"bioguideID\":\"R000603\",\"firstName\":\"David\",\"lastName\":\"Rouzer\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"NC\"},{\"bioguideID\":\"M001214\",\"firstName\":\"Frank\",\"lastName\":\"Mrvan\",\"voteCast\":\"Yea\",\"voteParty\":\"D\",\"voteState\":\"IN\"},{\"bioguideID\":\"P000615\",\"firstName\":\"Greg\",\"lastName\":\"Pence\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"W000813\",\"firstName\":\"Jackie\",\"lastName\":\"Walorski\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"B001307\",\"firstName\":\"James\",\"lastName\":\"Baird\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"B001275\",\"firstName\":\"Larry\",\"lastName\":\"Bucshon\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"B001299\",\"firstName\":\"Jim\",\"lastName\":\"Banks\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"C001072\",\"firstName\":\"André\",\"lastName\":\"Carson\",\"voteCast\":\"Yea\",\"voteParty\":\"D\",\"voteState\":\"IN\"},{\"bioguideID\":\"H001074\",\"firstName\":\"Trey\",\"lastName\":\"Hollingsworth\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"},{\"bioguideID\":\"S000929\",\"firstName\":\"Victoria\",\"lastName\":\"Spartz\",\"voteCast\":\"Yea\",\"voteParty\":\"R\",\"voteState\":\"IN\"}],\"rollCallNumber\":112,\"sessionNumber\":1,\"sourceDataURL\":\"https://clerk.house.gov/evs/2021/roll112.xml\",\"startDate\":\"2021-04-15T19:27:00-04:00\",\"updateDate\":\"2026-03-13T19:46:46-04:00\",\"voteQuestion\":\"On Motion to Suspend the Rules and Pass, as Amended\",\"voteType\":\"2/3 Yea-And-Nay\"},\"request\":{\"congress\":\"117\",\"contentType\":\"application/json\",\"format\":\"json\",\"session\":\"1\"}}"
+  }
+}

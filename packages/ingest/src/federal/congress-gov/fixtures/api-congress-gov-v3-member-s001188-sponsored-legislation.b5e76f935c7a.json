@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:56.403Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/S001188/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:56 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:56 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19842",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":44},\"request\":{\"bioguideId\":\"s001188\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"congress\":113,\"introducedDate\":\"2014-09-18\",\"latestAction\":{\"actionDate\":\"2014-10-23\",\"text\":\"Referred to the Subcommittee on Livestock, Rural Development, and Credit.\"},\"number\":\"5659\",\"policyArea\":{\"name\":\"Water Resources Development\"},\"title\":\"Savings Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/113/hr/5659?format=json\"}]}"
+  }
+}

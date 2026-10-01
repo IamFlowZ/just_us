@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:55.507Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/361?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:55 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:17:42 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19804",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/actions?format=json\"\n        },\n        \"committees\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"constitutionalAuthorityStatementText\": \"<pre>\\n[Congressional Record Volume 171, Number 6 (Monday, January 13, 2025)]\\n[House]\\nFrom the Congressional Record Online through the Government Publishing Office [<a href=\\\"https://www.gpo.gov\\\">www.gpo.gov</a>]\\nBy Mr. OGLES:\\nH.R. 361.\\nCongress has the power to enact this legislation pursuant\\nto the following:\\nArticle I, Section VIII of the U.S. Constitution\\n[Page H112]\\n</pre>\",\n        \"cosponsors\": {\n            \"count\": 16,\n            \"countIncludingWithdrawnCosponsors\": 17,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/cosponsors?format=json\"\n        },\n        \"introducedDate\": \"2025-01-13\",\n        \"latestAction\": {\n            \"actionDate\": \"2025-01-13\",\n            \"text\": \"Referred to the House Committee on Foreign Affairs.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/house-bill/361\",\n        \"number\": \"361\",\n        \"originChamber\": \"House\",\n        \"originChamberCode\": \"H\",\n        \"policyArea\": {\n            \"name\": \"International Affairs\"\n        },\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"O000175\",\n                \"district\": 5,\n                \"firstName\": \"Andrew\",\n                \"fullName\": \"Rep. Ogles, Andrew [R-TN-5]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Ogles\",\n                \"party\": \"R\",\n                \"state\": \"TN\",\n                \"url\": \"https://api.congress.gov/v3/member/O000175?format=json\"\n            }\n        ],\n        \"subjects\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/subjects?format=json\"\n        },\n        \"summaries\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/summaries?format=json\"\n        },\n        \"textVersions\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/text?format=json\"\n        },\n        \"title\": \"Make Greenland Great Again Act\",\n        \"titles\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/361/titles?format=json\"\n        },\n        \"type\": \"HR\",\n        \"updateDate\": \"2026-09-19T23:07:45Z\",\n        \"updateDateIncludingText\": \"2026-09-19T23:07:45Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"361\",\n        \"billType\": \"hr\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

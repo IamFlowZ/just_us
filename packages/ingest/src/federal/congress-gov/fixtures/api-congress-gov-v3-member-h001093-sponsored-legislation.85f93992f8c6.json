@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:31.280Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/H001093/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:31 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:31 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19853",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":71},\"request\":{\"bioguideId\":\"h001093\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"congress\":118,\"introducedDate\":\"2024-09-19\",\"latestAction\":{\"actionDate\":\"2024-09-19\",\"text\":\"Referred to the Committee on Appropriations, and in addition to the Committee on Ways and Means, for a period to be subsequently determined by the Speaker, in each case for consideration of such provisions as fall within the jurisdiction of the committee concerned.\"},\"number\":\"9697\",\"policyArea\":{\"name\":\"Economics and Public Finance\"},\"title\":\"Presidential Election Resource Investment for Major Threat Response Act of 2024\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/118/hr/9697?format=json\"}]}"
+  }
+}

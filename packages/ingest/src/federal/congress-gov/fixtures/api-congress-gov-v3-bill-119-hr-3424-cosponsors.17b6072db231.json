@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:23.591Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/3424/cosponsors?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:23 GMT",
+      "last-modified": "Sun, 27 Sep 2026 22:59:55 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19765",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"cosponsors\": [\n        {\n            \"bioguideId\": \"P000614\",\n            \"district\": 1,\n            \"firstName\": \"Chris\",\n            \"fullName\": \"Rep. Pappas, Chris [D-NH-1]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Pappas\",\n            \"party\": \"D\",\n            \"sponsorshipDate\": \"2025-06-05\",\n            \"state\": \"NH\",\n            \"url\": \"https://api.congress.gov/v3/member/P000614?format=json\"\n        },\n        {\n            \"bioguideId\": \"L000599\",\n            \"district\": 17,\n            \"firstName\": \"Michael\",\n            \"fullName\": \"Rep. Lawler, Michael [R-NY-17]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Lawler\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-09-08\",\n            \"state\": \"NY\",\n            \"url\": \"https://api.congress.gov/v3/member/L000599?format=json\"\n        }\n    ],\n    \"pagination\": {\n        \"count\": 2,\n        \"countIncludingWithdrawnCosponsors\": 2\n    },\n    \"request\": {\n        \"billNumber\": \"3424\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/3424?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

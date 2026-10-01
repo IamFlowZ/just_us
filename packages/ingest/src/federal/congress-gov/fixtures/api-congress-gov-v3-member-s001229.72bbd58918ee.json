@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:16.770Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/S001229?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:16 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:01:54 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19861",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"member\": {\n        \"addressInformation\": {\n            \"city\": \"Washington\",\n            \"district\": \"DC\",\n            \"officeAddress\": \"224 Cannon House Office Building\",\n            \"phoneNumber\": \"(202) 225-3021\",\n            \"zipCode\": 20515\n        },\n        \"bioguideId\": \"S001229\",\n        \"birthYear\": \"1965\",\n        \"cosponsoredLegislation\": {\n            \"count\": 227,\n            \"url\": \"https://api.congress.gov/v3/member/S001229/cosponsored-legislation\"\n        },\n        \"currentMember\": true,\n        \"depiction\": {\n            \"attribution\": \"Image courtesy of the Member\",\n            \"imageUrl\": \"https://www.congress.gov/img/member/67745f0e0b34857ecc90918b_200.jpg\"\n        },\n        \"directOrderName\": \"Jefferson Shreve\",\n        \"district\": 6,\n        \"firstName\": \"Jefferson\",\n        \"honorificName\": \"Mr.\",\n        \"invertedOrderName\": \"Shreve, Jefferson\",\n        \"lastName\": \"Shreve\",\n        \"officialWebsiteUrl\": \"https://shreve.house.gov/\",\n        \"partyHistory\": [\n            {\n                \"partyAbbreviation\": \"R\",\n                \"partyName\": \"Republican\",\n                \"startYear\": 2025\n            }\n        ],\n        \"previousNames\": [\n            {\n                \"directOrderName\": \"Jefferson Shreve\",\n                \"endDate\": \"2025-01-10T17:36:18Z\",\n                \"firstName\": \"Jefferson\",\n                \"honorificName\": \"Mr.\",\n                \"invertedOrderName\": \"Shreve, Jefferson\",\n                \"lastName\": \"Shreve\",\n                \"startDate\": \"2025-01-03T17:00:00Z\"\n            },\n            {\n                \"directOrderName\": \"Jefferson Shreve\",\n                \"endDate\": \"2025-01-17T04:59:59Z\",\n                \"firstName\": \"Jefferson\",\n                \"honorificName\": \"Mr.\",\n                \"invertedOrderName\": \"Shreve, Jefferson\",\n                \"lastName\": \"Shreve\",\n                \"startDate\": \"2025-01-10T17:36:19Z\"\n            },\n            {\n                \"directOrderName\": \"Jefferson Shreve\",\n                \"firstName\": \"Jefferson\",\n                \"honorificName\": \"Mr.\",\n                \"invertedOrderName\": \"Shreve, Jefferson\",\n                \"lastName\": \"Shreve\",\n                \"startDate\": \"2025-01-17T05:00:00Z\"\n            }\n        ],\n        \"sponsoredLegislation\": {\n            \"count\": 18,\n            \"url\": \"https://api.congress.gov/v3/member/S001229/sponsored-legislation\"\n        },\n        \"state\": \"Indiana\",\n        \"terms\": [\n            {\n                \"chamber\": \"House of Representatives\",\n                \"congress\": 119,\n                \"district\": 6,\n                \"memberType\": \"Representative\",\n                \"startYear\": 2025,\n                \"stateCode\": \"IN\",\n                \"stateName\": \"Indiana\"\n            }\n        ],\n        \"updateDate\": \"2026-09-27T07:40:30Z\"\n    },\n    \"request\": {\n        \"bioguideId\": \"s001229\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

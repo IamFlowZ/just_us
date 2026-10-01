@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:27.441Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/5103/cosponsors?offset=2&limit=2&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:27 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:39:27 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19760",
+      "cf-cache-status": "MISS",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"cosponsors\": [\n        {\n            \"bioguideId\": \"C001129\",\n            \"district\": 10,\n            \"firstName\": \"Mike\",\n            \"fullName\": \"Rep. Collins, Mike [R-GA-10]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Collins\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-09-16\",\n            \"state\": \"GA\",\n            \"url\": \"https://api.congress.gov/v3/member/C001129?format=json\"\n        },\n        {\n            \"bioguideId\": \"G000591\",\n            \"district\": 3,\n            \"firstName\": \"Michael\",\n            \"fullName\": \"Rep. Guest, Michael [R-MS-3]\",\n            \"isOriginalCosponsor\": false,\n            \"lastName\": \"Guest\",\n            \"party\": \"R\",\n            \"sponsorshipDate\": \"2025-12-04\",\n            \"state\": \"MS\",\n            \"url\": \"https://api.congress.gov/v3/member/G000591?format=json\"\n        }\n    ],\n    \"pagination\": {\n        \"count\": 4,\n        \"countIncludingWithdrawnCosponsors\": 4,\n        \"prev\": \"https://api.congress.gov/v3/bill/119/hr/5103/cosponsors?offset=0&limit=2&format=json\"\n    },\n    \"request\": {\n        \"billNumber\": \"5103\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/5103?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

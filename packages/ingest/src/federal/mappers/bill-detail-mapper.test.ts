@@ -1,0 +1,266 @@
+import { describe, expect, it } from 'vitest';
+import { SourceDataError } from '../../common/errors.js';
+import type { BillKey } from '../bill-types.js';
+import type { BillActionItem } from '../congress-gov/schemas/bills.js';
+import { readHydrationBundle } from '../testing/federal-fixtures.js';
+import {
+  actionChamber,
+  actionClassification,
+  actionSourceKeys,
+  mapHydratedBill,
+} from './bill-detail-mapper.js';
+
+const HR1: BillKey = { congress: 119, type: 'hr', number: 1 };
+const HR9535: BillKey = { congress: 119, type: 'hr', number: 9535 };
+const TRACKED = new Map([
+  ['B001307', 'legislator-baird'],
+  ['S001188', 'legislator-stutzman'],
+]);
+const CONTEXT = { sessionId: 'session-119', legislatorIds: TRACKED, stateCode: 'IN' } as const;
+
+const bundleFor = readHydrationBundle;
+
+describe('mapHydratedBill: H.R. 1', () => {
+  it('maps the bill row from the detail', async () => {
+    const record = mapHydratedBill(await bundleFor(HR1), CONTEXT);
+    expect(record.bill).toMatchObject({
+      sourceId: '119-hr-1',
+      identifier: 'H.R. 1',
+      slug: 'hr-1-119',
+      chamber: 'house',
+      title: 'An act to provide for reconciliation pursuant to title II of H. Con. Res. 14.',
+      policyArea: 'Economics and Public Finance',
+      introducedOn: '2025-05-20',
+      latestActionOn: '2025-07-04',
+      latestActionText: 'Became Public Law No: 119-21.',
+      sourceUrl: 'https://www.congress.gov/bill/119th-congress/house-bill/1',
+      detailFetchedAt: new Date('2026-09-26T12:00:00.000Z'),
+      sourceUpdatedAt: new Date('2026-09-19T23:26:15Z'),
+    });
+  });
+
+  it('stores Indiana sponsorships only (the Texas sponsor is not one)', async () => {
+    const record = mapHydratedBill(await bundleFor(HR1), CONTEXT);
+    expect(record.sponsorships).toEqual([]);
+    expect(record.unresolvedCount).toBe(0);
+  });
+
+  it('maps actions in source order with content keys, Eastern times, chambers and classes', async () => {
+    const bundle = await bundleFor(HR1);
+    const { actions } = mapHydratedBill(bundle, CONTEXT);
+    expect(actions).toHaveLength(59);
+    expect(actions.map((action) => action.sequence)).toEqual(
+      Array.from({ length: 59 }, (_, index) => index + 1),
+    );
+    expect(new Set(actions.map((action) => action.sourceKey)).size).toBe(59);
+    expect(actions[0]).toMatchObject({
+      actedOn: '2025-07-04',
+      actedAt: null,
+      chamber: null,
+      classification: ['president'],
+      description: 'Became Public Law No: 119-21.',
+    });
+    const timed = actions.find((action) => action.actedAt !== null);
+    expect(timed).toMatchObject({
+      actedOn: '2025-07-03',
+      actedAt: new Date('2025-07-03T18:31:40.000Z'),
+      chamber: 'house',
+    });
+    expect(actions.filter((action) => action.chamber === 'senate').length).toBeGreaterThan(0);
+    expect(actions.some((action) => action.classification[0] === 'became-law')).toBe(true);
+  });
+
+  it('keeps action keys stable when an action is inserted in the middle', async () => {
+    const bundle = await bundleFor(HR1);
+    const original = actionSourceKeys(bundle.actions);
+    const inserted: BillActionItem = {
+      actionDate: '2025-06-01',
+      text: 'A new action.',
+      type: 'Floor',
+    };
+    const withInsertion = actionSourceKeys([
+      ...bundle.actions.slice(0, 10),
+      inserted,
+      ...bundle.actions.slice(10),
+    ]);
+    expect(withInsertion.filter((_key, index) => index !== 10)).toEqual(original);
+    const repeated = actionSourceKeys([inserted, inserted, inserted]);
+    expect(repeated[1]).toBe(`${repeated[0]}#2`);
+    expect(repeated[2]).toBe(`${repeated[0]}#3`);
+  });
+
+  it('maps versions with GovInfo text URLs, link media types and Eastern publication dates', async () => {
+    const { versions } = mapHydratedBill(await bundleFor(HR1), CONTEXT);
+    expect(
+      versions.map((version) => [version.sourceKey, version.publishedOn, version.textUrl]),
+    ).toEqual([
+      ['enr', null, 'https://api.govinfo.gov/packages/BILLS-119hr1enr/htm'],
+      ['eas', '2025-07-01', 'https://api.govinfo.gov/packages/BILLS-119hr1eas/htm'],
+      ['pcs', '2025-06-28', 'https://api.govinfo.gov/packages/BILLS-119hr1pcs/htm'],
+      ['eh', '2025-05-22', 'https://api.govinfo.gov/packages/BILLS-119hr1eh/htm'],
+      ['rh', '2025-05-20', 'https://api.govinfo.gov/packages/BILLS-119hr1rh/htm'],
+      ['PLAW-119publ21', '2025-07-04', 'https://api.govinfo.gov/packages/PLAW-119publ21/htm'],
+    ]);
+    expect(versions[0]?.links.map((link) => link.media_type)).toEqual([
+      'text/html',
+      'application/pdf',
+      'application/uslm+xml',
+      'application/xml',
+    ]);
+    expect(versions[0]?.name).toBe('Enrolled Bill');
+  });
+
+  it('attaches CRS summaries to the nearest version; the newer of two on a version ranks higher', async () => {
+    const { crsSummaries, deferredSummaryCount } = mapHydratedBill(await bundleFor(HR1), CONTEXT);
+    expect(deferredSummaryCount).toBe(0);
+    expect(
+      crsSummaries.map((summary) => [summary.structured.versionCode, summary.versionSourceKey]),
+    ).toEqual([
+      ['00', 'rh'],
+      ['07', 'rh'],
+      ['53', 'eh'],
+      ['49', 'PLAW-119publ21'],
+    ]);
+    const [introduced, reported] = crsSummaries;
+    expect((reported?.rank ?? '') > (introduced?.rank ?? '')).toBe(true);
+    expect(introduced?.headline).toBe('Introduced in House');
+    expect(introduced?.inputSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(crsSummaries.every((summary) => !summary.bodyMarkdown.includes('<'))).toBe(true);
+  });
+});
+
+describe('mapHydratedBill: H.R. 9535 (Indiana cosponsors, one withdrawn)', () => {
+  it('keeps Indiana cosponsors with dates, withdrawals and original flags', async () => {
+    const record = mapHydratedBill(await bundleFor(HR9535), CONTEXT);
+    expect(record.sponsorships).toEqual([
+      expect.objectContaining({
+        legislatorId: 'legislator-baird',
+        sponsorName: 'Rep. Baird, James R. [R-IN-4]',
+        role: 'cosponsor',
+        isPrimary: false,
+        sponsoredOn: '2026-06-30',
+        withdrawnOn: null,
+        isOriginalCosponsor: true,
+        sourceKey: 'cosponsor:B001307:2026-06-30',
+      }),
+      expect.objectContaining({
+        legislatorId: null,
+        role: 'cosponsor',
+        sponsoredOn: '2026-06-30',
+        withdrawnOn: '2026-07-22',
+        isOriginalCosponsor: true,
+        sourceKey: 'cosponsor:M001233:2026-06-30',
+      }),
+      expect.objectContaining({
+        legislatorId: 'legislator-stutzman',
+        sponsoredOn: '2026-07-27',
+        isOriginalCosponsor: false,
+        sourceKey: 'cosponsor:S001188:2026-07-27',
+      }),
+    ]);
+    expect(record.unresolvedCount).toBe(1);
+  });
+
+  it('keeps a rejoining cosponsor’s first key (so its row id) and gives the rejoin its own', async () => {
+    const bundle = await bundleFor(HR9535);
+    const messmer = bundle.cosponsors.find((cosponsor) => cosponsor.bioguideId === 'M001233');
+    if (messmer === undefined) {
+      throw new Error('no Messmer');
+    }
+    const readded = { ...messmer, sponsorshipDate: '2026-08-01', sponsorshipWithdrawnDate: null };
+    const before = mapHydratedBill(bundle, CONTEXT);
+    const record = mapHydratedBill(
+      { ...bundle, cosponsors: [...bundle.cosponsors, readded] },
+      CONTEXT,
+    );
+    const keysAfter = record.sponsorships.map((sponsorship) => sponsorship.sourceKey);
+    expect(keysAfter).toEqual([
+      'cosponsor:B001307:2026-06-30',
+      'cosponsor:M001233:2026-06-30',
+      'cosponsor:S001188:2026-07-27',
+      'cosponsor:M001233:2026-08-01',
+    ]);
+    // Every key from before the rejoin survives it unchanged.
+    expect(keysAfter).toEqual(
+      expect.arrayContaining(before.sponsorships.map((sponsorship) => sponsorship.sourceKey)),
+    );
+  });
+});
+
+describe('mapHydratedBill: invariants and sparse bills', () => {
+  it('rejects a detail that describes another bill', async () => {
+    const bundle = await bundleFor(HR1);
+    expect(() =>
+      mapHydratedBill({ ...bundle, key: { congress: 119, type: 'hr', number: 2 } }, CONTEXT),
+    ).toThrow(SourceDataError);
+  });
+
+  it('defers summaries when the bill has no text versions yet', async () => {
+    const bundle = await bundleFor(HR1);
+    const record = mapHydratedBill({ ...bundle, textVersions: [] }, CONTEXT);
+    expect(record.versions).toEqual([]);
+    expect(record.crsSummaries).toEqual([]);
+    expect(record.deferredSummaryCount).toBe(4);
+  });
+
+  it('maps a sparse Senate bill (no cosponsors container, no summaries)', async () => {
+    const record = mapHydratedBill(await bundleFor({ congress: 119, type: 's', number: 5451 }), {
+      ...CONTEXT,
+      legislatorIds: new Map([['B001299', 'legislator-banks']]),
+    });
+    expect(record.sponsorships).toEqual([
+      expect.objectContaining({
+        role: 'sponsor',
+        isPrimary: true,
+        sponsoredOn: '2026-09-22',
+        legislatorId: 'legislator-banks',
+      }),
+    ]);
+    expect(record.versions.map((version) => version.sourceKey)).toEqual(['is']);
+    expect(record.actions.map((action) => action.chamber)).toEqual(['senate', null]);
+  });
+
+  it('rejects a malformed action time and duplicate version keys', async () => {
+    const bundle = await bundleFor(HR1);
+    const [first, ...rest] = bundle.actions;
+    if (first === undefined) {
+      throw new Error('no actions');
+    }
+    expect(() =>
+      mapHydratedBill(
+        { ...bundle, actions: [{ ...first, actionTime: '25:00' }, ...rest] },
+        CONTEXT,
+      ),
+    ).toThrow(/not a valid clock time/);
+    const [version] = bundle.textVersions;
+    if (version === undefined) {
+      throw new Error('no versions');
+    }
+    expect(() => mapHydratedBill({ ...bundle, textVersions: [version, version] }, CONTEXT)).toThrow(
+      /duplicate text version keys enr/,
+    );
+  });
+});
+
+describe('action helpers', () => {
+  it.each([
+    [{ code: 0, name: 'Senate' }, 'senate'],
+    [{ code: '1', name: 'House committee actions' }, 'house'],
+    [{ code: 2, name: 'House floor actions' }, 'house'],
+    [{ code: 9, name: 'Library of Congress' }, null],
+    [{ name: 'Senate' }, 'senate'],
+    [{ name: 'House floor actions' }, 'house'],
+    [{ code: 7, name: 'Unknown' }, null],
+    [null, null],
+  ] as const)('%j → %s', (sourceSystem, chamber) => {
+    expect(actionChamber({ actionDate: '2026-01-01', text: 't', sourceSystem })).toBe(chamber);
+  });
+
+  it('kebab-cases action types', () => {
+    expect(actionClassification('BecameLaw')).toEqual(['became-law']);
+    expect(actionClassification('IntroReferral')).toEqual(['intro-referral']);
+    expect(actionClassification('Floor')).toEqual(['floor']);
+    expect(actionClassification(null)).toEqual([]);
+    expect(actionClassification('  ')).toEqual([]);
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:15.093Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/s/942/summaries?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:15 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:39:15 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19777",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 1\n    },\n    \"request\": {\n        \"billNumber\": \"942\",\n        \"billType\": \"s\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/s/942?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"summaries\": [\n        {\n            \"actionDate\": \"2025-03-11\",\n            \"actionDesc\": \"Introduced in Senate\",\n            \"text\": \"<p><strong>Resident Education Deferred Interest Act or the REDI Act</strong><strong></strong></p> <p>This bill allows borrowers in medical or dental internships or residency programs to defer student loan payments until the completion of their programs. </p>\",\n            \"updateDate\": \"2025-05-27T17:10:21Z\",\n            \"versionCode\": \"00\"\n        }\n    ]\n}"
+  }
+}

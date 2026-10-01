@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:02.198Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/9663/actions?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:02 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:39:02 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19795",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"actions\": [\n        {\n            \"actionCode\": \"H11100\",\n            \"actionDate\": \"2026-07-14\",\n            \"committees\": [\n                {\n                    \"name\": \"Science, Space, and Technology Committee\",\n                    \"systemCode\": \"hssy00\",\n                    \"url\": \"https://api.congress.gov/v3/committee/house/hssy00?format=json\"\n                }\n            ],\n            \"sourceSystem\": {\n                \"code\": 2,\n                \"name\": \"House floor actions\"\n            },\n            \"text\": \"Referred to the House Committee on Science, Space, and Technology.\",\n            \"type\": \"IntroReferral\"\n        },\n        {\n            \"actionCode\": \"Intro-H\",\n            \"actionDate\": \"2026-07-14\",\n            \"sourceSystem\": {\n                \"code\": 9,\n                \"name\": \"Library of Congress\"\n            },\n            \"text\": \"Introduced in House\",\n            \"type\": \"IntroReferral\"\n        },\n        {\n            \"actionCode\": \"1000\",\n            \"actionDate\": \"2026-07-14\",\n            \"sourceSystem\": {\n                \"code\": 9,\n                \"name\": \"Library of Congress\"\n            },\n            \"text\": \"Introduced in House\",\n            \"type\": \"IntroReferral\"\n        }\n    ],\n    \"pagination\": {\n        \"count\": 3\n    },\n    \"request\": {\n        \"billNumber\": \"9663\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/9663?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

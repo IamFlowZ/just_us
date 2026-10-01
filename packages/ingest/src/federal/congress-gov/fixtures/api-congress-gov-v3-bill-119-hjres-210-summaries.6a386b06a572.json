@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:22.410Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hjres/210/summaries?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:22 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:39:22 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19767",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 1\n    },\n    \"request\": {\n        \"billNumber\": \"210\",\n        \"billType\": \"hjres\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hjres/210?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"summaries\": [\n        {\n            \"actionDate\": \"2026-08-06\",\n            \"actionDesc\": \"Introduced in House\",\n            \"text\": \"<p>This joint resolution revokes the authorization granted to the California Air Resources Board (CARB) to amend its Ocean-Going Vessels At-Berth Regulation. Among other elements, the amendment proposed by CARB and authorized by the Environmental Protection Agency (EPA) expanded auxiliary engine emissions reductions requirements to include additional categories of ocean-going vessels. (Under the Clean Air Act, the EPA may authorize California to adopt and enforce standards relating to the control of emissions from nonroad vehicles or engines if those standards meet certain requirements.)</p><p>Specifically, the joint resolution nullifies the EPA authorization decision titled <a href=\\\"https://www.federalregister.gov/documents/2023/10/20/2023-23261/california-state-nonroad-engine-pollution-control-standards-ocean-going-vessels-at-berth-notice-of\\\">California State&nbsp;Nonroad Engine Pollution Control Standards; Ocean-Going Vessels At-Berth; Notice of Decision</a>.</p>\",\n            \"updateDate\": \"2026-09-14T15:01:32Z\",\n            \"versionCode\": \"00\"\n        }\n    ]\n}"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:35.585Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/H001093/cosponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:35 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:35 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19849",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"cosponsoredLegislation\":[{\"congress\":118,\"introducedDate\":\"2024-12-16\",\"latestAction\":{\"actionDate\":\"2024-12-16\",\"text\":\"Referred to the House Committee on Transportation and Infrastructure.\"},\"number\":\"10432\",\"policyArea\":{\"name\":\"Environmental Protection\"},\"title\":\"Ohio River Basin Restoration Program Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/118/hr/10432?format=json\"}],\"pagination\":{\"count\":496,\"next\":\"https://api.congress.gov/v3/member/H001093/cosponsored-legislation?offset=250&limit=250&format=json\"},\"request\":{\"bioguideId\":\"h001093\",\"contentType\":\"application/json\",\"format\":\"json\"}}"
+  }
+}

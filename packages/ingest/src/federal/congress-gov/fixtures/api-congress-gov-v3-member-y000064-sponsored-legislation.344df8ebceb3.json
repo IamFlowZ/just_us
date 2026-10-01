@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:08.665Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/Y000064/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:08 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:38:08 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19840",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":443,\"next\":\"https://api.congress.gov/v3/member/Y000064/sponsored-legislation?offset=250&limit=250&format=json\"},\"request\":{\"bioguideId\":\"y000064\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"congress\":116,\"introducedDate\":\"2019-10-16\",\"latestAction\":{\"actionDate\":\"2019-11-14\",\"text\":\"Committee on Small Business and Entrepreneurship. Hearings held. Hearings printed: S.Hrg. 116-233.\"},\"number\":\"2614\",\"policyArea\":{\"name\":\"Labor and Employment\"},\"title\":\"Workforce Mobility Act of 2019\",\"type\":\"S\",\"url\":\"https://api.congress.gov/v3/bill/116/s/2614?format=json\"}]}"
+  }
+}

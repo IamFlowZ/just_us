@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:05.614Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/1266?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:05 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:08:00 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19790",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 22,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/actions?format=json\"\n        },\n        \"committeeReports\": [\n            {\n                \"citation\": \"H. Rept. 119-816\",\n                \"url\": \"https://api.congress.gov/v3/committee-report/119/HRPT/816?format=json\"\n            }\n        ],\n        \"committees\": {\n            \"count\": 2,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"constitutionalAuthorityStatementText\": \"<pre>\\n[Congressional Record Volume 171, Number 29 (Wednesday, February 12, 2025)]\\n[House]\\nFrom the Congressional Record Online through the Government Publishing Office [<a href=\\\"https://www.gpo.gov\\\">www.gpo.gov</a>]\\nBy Mr. PANETTA:\\nH.R. 1266.\\nCongress has the power to enact this legislation pursuant\\nto the following:\\nArticle I, Section 8, Clause 18\\n[Page H678]\\n</pre>\",\n        \"cosponsors\": {\n            \"count\": 114,\n            \"countIncludingWithdrawnCosponsors\": 114,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/cosponsors?format=json\"\n        },\n        \"introducedDate\": \"2025-02-12\",\n        \"latestAction\": {\n            \"actionDate\": \"2026-09-16\",\n            \"text\": \"Received in the Senate. Read twice. Placed on Senate Legislative Calendar under General Orders. Calendar No. 623.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/house-bill/1266\",\n        \"number\": \"1266\",\n        \"originChamber\": \"House\",\n        \"originChamberCode\": \"H\",\n        \"policyArea\": {\n            \"name\": \"Crime and Law Enforcement\"\n        },\n        \"relatedBills\": {\n            \"count\": 2,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/relatedbills?format=json\"\n        },\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"P000613\",\n                \"district\": 19,\n                \"firstName\": \"Jimmy\",\n                \"fullName\": \"Rep. Panetta, Jimmy [D-CA-19]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Panetta\",\n                \"party\": \"D\",\n                \"state\": \"CA\",\n                \"url\": \"https://api.congress.gov/v3/member/P000613?format=json\"\n            }\n        ],\n        \"subjects\": {\n            \"count\": 10,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/subjects?format=json\"\n        },\n        \"summaries\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/summaries?format=json\"\n        },\n        \"textVersions\": {\n            \"count\": 4,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/text?format=json\"\n        },\n        \"title\": \"Combating Illicit Xylazine Act\",\n        \"titles\": {\n            \"count\": 7,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/1266/titles?format=json\"\n        },\n        \"type\": \"HR\",\n        \"updateDate\": \"2026-09-25T20:41:18Z\",\n        \"updateDateIncludingText\": \"2026-09-25T20:41:18Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"1266\",\n        \"billType\": \"hr\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

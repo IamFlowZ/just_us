@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:41.791Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/M001214/cosponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:41 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:41 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19847",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"cosponsoredLegislation\":[],\"pagination\":{\"count\":787,\"next\":\"https://api.congress.gov/v3/member/M001214/cosponsored-legislation?offset=250&limit=250&format=json\"},\"request\":{\"bioguideId\":\"m001214\",\"contentType\":\"application/json\",\"format\":\"json\"}}"
+  }
+}

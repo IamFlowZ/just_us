@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:24.866Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/B001299/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:24 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:24 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19856",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":271,\"next\":\"https://api.congress.gov/v3/member/B001299/sponsored-legislation?offset=250&limit=250&format=json\"},\"request\":{\"bioguideId\":\"b001299\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"congress\":119,\"introducedDate\":\"2026-09-22\",\"latestAction\":{\"actionDate\":\"2026-09-22\",\"text\":\"Read twice and referred to the Committee on Health, Education, Labor, and Pensions.\"},\"number\":\"5451\",\"policyArea\":{\"name\":null},\"title\":\"A bill to amend the Higher Education Act of 1965 to require that recipients of Pell Grants be citizens or nationals of the United States.\",\"type\":\"S\",\"url\":\"https://api.congress.gov/v3/bill/119/s/5451?format=json\"},{\"congress\":119,\"introducedDate\":\"2025-09-16\",\"latestAction\":{\"actionDate\":\"2025-09-16\",\"text\":\"Read twice and referred to the Committee on the Judiciary.\"},\"number\":\"2821\",\"policyArea\":{\"name\":\"Immigration\"},\"title\":\"American Tech Workforce Act of 2025\",\"type\":\"S\",\"url\":\"https://api.congress.gov/v3/bill/119/s/2821?format=json\"},{\"amendmentNumber\":\"6575\",\"congress\":119,\"introducedDate\":\"2026-07-13\",\"latestAction\":null,\"type\":null,\"url\":\"https://api.congress.gov/v3/amendment/119/samdt/6575?format=json\"},{\"amendmentNumber\":\"254\",\"congress\":118,\"introducedDate\":\"2023-07-14\",\"latestAction\":{\"actionDate\":\"2023-07-14\",\"actionTime\":\"10:38:36\",\"text\":\"On agreeing to the Banks amendment (A039) Agreed to by recorded vote: 218 - 210 (Roll no. 325).\"},\"type\":null,\"url\":\"https://api.congress.gov/v3/amendment/118/hamdt/254?format=json\"}]}"
+  }
+}

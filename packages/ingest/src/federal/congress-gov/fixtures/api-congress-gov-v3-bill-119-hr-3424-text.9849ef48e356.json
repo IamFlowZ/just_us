@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:25.039Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/3424/text?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:25 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:25:25 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19763",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 4\n    },\n    \"request\": {\n        \"billNumber\": \"3424\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/3424?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"textVersions\": [\n        {\n            \"date\": \"2025-09-09T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424rfs.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424rfs.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424rfs.xml\"\n                }\n            ],\n            \"type\": \"Referred in Senate\"\n        },\n        {\n            \"date\": \"2025-09-08T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424rh.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424rh.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424rh.xml\"\n                }\n            ],\n            \"type\": \"Reported in House\"\n        },\n        {\n            \"date\": \"2025-09-08T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424eh.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424eh.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424eh.xml\"\n                }\n            ],\n            \"type\": \"Engrossed in House\"\n        },\n        {\n            \"date\": \"2025-05-15T04:00:00Z\",\n            \"formats\": [\n                {\n                    \"type\": \"Formatted Text\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424ih.htm\"\n                },\n                {\n                    \"type\": \"PDF\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424ih.pdf\"\n                },\n                {\n                    \"type\": \"Formatted XML\",\n                    \"url\": \"https://www.congress.gov/119/bills/hr3424/BILLS-119hr3424ih.xml\"\n                }\n            ],\n            \"type\": \"Introduced in House\"\n        }\n    ]\n}"
+  }
+}

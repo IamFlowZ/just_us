@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:59.107Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/s/5451?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:59 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:18:02 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19799",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 2,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/5451/actions?format=json\"\n        },\n        \"committees\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/5451/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"introducedDate\": \"2026-09-22\",\n        \"latestAction\": {\n            \"actionDate\": \"2026-09-22\",\n            \"text\": \"Read twice and referred to the Committee on Health, Education, Labor, and Pensions.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/senate-bill/5451\",\n        \"number\": \"5451\",\n        \"originChamber\": \"Senate\",\n        \"originChamberCode\": \"S\",\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"B001299\",\n                \"firstName\": \"Jim\",\n                \"fullName\": \"Sen. Banks, Jim [R-IN]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Banks\",\n                \"party\": \"R\",\n                \"state\": \"IN\",\n                \"url\": \"https://api.congress.gov/v3/member/B001299?format=json\"\n            }\n        ],\n        \"textVersions\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/5451/text?format=json\"\n        },\n        \"title\": \"A bill to amend the Higher Education Act of 1965 to require that recipients of Pell Grants be citizens or nationals of the United States.\",\n        \"titles\": {\n            \"count\": 2,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/5451/titles?format=json\"\n        },\n        \"type\": \"S\",\n        \"updateDate\": \"2026-09-26T07:48:45Z\",\n        \"updateDateIncludingText\": \"2026-09-26T07:48:45Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"5451\",\n        \"billType\": \"s\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:03.115Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/S001188/cosponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:03 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:38:03 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19841",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"cosponsoredLegislation\":[{\"congress\":119,\"introducedDate\":\"2026-07-27\",\"latestAction\":{\"actionDate\":\"2026-06-30\",\"text\":\"Referred to the House Committee on the Judiciary.\"},\"number\":\"9535\",\"policyArea\":{\"name\":\"Immigration\"},\"title\":\"Securing Agriculture's Workforce Act of 2026\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/119/hr/9535?format=json\"},{\"congress\":113,\"introducedDate\":\"2014-07-30\",\"latestAction\":{\"actionDate\":\"2014-09-26\",\"text\":\"Referred to the Subcommittee on Immigration and Border Security.\"},\"number\":\"5194\",\"policyArea\":{\"name\":\"International Affairs\"},\"title\":\"Muslim Brotherhood Terrorist Designation Act of 2014\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/113/hr/5194?format=json\"}],\"pagination\":{\"count\":646,\"next\":\"https://api.congress.gov/v3/member/S001188/cosponsored-legislation?offset=250&limit=250&format=json\"},\"request\":{\"bioguideId\":\"s001188\",\"contentType\":\"application/json\",\"format\":\"json\"}}"
+  }
+}

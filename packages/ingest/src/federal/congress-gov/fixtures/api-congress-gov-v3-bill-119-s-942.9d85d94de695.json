@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:39:12.072Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/s/942?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:39:12 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:17:16 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19781",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/actions?format=json\"\n        },\n        \"committees\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"cosponsors\": {\n            \"count\": 17,\n            \"countIncludingWithdrawnCosponsors\": 17,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/cosponsors?format=json\"\n        },\n        \"introducedDate\": \"2025-03-11\",\n        \"latestAction\": {\n            \"actionDate\": \"2026-03-19\",\n            \"text\": \"Committee on Health, Education, Labor, and Pensions. Hearings held.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/senate-bill/942\",\n        \"number\": \"942\",\n        \"originChamber\": \"Senate\",\n        \"originChamberCode\": \"S\",\n        \"policyArea\": {\n            \"name\": \"Education\"\n        },\n        \"relatedBills\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/relatedbills?format=json\"\n        },\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"R000608\",\n                \"firstName\": \"Jacky\",\n                \"fullName\": \"Sen. Rosen, Jacky [D-NV]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Rosen\",\n                \"party\": \"D\",\n                \"state\": \"NV\",\n                \"url\": \"https://api.congress.gov/v3/member/R000608?format=json\"\n            }\n        ],\n        \"subjects\": {\n            \"count\": 7,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/subjects?format=json\"\n        },\n        \"summaries\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/summaries?format=json\"\n        },\n        \"textVersions\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/text?format=json\"\n        },\n        \"title\": \"REDI Act\",\n        \"titles\": {\n            \"count\": 4,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/942/titles?format=json\"\n        },\n        \"type\": \"S\",\n        \"updateDate\": \"2026-09-26T11:03:20Z\",\n        \"updateDateIncludingText\": \"2026-09-26T11:03:20Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"942\",\n        \"billType\": \"s\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

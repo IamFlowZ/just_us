@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:16.582Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/S000929?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:16 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:16 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19862",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"member\": {\n        \"addressInformation\": {\n            \"city\": \"Washington\",\n            \"district\": \"DC\",\n            \"officeAddress\": \"1609 Longworth House Office Building\",\n            \"phoneNumber\": \"(202) 225-2276\",\n            \"zipCode\": 20515\n        },\n        \"bioguideId\": \"S000929\",\n        \"birthYear\": \"1978\",\n        \"cosponsoredLegislation\": {\n            \"count\": 319,\n            \"url\": \"https://api.congress.gov/v3/member/S000929/cosponsored-legislation\"\n        },\n        \"currentMember\": true,\n        \"depiction\": {\n            \"attribution\": \"Image courtesy of the Member\",\n            \"imageUrl\": \"https://www.congress.gov/img/member/s000929_200.jpg\"\n        },\n        \"directOrderName\": \"Victoria Spartz\",\n        \"district\": 5,\n        \"firstName\": \"Victoria\",\n        \"honorificName\": \"Mrs.\",\n        \"invertedOrderName\": \"Spartz, Victoria\",\n        \"lastName\": \"Spartz\",\n        \"officialWebsiteUrl\": \"https://spartz.house.gov\",\n        \"partyHistory\": [\n            {\n                \"partyAbbreviation\": \"R\",\n                \"partyName\": \"Republican\",\n                \"startYear\": 2021\n            }\n        ],\n        \"previousNames\": [\n            {\n                \"directOrderName\": \"Victoria Spartz\",\n                \"endDate\": \"2024-06-03T03:59:59Z\",\n                \"firstName\": \"Victoria\",\n                \"honorificName\": \"Mrs.\",\n                \"invertedOrderName\": \"Spartz, Victoria\",\n                \"lastName\": \"Spartz\",\n                \"startDate\": \"2023-06-01T04:00:00Z\"\n            },\n            {\n                \"directOrderName\": \"Victoria Spartz\",\n                \"endDate\": \"2023-06-01T03:59:59Z\",\n                \"firstName\": \"Victoria\",\n                \"honorificName\": \"Mrs.\",\n                \"invertedOrderName\": \"Spartz, Victoria\",\n                \"lastName\": \"Spartz\",\n                \"startDate\": \"2021-01-03T17:00:00Z\"\n            },\n            {\n                \"directOrderName\": \"Victoria Spartz\",\n                \"firstName\": \"Victoria\",\n                \"honorificName\": \"Mrs.\",\n                \"invertedOrderName\": \"Spartz, Victoria\",\n                \"lastName\": \"Spartz\",\n                \"startDate\": \"2024-06-03T04:00:00Z\"\n            }\n        ],\n        \"sponsoredLegislation\": {\n            \"count\": 49,\n            \"url\": \"https://api.congress.gov/v3/member/S000929/sponsored-legislation\"\n        },\n        \"state\": \"Indiana\",\n        \"terms\": [\n            {\n                \"chamber\": \"House of Representatives\",\n                \"congress\": 117,\n                \"district\": 5,\n                \"endYear\": 2023,\n                \"memberType\": \"Representative\",\n                \"startYear\": 2021,\n                \"stateCode\": \"IN\",\n                \"stateName\": \"Indiana\"\n            },\n            {\n                \"chamber\": \"House of Representatives\",\n                \"congress\": 118,\n                \"district\": 5,\n                \"endYear\": 2025,\n                \"memberType\": \"Representative\",\n                \"startYear\": 2023,\n                \"stateCode\": \"IN\",\n                \"stateName\": \"Indiana\"\n            },\n            {\n                \"chamber\": \"House of Representatives\",\n                \"congress\": 119,\n                \"district\": 5,\n                \"memberType\": \"Representative\",\n                \"startYear\": 2025,\n                \"stateCode\": \"IN\",\n                \"stateName\": \"Indiana\"\n            }\n        ],\n        \"updateDate\": \"2026-09-27T07:40:27Z\"\n    },\n    \"request\": {\n        \"bioguideId\": \"s000929\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

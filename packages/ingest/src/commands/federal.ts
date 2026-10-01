@@ -1,15 +1,149 @@
+/**
+ * `ingest federal`: Indiana's federal delegation, their legislation, and House roll calls from
+ * Congress.gov (Clerk XML as the fallback). Senate roll calls join through the injected
+ * `SenateVotesStep` (M1-05, wired by M1-08).
+ *
+ *   just ingest federal [--congress 119] [--since 2026-09-01] [--only members|bills|votes]
+ *                       [--hydrate [n|all]] [--dry-run]
+ *
+ * Exit codes: 0 ok · 1 a step failed or another run holds the lock · 2 invalid usage or
+ * configuration · 3 every step succeeded but some items failed.
+ */
+import { createDatabase } from '@just-us/db';
+import {
+  type Clock,
+  createHttpClient,
+  createLogger,
+  type Env,
+  EnvValidationError,
+  type FetchFunction,
+  type Logger,
+  loadEnv,
+  systemClock,
+} from '@just-us/shared';
 import type { Command } from 'commander';
+import { IngestAlreadyRunningError, MissingApiKeyError } from '../common/errors.js';
+import { createFederalDependencies } from '../federal/create-federal-dependencies.js';
+import {
+  DEFAULT_HYDRATION_BUDGET,
+  FEDERAL_STEPS,
+  HYDRATE_ALL,
+  parseFederalOptions,
+} from '../federal/federal-options.js';
+import { EXIT_CODES, type ExitCode, runFederalIngest } from '../federal/run-federal-ingest.js';
+import { notWiredSenateVotesStep, type SenateVotesStep } from '../federal/senate-step.js';
 
-export const FEDERAL_NOT_IMPLEMENTED_EXIT_CODE = 2;
+/** Test and wiring seams; production uses the defaults. */
+export interface FederalCommandOverrides {
+  readonly loadEnv?: (() => Env) | undefined;
+  readonly clock?: Clock | undefined;
+  readonly fetch?: FetchFunction | undefined;
+  readonly logger?: Logger | undefined;
+  /** M1-08 passes M1-05's step here. */
+  readonly senateVotesStep?: SenateVotesStep | undefined;
+  /** Congress.gov page size (tests only). */
+  readonly pageSize?: number | undefined;
+}
 
-/** Registers the `federal` subcommand. Replaced by card M1-04. */
-export function registerFederalCommand(program: Command): void {
+function readEnv(overrides: FederalCommandOverrides): Env | undefined {
+  try {
+    return (overrides.loadEnv ?? loadEnv)();
+  } catch (error) {
+    if (error instanceof EnvValidationError) {
+      console.error(error.message);
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Parses and validates the flags (no I/O before that), loads the env, wires one HTTP client and one
+ * database, runs, and returns the exit code. Unexpected errors propagate to the CLI entry point.
+ */
+export async function runFederalCommand(
+  rawOptions: unknown,
+  overrides: FederalCommandOverrides = {},
+): Promise<ExitCode> {
+  const clock = overrides.clock ?? systemClock;
+  const parsed = parseFederalOptions(rawOptions, new Date(clock.now()));
+  if (!parsed.ok) {
+    console.error(parsed.error.message);
+    return EXIT_CODES.invalidUsage;
+  }
+  const options = parsed.value;
+  const env = readEnv(overrides);
+  if (env === undefined) {
+    return EXIT_CODES.invalidUsage;
+  }
+  const apiKey = env.CONGRESS_API_KEY;
+  if (apiKey === undefined) {
+    console.error(new MissingApiKeyError('CONGRESS_API_KEY').message);
+    return EXIT_CODES.invalidUsage;
+  }
+  const logger =
+    overrides.logger ??
+    createLogger({
+      level: env.LOG_LEVEL,
+      stream: 'stderr',
+      bindings: { component: 'ingest', command: 'federal' },
+    });
+  const http = createHttpClient({ logger, fetch: overrides.fetch, clock });
+  const handle = createDatabase({ connectionString: env.DATABASE_URL.reveal() });
+  try {
+    const dependencies = createFederalDependencies({
+      db: handle.db,
+      http,
+      apiKey,
+      clock,
+      logger,
+      dryRun: options.dryRun,
+      pageSize: overrides.pageSize,
+    });
+    const report = await runFederalIngest(
+      {
+        dependencies,
+        database: handle.db,
+        pool: handle.pool,
+        http,
+        senateVotesStep: overrides.senateVotesStep ?? notWiredSenateVotesStep,
+      },
+      options,
+    );
+    return report.exitCode;
+  } catch (error) {
+    if (error instanceof IngestAlreadyRunningError) {
+      console.error(error.message);
+      return EXIT_CODES.stepFailed;
+    }
+    throw error;
+  } finally {
+    await handle.close();
+  }
+}
+
+/** Registers the `federal` subcommand. */
+export function registerFederalCommand(
+  program: Command,
+  overrides: FederalCommandOverrides = {},
+): void {
   program
     .command('federal')
-    .description('Federal ingest: Indiana delegation, bills, House and Senate roll calls')
-    .allowUnknownOption()
-    .action(() => {
-      console.error('ingest federal: not implemented yet (card M1-04)');
-      process.exitCode = FEDERAL_NOT_IMPLEMENTED_EXIT_CODE;
+    .description(
+      "Federal ingest: Indiana's delegation, their bills, and House roll calls (Senate via M1-05)",
+    )
+    .option('--congress <n>', 'congress number (default: the current congress)')
+    .option(
+      '--since <date>',
+      'YYYY-MM-DD or ISO date-time (default: last successful watermark minus one day)',
+    )
+    .option('--only <step>', `run one step: ${FEDERAL_STEPS.join(' | ')}`)
+    .option(
+      '--hydrate [n]',
+      `hydrate up to n bills (bare: ${DEFAULT_HYDRATION_BUDGET}; "${HYDRATE_ALL}" for every bill)`,
+    )
+    .option('--dry-run', 'fetch, map and diff without writing anything')
+    .action(async (rawOptions: unknown) => {
+      process.exitCode = await runFederalCommand(rawOptions, overrides);
     });
 }

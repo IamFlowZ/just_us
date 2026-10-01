@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:37:36.207Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/M001214/sponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:37:36 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:37:36 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19848",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"pagination\":{\"count\":18},\"request\":{\"bioguideId\":\"m001214\",\"contentType\":\"application/json\",\"format\":\"json\"},\"sponsoredLegislation\":[{\"congress\":118,\"introducedDate\":\"2024-11-08\",\"latestAction\":{\"actionDate\":\"2024-11-20\",\"text\":\"Referred to the Subcommittee on Oversight and Investigations.\"},\"number\":\"10105\",\"policyArea\":{\"name\":\"Armed Forces and National Security\"},\"title\":\"Veterans’ Security and Pay Transparency Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/118/hr/10105?format=json\"}]}"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:53.104Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/9535?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:53 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:17:49 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19812",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/actions?format=json\"\n        },\n        \"committees\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"constitutionalAuthorityStatementText\": \"<pre>\\n[Congressional Record Volume 172, Number 109 (Tuesday, June 30, 2026)]\\n[House]\\nFrom the Congressional Record Online through the Government Publishing Office [<a href=\\\"https://www.gpo.gov\\\">www.gpo.gov</a>]\\nBy Mr. THOMPSON of Pennsylvania:\\nH.R. 9535.\\nCongress has the power to enact this legislation pursuant\\nto the following:\\nArticle 1, Section 8 of the U.S. Constitution.\\n[Page H4365]\\n</pre>\",\n        \"cosponsors\": {\n            \"count\": 60,\n            \"countIncludingWithdrawnCosponsors\": 64,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/cosponsors?format=json\"\n        },\n        \"introducedDate\": \"2026-06-30\",\n        \"latestAction\": {\n            \"actionDate\": \"2026-06-30\",\n            \"text\": \"Referred to the House Committee on the Judiciary.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/house-bill/9535\",\n        \"number\": \"9535\",\n        \"originChamber\": \"House\",\n        \"originChamberCode\": \"H\",\n        \"policyArea\": {\n            \"name\": \"Immigration\"\n        },\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"T000467\",\n                \"district\": 15,\n                \"firstName\": \"Glenn\",\n                \"fullName\": \"Rep. Thompson, Glenn [R-PA-15]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Thompson\",\n                \"party\": \"R\",\n                \"state\": \"PA\",\n                \"url\": \"https://api.congress.gov/v3/member/T000467?format=json\"\n            }\n        ],\n        \"subjects\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/subjects?format=json\"\n        },\n        \"summaries\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/summaries?format=json\"\n        },\n        \"textVersions\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/text?format=json\"\n        },\n        \"title\": \"Securing Agriculture's Workforce Act of 2026\",\n        \"titles\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/hr/9535/titles?format=json\"\n        },\n        \"type\": \"HR\",\n        \"updateDate\": \"2026-09-04T08:05:27Z\",\n        \"updateDateIncludingText\": \"2026-09-04T08:05:27Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"9535\",\n        \"billType\": \"hr\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

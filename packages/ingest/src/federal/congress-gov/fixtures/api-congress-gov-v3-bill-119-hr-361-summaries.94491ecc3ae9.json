@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:58.543Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/hr/361/summaries?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:58 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:38:58 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19800",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"pagination\": {\n        \"count\": 1\n    },\n    \"request\": {\n        \"billNumber\": \"361\",\n        \"billType\": \"hr\",\n        \"billUrl\": \"https://api.congress.gov/v3/bill/119/hr/361?format=json\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    },\n    \"summaries\": [\n        {\n            \"actionDate\": \"2025-01-13\",\n            \"actionDesc\": \"Introduced in House\",\n            \"text\": \"<p><strong>Make Greenland Great Again Act</strong></p><p>This bill authorizes the President to seek to enter into negotiations with Denmark to acquire Greenland.</p><p>If such an agreement is reached, the President must transmit the agreement and related materials to Congress within five calendar days.&nbsp;The agreement shall go into effect 60 calendar days after such transmission unless Congress enacts a joint resolution of disapproval.</p>\",\n            \"updateDate\": \"2025-02-27T19:54:41Z\",\n            \"versionCode\": \"00\"\n        }\n    ]\n}"
+  }
+}

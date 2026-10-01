@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:38:30.478Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/member/Y000067/cosponsored-legislation?offset=0&limit=250&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Sun, 27 Sep 2026 23:38:30 GMT",
+      "last-modified": "Sun, 27 Sep 2026 23:38:30 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "19835",
+      "cf-cache-status": "EXPIRED",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"cosponsoredLegislation\":[{\"congress\":119,\"introducedDate\":\"2025-02-25\",\"latestAction\":{\"actionDate\":\"2026-09-16\",\"text\":\"Received in the Senate. Read twice. Placed on Senate Legislative Calendar under General Orders. Calendar No. 623.\"},\"number\":\"1266\",\"policyArea\":{\"name\":\"Crime and Law Enforcement\"},\"title\":\"Combating Illicit Xylazine Act\",\"type\":\"HR\",\"url\":\"https://api.congress.gov/v3/bill/119/hr/1266?format=json\"}],\"pagination\":{\"count\":560,\"next\":\"https://api.congress.gov/v3/member/Y000067/cosponsored-legislation?offset=250&limit=250&format=json\"},\"request\":{\"bioguideId\":\"y000067\",\"contentType\":\"application/json\",\"format\":\"json\"}}"
+  }
+}
