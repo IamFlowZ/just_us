@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:24:59.564Z",
+  "request": {
+    "method": "GET",
+    "url": "https://www.senate.gov/legislative/LIS_MEMBER/cvc_member_data.xml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/xml",
+      "date": "Sun, 27 Sep 2026 23:24:59 GMT",
+      "etag": "\"10820-65c733a4d31d1\"",
+      "last-modified": "Sun, 27 Sep 2026 09:03:49 GMT"
+    },
+    "bodyEncoding": "utf8",
+    "body": "<senators>\n<lastUpdate>\n<date>Sunday, September 27, 2026</date>\n<time>5:00:13 AM EDT</time>\n</lastUpdate>\n<senator lis_member_id=\"S428\">\n<name>\n<prefix>Ms.</prefix>\n<first>Angela D.</first>\n<last>Alsobrooks</last>\n<suffix>        \n</suffix>\n</name>\n<party>D</party>\n<state>MD</state>\n<homeTown>Upper Marlboro</homeTown>\n<stateRank>2</stateRank>\n<bioguideId>A000382</bioguideId>\n<office>374 Russell </office>\n<committees>\n<committee code=\"SSEV00\">Committee on Environment and Public Works</committee>\n<committee code=\"SPAG00\">Special Committee on Aging</committee>\n<committee code=\"SSBK00\">Committee on Banking, Housing, and Urban Affairs</committee>\n<committee code=\"SSHR00\">Committee on Health, Education, Labor, and Pensions</committee>\n</committees>\n</senator>\n<senator lis_member_id=\"S440\">\n<name>\n<prefix>Mr.</prefix>\n<first>Alan</first>\n<last>Armstrong</last>\n<suffix>        \n</suffix>\n</name>\n<party>R</party>\n<state>OK</state>\n<homeTown>Tulsa</homeTown>\n<stateRank>2</stateRank>\n<bioguideId>A000383</bioguideId>\n<office>330 Hart </office>\n<committees>\n<committee code=\"SLIA00\">Committee on Indian Affairs</committee>\n<committee code=\"SSHR00\">Committee on Health, Education, Labor, and Pensions</committee>\n</committees>\n</senator>\n<senator lis_member_id=\"S429\">\n<name>\n<prefix>Mr.</prefix>\n<first>Jim </first>\n<last>Banks</last>\n<suffix>        \n</suffix>\n</name>\n<party>R</party>\n<state>IN</state>\n<homeTown>Columbia City</homeTown>\n<stateRank>2</stateRank>\n<bioguideId>B001299</bioguideId>\n<office>303 Hart </office>\n<committees>\n<committee code=\"SSAS00\">Committee on Armed Services</committee>\n<committee code=\"SSBK00\">Committee on Banking, Housing, and Urban Affairs</committee>\n<committee code=\"SSHR00\">Committee on Health, Education, Labor, and Pensions</committee>\n<committee code=\"SSVA00\">Committee on Veterans' Affairs</committee>\n</committees>\n</senator>\n<senator lis_member_id=\"S391\">\n<name>\n<prefix>Mr.</prefix>\n<first>Todd</first>\n<last>Young</last>\n<suffix>        \n</suffix>\n</name>\n<party>R</party>\n<state>IN</state>\n<homeTown>Bargersville</homeTown>\n<stateRank>1</stateRank>\n<bioguideId>Y000064</bioguideId>\n<office>185 Dirksen </office>\n<committees>\n<committee code=\"SLIN00\">Select Committee on Intelligence</committee>\n<committee code=\"SSCM00\">Committee on Commerce, Science, and Transportation</committee>\n<committee code=\"SSFI00\">Committee on Finance</committee>\n<committee code=\"SSSB00\">Committee on Small Business and Entrepreneurship</committee>\n</committees>\n</senator>\n</senators>\n"
+  }
+}

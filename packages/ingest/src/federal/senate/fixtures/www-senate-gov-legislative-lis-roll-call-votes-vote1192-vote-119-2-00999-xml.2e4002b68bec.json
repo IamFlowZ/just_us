@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:24:58.797Z",
+  "request": {
+    "method": "GET",
+    "url": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00999.xml"
+  },
+  "response": {
+    "status": 301,
+    "headers": {
+      "content-type": "text/html; charset=iso-8859-1",
+      "content-length": "275",
+      "date": "Sun, 27 Sep 2026 23:24:58 GMT",
+      "location": "https://www.senate.gov/legislative/roll-call-vote-not-available.htm"
+    },
+    "bodyEncoding": "none",
+    "body": ""
+  }
+}

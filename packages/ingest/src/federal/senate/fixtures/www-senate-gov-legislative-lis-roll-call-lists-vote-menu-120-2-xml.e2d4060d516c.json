@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:24:50.897Z",
+  "request": {
+    "method": "GET",
+    "url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_120_2.xml"
+  },
+  "response": {
+    "status": 302,
+    "headers": {
+      "content-type": "text/html; charset=iso-8859-1",
+      "content-length": "265",
+      "date": "Sun, 27 Sep 2026 23:24:50 GMT",
+      "location": "https://www.senate.gov/pagelayout/general/one_item_and_teasers/file_not_found.htm"
+    },
+    "bodyEncoding": "none",
+    "body": ""
+  }
+}

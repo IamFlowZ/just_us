@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:24:49.532Z",
+  "request": {
+    "method": "GET",
+    "url": "https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_119_1.xml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/xml",
+      "date": "Sun, 27 Sep 2026 23:24:49 GMT",
+      "etag": "\"66528-659cbb785a56f\"",
+      "last-modified": "Mon, 24 Aug 2026 14:22:32 GMT"
+    },
+    "bodyEncoding": "utf8",
+    "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><vote_summary>\n  <congress>119</congress>\n  <session>1</session>\n  <congress_year>2025</congress_year>\n  <votes>\n    <vote>\n      <vote_number>00015</vote_number>\n      <vote_date>24-Jan</vote_date>\n      <issue>PN11-7</issue>\n      <question>On the Nomination\n         </question>\n      <result>Confirmed</result>\n      <vote_tally>\n        <yeas>50</yeas>\n        <nays>50</nays>\n      </vote_tally>\n      <title>Confirmation: Peter Hegseth, of Tennessee, to be Secretary of Defense</title>\n    </vote>\n  </votes>\n</vote_summary>"
+  }
+}
