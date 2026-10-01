@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: null
 approvals:
@@ -44,6 +44,36 @@ positional-argument re-check); `docs/design/M1-10-soft-deletes.md` §4.7 for the
 production Indiana first sync before Nov 4, 2026.
 
 ## Design
+`docs/design/M1-08-backfill-qa.md` (designer hand-back, 2026-09-30):
+- Senate wiring: adapter `senateVotesStep` (`federal/senate/senate-votes-federal-step.ts`) builds deps from the seam
+  context and calls `runSenateVotesForCongress` (crosswalk once, sessions newest-first, inside the federal lock,
+  `since`/`dryRun` passed, reports padded to `FederalRunCounts`); the not-wired stub is deleted.
+- Menu guard: `findMenuLoss` returns a refusal; the run falls back to a non-marking incremental plan, succeeds with a
+  non-null `since`, records one `menu-lost-votes` failed item (exit 3); flags `--max-vanished`, `--allow-stale-menu`;
+  `stale-menu` compares against the last trusted menu's Last-Modified.
+- Schema: S1 adds `ingest_runs.source_modified_at timestamptz` (additive migration 0002; Senate menu Last-Modified,
+  Open States `latest_bill_update`); S2 optional `counts` keys `failedByKind`, `holdsExpired`, `votesMoved`.
+- Policies: 7-day watermark hold cap (federal, Senate, Indiana); withdrawn cosponsorships count as known pairs; the
+  Clerk probe stops at the first failed roll; Clerk backoff only if QA shows > 25 Clerk-sourced votes in a session;
+  vote moves logged and counted; the 3-run `:undated` → dated test.
+- `just qa`: one read-only repeatable-read snapshot; 19 checks with thresholds; text or `--json`; exit 0/1/2/3;
+  per-table digests prove the re-run no-op.
+- Runbook: Indiana bulk-first (~65 of 250 requests); federal members → votes → bills → `--hydrate all` (~15,300
+  Congress.gov requests, ~3.1 h). Production Indiana sync: target Oct 16, hard stop Nov 3. Federal 119th sync
+  before Jan 3, 2027.
+- Consolidation decisions: `abandonStaleRuns` prefix matching; null watermarks skipped; M1-04's `SourceDataError` +
+  optional `invariant`; each source keeps its own content hash; federal-only helpers stay under `federal/`, only
+  cross-source helpers move to `common/`; M1-04's session upsert; M1-05's 2,000-char error bound; one
+  `DRY_RUN_SESSION_ID` in `common/dry-run.ts`. No justfile changes (each recipe verified through `just` 1.58 with an
+  argv printer; a test replaces the manual check); no `just backfill` recipe (§4.6.7). No new dependencies.
+
+**Open questions for Dakota** (orchestrator's recommendation in brackets):
+1. Where does the production Indiana first sync run before Nov 4 (target Oct 16)? (a) a `justus_production`
+   database in the local Postgres container synced from `main` now, with a `pg_dump` kept outside the Docker volume
+   after each sync, restored into the hosted database in M5; (b) provision hosted Postgres now; (c) the dev database
+   `justus` as source of truth until M5. [(a). Lowest risk for the date; keep a copy of each dump off the laptop too.]
+2. Pass bar for the backfill: unresolved Indiana positions ≤ 0.5% with no unresolved name on more than 10 votes;
+   unresolved Indiana sponsorships ≤ 0.5%; zero unresolved federal positions and sponsorships. [Accept.]
 
 ## Implementation log
 
@@ -54,3 +84,4 @@ production Indiana first sync before Nov 4, 2026.
 ## Log
 - 2026-09-26 created.
 - 2026-09-30 M1-04..07 merged; moved to design (designer agent).
+- 2026-09-30 design delivered; moved to design-approval (gate 1).
