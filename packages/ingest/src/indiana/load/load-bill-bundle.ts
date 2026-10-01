@@ -1,0 +1,324 @@
+/**
+ * Loads one mapped bill (design §3.10, §4.3 step 6, M1-10 §4.5) in one transaction: the bill, its
+ * three child sets, its vote set and each vote's positions. Nothing is deleted: children and votes
+ * that vanished upstream are marked `removed_at` and restored in place if they come back.
+ */
+import {
+  billActions,
+  bills,
+  billVersions,
+  type ChildSetReplacement,
+  countChildSetOutcomes,
+  type DatabaseExecutor,
+  type LoadOutcomeCounts,
+  markRowsRemoved,
+  notRemoved,
+  replaceChildSet,
+  sponsorships,
+  type UpsertOutcome,
+  upsertBySourceKey,
+  votePositions,
+  votes,
+} from '@just-us/db';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { OpenStatesVoteKeyConflictError, type VoteKeyConflict } from '../errors.js';
+import type { BillBundle } from '../map/map-bill.js';
+import type { ExistingBillState } from './read-existing-bill-state.js';
+
+/** Bill columns the Indiana ingest owns; status and significance belong to later stages. */
+export const INDIANA_BILL_MANAGED_COLUMNS = [
+  'level',
+  'sessionId',
+  'chamber',
+  'billType',
+  'number',
+  'identifier',
+  'slug',
+  'title',
+  'subjects',
+  'introducedOn',
+  'latestActionOn',
+  'latestActionText',
+  'detailFetchedAt',
+  'sourceUrl',
+  'sourceUpdatedAt',
+  'raw',
+] as const;
+const SPONSORSHIP_MANAGED_COLUMNS = [
+  'legislatorId',
+  'sponsorName',
+  'role',
+  'isPrimary',
+  'chamber',
+] as const;
+const ACTION_MANAGED_COLUMNS = [
+  'sequence',
+  'actedOn',
+  'actedAt',
+  'chamber',
+  'description',
+  'classification',
+  'raw',
+] as const;
+/** Not the text columns: M3 fetches and owns `text_content`, `text_sha256`, `text_fetched_at`. */
+const VERSION_MANAGED_COLUMNS = ['sequence', 'name', 'publishedOn', 'links', 'textUrl'] as const;
+/** Not significance: M4 owns it. */
+export const INDIANA_VOTE_MANAGED_COLUMNS = [
+  'level',
+  'chamber',
+  'sessionId',
+  'billId',
+  'rollCallNumber',
+  'votedOn',
+  'votedAt',
+  'question',
+  'motionKind',
+  'motionClassification',
+  'result',
+  'passed',
+  'yesCount',
+  'noCount',
+  'presentCount',
+  'notVotingCount',
+  'sourceUrl',
+  'contentSha256',
+  'raw',
+] as const;
+const POSITION_MANAGED_COLUMNS = ['legislatorId', 'voterName', 'option', 'rawOption'] as const;
+
+/**
+ * First key of the per-bill lock ("JU" plus this card's number). It serialises writers of one bill,
+ * which `markRowsRemoved` leaves to its caller (M1-10 §3.6), like `replaceChildSet`'s own lock.
+ */
+export const INDIANA_BILL_ADVISORY_LOCK_NAMESPACE = 0x4a55_0106;
+
+/** Outcomes of one child set. */
+export type ChildSetCounts = LoadOutcomeCounts;
+
+/** What one bill load did. */
+export interface BillLoadOutcome {
+  readonly billId: string;
+  readonly billOutcome: UpsertOutcome;
+  readonly sponsorships: ChildSetCounts;
+  readonly actions: ChildSetCounts;
+  readonly versions: ChildSetCounts;
+  /** Summed over the bill's votes. */
+  readonly positions: ChildSetCounts;
+  /** Only when the bundle carried a vote set. */
+  readonly votesProvided: boolean;
+  readonly votesInserted: number;
+  /** Live before, different content hash. */
+  readonly votesChanged: number;
+  /** Live before, same content hash. */
+  readonly votesUnchanged: number;
+  readonly votesRestored: number;
+  readonly votesRemoved: number;
+  /** `votes.source_id` of the votes marked removed, for the log. */
+  readonly removedVoteKeys: readonly string[];
+}
+
+const ZERO_COUNTS: ChildSetCounts = {
+  inserted: 0,
+  updated: 0,
+  unchanged: 0,
+  restored: 0,
+  removed: 0,
+};
+
+function addCounts(left: ChildSetCounts, right: ChildSetCounts): ChildSetCounts {
+  return {
+    inserted: left.inserted + right.inserted,
+    updated: left.updated + right.updated,
+    unchanged: left.unchanged + right.unchanged,
+    restored: left.restored + right.restored,
+    removed: left.removed + right.removed,
+  };
+}
+
+function toCounts(replacement: ChildSetReplacement): ChildSetCounts {
+  return countChildSetOutcomes(replacement);
+}
+
+/**
+ * Incoming vote keys that are live under a different bill. A removed row elsewhere is no conflict:
+ * the vote vanished from that bill upstream, so this bill may take it over (it is restored here).
+ */
+async function findVoteKeysHeldElsewhere(
+  transaction: DatabaseExecutor,
+  billId: string,
+  voteKeys: readonly string[],
+): Promise<readonly VoteKeyConflict[]> {
+  if (voteKeys.length === 0) {
+    return [];
+  }
+  return transaction
+    .select({ voteKey: votes.sourceId, heldByBillSourceId: bills.sourceId })
+    .from(votes)
+    .leftJoin(bills, eq(bills.id, votes.billId))
+    .where(
+      and(
+        eq(votes.source, 'openstates'),
+        inArray(votes.sourceId, [...voteKeys]),
+        notRemoved(votes),
+        sql`${votes.billId} is distinct from ${billId}`,
+      ),
+    );
+}
+
+/**
+ * In one transaction (after the per-bill advisory lock):
+ *  1. upsertBySourceKey(bills) → the bill id;
+ *  2. replaceChildSet for sponsorships, actions and versions (keyed by `source_key`);
+ *  3. when the bundle carries votes: an incoming key that is live under another bill throws
+ *     OpenStatesVoteKeyConflictError, rolling the whole bill back (the step counts a load-conflict)
+ *     rather than moving the vote here and back on the other bill's next load; then
+ *     markRowsRemoved(votes, scope = this bill's Open States votes, keep = the incoming keys), so
+ *     a vote that vanished upstream is marked, never deleted, and no other bill's votes are in
+ *     scope; upsertBySourceKey(votes) restores a vote that comes back; then
+ *     replaceChildSet(vote_positions) per vote. A removed vote's positions stay as they are
+ *     (readers hide them through the vote). A bundle without votes leaves stored votes untouched.
+ */
+export async function loadBillBundle(
+  executor: DatabaseExecutor,
+  bundle: BillBundle,
+  existing: ExistingBillState | null,
+): Promise<BillLoadOutcome> {
+  return executor.transaction(async (transaction) => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(${INDIANA_BILL_ADVISORY_LOCK_NAMESPACE}, hashtext(${bundle.bill.sourceId}))`,
+    );
+    const [bill] = await upsertBySourceKey(transaction, bills, [bundle.bill], {
+      managedColumns: INDIANA_BILL_MANAGED_COLUMNS,
+    });
+    if (bill === undefined) {
+      throw new Error(`loadBillBundle: no row for ${bundle.bill.sourceId}`);
+    }
+    const billId = bill.id;
+    const sponsorshipCounts = toCounts(
+      await replaceChildSet(transaction, {
+        table: sponsorships,
+        parentColumn: sponsorships.billId,
+        childKeyColumn: sponsorships.sourceKey,
+        parentId: billId,
+        rows: bundle.sponsorships.map((row) => ({ ...row, billId })),
+        managedColumns: SPONSORSHIP_MANAGED_COLUMNS,
+      }),
+    );
+    const actionCounts = toCounts(
+      await replaceChildSet(transaction, {
+        table: billActions,
+        parentColumn: billActions.billId,
+        childKeyColumn: billActions.sourceKey,
+        parentId: billId,
+        rows: bundle.actions.map((row) => ({ ...row, billId })),
+        managedColumns: ACTION_MANAGED_COLUMNS,
+      }),
+    );
+    const versionCounts = toCounts(
+      await replaceChildSet(transaction, {
+        table: billVersions,
+        parentColumn: billVersions.billId,
+        childKeyColumn: billVersions.sourceKey,
+        parentId: billId,
+        rows: bundle.versions.map((row) => ({ ...row, billId })),
+        managedColumns: VERSION_MANAGED_COLUMNS,
+      }),
+    );
+    const base = {
+      billId,
+      billOutcome: bill.outcome,
+      sponsorships: sponsorshipCounts,
+      actions: actionCounts,
+      versions: versionCounts,
+    };
+    if (bundle.votes === null) {
+      return {
+        ...base,
+        positions: ZERO_COUNTS,
+        votesProvided: false,
+        votesInserted: 0,
+        votesChanged: 0,
+        votesUnchanged: 0,
+        votesRestored: 0,
+        votesRemoved: 0,
+        removedVoteKeys: [],
+      };
+    }
+
+    const incomingKeys = bundle.votes.map((vote) => vote.vote.sourceId);
+    const heldElsewhere = await findVoteKeysHeldElsewhere(transaction, billId, incomingKeys);
+    if (heldElsewhere.length > 0) {
+      throw new OpenStatesVoteKeyConflictError(bundle.bill.sourceId, heldElsewhere);
+    }
+    const { removedKeys } = await markRowsRemoved(transaction, {
+      table: votes,
+      scope: [
+        { column: votes.source, value: 'openstates' },
+        { column: votes.billId, value: billId },
+      ],
+      keyColumn: votes.sourceId,
+      keepKeys: incomingKeys,
+    });
+    const upsertedVotes = await upsertBySourceKey(
+      transaction,
+      votes,
+      bundle.votes.map((vote) => ({ ...vote.vote, billId })),
+      { managedColumns: INDIANA_VOTE_MANAGED_COLUMNS },
+    );
+    let positionCounts = ZERO_COUNTS;
+    let votesChanged = 0;
+    let votesUnchanged = 0;
+    for (const [index, upserted] of upsertedVotes.entries()) {
+      const vote = bundle.votes[index];
+      if (vote === undefined) {
+        throw new Error(`loadBillBundle: vote ${index} of ${bundle.bill.sourceId} is missing`);
+      }
+      const storedHash = existing?.voteContentHashes.get(upserted.sourceId);
+      if (upserted.outcome !== 'inserted' && upserted.outcome !== 'restored') {
+        if (storedHash !== undefined && storedHash === vote.vote.contentSha256) {
+          votesUnchanged += 1;
+        } else {
+          votesChanged += 1;
+        }
+      }
+      positionCounts = addCounts(
+        positionCounts,
+        toCounts(
+          await replaceChildSet(transaction, {
+            table: votePositions,
+            parentColumn: votePositions.voteId,
+            childKeyColumn: votePositions.voterKey,
+            parentId: upserted.id,
+            rows: vote.positions.map((position) => ({ ...position, voteId: upserted.id })),
+            managedColumns: POSITION_MANAGED_COLUMNS,
+          }),
+        ),
+      );
+    }
+    return {
+      ...base,
+      positions: positionCounts,
+      votesProvided: true,
+      votesInserted: upsertedVotes.filter((vote) => vote.outcome === 'inserted').length,
+      votesChanged,
+      votesUnchanged,
+      votesRestored: upsertedVotes.filter((vote) => vote.outcome === 'restored').length,
+      votesRemoved: removedKeys.length,
+      removedVoteKeys: removedKeys,
+    };
+  });
+}
+
+/** True when a Postgres unique violation (SQLSTATE 23505) is in the error or its cause chain. */
+export function isUniqueViolation(error: unknown): boolean {
+  const UNIQUE_VIOLATION = '23505';
+  const MAX_CAUSE_DEPTH = 8;
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth += 1) {
+    if ('code' in current && current.code === UNIQUE_VIOLATION) {
+      return true;
+    }
+    current = current.cause;
+  }
+  return false;
+}

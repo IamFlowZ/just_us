@@ -1,0 +1,146 @@
+/**
+ * Test support: an OpenStatesClient double (design §8) that serves typed pages built from recorded
+ * DTOs, counts each page as one request through the request meter (as the HttpClient's budget hook
+ * does), records the queries it was asked, and can fail a chosen request.
+ */
+import { type HttpResponseMeta, type HttpSuccess, ok } from '@just-us/shared';
+import type {
+  OpenStatesBillDto,
+  OpenStatesJurisdictionDto,
+  OpenStatesPersonDto,
+} from '../client/dtos.js';
+import type { OpenStatesClient, OpenStatesPage } from '../client/open-states-client.js';
+import type { OpenStatesBillsQuery, OpenStatesPeopleQuery } from '../client/urls.js';
+import type { RequestMeter } from '../command/request-meter.js';
+import { OPENSTATES_PAGE_SIZE } from '../constants.js';
+import {
+  RECORDED_AT,
+  recordedCurrentPeople,
+  recordedJurisdiction,
+  recordedReferencedPeople,
+} from './recorded-fixtures.js';
+
+/** How the fake answers. */
+export interface FakeOpenStatesOptions {
+  /** Pages of bills per query (default: none). */
+  readonly bills?: (query: OpenStatesBillsQuery) => readonly (readonly OpenStatesBillDto[])[];
+  /** The current roster (default: the recorded 153 people). */
+  readonly currentPeople?: readonly OpenStatesPersonDto[];
+  /** What `/people?jurisdiction` claims as total_items (default: the roster's length). */
+  readonly claimedPeopleTotal?: number;
+  /** People `/people?id=` can return (default: the recorded roster plus Andy Zay). */
+  readonly knownPeople?: readonly OpenStatesPersonDto[];
+  /** Throws `error` instead of serving the n-th request (1-based, across every endpoint). */
+  readonly failAtRequest?: { readonly number: number; readonly error: Error };
+  readonly jurisdiction?: OpenStatesJurisdictionDto;
+}
+
+/** The fake and what it saw. */
+export interface FakeOpenStates {
+  readonly client: OpenStatesClient;
+  readonly billQueries: () => readonly OpenStatesBillsQuery[];
+  readonly peopleQueries: () => readonly OpenStatesPeopleQuery[];
+  readonly requests: () => number;
+}
+
+function metaFor(endpoint: string): HttpResponseMeta {
+  return {
+    endpoint,
+    status: 200,
+    headers: {},
+    fetchedAt: RECORDED_AT,
+    bodySha256: null,
+    bodyBytes: 0,
+    attempts: 1,
+    totalDurationMs: 0,
+  };
+}
+
+function toPages<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  if (items.length === 0) {
+    return [[]];
+  }
+  const pages: T[][] = [];
+  for (let start = 0; start < items.length; start += size) {
+    pages.push(items.slice(start, start + size));
+  }
+  return pages;
+}
+
+/** Creates the fake; `meter` receives one `onConsumed` per served page. */
+export function createFakeOpenStates(
+  meter: RequestMeter,
+  options: FakeOpenStatesOptions = {},
+): FakeOpenStates {
+  const billQueries: OpenStatesBillsQuery[] = [];
+  const peopleQueries: OpenStatesPeopleQuery[] = [];
+  let requests = 0;
+  const currentPeople = options.currentPeople ?? recordedCurrentPeople();
+  const knownPeople = options.knownPeople ?? [
+    ...recordedCurrentPeople(),
+    ...recordedReferencedPeople(),
+  ];
+
+  const request = async (): Promise<void> => {
+    requests += 1;
+    if (options.failAtRequest !== undefined && requests === options.failAtRequest.number) {
+      throw options.failAtRequest.error;
+    }
+    await meter.onConsumed();
+  };
+
+  async function* serve<T>(
+    pages: readonly (readonly T[])[],
+    totalItems: number,
+    endpoint: string,
+  ): AsyncGenerator<OpenStatesPage<T>, void, undefined> {
+    for (const [index, items] of pages.entries()) {
+      await request();
+      yield {
+        page: index + 1,
+        maxPage: pages.length,
+        totalItems,
+        items: items.map((item) => ok(item)),
+        meta: metaFor(endpoint),
+      };
+    }
+  }
+
+  const client: OpenStatesClient = {
+    getJurisdiction: async (): Promise<HttpSuccess<OpenStatesJurisdictionDto>> => {
+      await request();
+      return {
+        value: options.jurisdiction ?? recordedJurisdiction(),
+        meta: metaFor('GET fake/jurisdiction'),
+      };
+    },
+    listPeople: (query) => {
+      peopleQueries.push(query);
+      if (query.kind === 'current') {
+        return serve(
+          toPages(currentPeople, OPENSTATES_PAGE_SIZE.people),
+          options.claimedPeopleTotal ?? currentPeople.length,
+          'GET fake/people',
+        );
+      }
+      const wanted = new Set(query.ids);
+      const found = knownPeople.filter((person) => wanted.has(person.id));
+      return serve([found], found.length, 'GET fake/people?id');
+    },
+    listBills: (query) => {
+      billQueries.push(query);
+      const pages = options.bills?.(query) ?? [[]];
+      return serve(
+        pages,
+        pages.reduce((total, page) => total + page.length, 0),
+        'GET fake/bills',
+      );
+    },
+  };
+  return {
+    client,
+    billQueries: () => billQueries,
+    peopleQueries: () => peopleQueries,
+    requests: () => requests,
+  };
+}

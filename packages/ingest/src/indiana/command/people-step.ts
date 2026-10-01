@@ -1,0 +1,223 @@
+/**
+ * The people step (design §4.2): the current roster from /people, the completeness gate, slugs,
+ * one transaction per legislator (identifiers, term reconciliation), and the deactivation sweep.
+ */
+import { type DatabaseExecutor, legislativeSessions } from '@just-us/db';
+import { and, eq, lte, sql } from 'drizzle-orm';
+import { INDIANA_INGEST_SCOPES, MINIMUM_CURRENT_ROSTER_SIZE } from '../constants.js';
+import { OpenStatesRosterIncompleteError } from '../errors.js';
+import { loadPeople, readLegislatorSlugs } from '../load/load-people.js';
+import { assignLegislatorSlugs } from '../map/assign-slugs.js';
+import { toIndianaLocalDate } from '../map/calendar-dates.js';
+import { type LegislatorDraft, mapPerson } from '../map/map-person.js';
+import type { ObservationWindow } from '../map/term-dates.js';
+import { findLastSuccessfulRunStart } from '../support/ingest-run-log.js';
+import { classifyIngestStop, type IngestStop } from './daily-budget.js';
+import {
+  EMPTY_PEOPLE_COUNTS,
+  type IndianaPeopleRunCounts,
+  type StepReport,
+} from './indiana-report.js';
+import {
+  beginStepRun,
+  describeQuotaStop,
+  describeRunError,
+  finishStepRun,
+  nowOf,
+  type StepContext,
+} from './ingest-context.js';
+
+/** What the people step returns. */
+export interface PeopleStepResult {
+  readonly report: StepReport<IndianaPeopleRunCounts>;
+  readonly stop: IngestStop | null;
+  /** The roster as fetched; a dry run resolves voters against it, since it loaded nothing. */
+  readonly roster: readonly LegislatorDraft[];
+}
+
+/** P, R and S′ of design §3.6, from the run log and the stored sessions. */
+export async function readObservationWindow(
+  executor: DatabaseExecutor,
+  now: Date,
+): Promise<ObservationWindow> {
+  const observedOn = toIndianaLocalDate(now);
+  const previousRunStart = await findLastSuccessfulRunStart(executor, INDIANA_INGEST_SCOPES.people);
+  const [latest] = await executor
+    .select({ startOn: sql<string | null>`max(${legislativeSessions.startOn})` })
+    .from(legislativeSessions)
+    .where(
+      and(eq(legislativeSessions.level, 'state'), lte(legislativeSessions.startOn, observedOn)),
+    );
+  return {
+    previousObservedOn: previousRunStart === null ? null : toIndianaLocalDate(previousRunStart),
+    observedOn,
+    latestStartedSessionStartOn: latest?.startOn ?? null,
+  };
+}
+
+interface RosterFetch {
+  readonly drafts: readonly LegislatorDraft[];
+  readonly fetched: number;
+  readonly skipped: number;
+  readonly failed: number;
+  readonly totalItems: number;
+}
+
+async function fetchCurrentRoster(context: StepContext): Promise<RosterFetch> {
+  const { openStates, logger } = context.dependencies;
+  const drafts: LegislatorDraft[] = [];
+  let fetched = 0;
+  let skipped = 0;
+  let failed = 0;
+  let totalItems = 0;
+  for await (const page of openStates.listPeople({ kind: 'current' })) {
+    totalItems = page.totalItems;
+    for (const item of page.items) {
+      fetched += 1;
+      if (!item.ok) {
+        failed += 1;
+        logger.warn(
+          { openstatesId: item.error.openstatesId, issues: item.error.issues },
+          'Open States person failed its schema; not loaded',
+        );
+        continue;
+      }
+      const mapped = mapPerson(item.value, 'current');
+      if (mapped.kind === 'skipped') {
+        skipped += 1;
+        continue;
+      }
+      for (const issue of mapped.draft.issues) {
+        logger.warn({ issue }, 'Open States person mapping issue');
+      }
+      drafts.push(mapped.draft);
+    }
+  }
+  return { drafts, fetched, skipped, failed, totalItems };
+}
+
+function latestUpdatedAt(drafts: readonly LegislatorDraft[]): Date | null {
+  const times = drafts.map((draft) => draft.row.sourceUpdatedAt?.getTime() ?? Number.NaN);
+  const valid = times.filter((time) => !Number.isNaN(time));
+  return valid.length === 0 ? null : new Date(Math.max(...valid));
+}
+
+/**
+ * Runs `indiana:people`. A failed completeness gate loads who parsed, deactivates nobody, and ends
+ * the step `failed` (OPENSTATES_ROSTER_INCOMPLETE) without stopping the command; a quota stop ends
+ * it `stopped`. Other errors finish the run `failed` and propagate.
+ */
+export async function runPeopleStep(context: StepContext): Promise<PeopleStepResult> {
+  const { dependencies } = context;
+  const scope = INDIANA_INGEST_SCOPES.people;
+  const runId = await beginStepRun(context, scope, null);
+  let counts: IndianaPeopleRunCounts = EMPTY_PEOPLE_COUNTS;
+  try {
+    const roster = await fetchCurrentRoster(context);
+    const minimum = dependencies.minimumRosterSize ?? MINIMUM_CURRENT_ROSTER_SIZE;
+    const expected = roster.totalItems - roster.skipped;
+    const complete = roster.drafts.length === expected && roster.drafts.length >= minimum;
+    counts = {
+      ...counts,
+      fetched: roster.fetched,
+      skipped: roster.skipped,
+      failed: roster.failed,
+      apiRequests: dependencies.requestMeter.stepRequests(),
+    };
+    if (!context.dryRun) {
+      const window = await readObservationWindow(dependencies.db, nowOf(context));
+      const { existingSlugBySourceId, takenSlugs } = await readLegislatorSlugs(dependencies.db);
+      const outcome = await loadPeople(dependencies.db, {
+        drafts: roster.drafts,
+        slugs: assignLegislatorSlugs(roster.drafts, existingSlugBySourceId, takenSlugs),
+        window,
+        mode: 'current',
+        deactivateMissing: complete,
+      });
+      const termsClosed = Object.values(outcome.termsClosed).reduce((sum, value) => sum + value, 0);
+      counts = {
+        ...counts,
+        inserted: outcome.inserted,
+        updated: outcome.updated,
+        unchanged: outcome.unchanged,
+        restored: outcome.restored,
+        termsOpened: Object.values(outcome.termsOpened).reduce((sum, value) => sum + value, 0),
+        termsClosed,
+        termsClosedAtElection: outcome.termsClosed['general-election'],
+        termsRestored: outcome.termsRestored,
+        deactivated: outcome.deactivated,
+        seatsUnresolved: outcome.seatsUnresolved,
+      };
+      dependencies.logger.info(
+        { termsOpened: outcome.termsOpened, termsClosed: outcome.termsClosed, window },
+        'Indiana people loaded',
+      );
+    }
+    if (!complete) {
+      const error = new OpenStatesRosterIncompleteError({
+        received: roster.drafts.length,
+        totalItems: roster.totalItems,
+        minimum,
+      });
+      dependencies.logger.warn({ err: error }, 'Indiana roster incomplete; nobody deactivated');
+      await finishStepRun(context, runId, {
+        status: 'failed',
+        counts,
+        watermark: null,
+        error: describeRunError(error),
+      });
+      return {
+        report: {
+          scope,
+          runId,
+          status: 'failed',
+          counts,
+          watermark: null,
+          error: describeRunError(error),
+        },
+        stop: null,
+        roster: roster.drafts,
+      };
+    }
+    const watermark = latestUpdatedAt(roster.drafts);
+    await finishStepRun(context, runId, { status: 'succeeded', counts, watermark, error: null });
+    return {
+      report: {
+        scope,
+        runId,
+        status: 'succeeded',
+        counts,
+        watermark: watermark?.toISOString() ?? null,
+        error: null,
+      },
+      stop: null,
+      roster: roster.drafts,
+    };
+  } catch (error) {
+    const stop = classifyIngestStop(error);
+    const stoppedCounts = { ...counts, apiRequests: dependencies.requestMeter.stepRequests() };
+    const message =
+      stop === null ? describeRunError(error) : describeQuotaStop(stop, dependencies.budget);
+    await finishStepRun(context, runId, {
+      status: 'failed',
+      counts: stoppedCounts,
+      watermark: null,
+      error: message,
+    });
+    if (stop === null) {
+      throw error;
+    }
+    return {
+      report: {
+        scope,
+        runId,
+        status: 'stopped',
+        counts: stoppedCounts,
+        watermark: null,
+        error: message,
+      },
+      stop,
+      roster: [],
+    };
+  }
+}
