@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:23:27.753Z",
+  "request": {
+    "method": "GET",
+    "url": "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress?address=101+W+Ohio+St%2C+Indianapolis%2C+IN+46204&benchmark=Public_AR_Current&vintage=Current_Current&layers=54%2C56%2C58&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "2017",
+      "date": "Sun, 27 Sep 2026 23:23:27 GMT",
+      "cache-control": "private, no-store"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"result\":{\"input\":{\"address\":{\"address\":\"101 W Ohio St, Indianapolis, IN 46204\"},\"vintage\":{\"isDefault\":true,\"id\":\"4\",\"vintageName\":\"Current_Current\",\"vintageDescription\":\"Current Vintage - Current Benchmark\"},\"benchmark\":{\"isDefault\":true,\"benchmarkDescription\":\"Public Address Ranges - Current Benchmark\",\"id\":\"4\",\"benchmarkName\":\"Public_AR_Current\"}},\"addressMatches\":[{\"tigerLine\":{\"side\":\"L\",\"tigerLineId\":\"107991383\"},\"geographies\":{\"2026 State Legislative Districts - Upper\":[{\"GEOID\":\"18046\",\"CENTLAT\":\"+39.7614047\",\"AREAWATER\":1497032,\"STATE\":\"18\",\"BASENAME\":\"46\",\"OID\":\"2129042393386263\",\"SLDU\":\"046\",\"LSADC\":\"LU\",\"FUNCSTAT\":\"N\",\"INTPTLAT\":\"+39.7614373\",\"NAME\":\"State Senate District 46\",\"OBJECTID\":567,\"CENTLON\":\"-086.1279598\",\"LSY\":\"2026\",\"AREALAND\":94689519,\"INTPTLON\":\"-086.1280147\",\"MTFCC\":\"G5210\",\"LDTYP\":\"O\"}],\"120th Congressional Districts\":[{\"STGEOMETRY_Area\":1243512845.371937,\"CD120\":\"07\",\"GEOID\":\"1807\",\"CENTLAT\":\"+39.8252409\",\"CDSESSN\":\"120\",\"AREAWATER\":17700060,\"STATE\":\"18\",\"BASENAME\":\"7\",\"OID\":\"2119042393277829\",\"LSADC\":\"C2\",\"FUNCSTAT\":\"N\",\"INTPTLAT\":\"+39.8242555\",\"NAME\":\"Congressional District 7\",\"OBJECTID\":287,\"CENTLON\":\"-086.1382276\",\"STGEOMETRY_Length\":148209.04952883959,\"AREALAND\":714862470,\"INTPTLON\":\"-086.1381436\",\"MTFCC\":\"G5200\"}],\"2026 State Legislative Districts - Lower\":[{\"GEOID\":\"18097\",\"CENTLAT\":\"+39.7455009\",\"SLDL\":\"097\",\"AREAWATER\":1724246,\"STATE\":\"18\",\"BASENAME\":\"97\",\"OID\":\"2139042393386378\",\"LSADC\":\"LL\",\"FUNCSTAT\":\"N\",\"INTPTLAT\":\"+39.7459148\",\"NAME\":\"State House District 97\",\"OBJECTID\":2782,\"CENTLON\":\"-086.1983029\",\"LSY\":\"2026\",\"AREALAND\":66971773,\"INTPTLON\":\"-086.1987175\",\"MTFCC\":\"G5220\",\"LDTYP\":\"O\"}]},\"coordinates\":{\"x\":-86.159878109838,\"y\":39.769906358322},\"addressComponents\":{\"zip\":\"46204\",\"streetName\":\"OHIO\",\"preType\":\"\",\"city\":\"INDIANAPOLIS\",\"preDirection\":\"W\",\"suffixDirection\":\"\",\"fromAddress\":\"101\",\"state\":\"IN\",\"suffixType\":\"ST\",\"toAddress\":\"199\",\"suffixQualifier\":\"\",\"preQualifier\":\"\"},\"matchedAddress\":\"101 W OHIO ST, INDIANAPOLIS, IN, 46204\"}]}}"
+  }
+}

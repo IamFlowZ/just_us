@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:23:28.370Z",
+  "request": {
+    "method": "GET",
+    "url": "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress?address=20+E+Main+St%2C+Nashville%2C+IN+47448&benchmark=Public_AR_Current&vintage=Current_Current&layers=54%2C56%2C58&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "2012",
+      "date": "Sun, 27 Sep 2026 23:23:28 GMT",
+      "cache-control": "private, no-store"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"result\":{\"input\":{\"address\":{\"address\":\"20 E Main St, Nashville, IN 47448\"},\"vintage\":{\"isDefault\":true,\"id\":\"4\",\"vintageName\":\"Current_Current\",\"vintageDescription\":\"Current Vintage - Current Benchmark\"},\"benchmark\":{\"isDefault\":true,\"benchmarkDescription\":\"Public Address Ranges - Current Benchmark\",\"id\":\"4\",\"benchmarkName\":\"Public_AR_Current\"}},\"addressMatches\":[{\"tigerLine\":{\"side\":\"R\",\"tigerLineId\":\"43524529\"},\"geographies\":{\"2026 State Legislative Districts - Upper\":[{\"GEOID\":\"18044\",\"CENTLAT\":\"+38.8700291\",\"AREAWATER\":92872282,\"STATE\":\"18\",\"BASENAME\":\"44\",\"OID\":\"2129042393386255\",\"SLDU\":\"044\",\"LSADC\":\"LU\",\"FUNCSTAT\":\"N\",\"INTPTLAT\":\"+38.8723777\",\"NAME\":\"State Senate District 44\",\"OBJECTID\":565,\"CENTLON\":\"-086.3109162\",\"LSY\":\"2026\",\"AREALAND\":4585036478,\"INTPTLON\":\"-086.3097607\",\"MTFCC\":\"G5210\",\"LDTYP\":\"O\"}],\"120th Congressional Districts\":[{\"STGEOMETRY_Area\":26109060198.365356,\"CD120\":\"09\",\"GEOID\":\"1809\",\"CENTLAT\":\"+38.8873976\",\"CDSESSN\":\"120\",\"AREAWATER\":159185446,\"STATE\":\"18\",\"BASENAME\":\"9\",\"OID\":\"2119042393277804\",\"LSADC\":\"C2\",\"FUNCSTAT\":\"N\",\"INTPTLAT\":\"+38.8900783\",\"NAME\":\"Congressional District 9\",\"OBJECTID\":262,\"CENTLON\":\"-085.7720451\",\"STGEOMETRY_Length\":975153.28361638996,\"AREALAND\":15635831454,\"INTPTLON\":\"-085.7564569\",\"MTFCC\":\"G5200\"}],\"2026 State Legislative Districts - Lower\":[{\"GEOID\":\"18062\",\"CENTLAT\":\"+39.1185242\",\"SLDL\":\"062\",\"AREAWATER\":51991546,\"STATE\":\"18\",\"BASENAME\":\"62\",\"OID\":\"2139042393386353\",\"LSADC\":\"LL\",\"FUNCSTAT\":\"N\",\"INTPTLAT\":\"+39.1294067\",\"NAME\":\"State House District 62\",\"OBJECTID\":2660,\"CENTLON\":\"-086.3224920\",\"LSY\":\"2026\",\"AREALAND\":1749246067,\"INTPTLON\":\"-086.3241966\",\"MTFCC\":\"G5220\",\"LDTYP\":\"O\"}]},\"coordinates\":{\"x\":-86.246619045621,\"y\":39.207285175614},\"addressComponents\":{\"zip\":\"47448\",\"streetName\":\"MAIN\",\"preType\":\"\",\"city\":\"NASHVILLE\",\"preDirection\":\"E\",\"suffixDirection\":\"\",\"fromAddress\":\"36\",\"state\":\"IN\",\"suffixType\":\"ST\",\"toAddress\":\"2\",\"suffixQualifier\":\"\",\"preQualifier\":\"\"},\"matchedAddress\":\"20 E MAIN ST, NASHVILLE, IN, 47448\"}]}}"
+  }
+}

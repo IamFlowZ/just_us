@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-09-27T23:23:28.499Z",
+  "request": {
+    "method": "GET",
+    "url": "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress?address=1+Nonexistent+Fixture+Way%2C+Indianapolis%2C+IN+46204&benchmark=Public_AR_Current&vintage=Current_Current&layers=54%2C56%2C58&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "388",
+      "date": "Sun, 27 Sep 2026 23:23:28 GMT",
+      "cache-control": "private, no-store"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"result\":{\"input\":{\"address\":{\"address\":\"1 Nonexistent Fixture Way, Indianapolis, IN 46204\"},\"vintage\":{\"isDefault\":true,\"id\":\"4\",\"vintageName\":\"Current_Current\",\"vintageDescription\":\"Current Vintage - Current Benchmark\"},\"benchmark\":{\"isDefault\":true,\"benchmarkDescription\":\"Public Address Ranges - Current Benchmark\",\"id\":\"4\",\"benchmarkName\":\"Public_AR_Current\"}},\"addressMatches\":[]}}"
+  }
+}

@@ -1,0 +1,370 @@
+import {
+  EnvValidationError,
+  HttpAbortedError,
+  HttpRetryExhaustedError,
+  HttpSchemaMismatchError,
+  HttpStatusError,
+  replayFetch,
+  unwrapOrThrow,
+} from '@just-us/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { parseAddressInput } from '../address-input.js';
+import type { ResolutionMiss } from '../districts/resolve-districts.js';
+import { RESOLUTION_MISS_KINDS } from '../districts/resolve-districts.js';
+import { CensusGeographyContractError, DistrictReferenceError } from '../errors.js';
+import {
+  type FetchStep,
+  hangUntilAborted,
+  respondJson,
+  respondText,
+  scriptedFetch,
+} from '../testing/fake-fetch.js';
+import {
+  NO_MATCH_FIXTURE,
+  STATEHOUSE_FIXTURE,
+  WEST_OHIO_STREET_FIXTURE,
+} from '../testing/geocoder-fixture-addresses.js';
+import {
+  GEOCODER_FIXTURE_DIRECTORY,
+  loadRecordedGeocoderBody,
+  type RawGeocoderBody,
+  withCongressionalOrdinal,
+  withMatches,
+  withoutLayer,
+  withPlaceholderFeature,
+  withStateFips,
+} from '../testing/geocoder-fixtures.js';
+import {
+  commandLogRecords,
+  createLookupCommandHarness,
+  findForbiddenFragments,
+  findLocationLogKeys,
+  type LookupCommandHarness,
+  logRecordsWithMessage,
+} from '../testing/lookup-command-harness.js';
+import { untouchableDatabase } from '../testing/untouchable-database.js';
+import type { LookupArguments } from './lookup-arguments.js';
+import { exitCodeForError, exitCodeForMiss, LOOKUP_EXIT_CODES } from './lookup-exit-codes.js';
+import { renderMissJson, renderMissText } from './render-lookup-report.js';
+import {
+  LOOKUP_FAILED_MESSAGE,
+  LOOKUP_FINISHED_MESSAGE,
+  runLookupCommand,
+} from './run-lookup-command.js';
+
+const FIXED_NOW = Date.parse('2026-09-27T15:00:00Z');
+const INFO_LEVEL = 30;
+const ERROR_LEVEL = 50;
+const STATEHOUSE_FORBIDDEN = [
+  STATEHOUSE_FIXTURE.input,
+  'washington',
+  '46204',
+  '-86.16',
+  '39.76',
+  'address=',
+  'onelineaddress?',
+];
+
+function argumentsFor(
+  input: string,
+  overrides: Partial<Omit<LookupArguments, 'address'>> = {},
+): LookupArguments {
+  return {
+    address: unwrapOrThrow(parseAddressInput(input), (problem) => new Error(problem.reason)),
+    json: false,
+    limit: 5,
+    ...overrides,
+  };
+}
+
+function harnessServing(steps: ReadonlyArray<FetchStep>): LookupCommandHarness {
+  return createLookupCommandHarness({
+    fetch: scriptedFetch(steps).fetch,
+    db: untouchableDatabase(),
+    now: FIXED_NOW,
+  });
+}
+
+function outcomeRecords(
+  harness: LookupCommandHarness,
+): ReadonlyArray<Readonly<Record<string, unknown>>> {
+  return commandLogRecords(harness.output);
+}
+
+function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<string>): void {
+  expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
+  expect(findForbiddenFragments(harness.output.stderr(), forbidden)).toEqual([]);
+  expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
+}
+
+let statehouse: RawGeocoderBody;
+let westOhio: RawGeocoderBody;
+
+beforeAll(async () => {
+  statehouse = await loadRecordedGeocoderBody(STATEHOUSE_FIXTURE.input);
+  westOhio = await loadRecordedGeocoderBody(WEST_OHIO_STREET_FIXTURE.input);
+});
+
+describe('runLookupCommand on a miss: the database is never touched', () => {
+  it('exits 3 for the recorded no-match, explains on stderr, and logs one info line', async () => {
+    const harness = createLookupCommandHarness({
+      fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+      db: untouchableDatabase(),
+      now: FIXED_NOW,
+    });
+    const exitCode = await runLookupCommand(
+      harness.dependencies,
+      argumentsFor(NO_MATCH_FIXTURE.input),
+    );
+    expect(exitCode).toBe(LOOKUP_EXIT_CODES.noMatch);
+    expect(harness.output.stdout()).toBe('');
+    expect(harness.output.stderr()).toBe(renderMissText({ kind: 'no-match' }));
+    expect(outcomeRecords(harness)).toEqual([
+      {
+        level: INFO_LEVEL,
+        time: expect.any(String),
+        component: 'lookup',
+        outcome: 'no-match',
+        durationMs: 0,
+        msg: LOOKUP_FINISHED_MESSAGE,
+      },
+    ]);
+    expectNoLeak(harness, [
+      NO_MATCH_FIXTURE.input,
+      'nonexistent',
+      'fixture way',
+      '46204',
+      'address=',
+    ]);
+  });
+
+  it.each([
+    [
+      'ambiguous',
+      () => withMatches(statehouse, westOhio),
+      LOOKUP_EXIT_CODES.ambiguousMatch,
+      { matchCount: 2 },
+    ],
+    [
+      'outside-indiana',
+      () => withStateFips(statehouse, '39'),
+      LOOKUP_EXIT_CODES.outsideIndiana,
+      { stateFips: '39' },
+    ],
+    [
+      'placeholder-district',
+      () => withPlaceholderFeature(statehouse, 'stateHouse'),
+      LOOKUP_EXIT_CODES.placeholderDistrict,
+      { seat: 'stateHouse', censusGeoid: '18ZZZ' },
+    ],
+    [
+      'layer-missing',
+      () => withoutLayer(statehouse, 'stateSenate'),
+      LOOKUP_EXIT_CODES.layerMissing,
+      { seat: 'stateSenate' },
+    ],
+  ] as const)(
+    'exits %s with its code, in text and JSON modes',
+    async (kind, variant, exitCode, fields) => {
+      const textHarness = harnessServing([respondJson(variant())]);
+      expect(
+        await runLookupCommand(textHarness.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input)),
+      ).toBe(exitCode);
+      expect(textHarness.output.stdout()).toBe('');
+      expect(textHarness.output.stderr().length).toBeGreaterThan(0);
+      expect(outcomeRecords(textHarness)).toEqual([
+        expect.objectContaining({ level: INFO_LEVEL, outcome: kind, ...fields }),
+      ]);
+      expectNoLeak(textHarness, STATEHOUSE_FORBIDDEN);
+
+      const jsonHarness = harnessServing([respondJson(variant())]);
+      expect(
+        await runLookupCommand(
+          jsonHarness.dependencies,
+          argumentsFor(STATEHOUSE_FIXTURE.input, { json: true }),
+        ),
+      ).toBe(exitCode);
+      expect(JSON.parse(jsonHarness.output.stdout())).toMatchObject({ outcome: kind, ...fields });
+      expect(jsonHarness.output.stderr()).toBe('');
+      expectNoLeak(jsonHarness, STATEHOUSE_FORBIDDEN);
+    },
+  );
+
+  it('prints the miss JSON exactly as rendered', async () => {
+    const harness = harnessServing([respondJson(withMatches(statehouse, westOhio))]);
+    await runLookupCommand(
+      harness.dependencies,
+      argumentsFor(STATEHOUSE_FIXTURE.input, { json: true }),
+    );
+    expect(harness.output.stdout()).toBe(renderMissJson({ kind: 'ambiguous', matchCount: 2 }));
+  });
+});
+
+describe('runLookupCommand on a thrown error', () => {
+  it('exits 8 for a contract violation, with one error log line and one stderr line', async () => {
+    const harness = harnessServing([respondJson(withCongressionalOrdinal(statehouse, 121, '120'))]);
+    const exitCode = await runLookupCommand(
+      harness.dependencies,
+      argumentsFor(STATEHOUSE_FIXTURE.input),
+    );
+    expect(exitCode).toBe(LOOKUP_EXIT_CODES.censusContractViolation);
+    const records = outcomeRecords(harness);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      level: ERROR_LEVEL,
+      outcome: 'failed',
+      msg: LOOKUP_FAILED_MESSAGE,
+      err: {
+        code: 'GEO_CENSUS_CONTRACT_VIOLATION',
+        context: { violation: 'congress-session-mismatch' },
+      },
+    });
+    const stderrLines = harness.output.stderr().trimEnd().split('\n');
+    expect(stderrLines).toHaveLength(1);
+    expect(stderrLines[0]).toMatch(
+      /^lookup failed \(GEO_CENSUS_CONTRACT_VIOLATION\): Census geocoder broke the district-layer contract/,
+    );
+    expect(harness.output.stdout()).toBe('');
+    expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
+  });
+
+  it('exits 8 when the geocoder envelope fails the schema', async () => {
+    const harness = harnessServing([respondJson({ result: { addressMatches: 'nope' } })]);
+    expect(
+      await runLookupCommand(harness.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input)),
+    ).toBe(LOOKUP_EXIT_CODES.censusContractViolation);
+    expect(outcomeRecords(harness)[0]).toMatchObject({ err: { code: 'HTTP_SCHEMA_MISMATCH' } });
+    expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
+  });
+
+  it('exits 1 when the Census stays down after the retry', async () => {
+    const harness = harnessServing([
+      respondText('Service Unavailable', 503, 'text/plain'),
+      respondText('Service Unavailable', 503, 'text/plain'),
+    ]);
+    expect(
+      await runLookupCommand(harness.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input)),
+    ).toBe(LOOKUP_EXIT_CODES.failure);
+    expect(outcomeRecords(harness)[0]).toMatchObject({ err: { code: 'HTTP_RETRY_EXHAUSTED' } });
+    expect(harness.output.stderr()).toMatch(
+      /^lookup failed \(HTTP_RETRY_EXHAUSTED\): GET https:\/\/geocoding/,
+    );
+    const warnings = logRecordsWithMessage(harness.output, 'HTTP attempt failed; retrying');
+    expect(warnings).toHaveLength(1);
+    expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
+  });
+
+  it('exits 1 for an HTML page where JSON was expected', async () => {
+    const harness = harnessServing([
+      respondText('<html><body>200 W Washington St blocked</body></html>', 200, 'text/html'),
+    ]);
+    expect(
+      await runLookupCommand(harness.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input)),
+    ).toBe(LOOKUP_EXIT_CODES.failure);
+    expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
+  });
+
+  it('exits 130 when interrupted', async () => {
+    const harness = harnessServing([hangUntilAborted()]);
+    const interruption = new AbortController();
+    interruption.abort();
+    expect(
+      await runLookupCommand(
+        harness.dependencies,
+        argumentsFor(STATEHOUSE_FIXTURE.input),
+        interruption.signal,
+      ),
+    ).toBe(LOOKUP_EXIT_CODES.interrupted);
+    expect(outcomeRecords(harness)[0]).toMatchObject({ err: { code: 'HTTP_ABORTED' } });
+    expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
+  });
+
+  it('exits 1 when the database is unusable after a resolution', async () => {
+    const harness = harnessServing([respondJson(statehouse)]);
+    expect(
+      await runLookupCommand(harness.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input)),
+    ).toBe(LOOKUP_EXIT_CODES.failure);
+    expect(harness.output.stderr()).toMatch(/^lookup failed: The database was touched/);
+    expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
+  });
+});
+
+describe('exit codes', () => {
+  const sampleMisses: Readonly<Record<ResolutionMiss['kind'], ResolutionMiss>> = {
+    'no-match': { kind: 'no-match' },
+    ambiguous: { kind: 'ambiguous', matchCount: 2 },
+    'outside-indiana': { kind: 'outside-indiana', stateFips: '39' },
+    'layer-missing': { kind: 'layer-missing', seat: 'stateHouse', presentLayerKeys: [] },
+    'placeholder-district': {
+      kind: 'placeholder-district',
+      seat: 'congressional',
+      censusGeoid: '18ZZ',
+    },
+  };
+
+  it('maps every miss kind to its own code, 3 to 7', () => {
+    const codes = RESOLUTION_MISS_KINDS.map((kind) => exitCodeForMiss(sampleMisses[kind]));
+    expect(codes).toEqual([3, 4, 5, 7, 6]);
+    expect(new Set(codes).size).toBe(RESOLUTION_MISS_KINDS.length);
+  });
+
+  it.each([
+    [
+      'CensusGeographyContractError',
+      new CensusGeographyContractError({
+        violation: 'unknown-district',
+        seat: 'congressional',
+        detail: {},
+      }),
+      8,
+    ],
+    [
+      'HttpSchemaMismatchError',
+      new HttpSchemaMismatchError({
+        endpoint: 'GET https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress',
+        schemaError: z.string().safeParse(1).error ?? { issues: [] },
+      }),
+      8,
+    ],
+    [
+      'DistrictReferenceError',
+      new DistrictReferenceError({ problem: 'not-found', codes: ['IN-HD-97'], cycle: '2022' }),
+      9,
+    ],
+    ['HttpAbortedError', new HttpAbortedError({ endpoint: 'GET https://example.test/' }), 130],
+    [
+      'HttpRetryExhaustedError',
+      new HttpRetryExhaustedError({
+        endpoint: 'GET https://example.test/',
+        reason: 'max-attempts',
+        attempts: [],
+      }),
+      1,
+    ],
+    [
+      'HttpStatusError',
+      new HttpStatusError({
+        endpoint: 'GET https://example.test/',
+        status: 501,
+        headers: {},
+        bodyPreview: '',
+      }),
+      1,
+    ],
+    [
+      'EnvValidationError',
+      new EnvValidationError([{ variable: 'DATABASE_URL', problem: 'missing' }]),
+      1,
+    ],
+    ['a plain Error', new Error('connect ECONNREFUSED 127.0.0.1:5433'), 1],
+    ['a thrown string', 'boom', 1],
+  ])('maps %s to %i', (_name, error, exitCode) => {
+    expect(exitCodeForError(error)).toBe(exitCode);
+  });
+
+  it('uses distinct codes for every outcome', () => {
+    const values = Object.values(LOOKUP_EXIT_CODES);
+    expect(new Set(values).size).toBe(values.length);
+  });
+});
