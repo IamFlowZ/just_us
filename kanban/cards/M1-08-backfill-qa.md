@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: backlog
+status: design
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: null
 approvals:
@@ -36,6 +36,12 @@ the numbers so later runs have a baseline.
 - [ ] **Hard date:** the production Indiana 2026 first sync runs before Nov 4, 2026 (after that every seat dates from 2026-11-04 and every 2026 "Mr. Speaker" stays undetermined). QA: flag more than one legislator credited as "Mr. Speaker" per session and chamber; failure counts per kind; warn when a vote moves between bills (M1-06 review round 2).
 
 ## Research
+Research is complete in the four ingest cards' reviews and the data-source reports. Inputs for the design: every
+`TODO(M1-08)` under `packages/ingest/src/federal/senate/support/` and `indiana/support/`; M1-04's `SenateVotesStep`
+seam in `federal/senate-step.ts`; M1-05's `runSenateVotesStep`; the follow-up list above (wiring, consolidation,
+QA contents, guard overrides, Clerk backoff, re-key accounting, position counts under live votes, Speaker checks,
+positional-argument re-check); `docs/design/M1-10-soft-deletes.md` §4.7 for the QA read paths. Hard date: the
+production Indiana first sync before Nov 4, 2026.
 
 ## Design
 
@@ -47,3 +53,4 @@ the numbers so later runs have a baseline.
 
 ## Log
 - 2026-09-26 created.
+- 2026-09-30 M1-04..07 merged; moved to design (designer agent).
