@@ -2,7 +2,7 @@
 id: M1-06
 title: Open States client and Indiana ingest
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-02, M1-03]
 branch: card/M1-06-open-states
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-09-27
     note: "Answers inline: other_names in raw; map motion_kind now; Mr. Speaker by elimination; calendar-derived term dates. Q4 vanished votes: soft delete, not hard delete (project convention, see M1-10)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-09-30
+    note: "'ive reviewed the open branches. all look good. merge them and proceed' Squash-merged to main by the orchestrator."
 created: 2026-09-26
 updated: 2026-09-26
 ---
@@ -151,3 +154,4 @@ stays undetermined.
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (Mr. Speaker fail-closed; key-reading test); looped back; re-review follows.
 - 2026-09-28 fix pass landed (915 green); moved to review round 2 (opus).
 - 2026-09-28 reviewer round 2: APPROVE; moved to final-approval (gate 2).
+- 2026-09-30 Dakota approved at gate 2; squash-merged to main; worktree removed; done.

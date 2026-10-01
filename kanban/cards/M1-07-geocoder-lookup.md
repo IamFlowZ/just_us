@@ -2,7 +2,7 @@
 id: M1-07
 title: Census geocoder, district resolution, and lookup CLI
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-02, M1-03]
 branch: card/M1-07-geocoder-lookup
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-09-27
     note: "Answers inline: end_on convention accepted; courthouse fixtures."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-09-30
+    note: "'ive reviewed the open branches. all look good. merge them and proceed' Squash-merged to main by the orchestrator."
 created: 2026-09-26
 updated: 2026-09-26
 ---
@@ -102,3 +105,4 @@ context when `captureBodyPreview` is false; M1-09 export `INDIANA_STATE_FIPS`; M
 - 2026-09-27 tester round 1: TS solid, privacy clean; justfile argument splicing defects fixed by the orchestrator on main and cherry-picked; round-2 mini-pass to update the one test encoding the old behaviour.
 - 2026-09-27 tester round 2 done (541 green); moved to review (opus).
 - 2026-09-28 reviewer: APPROVE; moved to final-approval (gate 2).
+- 2026-09-30 Dakota approved at gate 2; squash-merged to main; worktree removed; done.

@@ -2,7 +2,7 @@
 id: M1-04
 title: Congress.gov client and federal ingest
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-02, M1-03]
 branch: card/M1-04-congress-gov
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-09-27
     note: "Answers inline: fetch cosponsors at discovery; Indiana-only sponsorships and positions."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-09-30
+    note: "'ive reviewed the open branches. all look good. merge them and proceed' Squash-merged to main by the orchestrator."
 created: 2026-09-26
 updated: 2026-09-26
 ---
@@ -146,3 +149,4 @@ by (bill, legislator, sponsored_on) over live rows.
 - 2026-09-28 reviewer round 1: REQUEST CHANGES (watermark hold on the wrong date field); looped back; re-review follows.
 - 2026-09-28 fix pass landed (577 green); moved to review round 2 (opus).
 - 2026-09-28 reviewer round 2: APPROVE; moved to final-approval (gate 2).
+- 2026-09-30 Dakota approved at gate 2; squash-merged to main; worktree removed; done.
