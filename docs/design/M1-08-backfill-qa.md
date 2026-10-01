@@ -1464,3 +1464,14 @@ Count-shape assertions are unaffected: the S2 keys are absent when zero.
 2. **Do you agree to these as AC1's "agreed threshold" and the backfill's pass bar:** unresolved Indiana positions ≤
    0.5 % with no unresolved name on more than 10 votes, unresolved Indiana sponsorships ≤ 0.5 %, and zero unresolved
    federal positions and sponsorships (§1.6)?
+
+---
+
+## Addendum (orchestrator, 2026-10-01): decisions at gate 1
+
+1. Production Indiana first sync runs in a `justus_production` database in the local Postgres container
+   (option a), synced from `main`; a `pg_dump` is written outside the Docker volume after each sync and a copy
+   kept off the laptop; M5 restores it into the hosted database. The same database takes the 119th Congress
+   sync before Jan 3, 2027. `just db-reset` and `just nuke` must never touch it: the reset script's same-server
+   check and the compose volume are the only things standing between it and a wipe, so the dump is mandatory.
+2. Pass bar accepted as written in §1.6.

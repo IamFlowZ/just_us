@@ -2,11 +2,14 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-04, M1-05, M1-06, M1-07]
-branch: null
+branch: card/M1-08-backfill-qa
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-10-01
+    note: "'yes and yes. start 8' — option (a) justus_production in the local Postgres with pg_dump copies; pass bar accepted (Indiana positions ≤ 0.5%, no unresolved name on > 10 votes; Indiana sponsorships ≤ 0.5%; zero unresolved federal)."
   final: null
 created: 2026-09-26
 updated: 2026-09-26
@@ -85,3 +88,4 @@ production Indiana first sync before Nov 4, 2026.
 - 2026-09-26 created.
 - 2026-09-30 M1-04..07 merged; moved to design (designer agent).
 - 2026-09-30 design delivered; moved to design-approval (gate 1).
+- 2026-10-01 Dakota approved the design (option a, pass bar accepted); moved to implementation on branch card/M1-08-backfill-qa.
