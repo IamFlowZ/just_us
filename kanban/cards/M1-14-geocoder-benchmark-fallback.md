@@ -2,7 +2,7 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: backlog
+status: design
 depends_on: [M1-07]
 branch: null
 approvals:
@@ -48,3 +48,4 @@ available benchmarks and vintages.
 
 ## Log
 - 2026-10-02 created from a lookup miss during Dakota's M1-08 verification.
+- 2026-10-02 Dakota: start M1-14. Research complete (live diagnosis on the card); moved to design (designer agent).
