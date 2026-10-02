@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: card/M1-08-backfill-qa
 approvals:
@@ -156,6 +156,19 @@ fresh 119-1 load expiring at once; a 304 run stores nothing, a `--since` run loa
 code). Store JSDoc states the real prefix contract with a boundary test. Ratios print three decimals. All four nits
 taken (`populateFederal` private). 4,814 → 4,821 green. Design wording corrected by the orchestrator (addendum).
 
+Reviewer round 2 (2026-10-02): **APPROVE.** 4,821 green / 1 skipped; Biome baseline; lockfile unchanged; clean tree;
+hand-read diff shows no new SQL or secrets. Round-1 major fixed and verified: a `--since` run never marks (incremental
+plan, `keepVoteNumbers` null), still one menu request per session at 2 req/s, `source_modified_at` written from a
+trusted 200 as for any incremental 200, the planner covers every unstored vote plus known votes in the window, a
+`--since` run never counts as the weekly full pass (non-null `since`), a second failure expires immediately and is
+logged and counted; flag plumbing covered by `federal-options.senate-flags` and `senate-step-policies` tests. Minor
+and nits fixed. New nits (→ M1-13 unless trivially folded later): `plan-vote-fetches.ts:72-74` JSDoc names a
+non-existent `assertMenuKeepsStoredVotes`; a policies test title misleads (at START+20d the full pass, not `--since`,
+re-covers the vote) and no seam test asserts `ifModifiedSince: null` under `--since`; three decimals can still render
+0.5004% as "0.500%" beside FAIL. Follow-ups: M1-13 — QA's `--since` hint should suggest a recent date (an old date also
+re-fetches House votes) or a per-session Senate `--refresh`; addendum wording — stale-run abandonment is also called
+with `federal:` and `federal:identifiers`, not only Senate scopes (corrected below).
+
 ## Log
 - 2026-09-26 created.
 - 2026-09-30 M1-04..07 merged; moved to design (designer agent).
@@ -165,3 +178,4 @@ taken (`populateFederal` private). 4,814 → 4,821 green. Design wording correct
 - 2026-10-02 tester: ready for review (4,814 green, counts verified independently on both databases); moved to review (reviewer agent).
 - 2026-10-02 reviewer round 1: REQUEST CHANGES (lost-vote path under --since); looped back for a fix pass; re-review follows.
 - 2026-10-02 fix pass landed (4,821 green); design addendum applied; moved to review round 2.
+- 2026-10-02 reviewer round 2: APPROVE; moved to final-approval (gate 2). Milestone 1's last card.

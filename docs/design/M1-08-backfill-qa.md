@@ -1490,7 +1490,8 @@ the "scopes are prefix-free" claims in §1.4 and §3:
   unstored menu vote.
 - §4.2 step 3: the menu fetch is conditional unless this is a full pass or an explicit `--since` run.
 - Scopes are not prefix-free (`indiana:bills:2018` is a prefix of `indiana:bills:2018ss1`); stale-run abandonment
-  matches prefixes and is therefore only called with the Senate's full scopes today. Indiana abandonment (M1-09)
+  matches prefixes and is therefore only called with full, prefix-safe scopes today (`federal:`, `federal:identifiers`,
+  `senate:votes:{c}-{s}`). Indiana abandonment (M1-09)
   must match exactly.
 - Known residual (M1-12): QA forgets an expired hold after one clean run; `--since` is the operator remedy until a
   Senate `--refresh` exists (M1-13).

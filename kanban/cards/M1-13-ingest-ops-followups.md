@@ -20,6 +20,8 @@ Operational rough edges observed during the first real backfill (M1-08), none bl
 - [ ] Closed Senate sessions can receive a full pass on demand (`ingest federal --refresh` or `--full-pass <congress>-<session>`), complementing M1-12's QA record of expired holds.
 - [ ] A `just dump-production` recipe (or documented command) writes `pg_dump -Fc` of `justus_production` to `.claude/dumps/` and reminds the operator to copy it off the laptop.
 
+- [ ] QA's remediation hint for an expired Senate hold suggests a recent `--since` date (an old date also re-fetches House votes from Congress.gov) until the per-session `--refresh` exists; fix the `plan-vote-fetches.ts` JSDoc (names a non-existent `assertMenuKeepsStoredVotes`); retitle the START+20d policies test and add a seam test asserting `ifModifiedSince: null` under `--since`; round ratios up when a check fails so 0.5004% never prints as "0.500%" (M1-08 review round 2).
+
 ## Research
 docs/research/backfill-2026-10.md §7.2; M1-08 review round 1.
 
