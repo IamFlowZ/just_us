@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: card/M1-08-backfill-qa
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-10-01
     note: "'yes and yes. start 8' — option (a) justus_production in the local Postgres with pg_dump copies; pass bar accepted (Indiana positions ≤ 0.5%, no unresolved name on > 10 votes; Indiana sponsorships ≤ 0.5%; zero unresolved federal)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-10-02
+    note: "'08 is good' — after verifying QA, lookup, and the report. Squash-merged to main by the orchestrator."
 created: 2026-09-26
 updated: 2026-09-26
 ---
@@ -179,3 +182,4 @@ with `federal:` and `federal:identifiers`, not only Senate scopes (corrected bel
 - 2026-10-02 reviewer round 1: REQUEST CHANGES (lost-vote path under --since); looped back for a fix pass; re-review follows.
 - 2026-10-02 fix pass landed (4,821 green); design addendum applied; moved to review round 2.
 - 2026-10-02 reviewer round 2: APPROVE; moved to final-approval (gate 2). Milestone 1's last card.
+- 2026-10-02 Dakota approved at gate 2; squash-merged to main; worktree removed; done. Milestone 1 main line complete.
