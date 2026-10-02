@@ -26,6 +26,7 @@ Small `packages/shared` refinements the M1-03 reviewer judged out of scope for t
 - [ ] Operational alerting hook for `SourceDataError` invariants (`menu-lost-votes`, `menu-unavailable`) so a refused Senate pass is noticed (M1-05 review round 2).
 
 - [ ] Indiana: a run spanning two UTC midnights undercounts the budget; a bill that keeps failing holds the incremental window open until fixed or `--full` (M1-06 review round 2).
+- [ ] Senate: QA should keep a record (or alert) when a watermark hold expires rather than forgetting after one run; expose a Senate `--refresh` on `ingest federal` so a closed session can get a full pass (M1-08 review).
 
 ## Research
 M1-03 review round 1 findings 4 and 5 (see that card).

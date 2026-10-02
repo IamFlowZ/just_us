@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: card/M1-08-backfill-qa
 approvals:
@@ -125,6 +125,30 @@ hydrated bills always report `updated`. Gaps: live source totals not re-verified
 implementer's only; no QA-vs-writer concurrency test.
 
 ## Review
+Reviewer round 1 (2026-10-02): **REQUEST CHANGES** (one major, small fix). `just check` 4,814 green; Biome baseline;
+drizzle-kit zero-diff; lockfile unchanged; worktrees clean; no raw SQL, keys or addresses.
+1. **major** `federal/senate/senate-votes-session.ts:365-369` (+ hold cap `:524`): the menu request always sends
+   If-Modified-Since = last watermark, even with `--since`; a historical vote's hold is already > 7 days old so it
+   expires on the first run. Scenario: fresh load of 119-1, one vote fails with `HttpRetryExhausted`, `holdsExpired 1`,
+   watermark moves to the menu's Last-Modified, every later run gets 304, the vote never reappears; 119-1 never gets a
+   full pass (not the latest session), `refresh` isn't exposed, QA reads only the latest run so `failed-items` passes
+   again. Breaks design P1 ("retried on every run") and A14. Exposure today nil (0 failures in both databases). Fix:
+   with `--since`, fetch the menu without If-Modified-Since; integration test fail → hold expires → 304 run →
+   `--since` run inserts the vote; correct P1/A14 text.
+2. **minor** `common/ingest-run-store.ts:57-61`: JSDoc claims scopes are prefix-free, but `indiana:bills:2018` is a
+   prefix of `indiana:bills:2018ss1`; Indiana abandonment (M1-09) must match exactly.
+3. nit `qa/evaluate-qa-checks.ts:30-31,73`: comparison correct (0.5006% fails), rendering ambiguous → three decimals.
+4. nits: `partitionAndLogHolds` documented pure but logs; `isMotionKind` and `populateFederal` unused;
+   `tools/justfile-recipes…test.ts:167` hard-codes the production URL (printed only; use a dummy).
+Verified: consolidation equivalences; crosswalk once then 119-2, 119-1 inside the advisory lock; `since`/`dryRun`/flags
+forwarded; padding drops only `relinked`; Senate failure exits 1, refused menu exits 3; refusal leaves the last full
+pass and `source_modified_at` unchanged; QA uses one `repeatable read, read only` transaction with `notRemoved`
+everywhere incl. through removed votes, deterministic digests, exit 0/1/2/3; production rows match the report incl.
+the 561ccc0 Indiana runs; dumps exist and are gitignored; no code reads `PRODUCTION_DATABASE_URL`; production
+`just qa` exits 0 (18 pass, 1 explained warn). AC1–AC13 met except AC8/AC9 pending finding 1. Follow-ups: M1-12 —
+QA record/alert when a hold expires (QA forgets after one run) and a Senate `--refresh`; M1-09 — exact scope matching
+for Indiana abandonment; new cards — Open States per-minute 429 reported as the daily stop; Congress.gov pacing
+5,000/h vs the key's 20,000/h. **Dakota: confirm a dump copy is off the laptop.**
 
 ## Log
 - 2026-09-26 created.
@@ -133,3 +157,4 @@ implementer's only; no QA-vs-writer concurrency test.
 - 2026-10-01 Dakota approved the design (option a, pass bar accepted); moved to implementation on branch card/M1-08-backfill-qa.
 - 2026-10-02 implementation + backfill complete (pass bar met; 4,543 green); moved to testing (tester agent).
 - 2026-10-02 tester: ready for review (4,814 green, counts verified independently on both databases); moved to review (reviewer agent).
+- 2026-10-02 reviewer round 1: REQUEST CHANGES (lost-vote path under --since); looped back for a fix pass; re-review follows.

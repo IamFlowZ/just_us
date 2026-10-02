@@ -40,6 +40,7 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 
 - [ ] Clean up per-file throwaway test databases left behind by killed test runs (M1-04 review).
 - [ ] Decide the Indiana run-level lock question: only a per-bill advisory lock exists and the DB-only re-resolve runs outside it; either add a per-scope lock or document why the per-bill lock suffices, and correct `upsertBySourceKey`'s JSDoc claim (M1-06 review).
+- [ ] Indiana stale-run abandonment must match scopes exactly (`indiana:bills:2018` is a prefix of `indiana:bills:2018ss1`); fix the `ingest-run-store` JSDoc claim (M1-08 review).
 
 ## Research
 Reviewer findings on M1-02 (see that card's Review section).
