@@ -426,8 +426,11 @@ create table ingest_runs (
   started_at  timestamptz not null default now(),
   finished_at timestamptz,
   status      run_status not null default 'running',
-  counts      jsonb not null default '{}',   -- { fetched, inserted, updated, unchanged, restored, removed, skipped, failed }
+  counts      jsonb not null default '{}',   -- { fetched, inserted, updated, unchanged, restored, removed, skipped, failed,
+                                      --   failedByKind?, holdsExpired?, votesMoved? (M1-08; written only when non-zero) }
   watermark   timestamptz,            -- max source_updated_at seen; next run's default --since
+  source_modified_at timestamptz,   -- M1-08 (migration 0002): the source's own freshness stamp for the run — the Senate menu's
+                                    -- Last-Modified, Open States' latest_bill_update — so staleness checks compare like with like
   error       text
 );
 create index ingest_runs_scope_idx on ingest_runs (scope, started_at desc);

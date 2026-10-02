@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: card/M1-08-backfill-qa
 approvals:
@@ -23,7 +23,7 @@ the numbers so later runs have a baseline.
 - [ ] 119th Congress: 11 members; all sponsored/cosponsored bills; House and Senate roll calls for sessions 1 and 2 with Indiana positions; votes-without-bills counted (expected for the Senate).
 - [ ] `just qa` prints per-table counts (live and `removed_at`-marked, per docs/design/M1-10-soft-deletes.md §4.7), unresolved voters/sponsors, bills without versions, partial (unhydrated) bills, watermarks per scope, and the latest source update seen.
 - [ ] Re-running every ingest command is a no-op (row counts and ids unchanged) and completes within quotas.
-- [ ] Results committed to `docs/research/backfill-2026-09.md`.
+- [ ] Results committed to `docs/research/backfill-2026-10.md` (renamed: the runs happened in October).
 - [ ] Schema decisions deferred from M1-02 (bill_actions, ingest_runs, summaries-per-version) revisited with data in hand.
 - [ ] Re-check `ingest federal`, `ingest indiana`, `qa` and `board` through `just` after the positional-arguments change (`"$@"`): quoted multi-word arguments now arrive as one argv word (M1-07 review). Wire M1-05's `runSenateVotesStep` into M1-04's `SenateVotesStep` seam; consolidate the `TODO(M1-08)` support helpers in `federal/senate/support/` and `indiana/support/` into `common/`; export the ingest public surface from `packages/ingest/src/index.ts`.
 
@@ -79,6 +79,29 @@ production Indiana first sync before Nov 4, 2026.
    unresolved Indiana sponsorships ≤ 0.5%; zero unresolved federal positions and sponsorships. [Accept.]
 
 ## Implementation log
+Implementer (opus, 2026-10-02), 14 commits on `card/M1-08-backfill-qa`; `just check` 4,543 green / 1 skipped.
+db: migration `0002_ingest_runs_source_modified_at` (zero-diff). common: `dry-run`, `tracked-state`,
+`motion-kind`, `content-hash`, `errors` (+`invariant`), `failure-kinds`, `process-item`, `watermark` (7-day hold
+cap), `ingest-run-store`, `ingest-run-requests`, `item-results`; 18 duplicate support files deleted; federal-only
+helpers stay under `federal/`. federal: `senate/senate-votes-federal-step.ts` (crosswalk once, sessions newest-
+first), menu-guard refusal as a typed result + non-marking fallback, `--max-vanished`/`--allow-stale-menu`, Clerk
+probe stop, cosponsored-list reader change, `congress-session.ts`; real-data fixes in `govinfo.ts`, bill schemas and
+the detail mapper (GPO version codes `eas2`/`rfs2`/`eh1s`; actions without text). indiana: shared run store, vote
+moves, failure kinds, `source_modified_at`. qa: `qa/*`, `commands/qa.ts` (`just qa [--json]`, exit 0/3/2/1);
+`index.ts` exports; `tools/justfile-arguments.integration.test.ts`; `docs/research/backfill-2026-10.md`.
+**Backfill (both databases identical):** 3,928 bills (2,993 federal all hydrated, 935 Indiana), 2,280 votes,
+61,646 positions, 26,432 actions, 5,928 versions, 8,339 sponsorships, 1,386 CRS summaries, 162 legislators. Every
+comparison against the sources exact (150 legislators, 935 bills, 689 roll calls, 53,732 positions; House 362/314,
+Senate 659/256; Baird 15/242, Young 65/251). **Pass bar met, 0 unresolved names.** Quotas: Open States 79 (Oct 1)
++ 211/250 (Oct 2) across both databases; Congress.gov ≈ 16,100 per database, never below 10,566/20,000 remaining.
+Durations: Indiana 8–15 min; federal 3 h 50 (dev) / 4 h 15 (prod), hydration ≈ 2 h 42. Re-run proof: second re-run
+on final code left every table digest identical. Dumps (off git): `.claude/dumps/justus_production-2026-10-02.sql.gz`
+(12.4 MB, restore-verified) and `-indiana.sql.gz` (7.7 MB). Deviations: results file dated 2026-10; S1 schema-doc
+line applied by the orchestrator; QA fields `partialLinked`/`indianaDate` beyond the design; production Indiana ran
+on 561ccc0 (main's Indiana code + 0002); dev/prod federal runs overlapped; gzipped SQL dumps instead of `-Fc`; no
+Clerk backoff (0 Clerk-sourced votes). Follow-ups: Open States per-minute 429 reported as the daily-quota stop when
+Indiana commands run back to back; closed Senate sessions never get a full pass and there is no `--refresh`;
+`.claude/dumps/` gitignored (done); Congress.gov key allows 20,000/h while the client paces 5,000/h.
 
 ## Test report
 
@@ -89,3 +112,4 @@ production Indiana first sync before Nov 4, 2026.
 - 2026-09-30 M1-04..07 merged; moved to design (designer agent).
 - 2026-09-30 design delivered; moved to design-approval (gate 1).
 - 2026-10-01 Dakota approved the design (option a, pass bar accepted); moved to implementation on branch card/M1-08-backfill-qa.
+- 2026-10-02 implementation + backfill complete (pass bar met; 4,543 green); moved to testing (tester agent).

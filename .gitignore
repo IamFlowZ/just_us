@@ -9,3 +9,5 @@ coverage/
 # Claude Code per-card worktrees
 .claude/worktrees/
 .vitest/
+# production stand-in dumps (M1-08); kept off git, copy them off the laptop
+.claude/dumps/
