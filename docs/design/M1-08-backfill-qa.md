@@ -1475,3 +1475,22 @@ Count-shape assertions are unaffected: the S2 keys are absent when zero.
    sync before Jan 3, 2027. `just db-reset` and `just nuke` must never touch it: the reset script's same-server
    check and the compose volume are the only things standing between it and a wipe, so the dump is mandatory.
 2. Pass bar accepted as written in §1.6.
+
+---
+
+## Addendum (orchestrator, 2026-10-02): corrections after review
+
+Superseding the P1 table row for `senate:votes:*`, the P1 "items never stored" paragraph, A14, §4.2 step 3, and
+the "scopes are prefix-free" claims in §1.4 and §3:
+- `senate:votes:*` retry path: the weekly full pass covers the latest session only; for ANY session, an explicit
+  `--since <hold date>` fetches the menu unconditionally (no If-Modified-Since) and so sees every unstored menu vote.
+- Items never stored stay "new" on every run that actually receives the menu (changed menu, full pass, explicit
+  `--since`); a 304 run cannot see them.
+- A14: an explicit `--since` fetches the menu unconditionally and plans both known votes in its window and every
+  unstored menu vote.
+- §4.2 step 3: the menu fetch is conditional unless this is a full pass or an explicit `--since` run.
+- Scopes are not prefix-free (`indiana:bills:2018` is a prefix of `indiana:bills:2018ss1`); stale-run abandonment
+  matches prefixes and is therefore only called with the Senate's full scopes today. Indiana abandonment (M1-09)
+  must match exactly.
+- Known residual (M1-12): QA forgets an expired hold after one clean run; `--since` is the operator remedy until a
+  Senate `--refresh` exists (M1-13).

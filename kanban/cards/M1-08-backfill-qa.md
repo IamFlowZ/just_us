@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: card/M1-08-backfill-qa
 approvals:
@@ -150,6 +150,12 @@ QA record/alert when a hold expires (QA forgets after one run) and a Senate `--r
 for Indiana abandonment; new cards — Open States per-minute 429 reported as the daily stop; Congress.gov pacing
 5,000/h vs the key's 20,000/h. **Dakota: confirm a dump copy is off the laptop.**
 
+Fix pass (2026-10-02; c421c47, f5c5df6, 8033f7a, def21a9): an explicit `--since` fetches the Senate menu
+unconditionally (other incremental runs stay conditional); 4 unit + 2 step tests (119-2 hold expiring after 7 days;
+fresh 119-1 load expiring at once; a 304 run stores nothing, a `--since` run loads the vote; both failed on the old
+code). Store JSDoc states the real prefix contract with a boundary test. Ratios print three decimals. All four nits
+taken (`populateFederal` private). 4,814 → 4,821 green. Design wording corrected by the orchestrator (addendum).
+
 ## Log
 - 2026-09-26 created.
 - 2026-09-30 M1-04..07 merged; moved to design (designer agent).
@@ -158,3 +164,4 @@ for Indiana abandonment; new cards — Open States per-minute 429 reported as th
 - 2026-10-02 implementation + backfill complete (pass bar met; 4,543 green); moved to testing (tester agent).
 - 2026-10-02 tester: ready for review (4,814 green, counts verified independently on both databases); moved to review (reviewer agent).
 - 2026-10-02 reviewer round 1: REQUEST CHANGES (lost-vote path under --since); looped back for a fix pass; re-review follows.
+- 2026-10-02 fix pass landed (4,821 green); design addendum applied; moved to review round 2.
