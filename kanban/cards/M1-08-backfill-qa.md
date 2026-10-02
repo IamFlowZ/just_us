@@ -2,7 +2,7 @@
 id: M1-08
 title: Backfill 2026 Indiana session and 119th Congress; QA report
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-04, M1-05, M1-06, M1-07]
 branch: card/M1-08-backfill-qa
 approvals:
@@ -104,6 +104,25 @@ Indiana commands run back to back; closed Senate sessions never get a full pass 
 `.claude/dumps/` gitignored (done); Congress.gov key allows 20,000/h while the client paces 5,000/h.
 
 ## Test report
+Tester (2026-10-02, commits dad7988…588e35d): **ready for review**, no blocker or major. `just check` 342 files /
+4,814 tests green, 1 skipped (baseline 4,543); 271 tests in 20 files + `qa/testing/acceptance-world.ts`. Independent
+read-only verification (`default_transaction_read_only=on`): dev and production agree and match the report on every
+table (bills 3,928 = 2,993 federal + 935 Indiana; votes 2,280; positions 61,646; actions 26,432; versions 5,928;
+sponsorships 8,339; summaries 1,386; legislators 162); natural-key digests of all 12 data tables identical across
+the two databases; unresolved Indiana positions 0/53,732 and sponsorships 0/4,885; unresolved federal positions
+0/7,914 and sponsorships 0/3,454; no partial federal bills; no `removed_at` rows; votes without bills = 7 House
+procedural + 458 Senate nominations/cloture; roll numbers contiguous; QA's runs section equals independent SQL;
+`just qa` exits 0 on both with 19 checks (18 pass, 1 expected warn) and stable digests; migration 0002 applied,
+zero-diff. Mutation check: 48 mutants across guard plumbing, hold boundaries, QA SQL and exit codes, all killed.
+Limits honoured: zero Open States requests (counters unchanged at 211/250), no Congress.gov/senate.gov calls, no
+production writes (table digests and Postgres write counters identical before/after); live dry runs skipped because
+both would call sources, replaced by an offline fixture replay in a read-only session. Defects: (1) minor — after a
+Senate hold expires, a never-stored vote is retried only by the latest session's weekly full pass; a closed session
+has no operator remedy (no `--refresh`; `--since` meets a 304); design P1 overstates "retried on every run";
+(2) minor — AC names `backfill-2026-09.md`, file is `-10.md` (AC amended by the orchestrator); (3) cosmetic —
+269/53,732 renders "0.50%" as FAIL against "≤ 0.50%"; (4) info — dry runs cannot evidence a bills no-op because
+hydrated bills always report `updated`. Gaps: live source totals not re-verified; two policy tests are the
+implementer's only; no QA-vs-writer concurrency test.
 
 ## Review
 
@@ -113,3 +132,4 @@ Indiana commands run back to back; closed Senate sessions never get a full pass 
 - 2026-09-30 design delivered; moved to design-approval (gate 1).
 - 2026-10-01 Dakota approved the design (option a, pass bar accepted); moved to implementation on branch card/M1-08-backfill-qa.
 - 2026-10-02 implementation + backfill complete (pass bar met; 4,543 green); moved to testing (tester agent).
+- 2026-10-02 tester: ready for review (4,814 green, counts verified independently on both databases); moved to review (reviewer agent).
