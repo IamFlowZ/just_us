@@ -2,7 +2,7 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-07]
 branch: null
 approvals:
@@ -33,12 +33,35 @@ the case is described only at this level of generality.
 
 ## Research
 Verified live 2026-10-02 against the Census geocoder: Current onelineaddress 0 matches for the street with and
-without state and with "Lane"; Census2020 onelineaddress 1 match (tigerLine side L); ACS2025 0 matches;
+without state and with "Lane"; Census2020 onelineaddress 1 match (tigerLine side L); ACS2025 vintage 0 matches (correction from the designer: `Public_AR_ACS2025` is not a benchmark and returns HTTP 400; the probe searched Current's address list under the ACS2025 vintage, so it tells us nothing new);
 `geographies/coordinates` at the 2020 match with `Current_Current` → 120th CD 2 (GEOID 1802), 2026 SLDU 11
 (18011), 2026 SLDL 5 (18005), St. Joseph County. docs/research/census-geocoder-and-indiana-context.md lists the
 available benchmarks and vintages.
 
 ## Design
+`docs/design/M1-14-geocoder-benchmark-fallback.md` (designer hand-back, 2026-10-02):
+- Current first, unchanged: any Current match (incl. ambiguous or district misses) finishes the lookup, tagged
+  `benchmark: 'current'`.
+- Only on a Current no-match: `locations/onelineaddress` with `Public_AR_Census2020` (address + point, no districts,
+  so no pre-2021 map can leak in; asking the 2020 benchmark for Current maps in one request is HTTP 400, checked live).
+- Exactly one 2020 match → `geographies/coordinates` for the Current districts at that point, then M1-07's checks
+  unchanged; zero 2020 matches → `no-match` listing both address lists tried; several → `ambiguous`.
+- Pure plan (`districts/benchmark-cascade.ts`) + straight-line executor (`lookup/resolve-districts-for-address.ts`),
+  at most three requests; the point is held as two `Secret`s inside the executor; the Census host policy already keeps
+  x/y out of logs and errors.
+- `DistrictResolution.benchmark`; misses carry `benchmark`/`benchmarksTried`; confirmation line
+  `Census matched (2020 Census address list): …`; `--json` and the log line gain `benchmark`.
+- ACS benchmarks excluded (no evidence; a third request breaks the two-request budget). No schema changes, no deps.
+- Fixture: no public building was found missing from Current (IU's Musical Arts Center under its old street name
+  still matches), so the fallback tests replay real Statehouse recordings from the 2020 list and the coordinates
+  call with the first answer replaced by the recorded no-match body; three new recordings.
+- M1-07 addendum text applied by the orchestrator.
+
+**Open question for Dakota** (orchestrator's recommendation in brackets):
+1. The no-match message lists a same-side neighbour's house number first (same census block ⇒ same districts) and
+   a nearby intersection second with a one-line caution (an intersection sits on two centrelines; if either street
+   is a district boundary the result can be the other side's). Keep the intersection suggestion with the caution, or
+   drop it? [Keep it with the caution. It is the suggestion most likely to produce a match, and the caution is honest.]
 
 ## Implementation log
 
@@ -49,3 +72,4 @@ available benchmarks and vintages.
 ## Log
 - 2026-10-02 created from a lookup miss during Dakota's M1-08 verification.
 - 2026-10-02 Dakota: start M1-14. Research complete (live diagnosis on the card); moved to design (designer agent).
+- 2026-10-02 design delivered; M1-07 addendum applied; research note corrected (ACS2025 is a vintage, not a benchmark); moved to design-approval (gate 1).

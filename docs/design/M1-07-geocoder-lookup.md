@@ -1508,3 +1508,24 @@ Implement this card against the M1-10 loader contract (docs/design/schema.md, "L
   are marked and re-created rows are restored.
 See the M1-10 design for details: §4.5 (scoped set replacement outside `replaceChildSet`), §4.7 (readers
 that must adopt `notRemoved`), §4.9 (these addenda).
+
+---
+
+## Addendum (M1-14, 2026-10-02): benchmark fallback
+
+This supersedes the listed parts of §1, §3.5, §4.1, §5.2 and §6. Details: `docs/design/M1-14-geocoder-benchmark-fallback.md`.
+- **§1 non-goals.** "A fallback geocoder" still holds, since no third party is added. `geographies/coordinates`
+  is now used, but not as reverse lookup of a user's coordinates. It looks up the Current districts at the
+  point the `Public_AR_Census2020` benchmark matched, and only after Current returned no match.
+- **§3.5.** `DistrictResolution` gains `benchmark: 'current' | 'census2020'`. The `no-match` miss gains
+  `benchmarksTried`, and the other four misses gain `benchmark`.
+- **§4.1.** `lookupLegislatorsForAddress` resolves through `resolveDistrictsForAddress`, which makes up to
+  three Census requests. The confirmation line reads `Census matched (<address list>): …`. `--json` and the
+  info log line gain `benchmark`.
+- **§5.2 items 1–2.** `.reveal()` is called in `census/geocoder-client.ts` (three URL builders) and in
+  `command/render-lookup-report.ts`. The Census2020 match point is held as two `Secret`s
+  (`matched-point-x`, `matched-point-y`), revealed only into the coordinates URL.
+  `pointGeographiesResponseSchema` strips the point echo in `result.input`.
+- **§6.** A lookup makes one Census request when Current matches. When Current has no match it makes two
+  (no match anywhere, about +0.25 s) or three (a Census2020 match, about +0.5 s). The worst case with
+  retries is about 63 s.
