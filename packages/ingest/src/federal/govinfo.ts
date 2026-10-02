@@ -26,7 +26,13 @@ export interface TextVersionLike {
 }
 
 const PACKAGE_FILE_NAME = /^([A-Z]+)-([A-Za-z0-9]+)$/;
-const BILLS_PACKAGE_ID = /^BILLS-(\d+)([a-z]+?)(\d+)([a-z]+)$/;
+/**
+ * 'BILLS-119hr6644eas2': congress, type, number, version code. The code is a letter followed by
+ * letters and digits: GPO adds digits when a stage repeats or varies (seen live in the 119th during
+ * the M1-08 backfill: H.R. 6644 'eas2', H.R. 3426 'rfs2' and 'eh1s'). The number ends at the first
+ * letter, so it never takes the code's digits.
+ */
+const BILLS_PACKAGE_ID = /^BILLS-(\d+)([a-z]+?)(\d+)([a-z][a-z0-9]*)$/;
 const FILE_EXTENSION = /\.[a-z]+$/i;
 const USLM_SUFFIX = /_uslm$/i;
 const NON_SLUG_CHARACTERS = /[^a-z0-9]+/g;

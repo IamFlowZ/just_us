@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SourceDataError } from '../federal/senate/support/ingest-errors.js';
+import { SourceDataError } from '../common/errors.js';
 import { readFixtureJson } from '../federal/senate/testing/fixture-documents.js';
 import { fixtureCvcMemberData } from '../federal/senate/testing/fixture-votes.js';
 import {

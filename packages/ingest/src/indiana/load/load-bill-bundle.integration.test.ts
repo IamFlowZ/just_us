@@ -359,12 +359,41 @@ describe('loadBillBundle', () => {
         ),
       });
       const claiming = hb1032ClaimingRollCall231();
-      expect(await load(claiming)).toMatchObject({ votesRestored: 1 });
+      // M1-08 P6: the take-over is reported as a move, naming the bill it came from.
+      expect(await load(claiming)).toMatchObject({
+        votesRestored: 1,
+        movedVotes: [{ voteKey: 'in:2026:senate:rc:231', fromBillSourceId: hb1065.id }],
+      });
       expect(
         (await votesOf(claiming.id)).filter((vote) => vote.sourceId === 'in:2026:senate:rc:231'),
       ).toEqual([expect.objectContaining({ removedAt: null })]);
       expect((await votesOf(hb1065.id)).map((vote) => vote.sourceId)).toEqual([
         'in:2026:house:rc:168',
       ]);
+      // Once moved, a re-load sees no move.
+      expect(await load(claiming)).toMatchObject({ votesRestored: 0, movedVotes: [] });
+    }));
+
+  it('a vote removed and restored under its own bill is not a move', () =>
+    withoutDeletes(async () => {
+      const hb1065 = recordedBill('HB 1065');
+      expect(await load(hb1065)).toMatchObject({ movedVotes: [] });
+      await load({
+        ...hb1065,
+        votes: hb1065.votes.filter(
+          (vote) => !vote.sources.some((source) => source.url.endsWith('HB1065.231_S.pdf')),
+        ),
+      });
+      expect(await load(hb1065)).toMatchObject({ votesRestored: 1, movedVotes: [] });
+    }));
+
+  it('a bundle without a vote set reports no move', () =>
+    withoutDeletes(async () => {
+      const hb1065 = recordedBill('HB 1065');
+      const bundle = { ...bundleOf(hb1065, sessionId), votes: null };
+      expect(await loadBillBundle(database.db, bundle, null)).toMatchObject({
+        votesProvided: false,
+        movedVotes: [],
+      });
     }));
 });

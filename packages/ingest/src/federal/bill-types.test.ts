@@ -3,12 +3,14 @@ import {
   BILL_TYPES,
   type BillKey,
   billApiPath,
+  billChamber,
   billDisplayIdentifier,
   billKeyFromParts,
   billSlug,
   billSourceId,
   billWebUrl,
   findBillTypeByApiCode,
+  findBillTypeByDisplay,
   parseBillSourceId,
   parseClerkLegislationNumber,
   parsePositiveInteger,
@@ -98,5 +100,36 @@ describe('parseClerkLegislationNumber', () => {
 
   it.each(['QUORUM', '', 'H AMDT 175', 'PN 12-3'])('%s → undefined', (value) => {
     expect(parseClerkLegislationNumber(value, 119)).toBeUndefined();
+  });
+});
+
+// Cases merged from M1-05's copy of this module (deleted by M1-08).
+describe('display lookups and chambers', () => {
+  it.each(BILL_TYPES)('round-trips $display', (entry) => {
+    const key: BillKey = { congress: 119, type: entry.code, number: 7 };
+    expect(findBillTypeByDisplay(entry.display)).toBe(entry);
+    expect(billDisplayIdentifier(key)).toBe(`${entry.display} 7`);
+    expect(billChamber(key)).toBe(entry.chamber);
+  });
+
+  it.each([
+    ['hr', 'house-bill'],
+    ['s', 'senate-bill'],
+    ['hjres', 'house-joint-resolution'],
+    ['sjres', 'senate-joint-resolution'],
+    ['hconres', 'house-concurrent-resolution'],
+    ['sconres', 'senate-concurrent-resolution'],
+    ['hres', 'house-resolution'],
+    ['sres', 'senate-resolution'],
+  ] as const)('links %s to congress.gov /%s/', (type, webPath) => {
+    expect(billWebUrl({ congress: 119, type, number: 7 })).toBe(
+      `https://www.congress.gov/bill/119th-congress/${webPath}/7`,
+    );
+  });
+
+  it('does not recognise non-bill document types', () => {
+    for (const display of ['PN', 'S.Amdt.', 'H.Amdt.', 'Treaty Doc.', '', 's.', 'H.R']) {
+      expect(findBillTypeByDisplay(display)).toBeUndefined();
+    }
   });
 });

@@ -99,8 +99,14 @@ export function isWallTime(time: string): boolean {
   return parseWallTimeParts(time) !== undefined;
 }
 
-/** UTC offset of America/New_York in minutes at an instant (−240 in summer, −300 in winter). */
+/**
+ * UTC offset of America/New_York in minutes at an instant (−240 in summer, −300 in winter).
+ * @throws RangeError for a non-finite instant (it would otherwise format as NaN).
+ */
 export function easternOffsetMinutesAt(epochMs: number): number {
+  if (!Number.isFinite(epochMs)) {
+    throw new RangeError(`easternOffsetMinutesAt: not a finite instant: ${epochMs}`);
+  }
   const zoneName =
     OFFSET_FORMATTER.formatToParts(new Date(epochMs)).find((part) => part.type === 'timeZoneName')
       ?.value ?? '';
@@ -153,12 +159,26 @@ export function easternWallTimeToInstant(date: string, time: string): Date {
   return new Date(Math.min(...valid));
 }
 
-/** The America/New_York calendar date of an instant, 'YYYY-MM-DD'. */
+/**
+ * The America/New_York calendar date of an instant, 'YYYY-MM-DD'.
+ * @throws RangeError for an invalid Date (fail fast rather than format 'NaN-NaN-NaN').
+ */
 export function easternCalendarDate(instant: Date): string {
+  if (Number.isNaN(instant.getTime())) {
+    throw new RangeError('easternCalendarDate: invalid Date');
+  }
   const parts = CALENDAR_DATE_FORMATTER.formatToParts(instant);
   const partValue = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((part) => part.type === type)?.value ?? '';
   return `${partValue('year')}-${partValue('month')}-${partValue('day')}`;
+}
+
+/**
+ * Eastern midnight at the start of `date` ('YYYY-MM-DD'): the watermark hold for a vote on that day.
+ * @throws RangeError for an invalid date.
+ */
+export function easternStartOfDay(date: string): Date {
+  return easternWallTimeToInstant(date, '00:00');
 }
 
 /** Clerk `action-date` '15-Sep-2026' → '2026-09-15'; undefined for anything else. */

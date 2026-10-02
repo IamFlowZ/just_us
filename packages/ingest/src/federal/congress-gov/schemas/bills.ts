@@ -65,7 +65,11 @@ export const billCosponsorSchema = billPersonSchema.extend({
   isOriginalCosponsor: z.boolean(),
 });
 
-/** One action. Senate actions carry `sourceSystem: { name: 'Senate' }` without a code. */
+/**
+ * One action. Senate actions carry `sourceSystem: { name: 'Senate' }` without a code. `text` is
+ * absent on some Library of Congress actions (seen live in the M1-08 backfill: S. 3359's 'Intro-S',
+ * listed beside its '10000' "Introduced in Senate").
+ */
 export const billActionItemSchema = z
   .object({
     actionDate: z.iso.date(),
@@ -73,7 +77,7 @@ export const billActionItemSchema = z
       .string()
       .regex(/^\d{2}:\d{2}(:\d{2})?$/)
       .nullish(),
-    text: z.string().min(1),
+    text: z.string().nullish(),
     type: z.string().nullish(),
     actionCode: z.string().nullish(),
     sourceSystem: z

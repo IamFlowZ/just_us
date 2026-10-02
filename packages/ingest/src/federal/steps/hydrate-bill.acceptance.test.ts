@@ -148,6 +148,9 @@ function harness(billDetail: BillDetail) {
   const runs: IngestRunStore = {
     lastSuccessfulWatermark: notImplemented('lastSuccessfulWatermark'),
     lastSuccessfulFullPass: notImplemented('lastSuccessfulFullPass'),
+    lastSuccessfulRunStart: notImplemented('lastSuccessfulRunStart'),
+    lastSuccessfulSourceModifiedAt: notImplemented('lastSuccessfulSourceModifiedAt'),
+    recordProgress: notImplemented('recordProgress'),
     start: notImplemented('start'),
     finish: notImplemented('finish'),
     abandonStaleRuns: notImplemented('abandonStaleRuns'),

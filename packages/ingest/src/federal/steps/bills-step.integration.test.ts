@@ -19,7 +19,12 @@ import {
   seedReferenceData,
   snapshotTable,
 } from '../testing/federal-database.js';
-import { FIXED_NOW, readHydrationBundle, readJsonFixture } from '../testing/federal-fixtures.js';
+import {
+  FIXED_NOW,
+  frozenClockAt,
+  readHydrationBundle,
+  readJsonFixture,
+} from '../testing/federal-fixtures.js';
 import {
   createFederalHarness,
   type FederalHarness,
@@ -290,10 +295,11 @@ describe('runBillsStep: incremental (AC3)', () => {
     expect(run?.status).toBe('succeeded');
   });
 
-  it('holds a failed refresh at the feed’s updateDate, so the next run lists the bill again and re-fetches it', async () => {
-    // H.R. 5103 as recorded: an action on 2026-06-24, its text on 2026-07-30 (36 days later). The
-    // feed selects on updateDate, so a hold at updateDateIncludingText (07-30) would start the next
-    // window after the only date the feed lists the bill under, and it would never be retried.
+  /**
+   * H.R. 5103 hydrated after its action and before its text, with the last successful run's window
+   * opening on the action day, and the update feed as the API filters it (by updateDate).
+   */
+  async function arrangeHr5103Refresh() {
     await seedReferenceData(database.db);
     const legislatorIds = await loadRecordedMembers(database.db, ['B001307', 'B001299']);
     const sessionId = (await findLegislativeSessionId(database.db, 'federal', '119')) ?? '';
@@ -356,9 +362,19 @@ describe('runBillsStep: incremental (AC3)', () => {
       },
     });
 
+    return { hr5103, detail, feedWindows, withFeed };
+  }
+
+  it('holds a failed refresh at the feed’s updateDate, so the next run lists the bill again and re-fetches it', async () => {
+    // H.R. 5103 as recorded: an action on 2026-06-24, its text on 2026-07-30 (36 days later). The
+    // feed selects on updateDate, so a hold at updateDateIncludingText (07-30) would start the next
+    // window after the only date the feed lists the bill under, and it would never be retried.
+    const { hr5103, detail, feedWindows, withFeed } = await arrangeHr5103Refresh();
+    // The steps' clock two days after the hold, within the 7-day cap (M1-08 P1).
+    const clock = frozenClockAt('2026-06-26T12:00:00Z');
     const faults = new Map([[billUrl(hr5103).href, 500]]);
     const failing = await runBillsStep(
-      withFeed(createFederalHarness(database.db, { faults })),
+      withFeed(createFederalHarness(database.db, { faults, clock })),
       federalOptions({ only: 'bills' }),
     );
     expect(failing).toMatchObject({
@@ -366,9 +382,10 @@ describe('runBillsStep: incremental (AC3)', () => {
       since: new Date('2026-06-24T00:00:00Z'),
     });
     expect(failing.counts).toMatchObject({ failed: 1, refreshed: 0 });
+    expect(failing.counts).not.toHaveProperty('holdsExpired');
     expect(failing.watermark).toEqual(new Date('2026-06-24T00:00:00Z'));
 
-    const healthy = createFederalHarness(database.db);
+    const healthy = createFederalHarness(database.db, { clock });
     const retried = await runBillsStep(withFeed(healthy), federalOptions({ only: 'bills' }));
     expect(retried.since).toEqual(new Date('2026-06-23T00:00:00Z'));
     expect(feedWindows.map((window) => window.from)).toEqual([
@@ -385,6 +402,36 @@ describe('runBillsStep: incremental (AC3)', () => {
       detailFetchedAt: new Date(FIXED_NOW),
       sourceUpdatedAt: new Date(detail.updateDateIncludingText),
     });
+  });
+
+  it('lets the hold expire after 7 days (P1): the watermark advances, the hold is logged and counted, and --since retries', async () => {
+    const { hr5103, withFeed } = await arrangeHr5103Refresh();
+    const faults = new Map([[billUrl(hr5103).href, 500]]);
+    // The frozen clock (26 Sep) is 94 days after the 24 Jun hold.
+    const failing = createFederalHarness(database.db, { faults });
+    const report = await runBillsStep(withFeed(failing), federalOptions({ only: 'bills' }));
+    expect(report.counts).toMatchObject({
+      failed: 1,
+      holdsExpired: 1,
+      failedByKind: { HTTP_RETRY_EXHAUSTED: 1 },
+    });
+    // Not held: the watermark reaches the latest date the feed listed (the text, 30 Jul).
+    expect(report.watermark).toEqual(new Date('2026-07-30T00:00:00Z'));
+    expect(failing.logs()).toContainEqual(
+      expect.objectContaining({
+        msg: 'watermark hold expired',
+        scope: 'federal:bills:119',
+        holds: [{ key: '119-hr-5103', at: '2026-06-24T00:00:00.000Z' }],
+      }),
+    );
+    // After a fix, an operator's --since from the hold date lists and refreshes the bill again.
+    const healthy = createFederalHarness(database.db);
+    const retried = await runBillsStep(
+      withFeed(healthy),
+      federalOptions({ only: 'bills', explicitSince: new Date('2026-06-24T00:00:00Z') }),
+    );
+    expect(retried.counts).toMatchObject({ refreshed: 1, failed: 0 });
+    expect(healthy.replay.requestedUrls).toContain(billUrl(hr5103).href);
   });
 
   it('forces a refresh when a tracked member newly cosponsors a hydrated bill', async () => {

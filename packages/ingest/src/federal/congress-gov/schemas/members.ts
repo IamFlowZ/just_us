@@ -2,8 +2,6 @@
 import { z } from 'zod';
 import { bioguideIdSchema, paginationSchema } from './common.js';
 
-export { BIOGUIDE_ID_PATTERN } from './common.js';
-
 /** `/member/congress/{c}/{state}?currentMember=true`. `state` is the full name ('Indiana'). */
 export const memberListPageSchema = z
   .object({

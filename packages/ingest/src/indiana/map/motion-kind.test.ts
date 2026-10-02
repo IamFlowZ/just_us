@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MOTION_KINDS } from '../../common/motion-kind.js';
 import { toBillRecordFromApi } from '../records/api-bill-record.js';
 import type { OpenStatesBillRecord } from '../records/bill-record.js';
 import {
@@ -10,7 +11,7 @@ import {
 import {
   classifyMotionKind,
   findRollCallAction,
-  MOTION_KINDS,
+  INDIANA_MOTION_KINDS,
   parseMotionKind,
 } from './motion-kind.js';
 
@@ -24,7 +25,7 @@ function recordFromPage(page: RecordedBillsPage, identifier: string): OpenStates
 
 describe('parseMotionKind (motion text alone, the real 2026 vocabulary)', () => {
   it('maps onto the cross-source vocabulary', () => {
-    expect(MOTION_KINDS).toEqual([
+    expect(INDIANA_MOTION_KINDS).toEqual([
       'passage',
       'amendment',
       'concurrence',
@@ -187,5 +188,13 @@ describe('findRollCallAction (recorded bills)', () => {
     expect(
       findRollCallAction(actions, { number: 286, chamber: 'senate', votedOn: '2026-02-25' }),
     ).toBeNull();
+  });
+});
+
+describe('INDIANA_MOTION_KINDS (M1-08)', () => {
+  it('is a subset of the cross-source vocabulary', () => {
+    for (const kind of INDIANA_MOTION_KINDS) {
+      expect(MOTION_KINDS).toContain(kind);
+    }
   });
 });

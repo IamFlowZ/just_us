@@ -1,0 +1,482 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateQaChecks, hasFailingCheck, type QaReportSections } from './evaluate-qa-checks.js';
+import { QA_CHECK_IDS, type QaCheck, type QaCheckId, type QaUnresolvedRate } from './qa-report.js';
+import { QA_THRESHOLDS } from './qa-thresholds.js';
+import {
+  fullDelegation,
+  healthySections,
+  scopeRuns,
+  voteGroup,
+  ZERO_RUN_COUNTS,
+} from './testing/qa-report-builders.js';
+
+function checkOf(sections: QaReportSections, id: QaCheckId): QaCheck {
+  const found = evaluateQaChecks(sections).find((qaCheck) => qaCheck.id === id);
+  if (found === undefined) {
+    throw new Error(`no check ${id}`);
+  }
+  return found;
+}
+
+function withRate(
+  sections: QaReportSections,
+  level: QaUnresolvedRate['level'],
+  kind: QaUnresolvedRate['kind'],
+  unresolved: number,
+  total: number,
+): QaReportSections {
+  return {
+    ...sections,
+    unresolved: {
+      ...sections.unresolved,
+      rates: sections.unresolved.rates.map((rate) =>
+        rate.level === level && rate.kind === kind ? { ...rate, unresolved, total } : rate,
+      ),
+    },
+  };
+}
+
+describe('evaluateQaChecks', () => {
+  it('returns the 19 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
+    const checks = evaluateQaChecks(healthySections());
+    expect(checks.map((qaCheck) => qaCheck.id)).toEqual([...QA_CHECK_IDS]);
+    expect(QA_CHECK_IDS).toHaveLength(19);
+    expect(checks.filter((qaCheck) => qaCheck.status !== 'pass')).toEqual([]);
+    expect(hasFailingCheck(checks)).toBe(false);
+  });
+
+  it('pins the thresholds of §1.6', () => {
+    expect(QA_THRESHOLDS).toEqual({
+      indianaUnresolvedPositionRateMax: 0.005,
+      indianaUnresolvedNameVotesMax: 10,
+      indianaUnresolvedSponsorshipRateMax: 0.005,
+      indianaSeats: { house: 100, senate: 50 },
+      federalSeats: { house: 9, senate: 2 },
+      presidingOfficerLegislatorsMax: 1,
+      clerkSourcedVotesPerSessionMax: 25,
+      houseVoteTallyMin: 400,
+      staleRunningRunAgeMs: 21_600_000,
+    });
+  });
+});
+
+describe('run health', () => {
+  it('latest-runs-succeeded fails on a failed latest run and ignores a running one', () => {
+    const failed = scopeRuns({
+      scope: 'federal:bills:119',
+      latest: { ...scopeRuns().latest, status: 'failed', error: 'INGEST_X: boom' },
+    });
+    const running = scopeRuns({
+      scope: 'indiana:people',
+      latest: { ...scopeRuns().latest, status: 'running' },
+    });
+    expect(
+      checkOf({ ...healthySections(), runs: [failed, running] }, 'latest-runs-succeeded'),
+    ).toMatchObject({
+      status: 'fail',
+      observed: "1 of 2 scopes' latest runs failed: federal:bills:119 (INGEST_X: boom)",
+    });
+    expect(
+      checkOf({ ...healthySections(), runs: [running] }, 'latest-runs-succeeded'),
+    ).toMatchObject({
+      status: 'pass',
+      observed: '1 scopes; none failed; 1 running',
+    });
+  });
+
+  it('no-stale-running-runs warns on a stale running row', () => {
+    const stale = scopeRuns({ scope: 'federal:bills:119', staleRunning: 1 });
+    expect(checkOf({ ...healthySections(), runs: [stale] }, 'no-stale-running-runs')).toMatchObject(
+      {
+        status: 'warn',
+        observed: '1 running rows older than 6 h: federal:bills:119',
+      },
+    );
+  });
+
+  it('failed-items warns with the kinds; expired-watermark-holds warns per scope', () => {
+    const failing = scopeRuns({
+      scope: 'senate:votes:119-2',
+      latest: {
+        ...scopeRuns().latest,
+        counts: {
+          ...ZERO_RUN_COUNTS,
+          failed: 2,
+          failedByKind: { 'menu-lost-votes': 1, 'tally-mismatch': 1 },
+          holdsExpired: 1,
+        },
+      },
+    });
+    const sections = { ...healthySections(), runs: [failing] };
+    expect(checkOf(sections, 'failed-items')).toMatchObject({
+      status: 'warn',
+      observed: 'senate:votes:119-2: failed 2 (menu-lost-votes 1, tally-mismatch 1)',
+    });
+    expect(checkOf(sections, 'expired-watermark-holds')).toMatchObject({ status: 'warn' });
+    expect(checkOf(sections, 'expired-watermark-holds').observed).toContain(
+      'senate:votes:119-2: 1',
+    );
+  });
+});
+
+describe('Indiana', () => {
+  it('indiana-roster: 100/50 pass, a vacancy warns, a district with two holders fails', () => {
+    expect(checkOf(healthySections(), 'indiana-roster').status).toBe('pass');
+    const vacant = healthySections();
+    const withVacancy: QaReportSections = {
+      ...vacant,
+      roster: {
+        ...vacant.roster,
+        indiana: [
+          {
+            chamber: 'house',
+            seats: 100,
+            filled: 99,
+            vacantDistricts: ['IN-HD-07'],
+            overfullDistricts: [],
+          },
+          { chamber: 'senate', seats: 50, filled: 50, vacantDistricts: [], overfullDistricts: [] },
+        ],
+      },
+    };
+    expect(checkOf(withVacancy, 'indiana-roster')).toMatchObject({ status: 'warn' });
+    expect(checkOf(withVacancy, 'indiana-roster').observed).toContain('vacant: IN-HD-07');
+    const overfull: QaReportSections = {
+      ...vacant,
+      roster: {
+        ...vacant.roster,
+        indiana: [
+          {
+            chamber: 'house',
+            seats: 100,
+            filled: 99,
+            vacantDistricts: ['IN-HD-07'],
+            overfullDistricts: ['IN-HD-08'],
+          },
+          { chamber: 'senate', seats: 50, filled: 50, vacantDistricts: [], overfullDistricts: [] },
+        ],
+      },
+    };
+    expect(checkOf(overfull, 'indiana-roster')).toMatchObject({ status: 'fail' });
+  });
+
+  it('indiana-roster fails when the district rows are missing (an unseeded map)', () => {
+    const sections = healthySections();
+    expect(
+      checkOf({ ...sections, roster: { ...sections.roster, indiana: [] } }, 'indiana-roster')
+        .status,
+    ).toBe('fail');
+  });
+
+  it('indiana-votes-have-positions: a vote without positions fails, count mismatches warn', () => {
+    const without = {
+      ...healthySections(),
+      votes: [
+        voteGroup({
+          votesWithoutPositions: 1,
+          examples: {
+            withoutPositions: ['in:2026:house:rc:9'],
+            positionCountMismatches: [],
+            implausibleTallies: [],
+          },
+        }),
+      ],
+    };
+    expect(checkOf(without, 'indiana-votes-have-positions')).toMatchObject({ status: 'fail' });
+    expect(checkOf(without, 'indiana-votes-have-positions').observed).toContain(
+      'in:2026:house:rc:9',
+    );
+    const mismatch = { ...healthySections(), votes: [voteGroup({ positionCountMismatches: 3 })] };
+    expect(checkOf(mismatch, 'indiana-votes-have-positions').status).toBe('warn');
+  });
+
+  it('indiana-voters-resolved: 0.500% passes, 0.510% fails', () => {
+    expect(
+      checkOf(
+        withRate(healthySections(), 'state', 'positions', 50, 10_000),
+        'indiana-voters-resolved',
+      ),
+    ).toMatchObject({
+      status: 'pass',
+      observed: '0.500% (50 of 10,000 live positions)',
+      expectation: '≤ 0.500%',
+    });
+    expect(
+      checkOf(
+        withRate(healthySections(), 'state', 'positions', 51, 10_000),
+        'indiana-voters-resolved',
+      ).status,
+    ).toBe('fail');
+  });
+
+  it('indiana-voter-name-concentration: a name on 10 votes passes, on 11 fails', () => {
+    const name = (parents: number) => ({
+      ...healthySections(),
+      unresolved: {
+        ...healthySections().unresolved,
+        voters: [
+          {
+            source: 'openstates' as const,
+            session: '2026',
+            chamber: 'house' as const,
+            name: 'Walker G',
+            rows: parents,
+            parents,
+          },
+        ],
+      },
+    });
+    expect(checkOf(name(10), 'indiana-voter-name-concentration').status).toBe('pass');
+    expect(checkOf(name(11), 'indiana-voter-name-concentration')).toMatchObject({
+      status: 'fail',
+      observed: "'Walker G' (2026 house) on 11 votes",
+    });
+  });
+
+  it('indiana-sponsors-resolved: 0.50% passes, above fails', () => {
+    expect(
+      checkOf(
+        withRate(healthySections(), 'state', 'sponsorships', 5, 1_000),
+        'indiana-sponsors-resolved',
+      ).status,
+    ).toBe('pass');
+    expect(
+      checkOf(
+        withRate(healthySections(), 'state', 'sponsorships', 6, 1_000),
+        'indiana-sponsors-resolved',
+      ).status,
+    ).toBe('fail');
+  });
+
+  it('presiding-officer warns on two credited legislators or an unresolved Speaker position', () => {
+    const base = healthySections();
+    const two: QaReportSections = {
+      ...base,
+      presidingOfficer: [
+        {
+          session: '2026',
+          chamber: 'house',
+          positions: 388,
+          unresolved: 0,
+          legislators: [
+            { legislatorId: 'a', name: 'Todd Huston', votes: 380 },
+            { legislatorId: 'b', name: 'Someone Else', votes: 8 },
+          ],
+        },
+      ],
+    };
+    expect(checkOf(two, 'presiding-officer')).toMatchObject({ status: 'warn' });
+    expect(checkOf(two, 'presiding-officer').observed).toContain(
+      'Todd Huston ×380, Someone Else ×8',
+    );
+    const unresolved: QaReportSections = {
+      ...base,
+      presidingOfficer: [
+        { session: '2026', chamber: 'house', positions: 3, unresolved: 3, legislators: [] },
+      ],
+    };
+    expect(checkOf(unresolved, 'presiding-officer').status).toBe('warn');
+  });
+
+  it('indiana-votes-moved warns on any move in an Indiana bills scope', () => {
+    const moved = { ...healthySections(), runs: [scopeRuns({ votesMovedTotal: 2 })] };
+    expect(checkOf(moved, 'indiana-votes-moved')).toMatchObject({ status: 'warn' });
+    const federalScope = {
+      ...healthySections(),
+      runs: [scopeRuns({ scope: 'federal:votes:119-2', votesMovedTotal: 2 })],
+    };
+    expect(checkOf(federalScope, 'indiana-votes-moved').status).toBe('pass');
+  });
+
+  it('votes-without-bills fails on an Indiana vote without a bill and only counts federal ones', () => {
+    const federalOnly = {
+      ...healthySections(),
+      votes: [
+        voteGroup({
+          source: 'senate_gov',
+          chamber: 'senate',
+          session: '119',
+          congressSession: 2,
+          withoutBill: 120,
+          withoutBillByMotionKind: { cloture: 40, nomination: 80 },
+        }),
+      ],
+    };
+    expect(checkOf(federalOnly, 'votes-without-bills')).toMatchObject({
+      status: 'pass',
+      observed: 'Indiana 0; federal: senate_gov senate 119-2: cloture 40, nomination 80',
+    });
+    const indiana = { ...healthySections(), votes: [voteGroup({ withoutBill: 1 })] };
+    expect(checkOf(indiana, 'votes-without-bills').status).toBe('fail');
+  });
+});
+
+describe('federal', () => {
+  it('federal-delegation: 9 + 2 pass, fewer warn, more fail', () => {
+    const base = healthySections();
+    const withMembers = (members: ReturnType<typeof fullDelegation>) => ({
+      ...base,
+      roster: { ...base.roster, federal: { congress: 119, members } },
+    });
+    expect(checkOf(base, 'federal-delegation').status).toBe('pass');
+    expect(checkOf(withMembers(fullDelegation().slice(1)), 'federal-delegation').status).toBe(
+      'warn',
+    );
+    expect(
+      checkOf(
+        withMembers([...fullDelegation(), ...fullDelegation().slice(0, 1)]),
+        'federal-delegation',
+      ).status,
+    ).toBe('fail');
+  });
+
+  it('federal-people-resolved fails on a single unresolved federal position or sponsorship', () => {
+    expect(
+      checkOf(
+        withRate(healthySections(), 'federal', 'positions', 1, 6_084),
+        'federal-people-resolved',
+      ).status,
+    ).toBe('fail');
+    expect(
+      checkOf(
+        withRate(healthySections(), 'federal', 'sponsorships', 1, 2_104),
+        'federal-people-resolved',
+      ).status,
+    ).toBe('fail');
+  });
+
+  it('federal-delegation-positions fails on a count mismatch, naming examples', () => {
+    const sections = {
+      ...healthySections(),
+      votes: [
+        voteGroup({
+          source: 'congress_gov',
+          session: '119',
+          congressSession: 1,
+          positionCountMismatches: 1,
+          examples: {
+            withoutPositions: [],
+            positionCountMismatches: ['119-1-7'],
+            implausibleTallies: [],
+          },
+        }),
+      ],
+    };
+    expect(checkOf(sections, 'federal-delegation-positions')).toMatchObject({ status: 'fail' });
+    expect(checkOf(sections, 'federal-delegation-positions').observed).toContain('119-1-7');
+  });
+
+  it('federal-partial-bills warns on a partial bill with a live sponsorship or vote', () => {
+    const sections = {
+      ...healthySections(),
+      bills: [
+        {
+          level: 'federal' as const,
+          source: 'congress_gov' as const,
+          session: '119',
+          billType: 'hr',
+          bills: 10,
+          partial: 4,
+          withoutLiveVersions: 0,
+          withTrackedSponsorship: 10,
+          voteLinked: 2,
+          partialLinked: 3,
+        },
+      ],
+    };
+    expect(checkOf(sections, 'federal-partial-bills')).toMatchObject({
+      status: 'warn',
+      observed: '3 partial bills with a live Indiana sponsorship or vote (4 partial of 10)',
+    });
+  });
+
+  it('clerk-sourced-votes warns above 25 in a session; house-vote-tallies warns on a low tally', () => {
+    const house = (overrides: Parameters<typeof voteGroup>[0]) => ({
+      ...healthySections(),
+      votes: [
+        voteGroup({ source: 'congress_gov', session: '119', congressSession: 2, ...overrides }),
+      ],
+    });
+    expect(checkOf(house({ clerkSourced: 25 }), 'clerk-sourced-votes').status).toBe('pass');
+    expect(checkOf(house({ clerkSourced: 26 }), 'clerk-sourced-votes').status).toBe('warn');
+    expect(
+      checkOf(
+        house({
+          implausibleTallies: 1,
+          examples: {
+            withoutPositions: [],
+            positionCountMismatches: [],
+            implausibleTallies: ['119-1-2'],
+          },
+        }),
+        'house-vote-tallies',
+      ),
+    ).toMatchObject({ status: 'warn', observed: '1 votes (e.g. 119-1-2)' });
+  });
+
+  it('identifier-conflicts fails on a missing required identifier and warns on the rest', () => {
+    const base = healthySections();
+    expect(
+      checkOf(
+        {
+          ...base,
+          identity: {
+            ...base.identity,
+            federalMissingIdentifiers: [{ name: 'Senator A', chamber: 'senate', missing: ['lis'] }],
+          },
+        },
+        'identifier-conflicts',
+      ),
+    ).toMatchObject({ status: 'fail', observed: 'Senator A (senate) lacks lis' });
+    expect(
+      checkOf(
+        {
+          ...base,
+          identity: {
+            ...base.identity,
+            indianaPersonIdConflicts: [{ personId: 'ocd-person/x', legislators: ['A', 'B'] }],
+          },
+        },
+        'identifier-conflicts',
+      ).status,
+    ).toBe('warn');
+    expect(
+      checkOf(
+        {
+          ...base,
+          identity: {
+            ...base.identity,
+            federalIdentifiersOnStateLegislators: [
+              { name: 'State Senator', scheme: 'bioguide', value: 'B001299' },
+            ],
+          },
+        },
+        'identifier-conflicts',
+      ).status,
+    ).toBe('warn');
+    expect(
+      checkOf(
+        {
+          ...base,
+          identity: {
+            ...base.identity,
+            crosswalk: { lastRunAt: null, status: 'succeeded', conflicts: 1 },
+          },
+        },
+        'identifier-conflicts',
+      ).status,
+    ).toBe('warn');
+  });
+});
+
+describe('hasFailingCheck', () => {
+  it('is true only when some check failed', () => {
+    const checks = evaluateQaChecks(withRate(healthySections(), 'federal', 'positions', 1, 10));
+    expect(hasFailingCheck(checks)).toBe(true);
+    expect(
+      hasFailingCheck(
+        evaluateQaChecks({ ...healthySections(), runs: [scopeRuns({ staleRunning: 1 })] }),
+      ),
+    ).toBe(false);
+  });
+});

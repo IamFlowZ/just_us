@@ -6,10 +6,13 @@ import {
   congressLastDay,
   congressSessionName,
   congressStartDate,
+  congressStartYear,
   congressTermSourceRef,
   dayBefore,
   districtCycleForCongress,
   EARLIEST_HOUSE_VOTE_CONGRESS,
+  isCongressSession,
+  isLatestSession,
   sessionsToIngest,
   sessionYear,
   termEndDate,
@@ -79,5 +82,45 @@ describe('term dates (inclusive end_on convention)', () => {
     expect(congressFromTermSourceRef('congress:119')).toBe(119);
     expect(congressFromTermSourceRef('openstates:current_role')).toBeUndefined();
     expect(congressFromTermSourceRef(null)).toBeUndefined();
+  });
+});
+
+// Cases merged from M1-05's copy of this module (deleted by M1-08).
+describe('congress numbers, session names and the January rollover', () => {
+  it('rejects a non-Congress number', () => {
+    expect(() => congressStartYear(0)).toThrow(RangeError);
+    expect(() => congressStartYear(1.5)).toThrow(RangeError);
+    expect(sessionYear(120, 1)).toBe(2027);
+  });
+
+  it.each([
+    [101, '101st Congress'],
+    [102, '102nd Congress'],
+    [103, '103rd Congress'],
+    [111, '111th Congress'],
+    [112, '112th Congress'],
+    [113, '113th Congress'],
+    [120, '120th Congress'],
+    [122, '122nd Congress'],
+  ] as const)('%i → %s', (congress, name) => {
+    expect(congressSessionName(congress)).toBe(name);
+  });
+
+  it('turns over on January 3 Eastern', () => {
+    expect(congressForDate(new Date('2027-01-02T17:00:00Z'))).toBe(119);
+    expect(sessionsToIngest(119, new Date('2026-01-03T04:59:00Z'))).toEqual([1]);
+    expect(sessionsToIngest(119, new Date('2026-01-03T05:00:00Z'))).toEqual([1, 2]);
+  });
+
+  it('marks the newest begun session as latest', () => {
+    const now = new Date('2026-09-27T12:00:00Z');
+    expect(isLatestSession(119, 2, now)).toBe(true);
+    expect(isLatestSession(119, 1, now)).toBe(false);
+    expect(isLatestSession(119, 1, new Date('2025-06-01T12:00:00Z'))).toBe(true);
+    expect(isLatestSession(120, 1, now)).toBe(false);
+  });
+
+  it('accepts sessions 1 and 2 only', () => {
+    expect([0, 1, 2, 3].map(isCongressSession)).toEqual([false, true, true, false]);
   });
 });

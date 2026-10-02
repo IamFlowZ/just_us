@@ -1,13 +1,19 @@
 /**
  * The seam where M1-05's Senate roll calls join `ingest federal --only votes` (and the votes step of
- * a full run). M1-04 defines the contract and a stub; M1-08 wires M1-05's `runSenateVotesStep`:
+ * a full run). M1-04 defined the contract; M1-08 wired the production step in
+ * `senate/senate-votes-federal-step.ts`:
  *
- *   const senateVotesStep: SenateVotesStep = async ({ database, http, dependencies, options }) => ({
- *     reports: await runSenateVotesStep(
- *       createSenateVotesDependencies({ db: database, http, federal: dependencies, dryRun: options.dryRun }),
- *       options,
- *     ),
- *   });
+ *   export const senateVotesStep: SenateVotesStep = async ({ database, http, dependencies, options }) => {
+ *     const deps = createSenateVotesDependencies(
+ *       { db: database, http, logger: dependencies.logger, clock: dependencies.clock },
+ *       { dryRun: options.dryRun },
+ *     );
+ *     const outcome = await runSenateVotesForCongress(deps, { congress: options.congress, … });
+ *     return { reports: [outcome.crosswalk, ...outcome.sessions].map(toFederalStepReport) };
+ *   };
+ *
+ * `commands/federal.ts` uses it by default; tests that want no Senate traffic inject
+ * `noSenateVotesStep` from `testing/federal-harness.ts`.
  */
 import type { Database } from '@just-us/db';
 import type { HttpClient } from '@just-us/shared';
@@ -23,12 +29,9 @@ export interface FederalVotesContext {
   readonly database: Database;
   /** The process's single HTTP client (senate.gov and unitedstates.github.io have host policies). */
   readonly http: HttpClient;
-  /**
-   * The federal dependencies: `reader.legislatorIdsByBioguide`, `writer.ensureCongressSession`, and
-   * `runs` (database or dry-run, so a dry run writes no `ingest_runs` row), `clock`, `logger`.
-   */
+  /** The federal dependencies: the Senate step borrows `clock` and `logger`. */
   readonly dependencies: FederalDependencies;
-  /** `congress`, `explicitSince` and `dryRun` apply to the Senate step too. */
+  /** `congress`, `explicitSince`, `dryRun`, `maxVanishedVotes` and `allowStaleMenu` apply to the Senate step. */
   readonly options: FederalIngestOptions;
 }
 
@@ -44,17 +47,5 @@ export interface StepOutcome {
 /** The Senate votes step. It must not throw for expected failures: those are failed reports. */
 export type SenateVotesStep = (context: FederalVotesContext) => Promise<StepOutcome>;
 
-/** Logged by the stub until M1-08 wires the real step. */
-export const SENATE_VOTES_NOT_WIRED_MESSAGE = 'senate votes step not wired (M1-08)';
-
 /** The zero-count outcome. */
 export const EMPTY_STEP_OUTCOME: StepOutcome = Object.freeze({ reports: [] });
-
-/** The default Senate step: logs that it is not wired and reports nothing. */
-export const notWiredSenateVotesStep: SenateVotesStep = (context) => {
-  context.dependencies.logger.warn(
-    { congress: context.options.congress },
-    SENATE_VOTES_NOT_WIRED_MESSAGE,
-  );
-  return Promise.resolve(EMPTY_STEP_OUTCOME);
-};

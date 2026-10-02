@@ -58,3 +58,57 @@ export function foldWatermark(input: {
   }
   return new Date(base === null ? earliestHold : Math.min(base, earliestHold));
 }
+
+/**
+ * A failed item holds its scope's watermark at most this long (M1-08 P1): the Senate full-pass
+ * interval, the planned Indiana `--full` cadence and the weekly digest cadence. A failure older than
+ * a week is a defect to fix, not an outage to wait out, and the cap bounds every incremental window.
+ */
+export const MAX_WATERMARK_HOLD_AGE_MS = 7 * 86_400_000;
+
+/** A failed item's claim on the watermark. */
+export interface WatermarkHold {
+  /** The item key, for the log: '119-hr-5103', '119-2-00244', 'ocd-bill/…'. */
+  readonly key: string;
+  /** The instant the next default window must still cover. */
+  readonly at: Date;
+}
+
+/** Holds split by age. */
+export interface PartitionedWatermarkHolds {
+  readonly active: readonly WatermarkHold[];
+  readonly expired: readonly WatermarkHold[];
+}
+
+/**
+ * Pure. A hold at or after `now − maxAgeMs` stays active; an older one expires: it no longer pulls the
+ * watermark back, and the caller logs it and counts `holdsExpired`. Order within each list is the
+ * input order. Pass `active.map((hold) => hold.at)` to {@link foldWatermark} as its holds.
+ * @throws RangeError when `now` is an invalid Date, `maxAgeMs` is not a positive safe integer, or a
+ * hold's instant is invalid (programmer errors).
+ */
+export function partitionWatermarkHolds(
+  holds: readonly WatermarkHold[],
+  now: Date,
+  maxAgeMs: number = MAX_WATERMARK_HOLD_AGE_MS,
+): PartitionedWatermarkHolds {
+  if (Number.isNaN(now.getTime())) {
+    throw new RangeError('partitionWatermarkHolds: now is an invalid Date');
+  }
+  if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0) {
+    throw new RangeError(
+      `partitionWatermarkHolds: maxAgeMs must be a positive safe integer, got ${maxAgeMs}`,
+    );
+  }
+  const oldestActive = now.getTime() - maxAgeMs;
+  const active: WatermarkHold[] = [];
+  const expired: WatermarkHold[] = [];
+  for (const hold of holds) {
+    const at = hold.at.getTime();
+    if (Number.isNaN(at)) {
+      throw new RangeError(`partitionWatermarkHolds: hold ${hold.key} has an invalid Date`);
+    }
+    (at >= oldestActive ? active : expired).push(hold);
+  }
+  return { active, expired };
+}

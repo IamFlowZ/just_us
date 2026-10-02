@@ -1,6 +1,7 @@
 import { bills, ingestRuns, legislativeSessions, votes } from '@just-us/db';
 import type { HttpSuccess } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
+import { DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
 import { findLegislativeSessionId } from '../../common/legislative-sessions.js';
 import type { CongressGovClient } from '../congress-gov/congress-gov-client.js';
 import type { HouseVoteListPage } from '../congress-gov/schemas/house-votes.js';
@@ -10,7 +11,6 @@ import type { FederalDependencies } from '../steps/step-runner.js';
 import { seedReferenceData, snapshotTable } from '../testing/federal-database.js';
 import { createFederalHarness, federalOptions } from '../testing/federal-harness.js';
 import { useIsolatedTestDatabase } from '../testing/isolated-test-database.js';
-import { DRY_RUN_SESSION_ID } from './dry-run-writer.js';
 
 const database = useIsolatedTestDatabase();
 /** A past congress: the seed creates the 119th's session row only. */

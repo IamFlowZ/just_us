@@ -1,7 +1,14 @@
+/**
+ * The Senate half of `ingest federal --only votes`: the LIS ↔ bioguide crosswalk, then the session
+ * runs. `runSenateVotesForCongress` is what the federal command runs (every begun session, newest
+ * first); `runSenateVotesStep` runs one session and stays for the step harness and dev use.
+ */
 import {
   type CrosswalkRunCounts,
   runLegislatorCrosswalk,
 } from '../../crosswalk/legislator-crosswalk.js';
+import { type CongressSession, sessionsToIngest } from '../calendar.js';
+import type { StepReport } from '../steps/step-runner.js';
 import {
   createSenateVotesDependencies,
   type SenateVotesContext,
@@ -12,8 +19,6 @@ import {
   type SenateVotesRunCounts,
   type SenateVotesSessionOptions,
 } from './senate-votes-session.js';
-import type { SenateStepReport } from './step-report.js';
-import type { CongressSession } from './support/calendar.js';
 
 /** Options of {@link runSenateVotesStep}. */
 export interface SenateVotesStepOptions {
@@ -29,33 +34,54 @@ export interface SenateVotesStepOptions {
   readonly dryRun?: boolean | undefined;
   /**
    * Most stored live votes one full pass may mark removed before its menu is refused as truncated
-   * (default MAX_VANISHED_VOTES_PER_FULL_PASS, 5). Lowered or raised by tests; raised by an operator
-   * accepting a deliberate mass withdrawal. A non-negative integer.
+   * (default MAX_VANISHED_VOTES_PER_FULL_PASS, 5). Raised by an operator accepting a deliberate mass
+   * withdrawal (`--max-vanished`). A non-negative integer.
    */
   readonly maxVanishedVotesPerFullPass?: number | undefined;
+  /** `--allow-stale-menu`: accept a menu older than the last trusted one for this run. */
+  readonly allowStaleMenu?: boolean | undefined;
 }
 
-/** What one Senate step invocation did. */
+/** What one single-session Senate step invocation did. */
 export interface SenateVotesOutcome {
   /** The identifier crosswalk (scope 'federal:identifiers'), run first. */
-  readonly crosswalk: SenateStepReport<CrosswalkRunCounts>;
+  readonly crosswalk: StepReport<CrosswalkRunCounts>;
   /** The session run (scope 'senate:votes:{congress}-{session}'). */
-  readonly votes: SenateStepReport<SenateVotesRunCounts>;
+  readonly votes: StepReport<SenateVotesRunCounts>;
 }
 
-function assertStepOptions(options: SenateVotesStepOptions): void {
+/** Options of {@link runSenateVotesForCongress}. */
+export interface SenateCongressOptions {
+  readonly congress: number;
+  /** Explicit `--since`; undefined → each scope's last watermark − 1 day. */
+  readonly since?: Date | undefined;
+  /** `--max-vanished`. */
+  readonly maxVanishedVotesPerFullPass?: number | undefined;
+  /** `--allow-stale-menu`. */
+  readonly allowStaleMenu?: boolean | undefined;
+}
+
+/** What the Senate step did for one Congress. */
+export interface SenateCongressOutcome {
+  /** 'federal:identifiers', run once. */
+  readonly crosswalk: StepReport<CrosswalkRunCounts>;
+  /** One per begun session, newest first: 119-2, then 119-1. */
+  readonly sessions: readonly StepReport<SenateVotesRunCounts>[];
+}
+
+function assertCommonOptions(
+  name: string,
+  options: {
+    readonly congress: number;
+    readonly since?: Date | undefined;
+    readonly maxVanishedVotesPerFullPass?: number | undefined;
+  },
+): void {
   if (!Number.isInteger(options.congress) || options.congress < 1) {
-    throw new RangeError(
-      `runSenateVotesStep: congress must be a positive integer, got ${options.congress}`,
-    );
-  }
-  if (options.session !== 1 && options.session !== 2) {
-    throw new RangeError(
-      `runSenateVotesStep: session must be 1 or 2, got ${String(options.session)}`,
-    );
+    throw new RangeError(`${name}: congress must be a positive integer, got ${options.congress}`);
   }
   if (options.since !== undefined && Number.isNaN(options.since.getTime())) {
-    throw new RangeError('runSenateVotesStep: since is an invalid Date');
+    throw new RangeError(`${name}: since is an invalid Date`);
   }
   const maxVanishedVotes = options.maxVanishedVotesPerFullPass;
   if (
@@ -63,7 +89,16 @@ function assertStepOptions(options: SenateVotesStepOptions): void {
     (!Number.isSafeInteger(maxVanishedVotes) || maxVanishedVotes < 0)
   ) {
     throw new RangeError(
-      `runSenateVotesStep: maxVanishedVotesPerFullPass must be a non-negative integer, got ${maxVanishedVotes}`,
+      `${name}: maxVanishedVotesPerFullPass must be a non-negative integer, got ${maxVanishedVotes}`,
+    );
+  }
+}
+
+function assertStepOptions(options: SenateVotesStepOptions): void {
+  assertCommonOptions('runSenateVotesStep', options);
+  if (options.session !== 1 && options.session !== 2) {
+    throw new RangeError(
+      `runSenateVotesStep: session must be 1 or 2, got ${String(options.session)}`,
     );
   }
 }
@@ -79,29 +114,49 @@ export async function runSenateVotesWithDependencies(
 }
 
 /**
- * The Senate half of `ingest federal --only votes` for ONE congress/session (M1-08 adapts it to
- * M1-04's votes-step injection point and calls it per session, newest first, after House votes).
+ * The crosswalk once, then `runSenateVotesSession` for every session of
+ * `sessionsToIngest(congress, now)`, newest first (the session that matters for digests is done
+ * before the closed one). A crosswalk failure does not stop the sessions: they resolve against the
+ * identifiers already stored, and the relink makes the result independent of order. The caller holds
+ * the federal advisory lock (each run's own abandonment of stale rows is safe under it). Never throws
+ * for source or item failures: every report carries `status` and `error`.
+ * @throws RangeError for invalid options.
+ */
+export async function runSenateVotesForCongress(
+  deps: SenateVotesDependencies,
+  options: SenateCongressOptions,
+): Promise<SenateCongressOutcome> {
+  assertCommonOptions('runSenateVotesForCongress', options);
+  const crosswalk = await runLegislatorCrosswalk(deps);
+  const newestFirst = sessionsToIngest(options.congress, new Date(deps.clock.now())).toReversed();
+  const sessions: StepReport<SenateVotesRunCounts>[] = [];
+  for (const session of newestFirst) {
+    sessions.push(
+      await runSenateVotesSession(deps, {
+        congress: options.congress,
+        session,
+        since: options.since,
+        maxVanishedVotesPerFullPass: options.maxVanishedVotesPerFullPass,
+        allowStaleMenu: options.allowStaleMenu,
+      }),
+    );
+  }
+  return { crosswalk, sessions };
+}
+
+/**
+ * The Senate step for ONE congress/session (the step harness and dev use; `ingest federal` runs
+ * {@link runSenateVotesForCongress} through the seam adapter).
  *
  * 1. The identifier crosswalk (cvc_member_data.xml + legislators-current.json →
  *    legislator_identifiers for legislators that already exist). A failure there does not stop
  *    the session run, which uses the identifiers already stored.
- * 2. The session run: the vote menu (If-Modified-Since unless a full pass), new vote numbers, the
- *    `since` window (default: last watermark − 1 day), a weekly automatic full pass of the latest
- *    session (and on `refresh` or a scope's first run) comparing content_sha256, one transaction per
- *    vote (partial bill, vote, Indiana positions), on a full pass the stored votes the menu no
- *    longer lists marked removed (never deleted; restored if a later menu lists them; a menu that
- *    is empty, stale, or would remove more than `maxVanishedVotesPerFullPass` fails the run
- *    instead), a relink of positions to the current 'lis' identifiers, and one ingest_runs row
- *    with counts and the watermark.
+ * 2. The session run (see `runSenateVotesSession`).
  *
  * Ordering: run after M1-04's members step (it creates the legislators the crosswalk links). With
  * no 'lis' identifier stored the session run fails with NoTrackedMembersError and requests no
- * vote. The caller holds the ingest advisory lock (stale `running` rows of these scopes are
- * closed as abandoned). Never throws for source or item failures: both reports carry `status` and
- * `error`, which the caller folds into the exit code (failed report → 1, counts.failed > 0 → 3).
+ * vote. The caller holds the ingest advisory lock. Never throws for source or item failures.
  *
- * @param deps the database, the process's shared HTTP client (hosts www.senate.gov and
- *   unitedstates.github.io are registered in M1-03), a logger, and the clock that stamps runs.
  * @throws RangeError for invalid options (congress, session, since, maxVanishedVotesPerFullPass);
  *   database errors that prevent writing ingest_runs.
  */
@@ -118,6 +173,7 @@ export async function runSenateVotesStep(
       since: options.since,
       refresh: options.refresh,
       maxVanishedVotesPerFullPass: options.maxVanishedVotesPerFullPass,
+      allowStaleMenu: options.allowStaleMenu,
     },
   );
 }

@@ -86,6 +86,14 @@ export function findBillTypeByApiCode(apiCode: string): BillTypeEntry | undefine
   return BILL_TYPES.find((entry) => entry.apiCode === upper);
 }
 
+/**
+ * The type whose `display` equals `display` exactly ('H.Con.Res.', senate.gov's `document_type`);
+ * undefined for anything else ('PN', 'S.Amdt.', 's.').
+ */
+export function findBillTypeByDisplay(display: string): BillTypeEntry | undefined {
+  return BILL_TYPES.find((candidate) => candidate.display === display);
+}
+
 /** The entry for a `bills.bill_type` code. */
 export function billTypeEntry(code: BillTypeCode): BillTypeEntry {
   const entry = BILL_TYPES.find((candidate) => candidate.code === code);
@@ -161,6 +169,11 @@ export function billSlug(key: BillKey): string {
 /** 'H.R. 1234': `bills.identifier`. */
 export function billDisplayIdentifier(key: BillKey): string {
   return `${billTypeEntry(key.type).display} ${key.number}`;
+}
+
+/** Chamber of origin: 'house' for H.* types, 'senate' for S.* types. */
+export function billChamber(key: BillKey): Chamber {
+  return billTypeEntry(key.type).chamber;
 }
 
 /** 'https://www.congress.gov/bill/119th-congress/house-bill/1234' (the `legislationUrl` shape). */

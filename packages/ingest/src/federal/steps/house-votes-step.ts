@@ -8,6 +8,7 @@
  * requests per session) and every item is walked; an ordered list is paged newest-first and stops
  * early.
  */
+
 import {
   err,
   type HttpMiss,
@@ -18,7 +19,9 @@ import {
   type Result,
 } from '@just-us/shared';
 import { classifyItemError, SourceUnavailableError } from '../../common/errors.js';
+import { failureKindOf } from '../../common/failure-kinds.js';
 import type { ItemResult, ItemTag } from '../../common/item-results.js';
+import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { resolveSince } from '../../common/watermark.js';
 import { type CongressSession, sessionsToIngest, sessionYear } from '../calendar.js';
 import {
@@ -51,7 +54,6 @@ import {
   runStep,
   type StepExecution,
   type StepReport,
-  TRACKED_STATE_CODE,
 } from './step-runner.js';
 
 /** The stop rule looks 2 days past `since` (house-vote lags ~1 day; known votes cost no request). */
@@ -330,9 +332,17 @@ function isPastNewestRollCall(miss: HttpMiss): boolean {
   return miss.kind === 'not-found' && miss.meta.status === CLERK_NO_SUCH_ROLL_CALL_STATUS;
 }
 
+/** The warn line when the probe stops at a roll it cannot load (P3). */
+export const CLERK_PROBE_STOPPED_LOG_MESSAGE =
+  'Clerk probe stopped: a roll call could not be loaded';
+
 /**
- * After a list failure: `roll{N}.xml` from the highest stored roll + 1 until the first 404. Any
- * other miss (a redirect, a body that is not roll-call XML) fails that roll and stops the probe.
+ * After a list failure: `roll{N}.xml` from the highest stored roll + 1 until the first 404. The probe
+ * stops at the first roll it cannot load, whatever the failure (M1-08 P3): a miss (a redirect, a body
+ * that is not roll-call XML), a thrown item-class error (an `HttpSchemaMismatchError`, a
+ * `SourceDataError`) or a transport failure after retries. That roll counts as failed; nothing past
+ * it is requested. Only a 404 means "past the newest roll call". The step is already failed (its
+ * list failed), so the watermark stays and the next run probes again.
  */
 async function probeClerk(run: SessionRun): Promise<void> {
   const { deps } = run;
@@ -354,34 +364,34 @@ async function probeClerk(run: SessionRun): Promise<void> {
       return;
     }
     const outcome = fetched;
-    run.results.push(
-      await processItem({
-        key: sourceId,
-        previous: run.results,
-        holdWatermarkAt: null,
-        logger: deps.logger,
-        run: async () => {
-          if (outcome === undefined) {
-            throw fetchError;
-          }
-          if (!outcome.ok) {
-            throw new HttpMissError(outcome.error);
-          }
-          const mapped = mapClerk(run, outcome.value, roll, url);
-          return loadMapped(
-            run,
-            mapped,
-            run.stored.get(sourceId),
-            ['fallback'],
-            mapped.vote.votedAt,
-          );
-        },
-      }),
-    );
-    if (outcome !== undefined && !outcome.ok) {
+    const result = await processItem({
+      key: sourceId,
+      previous: run.results,
+      holdWatermarkAt: null,
+      logger: deps.logger,
+      run: async () => {
+        if (outcome === undefined) {
+          throw fetchError;
+        }
+        if (!outcome.ok) {
+          throw new HttpMissError(outcome.error);
+        }
+        const mapped = mapClerk(run, outcome.value, roll, url);
+        return loadMapped(run, mapped, run.stored.get(sourceId), ['fallback'], mapped.vote.votedAt);
+      },
+    });
+    run.results.push(result);
+    if (result.kind === 'failed') {
       deps.logger.warn(
-        { sourceId, probed, miss: outcome.error.kind, status: outcome.error.meta.status },
-        'Clerk probe stopped: a roll-call file answered with neither roll-call XML nor a 404',
+        {
+          sourceId,
+          probed,
+          kind: failureKindOf(result.error),
+          ...(outcome !== undefined && !outcome.ok
+            ? { miss: outcome.error.kind, status: outcome.error.meta.status }
+            : {}),
+        },
+        CLERK_PROBE_STOPPED_LOG_MESSAGE,
       );
       return;
     }
@@ -460,7 +470,12 @@ export async function runHouseVotesStep(
     });
     reports.push(
       await runStep(
-        { runs: deps.runs, logger: deps.logger, quota: deps.congressGov.rateLimitStatus },
+        {
+          runs: deps.runs,
+          logger: deps.logger,
+          clock: deps.clock,
+          quota: deps.congressGov.rateLimitStatus,
+        },
         {
           scope,
           since,

@@ -40,6 +40,8 @@ export interface IndianaPeopleRunCounts extends IngestRunCounts {
   readonly termsRestored: number;
   readonly deactivated: number;
   readonly seatsUnresolved: number;
+  /** `{ 'record-schema': failed }` when a person failed its schema (S2); absent when 0. */
+  readonly failedByKind?: Readonly<Record<string, number>>;
 }
 
 /** `ingest_runs.counts` of `indiana:bills:{session}`. */
@@ -76,6 +78,12 @@ export interface IndianaBillsRunCounts extends IngestRunCounts {
   readonly sponsorshipsReresolved: number;
   /** Person ids several stored legislators claim: dropped from the voter directory, logged. */
   readonly personIdConflicts: number;
+  /** Votes restored under a different bill (P6); absent when 0. */
+  readonly votesMoved?: number;
+  /** `{ [BillFailureKind]: n }`, summing to `failed`; absent when nothing failed (S2). */
+  readonly failedByKind?: Readonly<Record<string, number>>;
+  /** Failed bills whose watermark hold passed the 7-day cap (P1); absent when 0. */
+  readonly holdsExpired?: number;
 }
 
 /** Status of one step. */

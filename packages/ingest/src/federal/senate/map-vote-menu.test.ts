@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SourceDataError } from '../../common/errors.js';
 import { mapVoteMenu } from './map-vote-menu.js';
-import { SourceDataError } from './support/ingest-errors.js';
 import { fixtureMenu, fixtureMenuXml, parseMenuXml } from './testing/fixture-votes.js';
 
 function invariantOf(run: () => unknown): string {
@@ -8,7 +8,7 @@ function invariantOf(run: () => unknown): string {
     run();
   } catch (error) {
     if (error instanceof SourceDataError) {
-      return error.invariant;
+      return error.invariant ?? '(no invariant)';
     }
     throw error;
   }

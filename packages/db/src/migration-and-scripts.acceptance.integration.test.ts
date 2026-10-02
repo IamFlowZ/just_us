@@ -32,8 +32,11 @@ const execFileAsync = promisify(execFile);
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Every table docs/design/schema.md documents (cross-checked in schema-conformance.*.test.ts). */
 const EXPECTED_TABLE_COUNT = 18;
-/** Committed migrations: 0000_initial_schema (M1-02) and 0001_soft_deletes (M1-10). */
-const EXPECTED_MIGRATION_COUNT = 2;
+/**
+ * Committed migrations: 0000_initial_schema (M1-02), 0001_soft_deletes (M1-10) and
+ * 0002_ingest_runs_source_modified_at (M1-08).
+ */
+const EXPECTED_MIGRATION_COUNT = 3;
 
 /** The `tag` of every entry in the committed migration journal, in journal order. */
 async function readJournalTags(): Promise<ReadonlyArray<string>> {

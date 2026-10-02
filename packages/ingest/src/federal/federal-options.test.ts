@@ -103,6 +103,52 @@ describe('parseFederalOptions', () => {
   });
 });
 
+describe('parseFederalOptions: the Senate menu-guard overrides (M1-08 P5)', () => {
+  it('reads --max-vanished and --allow-stale-menu', () => {
+    expect(parseOk({ maxVanished: '6', allowStaleMenu: true })).toEqual({
+      congress: 119,
+      explicitSince: undefined,
+      only: undefined,
+      hydrationBudget: 0,
+      dryRun: false,
+      maxVanishedVotes: 6,
+      allowStaleMenu: true,
+    });
+    expect(parseOk({ only: 'votes', maxVanished: '0' }).maxVanishedVotes).toBe(0);
+    expect(parseOk({ only: 'votes', allowStaleMenu: true }).allowStaleMenu).toBe(true);
+  });
+
+  it('leaves both out when absent, so existing option literals still compare equal', () => {
+    const parsed = parseOk({ only: 'votes' });
+    expect(parsed).not.toHaveProperty('maxVanishedVotes');
+    expect(parsed).not.toHaveProperty('allowStaleMenu');
+    expect(parseOk({ allowStaleMenu: false })).not.toHaveProperty('allowStaleMenu');
+  });
+
+  it.each(['-1', '2.5', 'six', '', '99999999999999999999'])(
+    'rejects --max-vanished %j',
+    (value) => {
+      expect(problems({ maxVanished: value })).toEqual([
+        `--max-vanished: must be a non-negative integer, got "${value}"`,
+      ]);
+    },
+  );
+
+  it('needs the votes step, as --hydrate needs the bills step', () => {
+    expect(problems({ only: 'bills', maxVanished: '6', allowStaleMenu: true })).toEqual([
+      '--max-vanished: needs the votes step, but --only is bills',
+      '--allow-stale-menu: needs the votes step, but --only is bills',
+    ]);
+    expect(problems({ only: 'members', allowStaleMenu: true })).toEqual([
+      '--allow-stale-menu: needs the votes step, but --only is members',
+    ]);
+  });
+
+  it('rejects a non-boolean --allow-stale-menu bag value', () => {
+    expect(problems({ allowStaleMenu: 'yes' })).toHaveLength(1);
+  });
+});
+
 describe('parseSinceArgument', () => {
   it.each([
     ['2026-09-01', '2026-09-01T00:00:00.000Z'],

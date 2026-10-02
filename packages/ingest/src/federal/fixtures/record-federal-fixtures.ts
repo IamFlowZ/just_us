@@ -80,6 +80,8 @@ const HYDRATED_BILLS: readonly string[] = [
   'S3525',
   'S942',
   'HR5103',
+  // An action without `text` (M1-08 backfill).
+  'S3359',
 ];
 /** How many vote-linked bills (by source id) get hydration fixtures for the full-run test. */
 const VOTE_LINKED_BILLS_HYDRATED = 2;

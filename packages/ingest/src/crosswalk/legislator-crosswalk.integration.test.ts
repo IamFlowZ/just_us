@@ -48,6 +48,11 @@ describe('runLegislatorCrosswalk', () => {
     return rows.map((row) => [row.legislatorId, row.scheme, row.value] as const);
   }
 
+  /** Every identifier the crosswalk itself could have written (the members step writes bioguide). */
+  async function crosswalkIdentifiers(): Promise<readonly (readonly [string, string, string])[]> {
+    return (await identifiers()).filter(([, scheme]) => scheme !== 'bioguide');
+  }
+
   it('links every scheme for existing legislators; Young = S391 and Banks = S429 resolve', async () => {
     const legislators = await insertFederalLegislators(testDatabase.db);
     const young = legislators.get('Y000064') ?? '';
@@ -61,11 +66,13 @@ describe('runLegislatorCrosswalk', () => {
       watermark: null,
       error: null,
     });
+    // 20 desired rows: the 3 bioguide rows the members step already wrote are unchanged (M1-08:
+    // the crosswalk resolves bioguide ids through legislator_identifiers, as M1-04 does).
     expect(report.counts).toEqual({
       fetched: 4 + 13,
-      inserted: 20,
+      inserted: 17,
       updated: 0,
-      unchanged: 0,
+      unchanged: 3,
       restored: 0,
       removed: 0,
       skipped: 0,
@@ -129,7 +136,8 @@ describe('runLegislatorCrosswalk', () => {
     const report = await runLegislatorCrosswalk(dependencies());
     expect(report.status).toBe('succeeded');
     expect(report.counts.failed).toBe(1);
-    expect(report.counts.inserted).toBe(19);
+    expect(report.counts.failedByKind).toEqual({ 'identifier-conflict': 1 });
+    expect(report.counts.inserted).toBe(16);
     const lisRows = (await identifiers()).filter(([, scheme]) => scheme === 'lis');
     expect(lisRows).toEqual([
       [carson, 'lis', 'S391'],
@@ -145,7 +153,7 @@ describe('runLegislatorCrosswalk', () => {
     const young = legislators.get('Y000064') ?? '';
     await insertLisIdentifiers(testDatabase.db, [['S000', young]]);
     const report = await runLegislatorCrosswalk(dependencies());
-    expect(report.counts).toMatchObject({ updated: 1, inserted: 7, skipped: 1 });
+    expect(report.counts).toMatchObject({ updated: 1, inserted: 5, unchanged: 2, skipped: 1 });
     expect((await identifiers()).find(([id, scheme]) => id === young && scheme === 'lis')).toEqual([
       young,
       'lis',
@@ -178,7 +186,7 @@ describe('runLegislatorCrosswalk', () => {
     );
     expect(report.status).toBe('failed');
     expect(report.error?.code).toBe('HTTP_UNEXPECTED_MISS');
-    expect(await identifiers()).toEqual([]);
+    expect(await crosswalkIdentifiers()).toEqual([]);
     const [run] = await testDatabase.db.select().from(ingestRuns);
     expect(run).toMatchObject({ status: 'failed', scope: 'federal:identifiers' });
     expect(run?.error?.startsWith('HTTP_UNEXPECTED_MISS: ')).toBe(true);
@@ -187,8 +195,8 @@ describe('runLegislatorCrosswalk', () => {
   it('dry run: reports the plan and writes nothing', async () => {
     await insertFederalLegislators(testDatabase.db);
     const report = await runLegislatorCrosswalk(dependencies({ dryRun: true }));
-    expect(report.counts).toMatchObject({ inserted: 20, updated: 0 });
-    expect(await identifiers()).toEqual([]);
+    expect(report.counts).toMatchObject({ inserted: 17, updated: 0 });
+    expect(await crosswalkIdentifiers()).toEqual([]);
     expect(await testDatabase.db.select().from(ingestRuns)).toEqual([]);
   });
 });

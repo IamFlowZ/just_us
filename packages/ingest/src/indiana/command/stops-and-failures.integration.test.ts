@@ -224,7 +224,8 @@ describe('ingest indiana stops and failures', () => {
     ]);
   });
 
-  it('a failed bill holds the watermark at its updated_at, so the next default window loads it once fixed', async () => {
+  /** The first two recorded pages with SB 67's roll call attributed to no chamber (synthetic). */
+  function pagesWithBrokenSb67() {
     const [firstPage, secondPage] = [recordedBills('session-1'), recordedBills('session-2')];
     const sb67 = firstPage.find((bill) => bill.identifier === 'SB 67');
     if (sb67 === undefined) {
@@ -245,27 +246,64 @@ describe('ingest indiana stops and failures', () => {
       ),
       secondPage,
     ];
+    const newest = firstPage.find((bill) => bill.identifier === 'SB 246')?.updated_at;
+    return { sb67, brokenPages, newest };
+  }
+
+  it('a failed bill holds the watermark at its updated_at, so the next default window loads it once fixed', async () => {
+    const { sb67, brokenPages, newest } = pagesWithBrokenSb67();
+    // Two days after SB 67's update: within the 7-day hold cap (M1-08 P1).
+    const withinCap = Date.parse(sb67.updated_at) + 2 * 86_400_000;
     const first = await run(
       { full: true },
       { bills: (query) => (query.kind === 'session' ? brokenPages : [[]]) },
+      { now: new Date(withinCap).toISOString() },
     );
-    expect(first.report.bills.counts).toMatchObject({ failed: 1 });
+    expect(first.report.bills.counts).toMatchObject({
+      failed: 1,
+      failedByKind: { 'vote-chamber': 1 },
+    });
+    expect(first.report.bills.counts).not.toHaveProperty('holdsExpired');
     expect(first.report.failures).toEqual([
       expect.objectContaining({ identifier: 'SB 67', kind: 'vote-chamber' }),
     ]);
     // Held at SB 67's updated_at, not advanced to the newest bill seen (SB 246).
     expect(first.report.bills.watermark).toBe(sb67.updated_at);
 
-    const second = await run({});
+    const second = await run({}, {}, { now: new Date(withinCap + 3_600_000).toISOString() });
     expect(second.report.mode).toBe('incremental');
     const [, secondRun] = await billRuns();
     expect(secondRun?.since?.toISOString()).toBe(
       new Date(Date.parse(sb67.updated_at) - 86_400_000).toISOString(),
     );
     expect(second.report.bills.counts).toMatchObject({ failed: 0 });
-    expect(second.report.bills.watermark).toBe(
-      firstPage.find((bill) => bill.identifier === 'SB 246')?.updated_at,
+    expect(second.report.bills.watermark).toBe(newest);
+  });
+
+  it('a failed bill older than the 7-day cap does not hold the watermark: logged, counted, retried by --full (P1)', async () => {
+    const { sb67, brokenPages, newest } = pagesWithBrokenSb67();
+    // NOW (27 Sep) is months after SB 67's update: the hold expires at once.
+    const first = await run(
+      { full: true },
+      { bills: (query) => (query.kind === 'session' ? brokenPages : [[]]) },
     );
+    expect(Date.parse(NOW) - Date.parse(sb67.updated_at)).toBeGreaterThan(7 * 86_400_000);
+    expect(first.report.bills.counts).toMatchObject({
+      failed: 1,
+      holdsExpired: 1,
+      failedByKind: { 'vote-chamber': 1 },
+    });
+    expect(first.report.bills.watermark).toBe(newest);
+    const [firstRun] = await billRuns();
+    expect(firstRun?.counts).toMatchObject({
+      holdsExpired: 1,
+      failedByKind: { 'vote-chamber': 1 },
+    });
+
+    // The next --full rescan loads it once upstream is fixed.
+    const rescan = await run({ full: true });
+    expect(rescan.report.bills.counts).toMatchObject({ failed: 0 });
+    expect(rescan.report.bills.counts).not.toHaveProperty('failedByKind');
   });
 
   it('a bad bulk file fails before any Open States request (exit 1, nothing written)', async () => {

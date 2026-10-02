@@ -1,6 +1,6 @@
+import { SourceDataError } from '../common/errors.js';
 import type { CvcMemberDataDocument } from '../federal/senate/cvc-member-data-schema.js';
 import { senateInvariantError } from '../federal/senate/senate-xml-invariants.js';
-import { SourceDataError } from '../federal/senate/support/ingest-errors.js';
 import type {
   CongressLegislatorTermType,
   CurrentLegislators,
@@ -110,7 +110,7 @@ export function mapLegislatorIdentifiers(input: {
         entity: 'current-legislators',
         key: 'legislators-current.json',
         invariant: 'duplicate-member',
-        detail: `${key} is listed twice`,
+        problem: `${key} is listed twice`,
       }),
   );
 

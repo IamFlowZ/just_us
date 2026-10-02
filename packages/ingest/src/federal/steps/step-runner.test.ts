@@ -3,8 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { SourceDataError, SourceUnavailableError } from '../../common/errors.js';
 import type { IngestRunFinish, IngestRunStore } from '../../common/ingest-run-store.js';
 import type { ItemResult } from '../../common/item-results.js';
+import { FROZEN_CLOCK } from '../testing/federal-fixtures.js';
 import { captureLogger } from '../testing/federal-harness.js';
-import { loadedOutcome, processItem, runStep } from './step-runner.js';
+import {
+  loadedOutcome,
+  partitionAndLogHolds,
+  processItem,
+  runStep,
+  WATERMARK_HOLD_EXPIRED_LOG_MESSAGE,
+} from './step-runner.js';
 
 const ENDPOINT = 'GET https://api.congress.gov/v3/bill/119/hr/1';
 const transportError = (): HttpRetryExhaustedError =>
@@ -20,6 +27,9 @@ function memoryRunStore(): {
   const store: IngestRunStore = {
     lastSuccessfulWatermark: () => Promise.resolve(null),
     lastSuccessfulFullPass: () => Promise.resolve(null),
+    lastSuccessfulRunStart: () => Promise.resolve(null),
+    lastSuccessfulSourceModifiedAt: () => Promise.resolve(null),
+    recordProgress: () => Promise.resolve(),
     start: () => Promise.resolve('run-1'),
     finish: (_id, result) => {
       finishes.push(result);
@@ -77,7 +87,9 @@ describe('processItem', () => {
       run: () => Promise.reject(transportError()),
     });
     expect(transport).toMatchObject({ kind: 'failed', transport: true });
-    expect(captured.lines().filter((line) => line['msg'] === 'ingest item failed')).toHaveLength(2);
+    const failures = captured.lines().filter((line) => line['msg'] === 'ingest item failed');
+    expect(failures).toHaveLength(2);
+    expect(failures.map((line) => line['errorClass'])).toEqual(['item', 'transport']);
   });
 
   it('rethrows fatal errors (401/403, programmer errors)', async () => {
@@ -151,7 +163,7 @@ describe('runStep', () => {
     const { store, finished } = memoryRunStore();
     const { logger } = captureLogger();
     const report = await runStep(
-      { runs: store, logger },
+      { runs: store, logger, clock: FROZEN_CLOCK },
       {
         scope: 'federal:bills:119',
         since: undefined,
@@ -178,7 +190,13 @@ describe('runStep', () => {
       watermark: new Date('2026-09-21T00:00:00Z'),
       error: null,
     });
-    expect(report.counts).toMatchObject({ fetched: 2, inserted: 1, failed: 1 });
+    expect(report.counts).toMatchObject({
+      fetched: 2,
+      inserted: 1,
+      failed: 1,
+      failedByKind: { Error: 1 },
+    });
+    expect(report.counts).not.toHaveProperty('holdsExpired');
     expect(finished()).toEqual([
       {
         status: 'succeeded',
@@ -193,7 +211,7 @@ describe('runStep', () => {
     const { store, finished } = memoryRunStore();
     const { logger } = captureLogger();
     const report = await runStep(
-      { runs: store, logger },
+      { runs: store, logger, clock: FROZEN_CLOCK },
       {
         scope: 's',
         since: undefined,
@@ -213,7 +231,7 @@ describe('runStep', () => {
     const { store } = memoryRunStore();
     const { logger } = captureLogger();
     const report = await runStep(
-      { runs: store, logger },
+      { runs: store, logger, clock: FROZEN_CLOCK },
       {
         scope: 's',
         since: undefined,
@@ -237,5 +255,132 @@ describe('runStep', () => {
     );
     expect(report).toMatchObject({ status: 'failed', watermark: null });
     expect(report.counts).toMatchObject({ inserted: 1, fallback: 1 });
+  });
+});
+
+describe('runStep: the 7-day watermark hold cap (M1-08 P1)', () => {
+  const failedAt = (key: string, hold: Date) =>
+    ({
+      kind: 'failed',
+      key,
+      error: { type: 'SourceDataError', message: 'x', code: 'INGEST_SOURCE_DATA' },
+      transport: false,
+      holdWatermarkAt: hold,
+    }) as const;
+
+  it('folds a hold within seven days of the clock, and lets an older one expire (logged and counted)', async () => {
+    // FROZEN_CLOCK is 2026-09-26T12:00Z: 09-20 is within seven days, 06-24 (M1-04's H.R. 5103) is not.
+    const { store, finished } = memoryRunStore();
+    const captured = captureLogger();
+    const report = await runStep(
+      { runs: store, logger: captured.logger, clock: FROZEN_CLOCK },
+      {
+        scope: 'federal:bills:119',
+        since: new Date('2026-09-19T00:00:00Z'),
+        previousWatermark: new Date('2026-09-20T00:00:00Z'),
+        execute: () =>
+          Promise.resolve({
+            results: [
+              failedAt('119-hr-5103', new Date('2026-06-24T00:00:00Z')),
+              failedAt('119-hr-1', new Date('2026-09-20T06:00:00Z')),
+            ],
+            fetched: 2,
+            seen: [new Date('2026-09-25T00:00:00Z')],
+          }),
+      },
+    );
+    expect(report.watermark).toEqual(new Date('2026-09-20T06:00:00Z'));
+    expect(report.counts).toMatchObject({
+      failed: 2,
+      holdsExpired: 1,
+      failedByKind: { INGEST_SOURCE_DATA: 2 },
+    });
+    expect(finished()[0]).toMatchObject({ watermark: new Date('2026-09-20T06:00:00Z') });
+    expect(
+      captured.lines().filter((line) => line['msg'] === WATERMARK_HOLD_EXPIRED_LOG_MESSAGE),
+    ).toEqual([
+      expect.objectContaining({
+        level: 40,
+        scope: 'federal:bills:119',
+        holds: [{ key: '119-hr-5103', at: '2026-06-24T00:00:00.000Z' }],
+      }),
+    ]);
+  });
+
+  it('with every hold expired, the watermark advances as if nothing failed', async () => {
+    const { store } = memoryRunStore();
+    const report = await runStep(
+      { runs: store, logger: captureLogger().logger, clock: FROZEN_CLOCK },
+      {
+        scope: 'federal:bills:119',
+        since: undefined,
+        previousWatermark: new Date('2026-09-20T00:00:00Z'),
+        execute: () =>
+          Promise.resolve({
+            results: [failedAt('119-hr-5103', new Date('2026-09-19T11:59:59.999Z'))],
+            fetched: 1,
+            seen: [new Date('2026-09-25T00:00:00Z')],
+          }),
+      },
+    );
+    expect(report.watermark).toEqual(new Date('2026-09-25T00:00:00Z'));
+    expect(report.counts.holdsExpired).toBe(1);
+  });
+
+  it('a hold exactly seven days old still holds', async () => {
+    const { store } = memoryRunStore();
+    const report = await runStep(
+      { runs: store, logger: captureLogger().logger, clock: FROZEN_CLOCK },
+      {
+        scope: 's',
+        since: undefined,
+        previousWatermark: null,
+        execute: () =>
+          Promise.resolve({
+            results: [failedAt('k', new Date('2026-09-19T12:00:00Z'))],
+            fetched: 1,
+            seen: [new Date('2026-09-25T00:00:00Z')],
+          }),
+      },
+    );
+    expect(report.watermark).toEqual(new Date('2026-09-19T12:00:00Z'));
+    expect(report.counts).not.toHaveProperty('holdsExpired');
+  });
+
+  it('a failed step neither holds nor expires anything', async () => {
+    const { store } = memoryRunStore();
+    const captured = captureLogger();
+    const report = await runStep(
+      { runs: store, logger: captured.logger, clock: FROZEN_CLOCK },
+      {
+        scope: 's',
+        since: undefined,
+        previousWatermark: null,
+        execute: () =>
+          Promise.resolve({
+            results: [failedAt('k', new Date('2026-01-01T00:00:00Z'))],
+            fetched: 1,
+            seen: [],
+            stepError: transportError(),
+          }),
+      },
+    );
+    expect(report).toMatchObject({ status: 'failed', watermark: null });
+    expect(report.counts).not.toHaveProperty('holdsExpired');
+    expect(
+      captured.lines().some((line) => line['msg'] === WATERMARK_HOLD_EXPIRED_LOG_MESSAGE),
+    ).toBe(false);
+  });
+
+  it('partitionAndLogHolds logs nothing when no hold expired', () => {
+    const captured = captureLogger();
+    expect(
+      partitionAndLogHolds([{ key: 'k', at: new Date('2026-09-25T00:00:00Z') }], {
+        now: new Date(FROZEN_CLOCK.now()),
+        scope: 's',
+        logger: captured.logger,
+      }),
+    ).toEqual({ active: [new Date('2026-09-25T00:00:00Z')], expired: 0 });
+    expect(captured.lines()).toEqual([]);
   });
 });

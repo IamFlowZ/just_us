@@ -4,6 +4,7 @@
  */
 import type { IngestRunCounts, UpsertOutcome } from '@just-us/db';
 import type { SerializedError } from '@just-us/shared';
+import { failureKindOf, optionalRunCounts } from './failure-kinds.js';
 
 /** Extra facts about a loaded item, counted separately. */
 export const ITEM_TAGS = ['hydrated', 'refreshed', 'fallback', 'bill-created'] as const;
@@ -56,7 +57,8 @@ export type ItemResult =
 /**
  * `ingest_runs.counts` for the federal steps: M1-02's keys plus our own. `inserted`, `updated`,
  * `unchanged` and root restorations partition the loaded items; `restored` adds child rows made live
- * again, and `removed` counts child rows (and terms) marked removed.
+ * again, and `removed` counts child rows (and terms) marked removed. The two optional keys (M1-08
+ * S2) are written only when non-zero, so a clean run keeps the M1-04 shape.
  */
 export interface FederalRunCounts extends IngestRunCounts {
   readonly fetched: number;
@@ -74,6 +76,10 @@ export interface FederalRunCounts extends IngestRunCounts {
   readonly billsCreated: number;
   readonly deactivated: number;
   readonly summariesDeferred: number;
+  /** `{ kind: n }` of the failed items, summing to `failed`; absent when nothing failed. */
+  readonly failedByKind?: Readonly<Record<string, number>>;
+  /** Failed items whose watermark hold passed the 7-day cap (P1); absent when 0. */
+  readonly holdsExpired?: number;
 }
 
 /** Every counter at zero. */
@@ -113,12 +119,22 @@ function countTag(results: readonly LoadedResult[], tag: ItemTag): number {
   return results.filter((result) => result.tags.includes(tag)).length;
 }
 
-/** Tallies a step's results into `ingest_runs.counts`. */
+/**
+ * Tallies a step's results into `ingest_runs.counts`; `failedByKind` from the failed results
+ * (`failureKindOf`), `holdsExpired` from the caller (the step runner partitions the holds).
+ */
 export function tallyCounts(
   results: readonly ItemResult[],
-  extra: { readonly fetched: number; readonly deactivated?: number | undefined },
+  extra: {
+    readonly fetched: number;
+    readonly deactivated?: number | undefined;
+    readonly holdsExpired?: number | undefined;
+  },
 ): FederalRunCounts {
   const loaded = results.filter(isLoaded);
+  const failureKinds = results.flatMap((result) =>
+    result.kind === 'failed' ? [failureKindOf(result.error)] : [],
+  );
   return {
     fetched: extra.fetched,
     inserted: countOutcome(loaded, 'inserted'),
@@ -135,23 +151,8 @@ export function tallyCounts(
     billsCreated: countTag(loaded, 'bill-created'),
     deactivated: extra.deactivated ?? 0,
     summariesDeferred: sumOf(loaded, (result) => result.deferredSummaries),
+    ...optionalRunCounts({ failureKinds, holdsExpired: extra.holdsExpired }),
   };
-}
-
-/** Consecutive transport failures that end a step with `SourceUnavailableError`. */
-export const CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT = 5;
-
-/** Length of the run of transport failures at the end of `results`; any other result resets it. */
-export function trailingTransportFailures(results: readonly ItemResult[]): number {
-  let count = 0;
-  for (let index = results.length - 1; index >= 0; index -= 1) {
-    const result = results[index];
-    if (result === undefined || result.kind !== 'failed' || !result.transport) {
-      break;
-    }
-    count += 1;
-  }
-  return count;
 }
 
 /**

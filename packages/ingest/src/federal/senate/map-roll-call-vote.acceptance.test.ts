@@ -8,10 +8,10 @@
  * map-roll-call-vote.test.ts.
  */
 import { describe, expect, it } from 'vitest';
+import { SourceDataError } from '../../common/errors.js';
 import { mapRollCallVote, type SenateVoteMappingContext } from './map-roll-call-vote.js';
 import type { RollCallVoteDocument } from './roll-call-vote-schema.js';
 import { rollCallVoteUrl } from './senate-gov-urls.js';
-import { SourceDataError } from './support/ingest-errors.js';
 import { fixtureRollCall } from './testing/fixture-votes.js';
 
 const LIS_MAP = new Map([
@@ -300,7 +300,7 @@ describe('mapRollCallVote: adversarial XML (constructed edits of parsed fixtures
     try {
       fn();
     } catch (error) {
-      if (error instanceof SourceDataError) return error.invariant;
+      if (error instanceof SourceDataError) return error.invariant ?? '(no invariant)';
       throw error;
     }
     throw new Error('expected mapRollCallVote to throw a SourceDataError');

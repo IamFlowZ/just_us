@@ -94,13 +94,19 @@ export class IngestAlreadyRunningError extends JustUsError<
   }
 }
 
-/** A step for the current congress found no tracked legislators. */
+/** The operator's next step when a congress has no tracked legislators yet. */
+export const NO_TRACKED_MEMBERS_HINT = 'run `just ingest federal --only members` first';
+
+/**
+ * A step for the current congress found no tracked legislators. `hint` says what is missing and
+ * what to run; the Senate step passes its own (no legislator has an LIS identifier).
+ */
 export class NoTrackedMembersError extends JustUsError<
   typeof INGEST_ERROR_CODES.INGEST_NO_TRACKED_MEMBERS
 > {
   readonly congress: number;
 
-  constructor(congress: number, hint = 'run `just ingest federal --only members` first') {
+  constructor(congress: number, hint: string = NO_TRACKED_MEMBERS_HINT) {
     super({
       code: INGEST_ERROR_CODES.INGEST_NO_TRACKED_MEMBERS,
       message: `No tracked legislators for the ${congress} congress: ${hint}`,
@@ -141,35 +147,52 @@ export type SourceDataEntity = (typeof SOURCE_DATA_ENTITIES)[number];
 export interface SourceDataErrorInput {
   readonly source: SourceDataSource;
   readonly entity: SourceDataEntity;
-  /** The item: '119-hr-1234', 'B001299', '119-2-123'. */
+  /** The item: '119-hr-1234', 'B001299', '119-2-00244', 'menu 119-2'. */
   readonly key: string;
   /** What is wrong, without source values that could be personal data. */
   readonly problem: string;
-  /** Log-safe detail, e.g. `{ invariant: 'tally-mismatch' }` for senate.gov. */
+  /** The broken invariant ('tally-mismatch', 'menu-unavailable', …); also `context.invariant`. */
+  readonly invariant?: string | undefined;
+  /** Log-safe detail. */
   readonly context?: Readonly<Record<string, unknown>> | undefined;
   readonly cause?: unknown;
 }
 
 /**
  * A payload passed zod but breaks an invariant the mapping relies on (a House term with district 0,
- * a text URL naming another bill). Fails that item only. Message:
- * `congress.gov bill 119-hr-1234: text format URL names BILLS-119hr1235ih`.
+ * a text URL naming another bill, a Senate tally that does not add up). Fails that item only
+ * (`classifyItemError` → 'item'). Message `${source} ${entity} ${key}: ${invariant}: ${problem}` with
+ * an invariant (M1-05's format), else `${source} ${entity} ${key}: ${problem}` (M1-04's):
+ * `congress.gov bill 119-hr-1234: text format URL names BILLS-119hr1235ih`,
+ * `senate.gov senate-vote 119-2-00244: tally-mismatch: yes 48 ≠ yeas 49`.
  */
 export class SourceDataError extends JustUsError<typeof INGEST_ERROR_CODES.INGEST_SOURCE_DATA> {
   readonly source: SourceDataSource;
   readonly entity: SourceDataEntity;
   readonly key: string;
+  readonly invariant: string | undefined;
 
   constructor(input: SourceDataErrorInput) {
+    const subject = `${input.source} ${input.entity} ${input.key}`;
     super({
       code: INGEST_ERROR_CODES.INGEST_SOURCE_DATA,
-      message: `${input.source} ${input.entity} ${input.key}: ${input.problem}`,
+      message:
+        input.invariant === undefined
+          ? `${subject}: ${input.problem}`
+          : `${subject}: ${input.invariant}: ${input.problem}`,
       cause: input.cause,
-      context: { source: input.source, entity: input.entity, key: input.key, ...input.context },
+      context: {
+        source: input.source,
+        entity: input.entity,
+        key: input.key,
+        ...(input.invariant === undefined ? {} : { invariant: input.invariant }),
+        ...input.context,
+      },
     });
     this.source = input.source;
     this.entity = input.entity;
     this.key = input.key;
+    this.invariant = input.invariant;
   }
 }
 
@@ -260,11 +283,21 @@ export function classifyItemError(error: unknown): ItemErrorClass {
   return hasIntegrityViolationCause(error) ? 'item' : 'fatal';
 }
 
-/** `${code}: ${message}` for `ingest_runs.error`; errors without a code use their name. */
+/** `ingest_runs.error` is bounded: a failed query's message can embed a whole payload. */
+export const MAX_RUN_ERROR_LENGTH = 2_000;
+const ELLIPSIS = '…';
+
+/**
+ * `${code}: ${message}` for `ingest_runs.error` and run reports; errors without a code use their
+ * name, thrown non-errors read `non-error: …`. At most {@link MAX_RUN_ERROR_LENGTH} characters, cut
+ * with an ellipsis.
+ */
 export function describeErrorForRun(error: unknown): string {
-  if (error instanceof Error) {
-    const code = readStringCode(error) ?? error.name;
-    return `${code}: ${error.message}`;
-  }
-  return `non-error: ${serializeError(error).message}`;
+  const text =
+    error instanceof Error
+      ? `${readStringCode(error) ?? error.name}: ${error.message}`
+      : `non-error: ${serializeError(error).message}`;
+  return text.length > MAX_RUN_ERROR_LENGTH
+    ? `${text.slice(0, MAX_RUN_ERROR_LENGTH - ELLIPSIS.length)}${ELLIPSIS}`
+    : text;
 }

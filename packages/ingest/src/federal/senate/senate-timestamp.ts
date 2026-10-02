@@ -1,5 +1,5 @@
 import { err, ok, type Result } from '@just-us/shared';
-import { easternWallTimeToInstant } from './support/eastern-time.js';
+import { easternWallTimeToInstant } from '../eastern-time.js';
 
 /** Month names as senate.gov prints them in detail timestamps. */
 export const ENGLISH_MONTH_NAMES = [

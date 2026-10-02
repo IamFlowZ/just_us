@@ -55,6 +55,10 @@ export interface FederalIngestOptions {
   /** Bills to hydrate: 0 = none, `Number.POSITIVE_INFINITY` = all. */
   readonly hydrationBudget: number;
   readonly dryRun: boolean;
+  /** `--max-vanished <n>`: most stored Senate votes one full pass may mark removed (default 5). */
+  readonly maxVanishedVotes?: number | undefined;
+  /** `--allow-stale-menu`: accept a Senate menu older than the last trusted one. */
+  readonly allowStaleMenu?: boolean | undefined;
 }
 
 /** commander's option bag for `ingest federal` (every value still a string or flag). */
@@ -65,6 +69,8 @@ const rawFederalOptionsSchema = z
     only: z.string().optional(),
     hydrate: z.union([z.literal(true), z.string()]).optional(),
     dryRun: z.boolean().optional(),
+    maxVanished: z.string().optional(),
+    allowStaleMenu: z.boolean().optional(),
   })
   .loose();
 
@@ -188,6 +194,49 @@ function parseHydrationBudget(
   return budget;
 }
 
+/** `--max-vanished <n>`: a non-negative integer; undefined when absent or invalid (an issue is pushed). */
+function parseMaxVanished(
+  value: string | undefined,
+  issues: IngestArgumentIssue[],
+): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  const maxVanished = INTEGER_TEXT.test(trimmed) ? Number(trimmed) : Number.NaN;
+  if (!Number.isSafeInteger(maxVanished)) {
+    issues.push({
+      option: '--max-vanished',
+      problem: `must be a non-negative integer, got "${value}"`,
+    });
+    return undefined;
+  }
+  return maxVanished;
+}
+
+/** The Senate flags need the votes step, as `--hydrate` needs the bills step. */
+function checkVotesStepFlags(
+  flags: { readonly maxVanished: boolean; readonly allowStaleMenu: boolean },
+  only: FederalStep | undefined,
+  issues: IngestArgumentIssue[],
+): void {
+  if (only === undefined || only === 'votes') {
+    return;
+  }
+  if (flags.maxVanished) {
+    issues.push({
+      option: '--max-vanished',
+      problem: `needs the votes step, but --only is ${only}`,
+    });
+  }
+  if (flags.allowStaleMenu) {
+    issues.push({
+      option: '--allow-stale-menu',
+      problem: `needs the votes step, but --only is ${only}`,
+    });
+  }
+}
+
 /**
  * Validates commander's option bag against `now` (for the current congress and the future-`--since`
  * rule). Every problem is reported at once; nothing here does I/O.
@@ -213,6 +262,13 @@ export function parseFederalOptions(
   const explicitSince = parseSince(parsed.data.since, now, issues);
   const only = parseOnly(parsed.data.only, issues);
   const hydrationBudget = parseHydrationBudget(parsed.data.hydrate, only, issues);
+  const maxVanishedVotes = parseMaxVanished(parsed.data.maxVanished, issues);
+  const allowStaleMenu = parsed.data.allowStaleMenu ?? false;
+  checkVotesStepFlags(
+    { maxVanished: parsed.data.maxVanished !== undefined, allowStaleMenu },
+    only,
+    issues,
+  );
   if (only === 'members' && congress !== current) {
     issues.push({
       option: '--only',
@@ -228,5 +284,7 @@ export function parseFederalOptions(
     only,
     hydrationBudget,
     dryRun: parsed.data.dryRun ?? false,
+    ...(maxVanishedVotes === undefined ? {} : { maxVanishedVotes }),
+    ...(allowStaleMenu ? { allowStaleMenu } : {}),
   });
 }

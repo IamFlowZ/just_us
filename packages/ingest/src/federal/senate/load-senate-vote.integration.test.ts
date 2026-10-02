@@ -2,10 +2,10 @@ import { bills, votePositions, votes } from '@just-us/db';
 import { useTestDatabase, withDeletesForbidden } from '@just-us/db/testing';
 import { asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { contentSha256 } from '../../common/content-hash.js';
+import { ensureCongressSession } from '../congress-session.js';
 import { loadSenateVote } from './load-senate-vote.js';
 import type { SenateVoteRecord } from './map-roll-call-vote.js';
-import { ensureCongressSession } from './support/congress-session.js';
-import { contentSha256 } from './support/content-hash.js';
 import { insertFederalLegislators } from './testing/database-fixtures.js';
 import { fixtureRecord, fixtureRollCall } from './testing/fixture-votes.js';
 

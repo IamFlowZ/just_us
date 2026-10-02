@@ -23,13 +23,13 @@ import {
   type FederalIngestEnvironment,
   runFederalIngest,
 } from './run-federal-ingest.js';
-import {
-  notWiredSenateVotesStep,
-  SENATE_VOTES_NOT_WIRED_MESSAGE,
-  type SenateVotesStep,
-} from './senate-step.js';
+import type { SenateVotesStep } from './senate-step.js';
 import { seedReferenceData, snapshotTable } from './testing/federal-database.js';
-import { createFederalHarness, federalOptions } from './testing/federal-harness.js';
+import {
+  createFederalHarness,
+  federalOptions,
+  noSenateVotesStep,
+} from './testing/federal-harness.js';
 import { useIsolatedTestDatabase } from './testing/isolated-test-database.js';
 
 const database = useIsolatedTestDatabase();
@@ -49,7 +49,7 @@ const ALL_TABLES = [
 
 function environment(
   harness: ReturnType<typeof createFederalHarness>,
-  senateVotesStep: SenateVotesStep = notWiredSenateVotesStep,
+  senateVotesStep: SenateVotesStep = noSenateVotesStep,
 ): FederalIngestEnvironment {
   return {
     dependencies: harness.deps,
@@ -91,10 +91,13 @@ describe('runFederalIngest (AC6)', () => {
       ),
     ).toBe(true);
     const billsRun = runs.find((run) => run.scope === 'federal:bills:119');
-    expect(billsRun?.counts).toMatchObject({ failed: 1, hydrated: 1, restored: 0, removed: 0 });
-    expect(harness.logs().some((line) => line['msg'] === SENATE_VOTES_NOT_WIRED_MESSAGE)).toBe(
-      true,
-    );
+    expect(billsRun?.counts).toMatchObject({
+      failed: 1,
+      hydrated: 1,
+      restored: 0,
+      removed: 0,
+      failedByKind: { HTTP_RETRY_EXHAUSTED: 1 },
+    });
     const [hr3424] = await database.db
       .select({ detailFetchedAt: bills.detailFetchedAt })
       .from(bills)

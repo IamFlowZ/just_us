@@ -6,12 +6,12 @@
  * senate-bill-reference.test.ts.
  */
 import { describe, expect, it } from 'vitest';
+import { BILL_TYPES } from '../bill-types.js';
 import {
   billKeyFromAmendmentTarget,
   billKeyFromSenateDocument,
   findBillTypeBySenateDocumentType,
 } from './senate-bill-reference.js';
-import { BILL_TYPES } from './support/bill-types.js';
 
 describe('findBillTypeBySenateDocumentType: all eight bill types round-trip', () => {
   it.each(BILL_TYPES)('$display -> code $code', ({ display, code }) => {

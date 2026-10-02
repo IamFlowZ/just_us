@@ -1,18 +1,16 @@
 /**
  * What the Indiana steps share: injected dependencies (design §3.12) and the run-row helpers that
- * make a dry run write nothing.
+ * make a dry run write nothing. Run rows go through the common store (M1-08 consolidation).
  */
 import type { DatabaseExecutor, IngestRunCounts } from '@just-us/db';
 import type { Clock, HttpClient, Logger } from '@just-us/shared';
-import { isJustUsError } from '@just-us/shared';
+import {
+  createIngestRunStore,
+  type IngestRunFinish,
+  type IngestRunStore,
+} from '../../common/ingest-run-store.js';
 import type { OpenStatesClient } from '../client/open-states-client.js';
 import { OPENSTATES_ERROR_CODES } from '../errors.js';
-import {
-  finishIngestRun,
-  type IngestRunFinish,
-  recordIngestRunProgress,
-  startIngestRun,
-} from '../support/ingest-run-log.js';
 import type { DailyBudgetPlan, IngestStop } from './daily-budget.js';
 import { describeIngestStop } from './daily-budget.js';
 import type { RequestMeter } from './request-meter.js';
@@ -44,6 +42,16 @@ export function nowOf(context: StepContext): Date {
   return new Date(context.dependencies.clock.now());
 }
 
+/** `ingest_runs.source` of every Indiana step. */
+export const INDIANA_RUN_SOURCE = 'openstates' as const;
+
+/** The common run store over the step's database and clock (reads work in a dry run too). */
+export function runStoreOf(
+  dependencies: Pick<IndianaIngestDependencies, 'db' | 'clock'>,
+): IngestRunStore {
+  return createIngestRunStore(dependencies.db, dependencies.clock);
+}
+
 /** Starts a run row and attributes requests to it; a dry run writes nothing (runId null). */
 export async function beginStepRun(
   context: StepContext,
@@ -53,47 +61,35 @@ export async function beginStepRun(
   const startedAt = nowOf(context);
   const runId = context.dryRun
     ? null
-    : await startIngestRun(context.dependencies.db, {
-        source: 'openstates',
+    : await runStoreOf(context.dependencies).start({
+        source: INDIANA_RUN_SOURCE,
         scope,
-        since,
-        startedAt,
+        since: since ?? undefined,
       });
   context.dependencies.requestMeter.beginStep(runId, startedAt);
   return runId;
 }
 
-/** Records progress counts (no-op in a dry run). */
+/** Records progress counts (no-op in a dry run); keeps the request meter's own count. */
 export async function recordStepProgress(
   context: StepContext,
   runId: string | null,
   counts: IngestRunCounts,
 ): Promise<void> {
   if (runId !== null) {
-    await recordIngestRunProgress(context.dependencies.db, runId, counts);
+    await runStoreOf(context.dependencies).recordProgress(runId, counts);
   }
 }
 
-/** Finishes a run row (no-op in a dry run). */
+/** Finishes a run row (no-op in a dry run); `finished_at` comes from the clock. */
 export async function finishStepRun(
   context: StepContext,
   runId: string | null,
-  finish: Omit<IngestRunFinish, 'finishedAt'>,
+  finish: IngestRunFinish,
 ): Promise<void> {
   if (runId !== null) {
-    await finishIngestRun(context.dependencies.db, runId, {
-      ...finish,
-      finishedAt: nowOf(context),
-    });
+    await runStoreOf(context.dependencies).finish(runId, finish);
   }
-}
-
-/** `${code}: ${message}` for `ingest_runs.error`: log-safe by construction of our errors. */
-export function describeRunError(error: unknown): string {
-  if (isJustUsError(error)) {
-    return `${error.code}: ${error.message}`;
-  }
-  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
 /** 'OPENSTATES_QUOTA_STOP: <kind>; resets at <ISO>'. */

@@ -1,4 +1,10 @@
 import type { VoteDocument, VoteOption } from '@just-us/db';
+import { contentSha256 } from '../../common/content-hash.js';
+import type { MotionKind } from '../../common/motion-kind.js';
+import { type BillKey, billDisplayIdentifier, billSourceId } from '../bill-types.js';
+import type { CongressSession } from '../calendar.js';
+import { toVoteOption } from '../mappers/vote-option.js';
+import { normalizePartyName } from '../party.js';
 import { parseTallyCount } from './map-vote-menu.js';
 import { parseVoteNumber } from './menu-dates.js';
 import type { RollCallVoteDocument } from './roll-call-vote-schema.js';
@@ -11,12 +17,6 @@ import { senateVoteSourceId } from './senate-gov-urls.js';
 import { collapseWhitespace, flattenSenateQuestion } from './senate-question.js';
 import { parseSenateTimestamp, type SenateTimestamp } from './senate-timestamp.js';
 import { type SenateXmlInvariant, senateInvariantError } from './senate-xml-invariants.js';
-import { type BillKey, billDisplayIdentifier, billSourceId } from './support/bill-types.js';
-import type { CongressSession } from './support/calendar.js';
-import { contentSha256 } from './support/content-hash.js';
-import type { MotionKind } from './support/motion-kind.js';
-import { normalizePartyName } from './support/party.js';
-import { toVoteOption } from './support/vote-option.js';
 import { classifySenateMotionKind, classifySenateVoteOutcome } from './vote-classification.js';
 
 /** The `votes` row, without what only the loader knows (session id, bill id). */

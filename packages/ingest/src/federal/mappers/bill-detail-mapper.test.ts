@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { SourceDataError } from '../../common/errors.js';
 import type { BillKey } from '../bill-types.js';
@@ -12,6 +13,7 @@ import {
 
 const HR1: BillKey = { congress: 119, type: 'hr', number: 1 };
 const HR9535: BillKey = { congress: 119, type: 'hr', number: 9535 };
+const S3359: BillKey = { congress: 119, type: 's', number: 3359 };
 const TRACKED = new Map([
   ['B001307', 'legislator-baird'],
   ['S001188', 'legislator-stutzman'],
@@ -239,6 +241,56 @@ describe('mapHydratedBill: invariants and sparse bills', () => {
     expect(() => mapHydratedBill({ ...bundle, textVersions: [version, version] }, CONTEXT)).toThrow(
       /duplicate text version keys enr/,
     );
+  });
+});
+
+describe('mapHydratedBill: S. 3359 (a Library of Congress action without text)', () => {
+  // Recorded live: the M1-08 backfill failed this bill's hydration on `actions[1].text` (undefined)
+  // before the schema accepted an absent text.
+  const youngContext = { ...CONTEXT, legislatorIds: new Map([['Y000064', 'legislator-young']]) };
+
+  it('keeps the action in source order with an empty description and its raw item', async () => {
+    const record = mapHydratedBill(await bundleFor(S3359), youngContext);
+    expect(
+      record.actions.map((action) => [action.sequence, action.chamber, action.description]),
+    ).toEqual([
+      [
+        1,
+        'senate',
+        'Read twice and referred to the Committee on Health, Education, Labor, and Pensions.',
+      ],
+      [2, null, ''],
+      [3, null, 'Introduced in Senate'],
+    ]);
+    expect(record.actions[1]?.raw).toMatchObject({
+      actionCode: 'Intro-S',
+      actionDate: '2025-12-04',
+    });
+    expect(record.actions[1]?.raw).not.toHaveProperty('text');
+    expect(record.sponsorships).toEqual([
+      expect.objectContaining({
+        role: 'cosponsor',
+        legislatorId: 'legislator-young',
+        sponsoredOn: '2025-12-04',
+      }),
+    ]);
+  });
+
+  it('hashes an absent text as null and every other key exactly as before', async () => {
+    const { actions } = await bundleFor(S3359);
+    const keyOf = (content: readonly unknown[]): string =>
+      createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16);
+    expect(actionSourceKeys(actions)).toEqual([
+      keyOf([
+        '2025-12-04',
+        null,
+        null,
+        null,
+        'Read twice and referred to the Committee on Health, Education, Labor, and Pensions.',
+      ]),
+      keyOf(['2025-12-04', null, '9', 'Intro-S', null]),
+      keyOf(['2025-12-04', null, '9', '10000', 'Introduced in Senate']),
+    ]);
   });
 });
 

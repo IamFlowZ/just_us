@@ -2,16 +2,20 @@
  * The people step (design §4.2): the current roster from /people, the completeness gate, slugs,
  * one transaction per legislator (identifiers, term reconciliation), and the deactivation sweep.
  */
+
 import { type DatabaseExecutor, legislativeSessions } from '@just-us/db';
 import { and, eq, lte, sql } from 'drizzle-orm';
+import { describeErrorForRun } from '../../common/errors.js';
+import { optionalRunCounts } from '../../common/failure-kinds.js';
+import { createIngestRunStore } from '../../common/ingest-run-store.js';
 import { INDIANA_INGEST_SCOPES, MINIMUM_CURRENT_ROSTER_SIZE } from '../constants.js';
 import { OpenStatesRosterIncompleteError } from '../errors.js';
 import { loadPeople, readLegislatorSlugs } from '../load/load-people.js';
 import { assignLegislatorSlugs } from '../map/assign-slugs.js';
 import { toIndianaLocalDate } from '../map/calendar-dates.js';
 import { type LegislatorDraft, mapPerson } from '../map/map-person.js';
+import type { BillFailureKind } from '../map/mapping-issues.js';
 import type { ObservationWindow } from '../map/term-dates.js';
-import { findLastSuccessfulRunStart } from '../support/ingest-run-log.js';
 import { classifyIngestStop, type IngestStop } from './daily-budget.js';
 import {
   EMPTY_PEOPLE_COUNTS,
@@ -21,11 +25,14 @@ import {
 import {
   beginStepRun,
   describeQuotaStop,
-  describeRunError,
   finishStepRun,
+  INDIANA_RUN_SOURCE,
   nowOf,
   type StepContext,
 } from './ingest-context.js';
+
+/** The failure kind of a person record that failed its schema (the bills step's 'record-schema'). */
+export const PERSON_SCHEMA_FAILURE_KIND = 'record-schema' satisfies BillFailureKind;
 
 /** What the people step returns. */
 export interface PeopleStepResult {
@@ -41,7 +48,10 @@ export async function readObservationWindow(
   now: Date,
 ): Promise<ObservationWindow> {
   const observedOn = toIndianaLocalDate(now);
-  const previousRunStart = await findLastSuccessfulRunStart(executor, INDIANA_INGEST_SCOPES.people);
+  // Reads only: the store's clock is pinned at the observation instant.
+  const previousRunStart = await createIngestRunStore(executor, {
+    now: () => now.getTime(),
+  }).lastSuccessfulRunStart(INDIANA_RUN_SOURCE, INDIANA_INGEST_SCOPES.people);
   const [latest] = await executor
     .select({ startOn: sql<string | null>`max(${legislativeSessions.startOn})` })
     .from(legislativeSessions)
@@ -123,6 +133,10 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
       skipped: roster.skipped,
       failed: roster.failed,
       apiRequests: dependencies.requestMeter.stepRequests(),
+      // Every failed person failed its schema (M1-08 S2: failedByKind sums to failed).
+      ...optionalRunCounts({
+        failureKinds: Array.from({ length: roster.failed }, () => PERSON_SCHEMA_FAILURE_KIND),
+      }),
     };
     if (!context.dryRun) {
       const window = await readObservationWindow(dependencies.db, nowOf(context));
@@ -164,7 +178,7 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
         status: 'failed',
         counts,
         watermark: null,
-        error: describeRunError(error),
+        error: describeErrorForRun(error),
       });
       return {
         report: {
@@ -173,7 +187,7 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
           status: 'failed',
           counts,
           watermark: null,
-          error: describeRunError(error),
+          error: describeErrorForRun(error),
         },
         stop: null,
         roster: roster.drafts,
@@ -197,7 +211,7 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
     const stop = classifyIngestStop(error);
     const stoppedCounts = { ...counts, apiRequests: dependencies.requestMeter.stepRequests() };
     const message =
-      stop === null ? describeRunError(error) : describeQuotaStop(stop, dependencies.budget);
+      stop === null ? describeErrorForRun(error) : describeQuotaStop(stop, dependencies.budget);
     await finishStepRun(context, runId, {
       status: 'failed',
       counts: stoppedCounts,

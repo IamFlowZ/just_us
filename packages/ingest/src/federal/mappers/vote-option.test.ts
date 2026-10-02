@@ -15,6 +15,10 @@ describe('toVoteOption', () => {
     ['Jeffries', 'other'],
     ['yea', 'other'],
     ['constructor', 'other'],
+    // Merged from M1-05's copy (deleted by M1-08).
+    ['Excused', 'other'],
+    ['', 'other'],
+    ['Present, Giving Live Pair', 'other'],
   ] as const)('%s → %s', (cast, option) => {
     expect(toVoteOption(cast)).toBe(option);
   });

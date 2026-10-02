@@ -74,9 +74,11 @@ describe('runLegislatorCrosswalk: acceptance criterion 1, end to end', () => {
 
   it('dry run writes no identifiers and no ingest_runs row', async () => {
     await insertFederalLegislators(testDatabase.db);
+    // The members step's bioguide rows (M1-08: the fixture writes them, as production does).
+    const before = await testDatabase.db.select().from(legislatorIdentifiers);
     const report = await runLegislatorCrosswalk(dependencies(true));
     expect(report.counts.inserted).toBeGreaterThan(0); // it still reports what WOULD be written
-    expect(await testDatabase.db.select().from(legislatorIdentifiers)).toEqual([]);
+    expect(await testDatabase.db.select().from(legislatorIdentifiers)).toEqual(before);
     expect(await testDatabase.db.select().from(ingestRuns)).toEqual([]);
   });
 });

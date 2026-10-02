@@ -1,4 +1,4 @@
-import type { MotionKind } from './support/motion-kind.js';
+import type { MotionKind } from '../../common/motion-kind.js';
 
 /** Ordered: the first match on the flattened short <question> wins; no match → 'other'. */
 export const SENATE_MOTION_KIND_RULES = [

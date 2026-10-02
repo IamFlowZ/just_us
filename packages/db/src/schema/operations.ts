@@ -25,6 +25,13 @@ export const ingestRuns = pgTable(
     /** Max source_updated_at seen; the next run's default --since. */
     watermark: timestamptzColumn('watermark'),
     error: text('error'),
+    /**
+     * The source's own last-modified instant for the scope's index document, as this run observed
+     * it: the senate.gov vote menu's Last-Modified header ('senate:votes:{c}-{s}'), Open States
+     * `jurisdiction.latest_bill_update` ('indiana:sessions'). Null for other scopes and for runs
+     * that saw none (a 304, or a menu refused as empty or stale).
+     */
+    sourceModifiedAt: timestamptzColumn('source_modified_at'),
   },
   (table) => [
     // nullsFirst() matches Postgres's default DESC ordering, so plain `desc` sorts can use it.

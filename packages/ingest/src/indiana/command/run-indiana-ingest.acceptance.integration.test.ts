@@ -11,14 +11,9 @@ import { useTestDatabase } from '@just-us/db/testing';
 import { HttpDailyBudgetExhaustedError, KNOWN_HOSTS } from '@just-us/shared';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { sumApiRequestsSince } from '../../common/ingest-run-requests.js';
 import type { OpenStatesBillDto } from '../client/dtos.js';
 import { EXIT_CODES } from '../constants.js';
-import {
-  findLastSuccessfulWatermark,
-  finishIngestRun,
-  startIngestRun,
-  sumApiRequestsSince,
-} from '../support/ingest-run-log.js';
 import { createFakeOpenStates, type FakeOpenStates } from '../test-support/fake-open-states.js';
 import { runHarnessedIngest } from '../test-support/ingest-harness.js';
 import {
@@ -26,6 +21,7 @@ import {
   RECORDED_BILL_IDENTIFIERS,
   TEST_API_KEY,
 } from '../test-support/recorded-fixtures.js';
+import { lastOpenStatesWatermark, recordFinishedOpenStatesRun } from '../test-support/run-rows.js';
 import { startOfUtcDay } from './daily-budget.js';
 import { renderIndianaIngestReport } from './indiana-report.js';
 
@@ -135,22 +131,19 @@ describe('runIndianaIngest / AC6: incremental issues BOTH updated_since and acti
 
   it('--full rescans the whole session and ignores any prior watermark', async () => {
     const scope = 'indiana:bills:2026';
-    const priorRunId = await startIngestRun(access.db, {
-      source: 'openstates',
+    await recordFinishedOpenStatesRun(access.db, {
       scope,
       since: new Date('2026-09-01T00:00:00Z'),
       startedAt: new Date('2026-09-20T00:00:00Z'),
-    });
-    await finishIngestRun(access.db, priorRunId, {
-      status: 'succeeded',
       finishedAt: new Date('2026-09-20T00:05:00Z'),
+      status: 'succeeded',
       // apiRequests lives outside the base IngestRunCounts type (see recordIngestRunApiRequests,
       // which merges it via a raw jsonb expression); it is irrelevant to this test's assertions.
       counts: {},
       watermark: new Date('2026-09-20T00:00:00Z'),
       error: null,
     });
-    expect(await findLastSuccessfulWatermark(access.db, scope)).not.toBeNull();
+    expect(await lastOpenStatesWatermark(access.db, scope)).not.toBeNull();
 
     let fake: FakeOpenStates | undefined;
     const { report } = await runHarnessedIngest(access.db, {
@@ -177,7 +170,7 @@ describe('runIndianaIngest / AC7: quota stop exits 75 and never records a waterm
       resetsAt: '2026-09-28T00:00:00.000Z',
     });
     const scope = 'indiana:bills:2026';
-    const before = await findLastSuccessfulWatermark(access.db, scope);
+    const before = await lastOpenStatesWatermark(access.db, scope);
 
     const { report } = await runHarnessedIngest(access.db, {
       now: NOW,
@@ -207,7 +200,7 @@ describe('runIndianaIngest / AC7: quota stop exits 75 and never records a waterm
     expect(stoppedRow?.error).toMatch(/^OPENSTATES_QUOTA_STOP/);
     expect(stoppedRow?.watermark).toBeNull();
 
-    const after = await findLastSuccessfulWatermark(access.db, scope);
+    const after = await lastOpenStatesWatermark(access.db, scope);
     expect(after).toBe(before); // unchanged: the stopped run never moved it
   });
 

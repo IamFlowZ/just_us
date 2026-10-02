@@ -6,10 +6,10 @@
  * implementer's own map-vote-menu.test.ts.
  */
 import { describe, expect, it } from 'vitest';
+import { SourceDataError } from '../../common/errors.js';
 import { mapVoteMenu, type SenateVoteMenu } from './map-vote-menu.js';
 import { parseVoteNumber } from './menu-dates.js';
 import { type SenateXmlInvariant, senateInvariantError } from './senate-xml-invariants.js';
-import { SourceDataError } from './support/ingest-errors.js';
 import { fixtureMenu, fixtureMenuXml, parseMenuXml } from './testing/fixture-votes.js';
 import type { VoteMenuDocument } from './vote-menu-schema.js';
 

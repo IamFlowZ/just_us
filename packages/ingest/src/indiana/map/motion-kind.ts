@@ -12,22 +12,23 @@
  * is read when the motion text names no stage.
  */
 import type { Chamber } from '@just-us/db';
+import type { MotionKind } from '../../common/motion-kind.js';
 import type { OpenStatesActionRecord } from '../records/bill-record.js';
 
-/** The cross-source kinds Indiana votes map onto. */
-export const MOTION_KINDS = [
+/** The subset of the cross-source vocabulary (`common/motion-kind.ts`) Indiana votes map onto. */
+export const INDIANA_MOTION_KINDS = [
   'passage',
   'amendment',
   'concurrence',
   'conference_report',
   'other',
-] as const;
-/** One of {@link MOTION_KINDS}. */
-export type MotionKind = (typeof MOTION_KINDS)[number];
+] as const satisfies readonly MotionKind[];
+/** One of {@link INDIANA_MOTION_KINDS}. */
+export type IndianaMotionKind = (typeof INDIANA_MOTION_KINDS)[number];
 
 /** One pattern of a first-match-wins table. */
 interface MotionKindPattern {
-  readonly kind: Exclude<MotionKind, 'other'>;
+  readonly kind: Exclude<IndianaMotionKind, 'other'>;
   readonly pattern: RegExp;
 }
 
@@ -55,12 +56,12 @@ export const ROLL_CALL_ACTION_MOTION_KIND_PATTERNS = [
   { kind: 'amendment', pattern: /\bamendment\s+#?\d+/i },
 ] as const satisfies readonly MotionKindPattern[];
 
-function firstMatch(text: string, patterns: readonly MotionKindPattern[]): MotionKind {
+function firstMatch(text: string, patterns: readonly MotionKindPattern[]): IndianaMotionKind {
   return patterns.find(({ pattern }) => pattern.test(text))?.kind ?? 'other';
 }
 
 /** The motion text alone: 'HB 1065 - Niemeyer - 3rd Reading' → 'passage'; no match → 'other'. */
-export function parseMotionKind(motionText: string): MotionKind {
+export function parseMotionKind(motionText: string): IndianaMotionKind {
   return firstMatch(motionText, MOTION_KIND_PATTERNS);
 }
 
@@ -69,7 +70,7 @@ export type MotionKindBasis = 'motion-text' | 'roll-call-action' | 'none';
 
 /** A motion kind and its basis. */
 export interface MotionKindClassification {
-  readonly kind: MotionKind;
+  readonly kind: IndianaMotionKind;
   readonly basis: MotionKindBasis;
 }
 

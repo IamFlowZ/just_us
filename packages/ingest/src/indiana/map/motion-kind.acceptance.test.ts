@@ -13,7 +13,7 @@ import { recordedBill } from '../test-support/recorded-fixtures.js';
 import {
   classifyMotionKind,
   findRollCallAction,
-  MOTION_KINDS,
+  INDIANA_MOTION_KINDS,
   parseMotionKind,
 } from './motion-kind.js';
 
@@ -63,7 +63,7 @@ describe('parseMotionKind over motion_text alone (AC5)', () => {
   });
 
   it('every declared vocabulary member is reachable and the list matches the schema.md cross-source contract', () => {
-    expect(MOTION_KINDS).toEqual([
+    expect(INDIANA_MOTION_KINDS).toEqual([
       'passage',
       'amendment',
       'concurrence',

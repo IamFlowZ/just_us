@@ -627,6 +627,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'counts', dataType: 'jsonb', nullable: false, defaultContains: "'{}'" },
       { name: 'watermark', dataType: 'timestamp with time zone', nullable: true },
       { name: 'error', dataType: 'text', nullable: true },
+      // M1-08 S1: the source's own last-modified instant (senate.gov menu, Open States sessions).
+      { name: 'source_modified_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
 ];

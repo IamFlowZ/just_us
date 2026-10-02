@@ -2,8 +2,8 @@ import { type DatabaseExecutor, legislatorIdentifiers, notRemoved, votes } from 
 import { and, eq, inArray, or } from 'drizzle-orm';
 import type { DesiredIdentifier } from '../../crosswalk/map-legislator-identifiers.js';
 import type { ExistingIdentifier } from '../../crosswalk/plan-identifier-writes.js';
+import type { CongressSession } from '../calendar.js';
 import type { KnownSenateVote } from './plan-vote-fetches.js';
-import type { CongressSession } from './support/calendar.js';
 
 /** The votes of one Congress session: the federal session row and the session number. */
 export interface SenateVoteScope {

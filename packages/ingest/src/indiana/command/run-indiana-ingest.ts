@@ -4,8 +4,11 @@
  * Transactions are per step item (session list, legislator, bill); every started `ingest_runs`
  * row is finished on every exit path.
  */
+
 import { legislativeSessions } from '@just-us/db';
 import { and, eq } from 'drizzle-orm';
+import { DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
+import { describeErrorForRun } from '../../common/errors.js';
 import {
   EXIT_CODES,
   INDIANA_INGEST_SCOPES,
@@ -37,16 +40,9 @@ import {
   type StepReport,
   skippedStep,
 } from './indiana-report.js';
-import {
-  describeRunError,
-  type IndianaIngestDependencies,
-  type StepContext,
-} from './ingest-context.js';
+import type { IndianaIngestDependencies, StepContext } from './ingest-context.js';
 import { runPeopleStep } from './people-step.js';
 import { runSessionsStep } from './sessions-step.js';
-
-/** Stands in for a session id in a dry run whose session row was never written. */
-const DRY_RUN_SESSION_ID = '00000000-0000-0000-0000-000000000000';
 
 function isBulkInputError(error: unknown): boolean {
   return (
@@ -139,7 +135,7 @@ export async function runIndianaIngest(
         bills: {
           ...skippedStep(indianaBillsScope(session ?? '?'), EMPTY_BILLS_COUNTS),
           status: 'failed',
-          error: describeRunError(error),
+          error: describeErrorForRun(error),
         },
         stop: null,
         budget: budgetOf(dependencies),

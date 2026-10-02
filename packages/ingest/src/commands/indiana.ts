@@ -23,6 +23,7 @@ import {
   systemClock,
 } from '@just-us/shared';
 import type { Command } from 'commander';
+import { recordIngestRunApiRequests, sumApiRequestsSince } from '../common/ingest-run-requests.js';
 import { createOpenStatesClient } from '../indiana/client/open-states-client.js';
 import { planDailyBudget, startOfUtcDay } from '../indiana/command/daily-budget.js';
 import { validateIndianaIngestFlags } from '../indiana/command/indiana-options.js';
@@ -31,10 +32,6 @@ import { createRequestMeter } from '../indiana/command/request-meter.js';
 import { runIndianaIngest } from '../indiana/command/run-indiana-ingest.js';
 import { EXIT_CODES, type IndianaExitCode } from '../indiana/constants.js';
 import { OpenStatesApiKeyMissingError } from '../indiana/errors.js';
-import {
-  recordIngestRunApiRequests,
-  sumApiRequestsSince,
-} from '../indiana/support/ingest-run-log.js';
 
 function collectRepeated(value: string, previous: readonly string[]): readonly string[] {
   return [...previous, value];

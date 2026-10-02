@@ -24,6 +24,7 @@ import {
   CONGRESS_LEGISLATORS_CURRENT_URL,
   currentLegislatorsSchema,
 } from '../../crosswalk/congress-legislators-schema.js';
+import type { CongressSession } from '../calendar.js';
 import {
   CVC_MEMBER_DATA_ARRAY_PATHS,
   cvcMemberDataDocumentSchema,
@@ -36,7 +37,6 @@ import {
   rollCallVoteUrl,
   voteMenuUrl,
 } from './senate-gov-urls.js';
-import type { CongressSession } from './support/calendar.js';
 import {
   CROSSWALK_FIXTURE_DIRECTORY,
   CROSSWALK_FIXTURE_HOST,

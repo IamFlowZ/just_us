@@ -1,7 +1,7 @@
+import { type CongressSession, sessionYear } from '../calendar.js';
 import { assignMenuVoteDates, parseVoteNumber } from './menu-dates.js';
 import { flattenSenateQuestion } from './senate-question.js';
 import { senateInvariantError } from './senate-xml-invariants.js';
-import { type CongressSession, sessionYear } from './support/calendar.js';
 import { MENU_DATA_UNAVAILABLE, type VoteMenuDocument } from './vote-menu-schema.js';
 
 /** One issue / question / result of a menu entry (an en bloc entry has many). */

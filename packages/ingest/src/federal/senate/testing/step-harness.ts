@@ -38,6 +38,10 @@ export const HOUR_MS = 3_600_000;
 export const DAY_MS = 86_400_000;
 /** The 119-2 menu URL. */
 export const MENU_119_2 = voteMenuUrl(119, 2).href;
+/** The 119-1 menu URL (a closed session: one recorded vote, 00015 of 24 Jan 2025). */
+export const MENU_119_1 = voteMenuUrl(119, 1).href;
+/** Last-Modified of the recorded 119-1 menu. */
+export const MENU_119_1_LAST_MODIFIED = new Date('Mon, 24 Aug 2026 14:22:32 GMT');
 
 /** A 119th-Congress detail URL. */
 export function detailUrl(voteNumber: number, session: 1 | 2 = 2): string {

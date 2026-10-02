@@ -1,8 +1,9 @@
 /**
- * Step plumbing shared by the federal steps (and M1-05's Senate step): the dependencies, per-item
- * failure isolation with the transport breaker, and one `ingest_runs` row per step.
+ * Step plumbing shared by the federal steps: the dependencies, per-item failure isolation with the
+ * transport breaker, the watermark hold cap, and one `ingest_runs` row per step. `StepReport` is
+ * generic, so the Senate and crosswalk reports share the type.
  */
-import type { SourceSystem } from '@just-us/db';
+import type { IngestRunCounts, SourceSystem } from '@just-us/db';
 import { type Clock, type Logger, type SerializedError, serializeError } from '@just-us/shared';
 import {
   classifyItemError,
@@ -11,14 +12,21 @@ import {
 } from '../../common/errors.js';
 import type { IngestRunStore } from '../../common/ingest-run-store.js';
 import {
-  CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT,
   type FederalRunCounts,
   type ItemResult,
   type ItemTag,
   tallyCounts,
-  trailingTransportFailures,
 } from '../../common/item-results.js';
-import { foldWatermark } from '../../common/watermark.js';
+import {
+  CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT,
+  ITEM_FAILED_LOG_MESSAGE,
+  trailingTransportFailures,
+} from '../../common/process-item.js';
+import {
+  foldWatermark,
+  partitionWatermarkHolds,
+  type WatermarkHold,
+} from '../../common/watermark.js';
 import type { CongressGovClient } from '../congress-gov/congress-gov-client.js';
 import { FEDERAL_SOURCE } from '../federal-options.js';
 import type { HouseClerkClient } from '../house-clerk/house-clerk-client.js';
@@ -26,17 +34,42 @@ import type { FederalReader } from '../store/federal-reader.js';
 import type { FederalWriter } from '../store/federal-writer.js';
 import type { LoadResult } from '../store/load-result.js';
 
-/** Only this state's legislators, sponsorships and positions are stored. */
-export const TRACKED_STATE_CODE = 'IN' as const;
+/** The log message of holds that passed the cap (P1). */
+export const WATERMARK_HOLD_EXPIRED_LOG_MESSAGE = 'watermark hold expired';
 
-/** One step's result, as logged and folded into the exit code. */
-export interface StepReport {
+/** One step's result, as logged and folded into the exit code; generic so Senate and crosswalk reports share the type. */
+export interface StepReport<
+  TCounts extends IngestRunCounts & { readonly failed: number } = FederalRunCounts,
+> {
   readonly scope: string;
   readonly status: 'succeeded' | 'failed';
+  /** The re-fetch window's lower bound; undefined for a full pass (ingest_runs.since null). */
   readonly since: Date | undefined;
-  readonly counts: FederalRunCounts;
+  readonly counts: TCounts;
   readonly watermark: Date | null;
   readonly error: SerializedError | null;
+}
+
+/**
+ * Splits holds by the 7-day cap at `now` (the pure `partitionWatermarkHolds`) and logs the expired
+ * ones at warn (`watermark hold expired`, with each key and instant), its one side effect: they no
+ * longer pull the watermark back (P1).
+ */
+export function partitionAndLogHolds(
+  holds: readonly WatermarkHold[],
+  input: { readonly now: Date; readonly scope: string; readonly logger: Logger },
+): { readonly active: readonly Date[]; readonly expired: number } {
+  const { active, expired } = partitionWatermarkHolds(holds, input.now);
+  if (expired.length > 0) {
+    input.logger.warn(
+      {
+        scope: input.scope,
+        holds: expired.map((hold) => ({ key: hold.key, at: hold.at.toISOString() })),
+      },
+      WATERMARK_HOLD_EXPIRED_LOG_MESSAGE,
+    );
+  }
+  return { active: active.map((hold) => hold.at), expired: expired.length };
 }
 
 /** Everything a federal step needs; the writer and run store are swapped for a dry run. */
@@ -108,7 +141,7 @@ export async function processItem(input: {
       transport,
       holdWatermarkAt: input.holdWatermarkAt,
     };
-    input.logger.error({ key: input.key, transport, err: error }, 'ingest item failed');
+    input.logger.error({ key: input.key, errorClass, err: error }, ITEM_FAILED_LOG_MESSAGE);
     const consecutiveFailures = trailingTransportFailures([...input.previous, failed]);
     if (consecutiveFailures >= CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT) {
       throw new SourceUnavailableError({
@@ -138,12 +171,14 @@ export interface StepExecution {
 export type QuotaStatus = ReturnType<CongressGovClient['rateLimitStatus']>;
 
 /**
- * `runs.start` → `execute` → tally + fold → `runs.finish`, then one info line. A throw from `execute`
- * (or a `stepError`) yields a failed report with `error = ${code}: ${message}`; `runStep` itself
- * throws only when `ingest_runs` cannot be written.
+ * `runs.start` → `execute` → tally + fold → `runs.finish`, then one info line. The failed results'
+ * holds are partitioned at `clock.now()` (P1): active ones hold the watermark, expired ones are
+ * logged and counted as `holdsExpired`; failed items are counted per kind (`failedByKind`). A throw
+ * from `execute` (or a `stepError`) yields a failed report with `error = ${code}: ${message}`;
+ * `runStep` itself throws only when `ingest_runs` cannot be written.
  */
 export async function runStep(
-  deps: Pick<FederalDependencies, 'runs' | 'logger'> & {
+  deps: Pick<FederalDependencies, 'runs' | 'logger' | 'clock'> & {
     readonly quota?: (() => QuotaStatus) | undefined;
   },
   definition: {
@@ -163,16 +198,29 @@ export async function runStep(
     execution = { results: [], fetched: 0, seen: [], stepError: error };
   }
   const failed = execution.stepError !== undefined;
+  // A failed step writes no watermark, so its holds neither hold nor expire.
+  const holds = failed
+    ? { active: [], expired: 0 }
+    : partitionAndLogHolds(
+        execution.results.flatMap((result) =>
+          result.kind === 'failed' && result.holdWatermarkAt !== null
+            ? [{ key: result.key, at: result.holdWatermarkAt }]
+            : [],
+        ),
+        { now: new Date(deps.clock.now()), scope: definition.scope, logger: deps.logger },
+      );
   const counts = tallyCounts(execution.results, {
     fetched: execution.fetched,
     deactivated: execution.deactivated,
+    holdsExpired: holds.expired,
   });
-  const holds = execution.results.flatMap((result) =>
-    result.kind === 'failed' && result.holdWatermarkAt !== null ? [result.holdWatermarkAt] : [],
-  );
   const watermark = failed
     ? null
-    : foldWatermark({ previous: definition.previousWatermark, seen: execution.seen, holds });
+    : foldWatermark({
+        previous: definition.previousWatermark,
+        seen: execution.seen,
+        holds: holds.active,
+      });
   await deps.runs.finish(runId, {
     status: failed ? 'failed' : 'succeeded',
     counts,

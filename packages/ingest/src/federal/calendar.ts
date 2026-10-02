@@ -10,6 +10,11 @@ export const CONGRESS_SESSIONS = [1, 2] as const;
 /** 1 | 2 */
 export type CongressSession = (typeof CONGRESS_SESSIONS)[number];
 
+/** Narrows a number to a {@link CongressSession}. */
+export function isCongressSession(value: number): value is CongressSession {
+  return value === 1 || value === 2;
+}
+
 /** `house-vote` coverage starts with the 117th Congress (ChangeLog, April 2026). */
 export const EARLIEST_HOUSE_VOTE_CONGRESS = 117;
 /** The 1st Congress began in 1789; each lasts two years and convenes on January 3. */
@@ -35,8 +40,14 @@ export function dayBefore(date: string): string {
   return addCalendarDays(date, -1);
 }
 
-/** 119 → 2025: the year a congress convenes. */
+/**
+ * 119 → 2025: the year a congress convenes.
+ * @throws RangeError for anything but a positive integer (a programmer error).
+ */
 export function congressStartYear(congress: number): number {
+  if (!Number.isInteger(congress) || congress < 1) {
+    throw new RangeError(`Not a Congress number: ${congress}`);
+  }
   return FIRST_CONGRESS_YEAR + YEARS_PER_CONGRESS * (congress - 1);
 }
 
@@ -93,6 +104,11 @@ export function sessionsToIngest(congress: number, now: Date): readonly Congress
   }
   const secondSessionStart = `${sessionYear(congress, 2)}-${CONGRESS_START_MONTH_DAY}`;
   return easternCalendarDate(now) < secondSessionStart ? [1] : CONGRESS_SESSIONS;
+}
+
+/** True when `session` is the newest session of `congress` that has begun by `now`. */
+export function isLatestSession(congress: number, session: CongressSession, now: Date): boolean {
+  return sessionsToIngest(congress, now).at(-1) === session;
 }
 
 /** Congress → the `districts.cycle` whose maps it sits under; undefined when unseeded. */

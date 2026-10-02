@@ -4,7 +4,8 @@
  */
 import { readFile } from 'node:fs/promises';
 import type { Database } from '@just-us/db';
-import { createLogger, type DailyBudgetPersistence } from '@just-us/shared';
+import { createLogger, type DailyBudgetPersistence, type Logger } from '@just-us/shared';
+import { recordIngestRunApiRequests } from '../../common/ingest-run-requests.js';
 import type { OpenStatesClient } from '../client/open-states-client.js';
 import { planDailyBudget } from '../command/daily-budget.js';
 import { validateIndianaIngestFlags } from '../command/indiana-options.js';
@@ -12,7 +13,6 @@ import type { IndianaIngestReport } from '../command/indiana-report.js';
 import type { IndianaIngestDependencies } from '../command/ingest-context.js';
 import { createRequestMeter, type RequestMeter } from '../command/request-meter.js';
 import { runIndianaIngest } from '../command/run-indiana-ingest.js';
-import { recordIngestRunApiRequests } from '../support/ingest-run-log.js';
 import { createReplayingOpenStates, type ReplayingOpenStates } from './recorded-fixtures.js';
 
 /** A silent logger for tests. */
@@ -30,6 +30,8 @@ export interface HarnessRunOptions {
   readonly minimumRosterSize?: number;
   /** Replaces the replaying client (e.g. a fake serving chosen pages). */
   readonly openStates?: (meter: RequestMeter) => OpenStatesClient;
+  /** Default: silent. Tests that assert on log lines pass a capturing logger. */
+  readonly logger?: Logger;
 }
 
 /** A finished run with what the test may inspect. */
@@ -76,7 +78,7 @@ export async function runHarnessedIngest(
     budget: planDailyBudget(options.usedBeforeRun ?? 0, new Date(now), options.dailyBudget),
     requestMeter: meter,
     clock,
-    logger: SILENT_LOGGER,
+    logger: options.logger ?? SILENT_LOGGER,
     readLocalFile: async (path) => new Uint8Array(await readFile(path)),
     minimumRosterSize: options.minimumRosterSize,
   };

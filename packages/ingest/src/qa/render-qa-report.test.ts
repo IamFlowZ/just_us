@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateQaChecks } from './evaluate-qa-checks.js';
+import type { QaReport, QaUnresolvedName } from './qa-report.js';
+import {
+  QA_TEXT_LIST_LIMIT,
+  REMOVED_INCLUDES_REKEYS_NOTE,
+  renderQaReport,
+} from './render-qa-report.js';
+import { healthySections } from './testing/qa-report-builders.js';
+
+function report(overrides: Partial<QaReport> = {}): QaReport {
+  const sections = healthySections();
+  return { ...sections, checks: evaluateQaChecks(sections), ...overrides };
+}
+
+const SECTION_TITLES = [
+  'CHECKS',
+  'TABLES',
+  'INGEST RUNS',
+  'SESSIONS',
+  'ROSTER',
+  'BILLS',
+  'VOTES',
+  'UNRESOLVED VOTERS',
+  'UNRESOLVED SPONSORS',
+  'PRESIDING OFFICER',
+  'REMOVALS',
+  'IDENTITY',
+] as const;
+
+describe('renderQaReport', () => {
+  it('prints the header and every section in report order', () => {
+    const text = renderQaReport(report());
+    expect(text.split('\n')[0]).toBe(
+      'just qa: data-quality report at 2026-10-02T00:00:00.000Z (schema version 1)',
+    );
+    const positions = SECTION_TITLES.map((title) => text.split('\n').indexOf(title));
+    expect(positions.every((position) => position > 0)).toBe(true);
+    expect(positions).toEqual(positions.toSorted((left, right) => left - right));
+  });
+
+  it('prints every check with its status, observation and rule', () => {
+    const text = renderQaReport(report());
+    expect(text).toContain('PASS    latest-runs-succeeded');
+    expect(text).toContain('indiana-voters-resolved           0.000% (0 of 53,732 live positions)');
+  });
+
+  it('notes under TABLES that `removed` includes one-time re-keys', () => {
+    const text = renderQaReport(
+      report({
+        tables: [
+          {
+            table: 'vote_positions',
+            total: 59_816,
+            removed: 12,
+            hiddenUnderRemovedParent: 3,
+            live: 59_801,
+            digest: 'abc',
+          },
+        ],
+      }),
+    );
+    expect(text).toContain(`note: ${REMOVED_INCLUDES_REKEYS_NOTE}`);
+    expect(text).toMatch(/vote_positions\s+59,816\s+59,801\s+12\s+3\s+abc/);
+  });
+
+  it('formats numbers en-US and prints a dash for a column that does not apply', () => {
+    const text = renderQaReport(
+      report({
+        tables: [
+          {
+            table: 'bills',
+            total: 2_777,
+            removed: null,
+            hiddenUnderRemovedParent: null,
+            live: 2_777,
+            digest: 'd',
+          },
+        ],
+      }),
+    );
+    expect(text).toMatch(/bills\s+2,777\s+2,777\s+—\s+—\s+d/);
+  });
+
+  it(`cuts a long list at ${QA_TEXT_LIST_LIMIT} lines with '… and N more' (the JSON keeps everything)`, () => {
+    const voters: QaUnresolvedName[] = Array.from(
+      { length: QA_TEXT_LIST_LIMIT + 7 },
+      (_, index) => ({
+        source: 'openstates',
+        session: '2026',
+        chamber: 'house',
+        name: `Voter ${String(index).padStart(2, '0')}`,
+        rows: 1,
+        parents: 1,
+      }),
+    );
+    const full = report();
+    const text = renderQaReport({ ...full, unresolved: { ...full.unresolved, voters } });
+    expect(text).toContain('Voter 24');
+    expect(text).not.toContain('Voter 25');
+    expect(text).toContain('… and 7 more');
+  });
+
+  it('lists federal votes without a bill by motion kind and the anomaly examples', () => {
+    const full = report();
+    const text = renderQaReport({
+      ...full,
+      votes: [
+        {
+          ...full.votes[0],
+          source: 'senate_gov',
+          chamber: 'senate',
+          session: '119',
+          congressSession: 2,
+          votes: 2,
+          removedVotes: 0,
+          withoutBill: 1,
+          withoutBillByMotionKind: { nomination: 1 },
+          positions: 4,
+          unresolvedPositions: 0,
+          votesWithoutPositions: 0,
+          positionCountMismatches: 1,
+          clerkSourced: 0,
+          implausibleTallies: 0,
+          latestSourceUpdate: null,
+          examples: {
+            withoutPositions: [],
+            positionCountMismatches: ['119-2-00241'],
+            implausibleTallies: [],
+          },
+        },
+      ],
+    });
+    expect(text).toContain('senate_gov senate 119-2 without a bill: nomination 1');
+    expect(text).toContain('senate_gov senate 119-2 positionCountMismatches: 119-2-00241');
+  });
+
+  it('prints (none) for an empty section and never an address-shaped field', () => {
+    const text = renderQaReport(report({ removals: [] }));
+    expect(text).toMatch(/REMOVALS\n {2}table/);
+    expect(text).not.toMatch(/address|zip|latitude|longitude/i);
+  });
+});

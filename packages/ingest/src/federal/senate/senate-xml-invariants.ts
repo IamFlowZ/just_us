@@ -1,4 +1,10 @@
-import { type SenateDataEntity, SourceDataError } from './support/ingest-errors.js';
+import { type SourceDataEntity, SourceDataError } from '../../common/errors.js';
+
+/** The senate.gov and congress-legislators documents the Senate step validates. */
+export type SenateDataEntity = Extract<
+  SourceDataEntity,
+  'senate-vote' | 'senate-vote-menu' | 'cvc-member-data' | 'current-legislators'
+>;
 
 /**
  * What a parsed senate.gov document can violate, or what a fetched menu would do to the stored
@@ -42,7 +48,10 @@ export const SENATE_XML_INVARIANTS = [
 /** One of {@link SENATE_XML_INVARIANTS}. */
 export type SenateXmlInvariant = (typeof SENATE_XML_INVARIANTS)[number];
 
-/** Builds the SourceDataError for a violated senate.gov invariant. */
+/**
+ * Builds the SourceDataError for a violated senate.gov invariant (`detail` is the error's `problem`):
+ * 'senate.gov senate-vote 119-2-00244: tally-mismatch: …'.
+ */
 export function senateInvariantError(input: {
   readonly entity: SenateDataEntity;
   readonly key: string;
@@ -50,5 +59,12 @@ export function senateInvariantError(input: {
   readonly detail: string;
   readonly context?: Readonly<Record<string, unknown>>;
 }): SourceDataError {
-  return new SourceDataError({ source: 'senate.gov', ...input });
+  return new SourceDataError({
+    source: 'senate.gov',
+    entity: input.entity,
+    key: input.key,
+    invariant: input.invariant,
+    problem: input.detail,
+    context: input.context,
+  });
 }

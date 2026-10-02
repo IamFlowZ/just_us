@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT,
-  combineItemOutcome,
-  type ItemResult,
-  tallyCounts,
-  trailingTransportFailures,
-} from './item-results.js';
+import { combineItemOutcome, type ItemResult, tallyCounts } from './item-results.js';
 
 const loaded = (overrides: Partial<Extract<ItemResult, { kind: 'loaded' }>> = {}): ItemResult => ({
   kind: 'loaded',
@@ -19,10 +13,13 @@ const loaded = (overrides: Partial<Extract<ItemResult, { kind: 'loaded' }>> = {}
   restored: 0,
   ...overrides,
 });
-const failed = (transport: boolean): ItemResult => ({
+const failed = (
+  transport: boolean,
+  error: Extract<ItemResult, { kind: 'failed' }>['error'] = { type: 'Error', message: 'x' },
+): ItemResult => ({
   kind: 'failed',
   key: 'f',
-  error: { type: 'Error', message: 'x' },
+  error,
   transport,
   holdWatermarkAt: null,
 });
@@ -62,20 +59,56 @@ describe('tallyCounts', () => {
       billsCreated: 1,
       deactivated: 1,
       summariesDeferred: 1,
+      failedByKind: { Error: 1 },
     });
   });
 
-  it('is all zeros for no results', () => {
-    expect(Object.values(tallyCounts([], { fetched: 0 })).every((value) => value === 0)).toBe(true);
+  it('is all zeros for no results, without the optional keys', () => {
+    const counts = tallyCounts([], { fetched: 0 });
+    expect(Object.values(counts).every((value) => value === 0)).toBe(true);
+    expect(counts).not.toHaveProperty('failedByKind');
+    expect(counts).not.toHaveProperty('holdsExpired');
   });
-});
 
-describe('trailingTransportFailures', () => {
-  it('counts only the trailing run of transport failures', () => {
-    expect(CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT).toBe(5);
-    expect(trailingTransportFailures([])).toBe(0);
-    expect(trailingTransportFailures([failed(true), loaded(), failed(true), failed(true)])).toBe(2);
-    expect(trailingTransportFailures([failed(true), failed(false)])).toBe(0);
+  it('counts failure kinds (invariant, else code, else type) and expired holds (M1-08 S2)', () => {
+    const counts = tallyCounts(
+      [
+        failed(false, {
+          type: 'SourceDataError',
+          message: 'x',
+          code: 'INGEST_SOURCE_DATA',
+          context: { invariant: 'tally-mismatch' },
+        }),
+        failed(false, {
+          type: 'HttpSchemaMismatchError',
+          message: 'x',
+          code: 'HTTP_SCHEMA_MISMATCH',
+        }),
+        failed(true, {
+          type: 'HttpRetryExhaustedError',
+          message: 'x',
+          code: 'HTTP_RETRY_EXHAUSTED',
+        }),
+        failed(false, {
+          type: 'HttpSchemaMismatchError',
+          message: 'y',
+          code: 'HTTP_SCHEMA_MISMATCH',
+        }),
+      ],
+      { fetched: 4, holdsExpired: 2 },
+    );
+    expect(counts.failed).toBe(4);
+    expect(counts.failedByKind).toEqual({
+      HTTP_RETRY_EXHAUSTED: 1,
+      HTTP_SCHEMA_MISMATCH: 2,
+      'tally-mismatch': 1,
+    });
+    expect(Object.keys(counts.failedByKind ?? {})).toEqual([
+      'HTTP_RETRY_EXHAUSTED',
+      'HTTP_SCHEMA_MISMATCH',
+      'tally-mismatch',
+    ]);
+    expect(counts.holdsExpired).toBe(2);
   });
 });
 

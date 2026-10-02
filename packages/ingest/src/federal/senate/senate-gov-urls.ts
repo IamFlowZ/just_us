@@ -1,4 +1,4 @@
-import type { CongressSession } from './support/calendar.js';
+import type { CongressSession } from '../calendar.js';
 
 /** Every senate.gov URL this card requests starts here. */
 export const SENATE_GOV_ORIGIN = 'https://www.senate.gov' as const;

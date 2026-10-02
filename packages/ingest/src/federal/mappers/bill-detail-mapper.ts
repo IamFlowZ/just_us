@@ -120,8 +120,8 @@ export function actionClassification(type: string | null | undefined): readonly 
 
 /**
  * Content keys: the first 16 hex of sha256(JSON [actionDate, actionTime, sourceSystem.code,
- * actionCode, text]); repeats get '#2', '#3' in source order. An action inserted in the middle does
- * not shift the other keys.
+ * actionCode, text]), absent values as null; repeats get '#2', '#3' in source order. An action
+ * inserted in the middle does not shift the other keys.
  */
 export function actionSourceKeys(actions: readonly BillActionItem[]): readonly string[] {
   const seen = new Map<string, number>();
@@ -132,7 +132,8 @@ export function actionSourceKeys(actions: readonly BillActionItem[]): readonly s
       action.actionTime ?? null,
       code === null || code === undefined ? null : String(code),
       action.actionCode ?? null,
-      action.text,
+      // An absent text hashes as null, exactly as JSON.stringify writes undefined in an array.
+      action.text ?? null,
     ]);
     const hash = sha256Hex(new TextEncoder().encode(content)).slice(0, ACTION_KEY_HEX_LENGTH);
     const occurrence = (seen.get(hash) ?? 0) + 1;
@@ -158,7 +159,9 @@ function mapActions(actions: readonly BillActionItem[], key: BillKey): readonly 
       actedOn: action.actionDate,
       actedAt: time === null ? null : easternWallTimeToInstant(action.actionDate, time),
       chamber: actionChamber(action),
-      description: action.text,
+      // Some Library of Congress actions have no text: kept (in source order, with their raw item)
+      // under an empty description rather than an invented one.
+      description: action.text ?? '',
       classification: actionClassification(action.type),
       sourceKey: keys[index] ?? String(index + 1),
       raw: action,

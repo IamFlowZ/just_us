@@ -1,7 +1,8 @@
 /**
- * The `ingest_runs` recorder shared by every ingest command: one row per step and scope, opened as
- * `running`, finished with counts (restored/removed included) and a watermark. The dry-run variant
- * reads watermarks and writes nothing.
+ * The `ingest_runs` store shared by every ingest command (federal, Senate, crosswalk, Indiana): one
+ * row per step and scope, opened `running`, progress recorded between items, finished with counts, a
+ * watermark and the source's own last-modified instant. The dry-run variant reads like the database
+ * store and writes nothing.
  */
 import {
   type DatabaseExecutor,
@@ -10,12 +11,12 @@ import {
   type SourceSystem,
 } from '@just-us/db';
 import type { Clock } from '@just-us/shared';
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
+import { DRY_RUN_ID_PREFIX } from './dry-run.js';
+import { REQUESTS_AFTER_START_DAY_KEY } from './ingest-run-requests.js';
 
 /** `ingest_runs.error` of a run a killed process left `running`. */
 export const ABANDONED_RUN_ERROR = 'abandoned';
-/** The id a dry run hands out instead of a row id. */
-export const DRY_RUN_ID_PREFIX = 'dry-run:';
 
 /** How a run ended. */
 export interface IngestRunFinish {
@@ -24,44 +25,71 @@ export interface IngestRunFinish {
   /** Null for a failed run: a failure never advances the default `--since`. */
   readonly watermark: Date | null;
   readonly error: string | null;
+  /** The window actually used, when it differs from the one the run started with (P5's fallback). Omitted: unchanged. */
+  readonly since?: Date | null | undefined;
+  /** `ingest_runs.source_modified_at` (S1). Omitted: null. */
+  readonly sourceModifiedAt?: Date | null | undefined;
 }
 
-/** Reads and writes `ingest_runs`. */
+/** Reads and writes `ingest_runs`; one implementation for every command. */
 export interface IngestRunStore {
-  /** The watermark of the latest `succeeded` run for (source, scope) that has one. */
+  /** Watermark of the latest succeeded run of (source, scope) that has one. */
   readonly lastSuccessfulWatermark: (source: SourceSystem, scope: string) => Promise<Date | null>;
-  /** `started_at` of the latest `succeeded` run for (source, scope) whose `since` is null (a full pass; M1-05). */
+  /** started_at of the latest succeeded run of (source, scope) whose since is null (a full pass). */
   readonly lastSuccessfulFullPass: (source: SourceSystem, scope: string) => Promise<Date | null>;
-  /** Opens a `running` row and returns its id. */
+  /** started_at of the latest succeeded run of (source, scope) (Indiana people's P). */
+  readonly lastSuccessfulRunStart: (source: SourceSystem, scope: string) => Promise<Date | null>;
+  /** source_modified_at of the latest succeeded run of (source, scope) that has one (P5). */
+  readonly lastSuccessfulSourceModifiedAt: (
+    source: SourceSystem,
+    scope: string,
+  ) => Promise<Date | null>;
+  /** Opens a `running` row stamped by the store's clock; returns its id. */
   readonly start: (input: {
     readonly source: SourceSystem;
     readonly scope: string;
     readonly since: Date | undefined;
   }) => Promise<string>;
+  /** Replaces the counts between items, never inside an item's transaction; keeps apiRequestsAfterStartDay. */
+  readonly recordProgress: (runId: string, counts: IngestRunCounts) => Promise<void>;
+  /** Keeps apiRequestsAfterStartDay. @throws Error when the row is missing. */
   readonly finish: (runId: string, result: IngestRunFinish) => Promise<void>;
   /**
-   * `running` rows under `scopePrefix` left by a killed process become `failed` / 'abandoned'. Call
-   * only while holding the command's advisory lock, so nobody else is running.
+   * `running` rows of `source` whose scope starts with `scopePrefix` become failed / 'abandoned'. Call
+   * only while holding the family's advisory lock. The match is a plain prefix with no `:` boundary.
+   * A family prefix ends in ':' ('federal:'). A full scope closes exactly that scope only where no
+   * other scope of the source extends it: true of 'federal:identifiers' and of `senate:votes:{c}-{s}`
+   * (the session is one digit), not of Indiana's `indiana:bills:{session}` ('indiana:bills:2018'
+   * prefixes 'indiana:bills:2018ss1'), so an Indiana caller needs exact matching first (M1-09).
    */
   readonly abandonStaleRuns: (source: SourceSystem, scopePrefix: string) => Promise<number>;
 }
 
-function readersFor(
-  db: DatabaseExecutor,
-): Pick<IngestRunStore, 'lastSuccessfulWatermark' | 'lastSuccessfulFullPass'> {
+/** The read half, shared by the database and dry-run stores. */
+type IngestRunReaders = Pick<
+  IngestRunStore,
+  | 'lastSuccessfulWatermark'
+  | 'lastSuccessfulFullPass'
+  | 'lastSuccessfulRunStart'
+  | 'lastSuccessfulSourceModifiedAt'
+>;
+
+function succeededRunsOf(source: SourceSystem, scope: string, extra?: SQL): SQL | undefined {
+  return and(
+    eq(ingestRuns.source, source),
+    eq(ingestRuns.scope, scope),
+    eq(ingestRuns.status, 'succeeded'),
+    extra,
+  );
+}
+
+function readersFor(db: DatabaseExecutor): IngestRunReaders {
   return {
     lastSuccessfulWatermark: async (source, scope) => {
       const [row] = await db
         .select({ watermark: ingestRuns.watermark })
         .from(ingestRuns)
-        .where(
-          and(
-            eq(ingestRuns.source, source),
-            eq(ingestRuns.scope, scope),
-            eq(ingestRuns.status, 'succeeded'),
-            isNotNull(ingestRuns.watermark),
-          ),
-        )
+        .where(succeededRunsOf(source, scope, isNotNull(ingestRuns.watermark)))
         .orderBy(desc(ingestRuns.startedAt))
         .limit(1);
       return row?.watermark ?? null;
@@ -70,23 +98,46 @@ function readersFor(
       const [row] = await db
         .select({ startedAt: ingestRuns.startedAt })
         .from(ingestRuns)
-        .where(
-          and(
-            eq(ingestRuns.source, source),
-            eq(ingestRuns.scope, scope),
-            eq(ingestRuns.status, 'succeeded'),
-            isNull(ingestRuns.since),
-          ),
-        )
+        .where(succeededRunsOf(source, scope, isNull(ingestRuns.since)))
         .orderBy(desc(ingestRuns.startedAt))
         .limit(1);
       return row?.startedAt ?? null;
     },
+    lastSuccessfulRunStart: async (source, scope) => {
+      const [row] = await db
+        .select({ startedAt: ingestRuns.startedAt })
+        .from(ingestRuns)
+        .where(succeededRunsOf(source, scope))
+        .orderBy(desc(ingestRuns.startedAt))
+        .limit(1);
+      return row?.startedAt ?? null;
+    },
+    lastSuccessfulSourceModifiedAt: async (source, scope) => {
+      const [row] = await db
+        .select({ sourceModifiedAt: ingestRuns.sourceModifiedAt })
+        .from(ingestRuns)
+        .where(succeededRunsOf(source, scope, isNotNull(ingestRuns.sourceModifiedAt)))
+        .orderBy(desc(ingestRuns.startedAt))
+        .limit(1);
+      return row?.sourceModifiedAt ?? null;
+    },
   };
 }
 
-/** The database recorder; timestamps come from `clock`. */
-export function createIngestRunStore(db: DatabaseExecutor, clock: Clock): IngestRunStore {
+/**
+ * The new `counts` for an update, keeping the count only the request meter writes
+ * (`apiRequestsAfterStartDay`, see ingest-run-requests.ts) from the row. A no-op merge where nothing
+ * meters: the key is absent and `jsonb_strip_nulls` drops the null it would read.
+ */
+function countsKeepingMeterOnlyCount(counts: IngestRunCounts): SQL {
+  return sql`${JSON.stringify(counts)}::jsonb || jsonb_strip_nulls(jsonb_build_object(${REQUESTS_AFTER_START_DAY_KEY}::text, ${ingestRuns.counts} -> ${REQUESTS_AFTER_START_DAY_KEY}::text))`;
+}
+
+/** The database store; timestamps come from `clock`. */
+export function createIngestRunStore(
+  db: DatabaseExecutor,
+  clock: Pick<Clock, 'now'>,
+): IngestRunStore {
   const store: IngestRunStore = {
     ...readersFor(db),
     start: async ({ source, scope, since }) => {
@@ -101,19 +152,27 @@ export function createIngestRunStore(db: DatabaseExecutor, clock: Clock): Ingest
         })
         .returning({ id: ingestRuns.id });
       if (row === undefined) {
-        throw new Error(`ingest_runs insert for ${scope} returned no row`);
+        throw new Error(`ingest_runs insert for ${source} ${scope} returned no row`);
       }
       return row.id;
+    },
+    recordProgress: async (runId, counts) => {
+      await db
+        .update(ingestRuns)
+        .set({ counts: countsKeepingMeterOnlyCount(counts) })
+        .where(eq(ingestRuns.id, runId));
     },
     finish: async (runId, result) => {
       const updated = await db
         .update(ingestRuns)
         .set({
           status: result.status,
-          counts: result.counts,
+          counts: countsKeepingMeterOnlyCount(result.counts),
           watermark: result.watermark,
           error: result.error,
           finishedAt: new Date(clock.now()),
+          sourceModifiedAt: result.sourceModifiedAt ?? null,
+          ...(result.since === undefined ? {} : { since: result.since }),
         })
         .where(eq(ingestRuns.id, runId))
         .returning({ id: ingestRuns.id });
@@ -139,11 +198,15 @@ export function createIngestRunStore(db: DatabaseExecutor, clock: Clock): Ingest
   return Object.freeze(store);
 }
 
-/** A dry run is not a run: it reads watermarks and writes no row, so it never moves the default `--since`. */
+/**
+ * Reads like the database store and writes nothing; ids are `dry-run:{scope}`. A dry run is not a
+ * run: it never moves the default `--since`.
+ */
 export function createDryRunIngestRunStore(db: DatabaseExecutor): IngestRunStore {
   const store: IngestRunStore = {
     ...readersFor(db),
     start: ({ scope }) => Promise.resolve(`${DRY_RUN_ID_PREFIX}${scope}`),
+    recordProgress: () => Promise.resolve(),
     finish: () => Promise.resolve(),
     abandonStaleRuns: () => Promise.resolve(0),
   };

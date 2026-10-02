@@ -1,4 +1,11 @@
-/** The sessions step (design §4.1): one jurisdiction request, one transaction. */
+/**
+ * The sessions step (design §4.1): one jurisdiction request, one transaction. Its run row records
+ * Open States' own `latest_bill_update` as `source_modified_at` (M1-08 S1), QA's upstream freshness.
+ */
+
+import type { Logger } from '@just-us/shared';
+import { describeErrorForRun } from '../../common/errors.js';
+import { parseOpenStatesInstant } from '../client/instants.js';
 import { INDIANA_INGEST_SCOPES } from '../constants.js';
 import { loadSessions } from '../load/load-sessions.js';
 import { mapJurisdictionSessions, type SessionMapping } from '../map/map-sessions.js';
@@ -11,7 +18,6 @@ import {
 import {
   beginStepRun,
   describeQuotaStop,
-  describeRunError,
   finishStepRun,
   type StepContext,
 } from './ingest-context.js';
@@ -22,6 +28,22 @@ export interface SessionsStepResult {
   readonly mapping: SessionMapping | null;
   readonly upstreamLatestBillUpdate: string | null;
   readonly stop: IngestStop | null;
+}
+
+/**
+ * `jurisdiction.latest_bill_update` as an instant for `source_modified_at`; an unparseable value is
+ * null plus a warning (the freshness signal is lost for this run, nothing else).
+ */
+export function parseLatestBillUpdate(value: string, logger: Logger): Date | null {
+  const parsed = parseOpenStatesInstant(value);
+  if (!parsed.ok) {
+    logger.warn(
+      { latestBillUpdate: value, problem: parsed.error },
+      'Open States latest_bill_update is not an instant; source_modified_at left null',
+    );
+    return null;
+  }
+  return new Date(parsed.value);
 }
 
 /** Runs `indiana:sessions`: sessions upserted with the derived active flag and bulk URLs in raw. */
@@ -50,6 +72,10 @@ export async function runSessionsStep(context: StepContext): Promise<SessionsSte
       counts,
       watermark: null,
       error: null,
+      sourceModifiedAt: parseLatestBillUpdate(
+        jurisdiction.value.latest_bill_update,
+        dependencies.logger,
+      ),
     });
     return {
       report: { scope, runId, status: 'succeeded', counts, watermark: null, error: null },
@@ -64,7 +90,7 @@ export async function runSessionsStep(context: StepContext): Promise<SessionsSte
       apiRequests: dependencies.requestMeter.stepRequests(),
     };
     const message =
-      stop === null ? describeRunError(error) : describeQuotaStop(stop, dependencies.budget);
+      stop === null ? describeErrorForRun(error) : describeQuotaStop(stop, dependencies.budget);
     await finishStepRun(context, runId, {
       status: 'failed',
       counts,

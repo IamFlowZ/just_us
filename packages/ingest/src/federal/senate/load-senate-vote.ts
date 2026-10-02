@@ -10,9 +10,9 @@ import {
   votePositions,
   votes,
 } from '@just-us/db';
+import { ensureCongressSession } from '../congress-session.js';
+import { ensurePartialBill } from '../store/vote-loader.js';
 import type { SenateBillReference, SenateVoteRecord } from './map-roll-call-vote.js';
-import { ensureCongressSession } from './support/congress-session.js';
-import { type EnsuredPartialBill, ensurePartialBill } from './support/partial-bill.js';
 
 /** Every votes column the Senate mapper knows; significance and removal are left to their owners. */
 export const SENATE_VOTE_MANAGED_COLUMNS = [
@@ -53,6 +53,12 @@ export const SENATE_POSITION_MANAGED_COLUMNS = [
   'rawOption',
   'party',
 ] as const satisfies ReadonlyArray<ManagedColumnKey<typeof votePositions>>;
+
+/** A linked bill row: its id and whether this load inserted it. */
+interface EnsuredPartialBill {
+  readonly billId: string;
+  readonly created: boolean;
+}
 
 /** What loading one vote did. */
 export interface LoadedSenateVote {

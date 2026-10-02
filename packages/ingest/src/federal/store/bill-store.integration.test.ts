@@ -388,9 +388,12 @@ describe('FederalReader', () => {
     expect(
       stored.get('119-hr-8648')?.partial?.sponsorships.map((sponsorship) => sponsorship.sourceKey),
     ).toEqual(['sponsor:B001307']);
-    // Withdrawn cosponsorships are not pairs: a member who re-cosponsors must trigger a refresh.
+    // M1-08 P2: a live withdrawn cosponsorship (M001233 withdrew on 2026-07-22) is a known pair, so
+    // the member's cosponsored list, which keeps showing the bill, does not force a refresh every
+    // run. A rejoin changes the bill's updateDate, and the update feed refreshes it.
     expect([...(await reader.hydratedIndianaPairs(sessionId))].toSorted()).toEqual([
       hydratedPairKey('119-hr-9535', 'cosponsor', 'B001307'),
+      hydratedPairKey('119-hr-9535', 'cosponsor', 'M001233'),
       hydratedPairKey('119-hr-9535', 'cosponsor', 'S001188'),
     ]);
     expect((await reader.trackedMembers(119)).map((member) => member.bioguideId)).toEqual([

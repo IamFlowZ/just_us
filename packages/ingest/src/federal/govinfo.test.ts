@@ -19,6 +19,47 @@ describe('parseGpoPackage', () => {
     expect(parseGpoPackage(url, HR1)).toEqual({ packageId, collection: 'BILLS', versionCode });
   });
 
+  it('accepts a version code that ends in digits (a repeated stage, seen live in the M1-08 backfill)', () => {
+    // H.R. 6644 (119th) lists 'eas' (2026-03-12) and 'eas2' (2026-06-22): two Senate engrossed
+    // amendments. Before the fix the whole bill failed with "text format URL names …eas2".
+    const hr6644: BillKey = { congress: 119, type: 'hr', number: 6644 };
+    expect(
+      parseGpoPackage('https://www.congress.gov/119/bills/hr6644/BILLS-119hr6644eas2.htm', hr6644),
+    ).toEqual({ packageId: 'BILLS-119hr6644eas2', collection: 'BILLS', versionCode: 'eas2' });
+    expect(
+      versionSourceKey(
+        {
+          type: 'Engrossed Amendment Senate',
+          formats: [{ type: 'PDF', url: 'https://x/BILLS-119hr6644eas2.pdf' }],
+        },
+        hr6644,
+      ),
+    ).toBe('eas2');
+    expect(() =>
+      parseGpoPackage('https://www.congress.gov/119/bills/hr6645/BILLS-119hr6645eas2.htm', hr6644),
+    ).toThrow(/text format URL names BILLS-119hr6645eas2/);
+  });
+
+  it('accepts digits inside a version code (H.R. 3426 lists eh1s and rfs2, seen live)', () => {
+    // H.R. 3426 (119th): 'Engrossed in House' is BILLS-119hr3426eh1s and the second 'Referred in
+    // Senate' is BILLS-119hr3426rfs2. Before the fix 'eh1s' failed the whole bill's hydration.
+    const hr3426: BillKey = { congress: 119, type: 'hr', number: 3426 };
+    expect(
+      parseGpoPackage('https://www.congress.gov/119/bills/hr3426/BILLS-119hr3426eh1s.xml', hr3426),
+    ).toEqual({ packageId: 'BILLS-119hr3426eh1s', collection: 'BILLS', versionCode: 'eh1s' });
+    expect(
+      parseGpoPackage('https://www.congress.gov/119/bills/hr3426/BILLS-119hr3426rfs2.htm', hr3426),
+    ).toEqual({ packageId: 'BILLS-119hr3426rfs2', collection: 'BILLS', versionCode: 'rfs2' });
+    // The number stops at the first letter: 'BILLS-119hr3426eh1s' names H.R. 3426, never H.R. 34.
+    expect(() =>
+      parseGpoPackage('https://www.congress.gov/119/bills/hr34/BILLS-119hr3426eh1s.htm', {
+        congress: 119,
+        type: 'hr',
+        number: 34,
+      }),
+    ).toThrow(/text format URL names BILLS-119hr3426eh1s/);
+  });
+
   it('parses other collections without a version code', () => {
     expect(
       parseGpoPackage('https://www.congress.gov/119/plaws/publ21/PLAW-119publ21.htm', HR1),

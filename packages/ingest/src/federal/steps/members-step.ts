@@ -2,8 +2,10 @@
  * The members step (`federal:members:{c}`, current congress only): a full sync of the state's
  * delegation every run (1 list + 1 detail per member), then deactivation of anyone who left.
  */
+
 import { SourceDataError } from '../../common/errors.js';
 import type { ItemResult } from '../../common/item-results.js';
+import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { easternCalendarDate } from '../eastern-time.js';
 import { FEDERAL_SOURCE, type FederalIngestOptions, membersScope } from '../federal-options.js';
 import { mapMember } from '../mappers/member-mapper.js';
@@ -14,7 +16,6 @@ import {
   runStep,
   type StepExecution,
   type StepReport,
-  TRACKED_STATE_CODE,
 } from './step-runner.js';
 
 /** Indiana's delegation: 9 House districts and 2 senators. */
@@ -104,7 +105,12 @@ export async function runMembersStep(
   }
   const previousWatermark = await deps.runs.lastSuccessfulWatermark(FEDERAL_SOURCE, scope);
   return runStep(
-    { runs: deps.runs, logger: deps.logger, quota: deps.congressGov.rateLimitStatus },
+    {
+      runs: deps.runs,
+      logger: deps.logger,
+      clock: deps.clock,
+      quota: deps.congressGov.rateLimitStatus,
+    },
     {
       scope,
       since: undefined,

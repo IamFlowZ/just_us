@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { foldWatermark, resolveSince, WATERMARK_OVERLAP_MS } from './watermark.js';
+import {
+  foldWatermark,
+  MAX_WATERMARK_HOLD_AGE_MS,
+  partitionWatermarkHolds,
+  resolveSince,
+  WATERMARK_OVERLAP_MS,
+  type WatermarkHold,
+} from './watermark.js';
 
 const at = (iso: string): Date => new Date(iso);
 
@@ -92,5 +99,85 @@ describe('foldWatermark', () => {
     expect(
       foldWatermark({ previous: runB, seen: [at('2026-09-22T00:00:00Z')], holds: [] }),
     ).toEqual(at('2026-09-22T00:00:00Z'));
+  });
+});
+
+describe('foldWatermark: cases merged from the Senate and Indiana copies (M1-08)', () => {
+  const W = new Date('2026-09-24T19:16:59Z');
+  const later = new Date('2026-09-26T00:00:00Z');
+
+  it('keeps the base when every hold is later', () => {
+    expect(
+      foldWatermark({ previous: W, seen: [], holds: [new Date('2027-01-01T00:00:00Z')] }),
+    ).toEqual(W);
+  });
+
+  it('a hold below the previous watermark still wins (Indiana: the window must re-cover a failed bill)', () => {
+    const early = new Date('2026-07-09T05:11:03.818Z');
+    expect(foldWatermark({ previous: W, seen: [later], holds: [early] })).toEqual(early);
+  });
+
+  it('folds thousands of instants without an argument-count ceiling', () => {
+    const many = Array.from(
+      { length: 200_000 },
+      (_, index) => new Date(Date.UTC(2026, 0, 1) + index),
+    );
+    expect(foldWatermark({ previous: null, seen: many, holds: [] })).toEqual(many.at(-1));
+    expect(foldWatermark({ previous: null, seen: [], holds: many })).toEqual(many[0]);
+  });
+});
+
+describe('partitionWatermarkHolds (P1: the 7-day hold cap)', () => {
+  const NOW = new Date('2026-10-01T12:00:00Z');
+  const hold = (key: string, at: Date): WatermarkHold => ({ key, at });
+  const exactlySevenDays = new Date(NOW.getTime() - MAX_WATERMARK_HOLD_AGE_MS);
+
+  it('pins the cap at seven days', () => {
+    expect(MAX_WATERMARK_HOLD_AGE_MS).toBe(7 * 86_400_000);
+  });
+
+  it('keeps a hold exactly seven days old active, and expires one a millisecond older', () => {
+    const atCap = hold('119-hr-1', exactlySevenDays);
+    const past = hold('119-hr-2', new Date(exactlySevenDays.getTime() - 1));
+    const fresh = hold('119-hr-3', new Date('2026-09-30T00:00:00Z'));
+    expect(partitionWatermarkHolds([atCap, past, fresh], NOW)).toEqual({
+      active: [atCap, fresh],
+      expired: [past],
+    });
+  });
+
+  it('a hold in the future (a clock skew) stays active', () => {
+    const future = hold('k', new Date('2026-10-05T00:00:00Z'));
+    expect(partitionWatermarkHolds([future], NOW)).toEqual({ active: [future], expired: [] });
+  });
+
+  it('with every hold expired, the fold equals the unheld base', () => {
+    const previous = new Date('2026-09-28T00:00:00Z');
+    const seen = [new Date('2026-09-30T00:00:00Z')];
+    const { active, expired } = partitionWatermarkHolds(
+      [hold('a', new Date('2026-03-10T04:00:00Z')), hold('b', new Date('2026-06-24T00:00:00Z'))],
+      NOW,
+    );
+    expect(active).toEqual([]);
+    expect(expired.map((entry) => entry.key)).toEqual(['a', 'b']);
+    expect(foldWatermark({ previous, seen, holds: active.map((entry) => entry.at) })).toEqual(
+      foldWatermark({ previous, seen, holds: [] }),
+    );
+  });
+
+  it('takes a custom positive cap', () => {
+    const recent = hold('k', new Date(NOW.getTime() - 1_000));
+    expect(partitionWatermarkHolds([recent], NOW, 500).expired).toEqual([recent]);
+    expect(partitionWatermarkHolds([recent], NOW, 1_000).active).toEqual([recent]);
+  });
+
+  it('rejects invalid input as a programmer error', () => {
+    expect(() => partitionWatermarkHolds([], new Date(Number.NaN))).toThrow(RangeError);
+    expect(() => partitionWatermarkHolds([], NOW, 0)).toThrow(RangeError);
+    expect(() => partitionWatermarkHolds([], NOW, -1)).toThrow(RangeError);
+    expect(() => partitionWatermarkHolds([], NOW, 1.5)).toThrow(RangeError);
+    expect(() => partitionWatermarkHolds([hold('bad', new Date(Number.NaN))], NOW)).toThrow(
+      RangeError,
+    );
   });
 });

@@ -9,9 +9,9 @@ import { legislatorIdentifiers, votePositions, votes } from '@just-us/db';
 import { useTestDatabase } from '@just-us/db/testing';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ensureCongressSession } from '../congress-session.js';
 import { loadSenateVote } from './load-senate-vote.js';
 import { relinkSenatePositions } from './relink-senate-positions.js';
-import { ensureCongressSession } from './support/congress-session.js';
 import { insertFederalLegislators, insertLisIdentifiers } from './testing/database-fixtures.js';
 import { fixtureRecord } from './testing/fixture-votes.js';
 

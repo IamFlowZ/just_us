@@ -1,4 +1,4 @@
-import { DuplicateKeyInBatchError } from '@just-us/db';
+import { DuplicateKeyInBatchError, InvalidLoaderArgumentError } from '@just-us/db';
 import {
   HttpAbortedError,
   HttpFixtureMissingError,
@@ -17,6 +17,7 @@ import {
   INGEST_ERROR_CODES,
   IngestAlreadyRunningError,
   InvalidIngestArgumentError,
+  MAX_RUN_ERROR_LENGTH,
   MissingApiKeyError,
   NoTrackedMembersError,
   SourceDataError,
@@ -99,6 +100,21 @@ describe('classifyItemError', () => {
       new SourceUnavailableError({ consecutiveFailures: 5, lastItemKey: 'k', cause: null }),
       'fatal',
     ],
+    // Cases merged from M1-05's copy of the classifier (deleted by M1-08).
+    [
+      'a Senate invariant',
+      new SourceDataError({
+        source: 'senate.gov',
+        entity: 'senate-vote',
+        key: '119-2-00244',
+        invariant: 'tally-mismatch',
+        problem: 'd',
+      }),
+      'item',
+    ],
+    ['a wrapped connection failure (08006)', new Error('q', { cause: pgError('08006') }), 'fatal'],
+    ['a loader argument error', new InvalidLoaderArgumentError('bad'), 'fatal'],
+    ['no tracked members', new NoTrackedMembersError(119), 'fatal'],
   ])('%s → %s', (_label, error, expected) => {
     expect(classifyItemError(error)).toBe(expected);
   });
@@ -170,5 +186,63 @@ describe('describeErrorForRun', () => {
     );
     expect(describeErrorForRun(new TypeError('bad'))).toBe('TypeError: bad');
     expect(describeErrorForRun('boom')).toBe('non-error: boom');
+    expect(describeErrorForRun(pgError('23505'))).toBe(
+      '23505: duplicate key value violates unique constraint',
+    );
+  });
+
+  it('is bounded at MAX_RUN_ERROR_LENGTH characters, ending in an ellipsis when cut', () => {
+    expect(MAX_RUN_ERROR_LENGTH).toBe(2_000);
+    const long = describeErrorForRun(new Error('x'.repeat(5_000)));
+    expect(long).toHaveLength(MAX_RUN_ERROR_LENGTH);
+    expect(long.startsWith('Error: xxx')).toBe(true);
+    expect(long.endsWith('…')).toBe(true);
+    const exact = `${'y'.repeat(MAX_RUN_ERROR_LENGTH - 'Error: '.length)}`;
+    expect(describeErrorForRun(new Error(exact))).toBe(`Error: ${exact}`);
+  });
+});
+
+describe('SourceDataError with an invariant (M1-05 format, merged by M1-08)', () => {
+  it('names source, entity, key and invariant, and records the invariant in context', () => {
+    const error = new SourceDataError({
+      source: 'senate.gov',
+      entity: 'senate-vote',
+      key: '119-2-00244',
+      invariant: 'tally-mismatch',
+      problem: 'yes 48 ≠ yeas 49',
+      context: { extra: 1 },
+    });
+    expect(error.message).toBe(
+      'senate.gov senate-vote 119-2-00244: tally-mismatch: yes 48 ≠ yeas 49',
+    );
+    expect(error.code).toBe('INGEST_SOURCE_DATA');
+    expect(error.invariant).toBe('tally-mismatch');
+    expect(error.context).toMatchObject({
+      source: 'senate.gov',
+      entity: 'senate-vote',
+      key: '119-2-00244',
+      invariant: 'tally-mismatch',
+      extra: 1,
+    });
+  });
+
+  it('keeps the M1-04 message when there is no invariant', () => {
+    const error = new SourceDataError({
+      source: 'congress.gov',
+      entity: 'bill',
+      key: '119-hr-1',
+      problem: 'x',
+    });
+    expect(error.message).toBe('congress.gov bill 119-hr-1: x');
+    expect(error.invariant).toBeUndefined();
+    expect(error.context).not.toHaveProperty('invariant');
+  });
+
+  it('NoTrackedMembersError takes the step-specific hint', () => {
+    const error = new NoTrackedMembersError(121, 'no legislator has an LIS identifier');
+    expect(error.code).toBe('INGEST_NO_TRACKED_MEMBERS');
+    expect(error.message).toBe(
+      'No tracked legislators for the 121 congress: no legislator has an LIS identifier',
+    );
   });
 });

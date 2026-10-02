@@ -17,6 +17,9 @@ describe('normalizePartyName', () => {
     [null, null],
     [undefined, null],
     ['constructor', 'constructor'],
+    // Merged from M1-05's copy (deleted by M1-08).
+    [' R ', 'Republican'],
+    ['toString', 'toString'],
   ])('%s → %s', (raw, expected) => {
     expect(normalizePartyName(raw)).toBe(expected);
   });

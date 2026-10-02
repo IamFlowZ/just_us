@@ -20,7 +20,7 @@ import {
   votePositions,
   votes,
 } from '@just-us/db';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { OpenStatesVoteKeyConflictError, type VoteKeyConflict } from '../errors.js';
 import type { BillBundle } from '../map/map-bill.js';
 import type { ExistingBillState } from './read-existing-bill-state.js';
@@ -95,6 +95,13 @@ export const INDIANA_BILL_ADVISORY_LOCK_NAMESPACE = 0x4a55_0106;
 /** Outcomes of one child set. */
 export type ChildSetCounts = LoadOutcomeCounts;
 
+/** An incoming vote key that was removed under another bill and is restored under this one (P6). */
+export interface MovedVote {
+  readonly voteKey: string;
+  /** The other bill's source id; null if that vote had no bill. */
+  readonly fromBillSourceId: string | null;
+}
+
 /** What one bill load did. */
 export interface BillLoadOutcome {
   readonly billId: string;
@@ -115,6 +122,8 @@ export interface BillLoadOutcome {
   readonly votesRemoved: number;
   /** `votes.source_id` of the votes marked removed, for the log. */
   readonly removedVoteKeys: readonly string[];
+  /** Incoming votes restored here after being removed under another bill (M1-08 P6). */
+  readonly movedVotes: readonly MovedVote[];
 }
 
 const ZERO_COUNTS: ChildSetCounts = {
@@ -166,12 +175,41 @@ async function findVoteKeysHeldElsewhere(
 }
 
 /**
+ * Incoming vote keys that exist REMOVED under a different bill: the only case in which this bill may
+ * take a vote over (the upsert restores it here, moving its bill). Reads removed rows on purpose
+ * (M1-10 §4.6 rule 3): a move must be logged and counted, never silent.
+ */
+async function findVotesMovingHere(
+  transaction: DatabaseExecutor,
+  billId: string,
+  voteKeys: readonly string[],
+): Promise<readonly MovedVote[]> {
+  if (voteKeys.length === 0) {
+    return [];
+  }
+  return transaction
+    .select({ voteKey: votes.sourceId, fromBillSourceId: bills.sourceId })
+    .from(votes)
+    .leftJoin(bills, eq(bills.id, votes.billId))
+    .where(
+      and(
+        eq(votes.source, 'openstates'),
+        inArray(votes.sourceId, [...voteKeys]),
+        isNotNull(votes.removedAt),
+        sql`${votes.billId} is distinct from ${billId}`,
+      ),
+    )
+    .orderBy(votes.sourceId);
+}
+
+/**
  * In one transaction (after the per-bill advisory lock):
  *  1. upsertBySourceKey(bills) → the bill id;
  *  2. replaceChildSet for sponsorships, actions and versions (keyed by `source_key`);
  *  3. when the bundle carries votes: an incoming key that is live under another bill throws
  *     OpenStatesVoteKeyConflictError, rolling the whole bill back (the step counts a load-conflict)
- *     rather than moving the vote here and back on the other bill's next load; then
+ *     rather than moving the vote here and back on the other bill's next load; an incoming key that
+ *     is REMOVED under another bill is a move (P6): it is reported in `movedVotes`; then
  *     markRowsRemoved(votes, scope = this bill's Open States votes, keep = the incoming keys), so
  *     a vote that vanished upstream is marked, never deleted, and no other bill's votes are in
  *     scope; upsertBySourceKey(votes) restores a vote that comes back; then
@@ -242,6 +280,7 @@ export async function loadBillBundle(
         votesRestored: 0,
         votesRemoved: 0,
         removedVoteKeys: [],
+        movedVotes: [],
       };
     }
 
@@ -250,6 +289,7 @@ export async function loadBillBundle(
     if (heldElsewhere.length > 0) {
       throw new OpenStatesVoteKeyConflictError(bundle.bill.sourceId, heldElsewhere);
     }
+    const movedVotes = await findVotesMovingHere(transaction, billId, incomingKeys);
     const { removedKeys } = await markRowsRemoved(transaction, {
       table: votes,
       scope: [
@@ -305,6 +345,7 @@ export async function loadBillBundle(
       votesRestored: upsertedVotes.filter((vote) => vote.outcome === 'restored').length,
       votesRemoved: removedKeys.length,
       removedVoteKeys: removedKeys,
+      movedVotes,
     };
   });
 }

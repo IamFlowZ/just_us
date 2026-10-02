@@ -62,6 +62,18 @@ export const FROZEN_CLOCK: Clock = Object.freeze({
   now: (): number => FIXED_NOW,
   sleep: (): Promise<void> => Promise.resolve(),
 });
+/** A clock frozen at `iso` that never waits (a step's clock moved to a test's date). */
+export function frozenClockAt(iso: string): Clock {
+  const instant = Date.parse(iso);
+  if (Number.isNaN(instant)) {
+    throw new RangeError(`frozenClockAt: not an instant: ${iso}`);
+  }
+  return Object.freeze({
+    now: (): number => instant,
+    sleep: (): Promise<void> => Promise.resolve(),
+  });
+}
+
 /** A fake key: replay ignores headers, and tests assert it is only ever sent as a header. */
 export const TEST_API_KEY: Secret<'CONGRESS_API_KEY'> = createSecret(
   'CONGRESS_API_KEY',
@@ -125,6 +137,8 @@ export async function readXmlFixture<T>(url: URL, schema: ZodType<T>): Promise<H
 export interface ReplayHttpOptions {
   /** hrefs answered with this status (and an empty body) instead of their fixture. */
   readonly faults?: ReadonlyMap<string, number> | undefined;
+  /** hrefs answered with a response the test builds (e.g. another source's recorded body). */
+  readonly routes?: ReadonlyMap<string, () => Response> | undefined;
 }
 
 /** A replaying HTTP client and the hrefs it was asked for, in order. */
@@ -215,6 +229,10 @@ export function createReplayFetch(options: ReplayHttpOptions = {}): {
     const faultStatus = options.faults?.get(url.href);
     if (faultStatus !== undefined) {
       return new Response('', { status: faultStatus, headers: { 'content-type': 'text/plain' } });
+    }
+    const route = options.routes?.get(url.href);
+    if (route !== undefined) {
+      return route();
     }
     return url.hostname === 'clerk.house.gov' ? houseClerk(url, init) : congressGov(url, init);
   };

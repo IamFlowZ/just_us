@@ -187,6 +187,9 @@ function harness(script: SessionTwoScript) {
   const runs: IngestRunStore = {
     lastSuccessfulWatermark: async () => new Date('2026-09-10T00:00:00Z'),
     lastSuccessfulFullPass: notImplemented('lastSuccessfulFullPass'),
+    lastSuccessfulRunStart: notImplemented('lastSuccessfulRunStart'),
+    lastSuccessfulSourceModifiedAt: notImplemented('lastSuccessfulSourceModifiedAt'),
+    recordProgress: notImplemented('recordProgress'),
     start: async () => 'run-1',
     finish: async () => undefined,
     abandonStaleRuns: notImplemented('abandonStaleRuns'),

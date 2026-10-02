@@ -5,6 +5,7 @@
  */
 
 import type { DatabaseExecutor } from '@just-us/db';
+import { createIngestRunStore } from '../../common/ingest-run-store.js';
 import { assembleBulkBillRecords, type BulkAssembly } from '../bulk/assemble-bulk-bill-records.js';
 import { type BulkCsvReadme, readBulkCsvArchive } from '../bulk/read-bulk-csv-archive.js';
 import { readZipArchive } from '../bulk/zip-archive.js';
@@ -16,7 +17,6 @@ import {
   OpenStatesBulkSessionMismatchError,
   OpenStatesBulkSourceError,
 } from '../errors.js';
-import { findLastSuccessfulWatermark } from '../support/ingest-run-log.js';
 import type { BulkSource } from './indiana-options.js';
 import type { IndianaIngestDependencies } from './ingest-context.js';
 
@@ -83,7 +83,10 @@ export async function assertBulkArchiveNotStale(
   executor: DatabaseExecutor,
   readme: BulkCsvReadme,
 ): Promise<void> {
-  const watermark = await findLastSuccessfulWatermark(executor, indianaBillsScope(readme.session));
+  // Reads only: the clock is never consulted.
+  const watermark = await createIngestRunStore(executor, {
+    now: () => Date.parse(readme.generatedAt),
+  }).lastSuccessfulWatermark('openstates', indianaBillsScope(readme.session));
   if (watermark !== null && Date.parse(readme.generatedAt) < watermark.getTime()) {
     throw new OpenStatesBulkArchiveStaleError({
       session: readme.session,

@@ -2,9 +2,9 @@ import { bills, legislativeSessions, notRemoved, votePositions, votes } from '@j
 import { useTestDatabase, withDeletesForbidden } from '@just-us/db/testing';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ensureCongressSession } from '../congress-session.js';
 import { loadSenateVote } from './load-senate-vote.js';
 import type { SenateVoteRecord } from './map-roll-call-vote.js';
-import { ensureCongressSession } from './support/congress-session.js';
 import { insertFederalLegislators } from './testing/database-fixtures.js';
 import { fixtureRecord } from './testing/fixture-votes.js';
 

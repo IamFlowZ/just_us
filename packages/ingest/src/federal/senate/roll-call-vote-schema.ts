@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LIS_MEMBER_ID_PATTERN } from '../identifier-patterns.js';
 
 /**
  * Boundary schema of `vote_{c}_{s}_{NNNNN}.xml`, derived from the recorded 119-2, 119-1 and 116-2
@@ -11,8 +12,6 @@ import { z } from 'zod';
 export const DIGITS_PATTERN = /^\d+$/;
 /** `<present/>` parses as ''. */
 export const OPTIONAL_DIGITS_PATTERN = /^\d*$/;
-/** 'S391'; all current ids are S + 3 digits. */
-export const LIS_MEMBER_ID_PATTERN = /^S\d+$/;
 /** Two-letter USPS state code ('IN'). */
 export const STATE_CODE_PATTERN = /^[A-Z]{2}$/;
 /** 'September 24, 2026,  01:45 PM': one or more spaces after the year comma (two observed). */

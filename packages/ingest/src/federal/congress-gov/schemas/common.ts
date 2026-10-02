@@ -1,8 +1,6 @@
 /** Schema pieces shared by the Congress.gov DTOs. */
 import { z } from 'zod';
-
-/** `bioguideId`: the only member id Congress.gov exposes ('B001299'). */
-export const BIOGUIDE_ID_PATTERN = /^[A-Z]\d{6}$/;
+import { BIOGUIDE_ID_PATTERN } from '../../identifier-patterns.js';
 
 /** A bioguide id. */
 export const bioguideIdSchema = z.string().regex(BIOGUIDE_ID_PATTERN);

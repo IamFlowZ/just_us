@@ -12,23 +12,14 @@ import {
   terms,
 } from '@just-us/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { findLegislativeSessionId } from '../../common/legislative-sessions.js';
+import { DRY_RUN_ID_PREFIX, DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
 import { congressTermSourceRef } from '../calendar.js';
+import { findCongressSessionId } from '../congress-session.js';
 import { isPartialBillUnchanged } from './bill-loader.js';
 import type { FederalWriter } from './federal-writer.js';
 import { UNCHANGED_LOAD } from './load-result.js';
 import { LEGISLATOR_MANAGED_COLUMNS } from './member-loader.js';
 import { isStoredRowEqual } from './row-diff.js';
-
-/** Ids handed out for rows a dry run would create. */
-export const DRY_RUN_ID_PREFIX = 'dry-run:';
-/**
- * The session id a dry run uses for a Congress with no session row yet (nothing is written under
- * it). The nil UUID rather than a prefixed sentinel: the reader filters uuid `session_id` columns
- * with it, where a non-UUID string fails (22P02) and the nil UUID simply matches no row. The same
- * value as M1-05's dry-run session id.
- */
-export const DRY_RUN_SESSION_ID = '00000000-0000-0000-0000-000000000000' as const;
 
 const INSERTED = { outcome: 'inserted', removed: 0, restored: 0 } as const;
 const UPDATED = { outcome: 'updated', removed: 0, restored: 0 } as const;
@@ -37,7 +28,7 @@ const UPDATED = { outcome: 'updated', removed: 0, restored: 0 } as const;
 export function createDryRunFederalWriter(db: Database): FederalWriter {
   const writer: FederalWriter = {
     ensureCongressSession: async (congress) =>
-      (await findLegislativeSessionId(db, 'federal', String(congress))) ?? DRY_RUN_SESSION_ID,
+      (await findCongressSessionId(db, congress)) ?? DRY_RUN_SESSION_ID,
     loadMember: async (member) => {
       const [stored] = await db
         .select()

@@ -1,8 +1,10 @@
 import type { IngestRunCounts } from '@just-us/db';
 import { serializeError } from '@just-us/shared';
+import { describeErrorForRun } from '../common/errors.js';
+import { optionalRunCounts, RECORDED_FAILURE_KINDS } from '../common/failure-kinds.js';
 import { notFoundError } from '../federal/senate/senate-gov-client.js';
 import type { SenateVotesDependencies } from '../federal/senate/senate-votes-dependencies.js';
-import { formatRunError, type SenateStepReport } from '../federal/senate/step-report.js';
+import type { StepReport } from '../federal/steps/step-runner.js';
 import { mapLegislatorIdentifiers } from './map-legislator-identifiers.js';
 import { planIdentifierWrites } from './plan-identifier-writes.js';
 
@@ -27,6 +29,8 @@ export interface CrosswalkRunCounts extends IngestRunCounts {
   readonly skipped: number;
   /** (scheme, value) pairs held by another legislator: planned around, not written. */
   readonly failed: number;
+  /** `{ 'identifier-conflict': failed }` when there are conflicts (M1-08 S2). */
+  readonly failedByKind?: Readonly<Record<string, number>>;
 }
 
 /** What the crosswalk needs from the Senate dependencies. */
@@ -63,7 +67,7 @@ const ZERO_CROSSWALK_COUNTS: CrosswalkRunCounts = {
  */
 export async function runLegislatorCrosswalk(
   deps: CrosswalkDependencies,
-): Promise<SenateStepReport<CrosswalkRunCounts>> {
+): Promise<StepReport<CrosswalkRunCounts>> {
   await deps.runs.abandonStaleRuns(CROSSWALK_SOURCE, CROSSWALK_SCOPE);
   const runId = await deps.runs.start({
     source: CROSSWALK_SOURCE,
@@ -127,6 +131,9 @@ export async function runLegislatorCrosswalk(
       removed: 0,
       skipped: mapping.legislatorsWithoutSourceRecord.length,
       failed: plan.conflicts.length,
+      ...optionalRunCounts({
+        failureKinds: plan.conflicts.map(() => RECORDED_FAILURE_KINDS.identifierConflict),
+      }),
     };
     await deps.runs.finish(runId, { status: 'succeeded', counts, watermark: null, error: null });
     logger.info({ counts }, 'Identifier crosswalk finished');
@@ -144,7 +151,7 @@ export async function runLegislatorCrosswalk(
       status: 'failed',
       counts: ZERO_CROSSWALK_COUNTS,
       watermark: null,
-      error: formatRunError(error),
+      error: describeErrorForRun(error),
     });
     return {
       scope: CROSSWALK_SCOPE,

@@ -1,8 +1,9 @@
 /** Wires federal dependencies over replayed fixtures and a test database, with captured logs. */
 import type { Database } from '@just-us/db';
-import { createLogger, type Logger } from '@just-us/shared';
+import { type Clock, createLogger, type Logger } from '@just-us/shared';
 import { createFederalDependencies } from '../create-federal-dependencies.js';
 import type { FederalIngestOptions } from '../federal-options.js';
+import { EMPTY_STEP_OUTCOME, type SenateVotesStep } from '../senate-step.js';
 import type { FederalDependencies } from '../steps/step-runner.js';
 import {
   createReplayHttpClient,
@@ -38,22 +39,28 @@ export interface FederalHarness {
   readonly logs: () => readonly Record<string, unknown>[];
 }
 
-/** Creates a harness; `faults` answer chosen hrefs with an error status. */
+/**
+ * Creates a harness; `faults` answer chosen hrefs with an error status, `routes` answer chosen hrefs
+ * with a response of the test's making. `clock` is the steps' clock (run stamps, feed windows, the
+ * hold cap); the HTTP client keeps the frozen clock.
+ */
 export function createFederalHarness(
   db: Database,
   options: {
     readonly faults?: ReadonlyMap<string, number>;
+    readonly routes?: ReadonlyMap<string, () => Response>;
     readonly dryRun?: boolean;
     readonly pageSize?: number;
+    readonly clock?: Clock;
   } = {},
 ): FederalHarness {
-  const replay = createReplayHttpClient({ faults: options.faults });
+  const replay = createReplayHttpClient({ faults: options.faults, routes: options.routes });
   const captured = captureLogger();
   const deps = createFederalDependencies({
     db,
     http: replay.http,
     apiKey: TEST_API_KEY,
-    clock: FROZEN_CLOCK,
+    clock: options.clock ?? FROZEN_CLOCK,
     logger: captured.logger,
     dryRun: options.dryRun ?? false,
     pageSize: options.pageSize,
@@ -74,3 +81,6 @@ export function federalOptions(
     ...overrides,
   };
 }
+
+/** A Senate step that requests nothing and reports nothing: federal tests without senate.gov traffic. */
+export const noSenateVotesStep: SenateVotesStep = () => Promise.resolve(EMPTY_STEP_OUTCOME);

@@ -1,9 +1,24 @@
+/**
+ * Wiring of the Senate step and the identifier crosswalk over one database and the process's one
+ * HTTP client, built on the shared survivors (M1-08): the common run store, the federal session
+ * row, and bioguide resolution through `legislator_identifiers`.
+ */
 import type { Database } from '@just-us/db';
 import type { Clock, HttpClient, Logger } from '@just-us/shared';
+import { DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
+import {
+  createDryRunIngestRunStore,
+  createIngestRunStore,
+  type IngestRunStore,
+} from '../../common/ingest-run-store.js';
+import { loadLegislatorIdsByIdentifier } from '../../common/legislator-resolution.js';
 import {
   type CongressLegislatorsClient,
   createCongressLegislatorsClient,
 } from '../../crosswalk/congress-legislators-client.js';
+import { ensureCongressSession, findCongressSessionId } from '../congress-session.js';
+import type { FederalReader } from '../store/federal-reader.js';
+import type { FederalWriter } from '../store/federal-writer.js';
 import { createSenateGovClient, type SenateGovClient } from './senate-gov-client.js';
 import { createSenateVotesReader, type SenateVotesReader } from './senate-votes-reader.js';
 import {
@@ -11,38 +26,19 @@ import {
   createDryRunSenateVotesWriter,
   type SenateVotesWriter,
 } from './senate-votes-writer.js';
-import { ensureCongressSession, findCongressSessionId } from './support/congress-session.js';
-import { loadLegislatorIdsByBioguide } from './support/federal-legislators.js';
-import {
-  createDryRunIngestRunStore,
-  createIngestRunStore,
-  type IngestRunStore,
-} from './support/ingest-run-store.js';
-
-/** The session id a dry run uses for a Congress with no session row yet (nothing is written under it). */
-export const DRY_RUN_SESSION_ID = '00000000-0000-0000-0000-000000000000' as const;
-
-/** The federal reads the Senate step borrows (M1-04's FederalReader has the same method). */
-export interface SenateFederalReader {
-  readonly legislatorIdsByBioguide: () => Promise<ReadonlyMap<string, string>>;
-}
-
-/** The federal write the Senate step borrows (M1-04's FederalWriter has the same method). */
-export interface SenateFederalWriter {
-  /** The federal legislative_sessions row for a Congress, created if absent (dry run: never created). */
-  readonly ensureCongressSession: (congress: number) => Promise<string>;
-}
 
 /** Everything the Senate step and the crosswalk use; tests assemble their own. */
 export interface SenateVotesDependencies {
   readonly senateGov: SenateGovClient;
   readonly congressLegislators: CongressLegislatorsClient;
-  readonly federalReader: SenateFederalReader;
-  readonly federalWriter: SenateFederalWriter;
+  /** M1-04's read: bioguide id → legislator id, from `legislator_identifiers`. */
+  readonly federalReader: Pick<FederalReader, 'legislatorIdsByBioguide'>;
+  /** M1-04's write: the federal session row of a Congress (dry run: found, else the nil UUID). */
+  readonly federalWriter: Pick<FederalWriter, 'ensureCongressSession'>;
   readonly reader: SenateVotesReader;
   /** Database or dry-run. */
   readonly writer: SenateVotesWriter;
-  /** Database or dry-run. */
+  /** Database or dry-run (common/ingest-run-store.ts). */
   readonly runs: IngestRunStore;
   readonly clock: Clock;
   readonly logger: Logger;
@@ -57,7 +53,11 @@ export interface SenateVotesContext {
   readonly clock: Clock;
 }
 
-/** Wires the clients, reader, writer and run store over one database and one HTTP client. */
+/**
+ * Wires the clients, reader, writer and run store over one database and one HTTP client. A dry run
+ * writes nothing: the writer and the run store answer without writing, and the session row is
+ * looked up, never created (the nil UUID stands in for a Congress without one).
+ */
 export function createSenateVotesDependencies(
   context: SenateVotesContext,
   options: { readonly dryRun: boolean },
@@ -66,7 +66,7 @@ export function createSenateVotesDependencies(
   return {
     senateGov: createSenateGovClient(http),
     congressLegislators: createCongressLegislatorsClient(http),
-    federalReader: { legislatorIdsByBioguide: () => loadLegislatorIdsByBioguide(db) },
+    federalReader: { legislatorIdsByBioguide: () => loadLegislatorIdsByIdentifier(db, 'bioguide') },
     federalWriter: {
       ensureCongressSession: options.dryRun
         ? async (congress) => (await findCongressSessionId(db, congress)) ?? DRY_RUN_SESSION_ID

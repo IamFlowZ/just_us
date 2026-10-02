@@ -1,5 +1,5 @@
 import { err, ok, type Result } from '@just-us/shared';
-import { type BillKey, type BillTypeEntry, findBillTypeByDisplay } from './support/bill-types.js';
+import { type BillKey, type BillTypeEntry, findBillTypeByDisplay } from '../bill-types.js';
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const WHITESPACE_RUN = /\s+/g;

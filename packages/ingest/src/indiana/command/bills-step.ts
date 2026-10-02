@@ -4,6 +4,13 @@
  * former members and the DB-only re-resolution pass.
  */
 
+import { describeErrorForRun } from '../../common/errors.js';
+import { optionalRunCounts } from '../../common/failure-kinds.js';
+import {
+  foldWatermark,
+  partitionWatermarkHolds,
+  type WatermarkHold,
+} from '../../common/watermark.js';
 import type { OpenStatesBillsQuery } from '../client/urls.js';
 import {
   indianaBillsScope,
@@ -29,8 +36,6 @@ import {
   type VoterDirectory,
   type VoterDirectoryEntry,
 } from '../resolve/voter-directory.js';
-import { findLastSuccessfulWatermark } from '../support/ingest-run-log.js';
-import { foldBillsWatermark } from './bills-watermark.js';
 import type { LoadedBulkArchive } from './bulk-archive-source.js';
 import { classifyIngestStop, type IngestStop, remainingRequestsToday } from './daily-budget.js';
 import {
@@ -47,13 +52,17 @@ import {
 import {
   beginStepRun,
   describeQuotaStop,
-  describeRunError,
   finishStepRun,
+  INDIANA_RUN_SOURCE,
   nowOf,
   recordStepProgress,
+  runStoreOf,
   type StepContext,
 } from './ingest-context.js';
 import { readObservationWindow } from './people-step.js';
+
+/** The warn line of a vote restored under a different bill (P6). */
+export const VOTE_MOVED_LOG_MESSAGE = 'Vote moved between bills';
 
 /** Bulk progress is recorded every this many bills. */
 export const BULK_PROGRESS_INTERVAL = 50;
@@ -90,8 +99,12 @@ interface BillsTally {
   readonly otherMotionTexts: Map<string, number>;
   readonly unresolvedNames: Map<string, UnresolvedNameCount>;
   maxUpdatedAt: string | null;
-  /** Epoch ms of the oldest `updated_at` among failed bills: the watermark is held there. */
-  oldestFailedUpdatedAt: number | null;
+  /** Every failed bill with a known `updated_at`: each holds the watermark, for at most 7 days (P1). */
+  readonly holds: WatermarkHold[];
+  /** The failed bills' kinds, for `failedByKind` (M1-08 S2). */
+  readonly failureKinds: string[];
+  /** Votes restored under this run's bills after being removed under another bill (P6). */
+  votesMoved: number;
 }
 
 function createTally(): BillsTally {
@@ -104,12 +117,17 @@ function createTally(): BillsTally {
     otherMotionTexts: new Map(),
     unresolvedNames: new Map(),
     maxUpdatedAt: null,
-    oldestFailedUpdatedAt: null,
+    holds: [],
+    failureKinds: [],
+    votesMoved: 0,
   };
 }
 
-/** The count fields of the bills run. */
-type BillsCountKey = keyof IndianaBillsRunCounts & keyof typeof EMPTY_BILLS_COUNTS;
+/** The numeric count fields of the bills run (the optional S2 keys are merged at the end). */
+type BillsCountKey = Exclude<
+  keyof IndianaBillsRunCounts,
+  'votesMoved' | 'failedByKind' | 'holdsExpired'
+>;
 
 function add(tally: BillsTally, increments: Partial<Record<BillsCountKey, number>>): void {
   const next: Record<BillsCountKey, number> = { ...tally.counts };
@@ -120,8 +138,8 @@ function add(tally: BillsTally, increments: Partial<Record<BillsCountKey, number
 }
 
 /**
- * Counts and logs one bill that was not loaded. Its `updated_at` (ISO, when known) holds the
- * watermark, so the next default window covers the bill again.
+ * Counts and logs one bill that was not loaded, by kind. Its `updated_at` (ISO, when known) holds
+ * the watermark, so the next default window covers the bill again (for at most 7 days, P1).
  */
 function recordFailure(
   context: StepContext,
@@ -131,12 +149,13 @@ function recordFailure(
 ): void {
   add(tally, { failed: 1 });
   tally.failures.push(failure);
+  tally.failureKinds.push(failure.kind);
   const failedAt = updatedAt === null ? Number.NaN : Date.parse(updatedAt);
-  if (
-    !Number.isNaN(failedAt) &&
-    (tally.oldestFailedUpdatedAt === null || failedAt < tally.oldestFailedUpdatedAt)
-  ) {
-    tally.oldestFailedUpdatedAt = failedAt;
+  if (!Number.isNaN(failedAt)) {
+    tally.holds.push({
+      key: failure.openstatesBillId ?? failure.identifier ?? '(unknown bill)',
+      at: new Date(failedAt),
+    });
   }
   context.dependencies.logger.warn(
     {
@@ -292,7 +311,7 @@ async function processBillRecord(
         kind: 'load-conflict',
         openstatesBillId: record.openstatesBillId,
         identifier: record.identifier,
-        message: describeRunError(error),
+        message: describeErrorForRun(error),
       },
       record.updatedAt,
     );
@@ -304,6 +323,17 @@ async function processBillRecord(
       'Votes vanished upstream; marked removed',
     );
   }
+  for (const moved of outcome.movedVotes) {
+    logger.warn(
+      {
+        voteKey: moved.voteKey,
+        fromBillSourceId: moved.fromBillSourceId,
+        toBillSourceId: record.openstatesBillId,
+      },
+      VOTE_MOVED_LOG_MESSAGE,
+    );
+  }
+  tally.votesMoved += outcome.movedVotes.length;
   const unchanged = existing !== null && existing.storedSourceUpdatedAt === record.updatedAt;
   const children = [outcome.sponsorships, outcome.actions, outcome.versions, outcome.positions];
   add(tally, {
@@ -526,35 +556,74 @@ function topEntries<T>(
 }
 
 /**
- * The run's watermark: `--bill` never moves it; otherwise foldBillsWatermark over the archive's
- * Generated At (bulk) or the latest `updated_at` seen (full, incremental), held at the oldest failed
- * bill's `updated_at`.
+ * The run's watermark: `--bill` never moves it; otherwise `foldWatermark` over the archive's
+ * Generated At (bulk) or the latest `updated_at` seen (full, incremental), held at the failed bills'
+ * `updated_at` that are within the 7-day cap (`activeHolds`, P1).
  */
 function watermarkFor(
   mode: BillSyncMode,
   previous: Date | null,
   tally: BillsTally,
   bulk: LoadedBulkArchive | null,
+  activeHolds: readonly Date[],
 ): Date | null {
-  const oldestFailedUpdatedAt =
-    tally.oldestFailedUpdatedAt === null ? null : new Date(tally.oldestFailedUpdatedAt);
   switch (mode.kind) {
     case 'identifiers':
       return previous;
     case 'bulk':
-      return foldBillsWatermark({
+      return foldWatermark({
         previous,
-        seen: bulk === null ? null : new Date(bulk.readme.generatedAt),
-        oldestFailedUpdatedAt,
+        seen: bulk === null ? [] : [new Date(bulk.readme.generatedAt)],
+        holds: activeHolds,
       });
     case 'full':
     case 'incremental':
-      return foldBillsWatermark({
+      return foldWatermark({
         previous,
-        seen: tally.maxUpdatedAt === null ? null : new Date(tally.maxUpdatedAt),
-        oldestFailedUpdatedAt,
+        seen: tally.maxUpdatedAt === null ? [] : [new Date(tally.maxUpdatedAt)],
+        holds: activeHolds,
       });
   }
+}
+
+/**
+ * Splits the failed bills' holds at the cap (P1) and logs the expired ones; `--bill` runs never move
+ * the watermark, so their holds neither hold nor expire. On a first bulk or full run of a closed
+ * session, failed bills are usually older than the cap: reported, and retried by the next `--full`.
+ */
+function partitionBillHolds(
+  context: StepContext,
+  mode: BillSyncMode,
+  tally: BillsTally,
+  scope: string,
+): { readonly active: readonly Date[]; readonly expired: number } {
+  if (mode.kind === 'identifiers') {
+    return { active: [], expired: 0 };
+  }
+  const { active, expired } = partitionWatermarkHolds(tally.holds, nowOf(context));
+  if (expired.length > 0) {
+    context.dependencies.logger.warn(
+      { scope, holds: expired.map((hold) => ({ key: hold.key, at: hold.at.toISOString() })) },
+      'watermark hold expired',
+    );
+  }
+  return { active: active.map((hold) => hold.at), expired: expired.length };
+}
+
+/** The S2 keys of the tally: present only when non-zero. */
+function withOptionalCounts(
+  tally: BillsTally,
+  counts: IndianaBillsRunCounts,
+  holdsExpired: number,
+): IndianaBillsRunCounts {
+  return {
+    ...counts,
+    ...optionalRunCounts({
+      failureKinds: tally.failureKinds,
+      holdsExpired,
+      votesMoved: tally.votesMoved,
+    }),
+  };
 }
 
 /**
@@ -575,7 +644,10 @@ export async function runBillsStep(
   const { dependencies } = context;
   const { db, logger, requestMeter } = dependencies;
   const scope = indianaBillsScope(input.session.identifier);
-  const previousWatermark = await findLastSuccessfulWatermark(db, scope);
+  const previousWatermark = await runStoreOf(dependencies).lastSuccessfulWatermark(
+    INDIANA_RUN_SOURCE,
+    scope,
+  );
   const mode = resolveBillSyncMode(input.flags, previousWatermark);
   if (!mode.ok) {
     throw mode.error;
@@ -648,9 +720,19 @@ export async function runBillsStep(
         sponsorshipsUnresolved: reresolution.sponsorshipsUnresolved,
       };
     }
-    tally.counts = { ...tally.counts, apiRequests: requestMeter.stepRequests() };
+    const holds =
+      stop === null
+        ? partitionBillHolds(context, mode.value, tally, scope)
+        : { active: [], expired: 0 };
+    tally.counts = withOptionalCounts(
+      tally,
+      { ...tally.counts, apiRequests: requestMeter.stepRequests() },
+      holds.expired,
+    );
     const watermark =
-      stop === null ? watermarkFor(mode.value, previousWatermark, tally, input.bulk) : null;
+      stop === null
+        ? watermarkFor(mode.value, previousWatermark, tally, input.bulk, holds.active)
+        : null;
     const error = stop === null ? null : describeQuotaStop(stop, dependencies.budget);
     await finishStepRun(context, runId, {
       status: stop === null ? 'succeeded' : 'failed',
@@ -678,15 +760,16 @@ export async function runBillsStep(
       wouldHydratePersonIds,
     };
   } catch (error) {
-    const failedCounts: IndianaBillsRunCounts = {
-      ...tally.counts,
-      apiRequests: requestMeter.stepRequests(),
-    };
+    const failedCounts = withOptionalCounts(
+      tally,
+      { ...tally.counts, apiRequests: requestMeter.stepRequests() },
+      0,
+    );
     await finishStepRun(context, runId, {
       status: 'failed',
       counts: failedCounts,
       watermark: null,
-      error: describeRunError(error),
+      error: describeErrorForRun(error),
     });
     throw error;
   }

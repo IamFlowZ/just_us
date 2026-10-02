@@ -2,17 +2,14 @@
  * `hydrateBill`: one bill's detail and present sub-resources → one transaction, with the §4.4
  * short-circuit when the source has not changed since the last hydration.
  */
+
 import { SourceDataError } from '../../common/errors.js';
 import type { ItemTag } from '../../common/item-results.js';
+import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { type BillKey, billKeyFromParts, billSourceId, isSameBill } from '../bill-types.js';
 import { mapHydratedBill } from '../mappers/bill-detail-mapper.js';
 import type { StoredBill } from '../store/federal-reader.js';
-import {
-  type FederalDependencies,
-  type ItemOutcome,
-  loadedOutcome,
-  TRACKED_STATE_CODE,
-} from './step-runner.js';
+import { type FederalDependencies, type ItemOutcome, loadedOutcome } from './step-runner.js';
 
 /** One hydration request. */
 export interface HydrateBillInput {

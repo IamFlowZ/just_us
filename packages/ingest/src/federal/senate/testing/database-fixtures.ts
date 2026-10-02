@@ -19,7 +19,11 @@ export const TEST_INDIANA_LEGISLATORS = [
   { bioguideId: 'C001072', slug: 'andre-carson', displayName: 'André Carson' },
 ] as const satisfies readonly TestFederalLegislator[];
 
-/** Inserts `congress_gov` federal legislators; returns bioguide → id. */
+/**
+ * Inserts `congress_gov` federal legislators with their 'bioguide' identifier rows, as M1-04's
+ * members step writes them (in one transaction); returns bioguide → id. The Senate step resolves
+ * bioguide ids through `legislator_identifiers` (M1-08), never through `legislators.source_id`.
+ */
 export async function insertFederalLegislators(
   db: Database,
   rows: readonly TestFederalLegislator[] = TEST_INDIANA_LEGISLATORS,
@@ -37,6 +41,15 @@ export async function insertFederalLegislators(
       })),
     )
     .returning({ id: legislators.id, bioguideId: legislators.sourceId });
+  if (inserted.length > 0) {
+    await db.insert(legislatorIdentifiers).values(
+      inserted.map((row) => ({
+        legislatorId: row.id,
+        scheme: 'bioguide',
+        value: row.bioguideId,
+      })),
+    );
+  }
   return new Map(inserted.map((row) => [row.bioguideId, row.id]));
 }
 

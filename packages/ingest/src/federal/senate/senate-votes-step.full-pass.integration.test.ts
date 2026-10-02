@@ -2,9 +2,9 @@ import { votes } from '@just-us/db';
 import { withDeletesForbidden } from '@just-us/db/testing';
 import { eq, isNotNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { contentSha256 } from '../../common/content-hash.js';
+import { ensureCongressSession } from '../congress-session.js';
 import { voteMenuUrl } from './senate-gov-urls.js';
-import { ensureCongressSession } from './support/congress-session.js';
-import { contentSha256 } from './support/content-hash.js';
 import { insertFederalLegislators } from './testing/database-fixtures.js';
 import { fixtureRollCall } from './testing/fixture-votes.js';
 import {

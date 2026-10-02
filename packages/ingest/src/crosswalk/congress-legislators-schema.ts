@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { LIS_MEMBER_ID_PATTERN } from '../federal/senate/roll-call-vote-schema.js';
-import { BIOGUIDE_ID_PATTERN } from '../federal/senate/support/identifier-patterns.js';
+import { BIOGUIDE_ID_PATTERN, LIS_MEMBER_ID_PATTERN } from '../federal/identifier-patterns.js';
 
 /** @unitedstates congress-legislators, current members (CC0; ~1.4 MB). */
 export const CONGRESS_LEGISLATORS_CURRENT_URL =

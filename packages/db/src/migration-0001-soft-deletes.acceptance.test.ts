@@ -99,10 +99,11 @@ describe('the journal orders 0001 strictly after 0000 (design §1.2: "Journal or
     readFileSync(`${MIGRATIONS_FOLDER}/meta/_journal.json`, 'utf8'),
   ) as Journal;
 
-  it('has exactly two entries: the initial schema, then the soft-delete migration', () => {
+  it('lists the initial schema, then the soft-delete migration, then the later ones (M1-08)', () => {
     expect(journal.entries.map((entry) => entry.tag)).toEqual([
       '0000_initial_schema',
       '0001_soft_deletes',
+      '0002_ingest_runs_source_modified_at',
     ]);
   });
 

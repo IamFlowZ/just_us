@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { BILL_TYPES } from '../bill-types.js';
 import {
   billKeyFromAmendmentTarget,
   billKeyFromSenateDocument,
   findBillTypeBySenateDocumentType,
 } from './senate-bill-reference.js';
-import { BILL_TYPES } from './support/bill-types.js';
 
 describe('findBillTypeBySenateDocumentType', () => {
   it.each(BILL_TYPES)('recognises $display', (entry) => {

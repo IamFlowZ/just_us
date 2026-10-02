@@ -2,7 +2,7 @@
  * `votes.content_sha256`: a hash of what a vote says, identical for the API and the bulk record
  * of the same vote, so change detection works across adapters (design §3.8).
  */
-import { createHash } from 'node:crypto';
+import { sha256HexOfText } from '../../common/content-hash.js';
 import type { OpenStatesVoteRecord } from '../records/bill-record.js';
 import { voteStartKey } from './roll-call.js';
 
@@ -46,5 +46,6 @@ export function computeVoteContentSha256(vote: OpenStatesVoteRecord, billSourceI
     counts,
     positions,
   });
-  return createHash('sha256').update(canonical).digest('hex');
+  // sha256 of the UTF-8 bytes: byte-identical to node:crypto's update(string) before M1-08.
+  return sha256HexOfText(canonical);
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { contentSha256 } from '../../common/content-hash.js';
+import { SourceDataError } from '../../common/errors.js';
+import type { CongressSession } from '../calendar.js';
 import { mapRollCallVote, type SenateVoteMappingContext } from './map-roll-call-vote.js';
 import type { RollCallVoteDocument } from './roll-call-vote-schema.js';
 import { rollCallVoteUrl } from './senate-gov-urls.js';
-import type { CongressSession } from './support/calendar.js';
-import { contentSha256 } from './support/content-hash.js';
-import { SourceDataError } from './support/ingest-errors.js';
 import { fixtureRollCall } from './testing/fixture-votes.js';
 
 const YOUNG_ID = '00000000-0000-4000-8000-000000000391';
@@ -51,7 +51,7 @@ function invariantOf(run: () => unknown): string {
     run();
   } catch (error) {
     if (error instanceof SourceDataError) {
-      return error.invariant;
+      return error.invariant ?? '(no invariant)';
     }
     throw error;
   }

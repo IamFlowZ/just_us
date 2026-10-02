@@ -6,8 +6,8 @@
  * senate-timestamp.test.ts and eastern-time.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { easternWallTimeToInstant } from '../eastern-time.js';
 import { parseSenateTimestamp } from './senate-timestamp.js';
-import { easternWallTimeToInstant } from './support/eastern-time.js';
 
 describe('parseSenateTimestamp: the acceptance-criterion example and its variants', () => {
   it("'September 24, 2026,  01:45 PM' (two spaces after the year comma) parses to Eastern 17:45Z", () => {

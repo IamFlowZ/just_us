@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "recordedAt": "2026-10-02T02:34:17.218Z",
+  "request": {
+    "method": "GET",
+    "url": "https://api.congress.gov/v3/bill/119/s/3359?format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "date": "Fri, 02 Oct 2026 02:34:17 GMT",
+      "last-modified": "Fri, 02 Oct 2026 02:20:12 GMT",
+      "cache-control": "public, max-age=1800",
+      "x-ratelimit-limit": "20000",
+      "x-ratelimit-remaining": "11586",
+      "cf-cache-status": "HIT",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\n    \"bill\": {\n        \"actions\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/actions?format=json\"\n        },\n        \"committees\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/committees?format=json\"\n        },\n        \"congress\": 119,\n        \"cosponsors\": {\n            \"count\": 1,\n            \"countIncludingWithdrawnCosponsors\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/cosponsors?format=json\"\n        },\n        \"introducedDate\": \"2025-12-04\",\n        \"latestAction\": {\n            \"actionDate\": \"2025-12-04\",\n            \"text\": \"Read twice and referred to the Committee on Health, Education, Labor, and Pensions.\"\n        },\n        \"legislationUrl\": \"https://www.congress.gov/bill/119th-congress/senate-bill/3359\",\n        \"number\": \"3359\",\n        \"originChamber\": \"Senate\",\n        \"originChamberCode\": \"S\",\n        \"policyArea\": {\n            \"name\": \"Education\"\n        },\n        \"relatedBills\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/relatedbills?format=json\"\n        },\n        \"sponsors\": [\n            {\n                \"bioguideId\": \"H001076\",\n                \"firstName\": \"Maggie\",\n                \"fullName\": \"Sen. Hassan, Margaret Wood [D-NH]\",\n                \"isByRequest\": \"N\",\n                \"lastName\": \"Hassan\",\n                \"party\": \"D\",\n                \"state\": \"NH\",\n                \"url\": \"https://api.congress.gov/v3/member/H001076?format=json\"\n            }\n        ],\n        \"subjects\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/subjects?format=json\"\n        },\n        \"summaries\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/summaries?format=json\"\n        },\n        \"textVersions\": {\n            \"count\": 1,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/text?format=json\"\n        },\n        \"title\": \"Fast Track To and Through College Act\",\n        \"titles\": {\n            \"count\": 3,\n            \"url\": \"https://api.congress.gov/v3/bill/119/s/3359/titles?format=json\"\n        },\n        \"type\": \"S\",\n        \"updateDate\": \"2026-04-06T19:55:21Z\",\n        \"updateDateIncludingText\": \"2026-04-06T19:55:21Z\"\n    },\n    \"request\": {\n        \"billNumber\": \"3359\",\n        \"billType\": \"s\",\n        \"congress\": \"119\",\n        \"contentType\": \"application/json\",\n        \"format\": \"json\"\n    }\n}"
+  }
+}

@@ -1,6 +1,8 @@
 /**
  * Test support: the recorded senate.gov documents, parsed exactly as the client parses them.
  */
+
+import type { CongressSession } from '../../calendar.js';
 import {
   CVC_MEMBER_DATA_ARRAY_PATHS,
   type CvcMemberDataDocument,
@@ -13,7 +15,6 @@ import {
   rollCallVoteDocumentSchema,
 } from '../roll-call-vote-schema.js';
 import { cvcMemberDataUrl, rollCallVoteUrl, voteMenuUrl } from '../senate-gov-urls.js';
-import type { CongressSession } from '../support/calendar.js';
 import {
   VOTE_MENU_ARRAY_PATHS,
   type VoteMenuDocument,

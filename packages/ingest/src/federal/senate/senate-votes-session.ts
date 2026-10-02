@@ -1,10 +1,38 @@
 import type { IngestRunCounts, LoadOutcomeCounts, UpsertOutcome } from '@just-us/db';
 import type { HttpResponseMeta, Logger } from '@just-us/shared';
 import { serializeError } from '@just-us/shared';
+import { contentSha256 } from '../../common/content-hash.js';
+import { describeErrorForRun, NoTrackedMembersError } from '../../common/errors.js';
+import {
+  failureKindOf,
+  optionalRunCounts,
+  RECORDED_FAILURE_KINDS,
+} from '../../common/failure-kinds.js';
+import {
+  assertSourceAvailable,
+  type ProcessedItem,
+  processItem,
+} from '../../common/process-item.js';
+import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
+import {
+  foldWatermark,
+  resolveSince,
+  WATERMARK_OVERLAP_MS,
+  type WatermarkHold,
+} from '../../common/watermark.js';
+import { type CongressSession, isLatestSession } from '../calendar.js';
+import { easternCalendarDate, easternStartOfDay } from '../eastern-time.js';
+import { partitionAndLogHolds, type StepReport } from '../steps/step-runner.js';
 import type { UnresolvedVoter } from './map-roll-call-vote.js';
 import { mapRollCallVote } from './map-roll-call-vote.js';
 import { mapVoteMenu, voteMenuKey } from './map-vote-menu.js';
-import { assertMenuKeepsStoredVotes, MAX_VANISHED_VOTES_PER_FULL_PASS } from './menu-loss-guard.js';
+import {
+  findMenuLoss,
+  isTrustedMenu,
+  MAX_VANISHED_VOTES_PER_FULL_PASS,
+  MENU_LOSS_OVERRIDES,
+  type MenuLossRefusal,
+} from './menu-loss-guard.js';
 import {
   type KnownSenateVote,
   type PlannedVoteFetch,
@@ -16,20 +44,19 @@ import { rollCallVoteUrl, senateVoteSourceId } from './senate-gov-urls.js';
 import type { SenateVotesDependencies } from './senate-votes-dependencies.js';
 import type { SenateVoteScope } from './senate-votes-reader.js';
 import { senateInvariantError } from './senate-xml-invariants.js';
-import { formatRunError, type SenateStepReport } from './step-report.js';
-import { type CongressSession, isLatestSession } from './support/calendar.js';
-import { contentSha256 } from './support/content-hash.js';
-import { easternCalendarDate, easternStartOfDay } from './support/eastern-time.js';
-import { NoTrackedMembersError } from './support/ingest-errors.js';
-import { assertSourceAvailable, type ItemResult, processItem } from './support/process-item.js';
-import { TRACKED_STATE_CODE } from './support/tracked-state.js';
-import { foldWatermark, resolveSince } from './support/watermark.js';
 
 /** ingest_runs.source of every Senate session run. */
 export const SENATE_VOTES_SOURCE = 'senate_gov' as const;
 /** Days between automatic full passes of the latest session (weekly digest cadence). */
 export const REFRESH_INTERVAL_DAYS = 7;
 const MS_PER_DAY = 86_400_000;
+
+/** NoTrackedMembersError's hint when no legislator has a 'lis' identifier. */
+export const SENATE_NO_LIS_IDENTIFIER_HINT =
+  "no legislator has an LIS identifier, so Senate votes cannot resolve Indiana's senators: run `just ingest federal --only members` first";
+
+/** The warn line of a refused menu (P5). */
+export const MENU_REFUSED_LOG_MESSAGE = 'Senate menu refused; continuing without marking';
 
 /** 'senate:votes:119-2' (schema.md ingest_runs.scope). */
 export function senateVotesScope(congress: number, session: CongressSession): string {
@@ -38,12 +65,13 @@ export function senateVotesScope(congress: number, session: CongressSession): st
 
 /**
  * ingest_runs.counts of a session run. Vote-level: fetched (details fetched), inserted / updated /
- * unchanged (unchanged includes votes skipped by an equal content_sha256), failed, skipped (known
- * votes not re-fetched + secret-session entries + details not published yet). Soft deletes:
- * restored (votes and positions restored), removed (votes a full-pass menu no longer lists,
- * plus positions marked removed). Senate extras: unresolved (Indiana voters with no 'lis' match,
- * summed over loaded votes), billsCreated (partial bills inserted), relinked (positions whose
- * legislator_id the relink step changed).
+ * unchanged (unchanged includes votes skipped by an equal content_sha256), failed (failed votes,
+ * plus one for a refused menu), skipped (known votes not re-fetched + secret-session entries +
+ * details not published yet). Soft deletes: restored (votes and positions restored), removed (votes
+ * a full-pass menu no longer lists, plus positions marked removed). Senate extras: unresolved
+ * (Indiana voters with no 'lis' match, summed over loaded votes), billsCreated (partial bills
+ * inserted), relinked (positions whose legislator_id the relink step changed). M1-08 S2:
+ * failedByKind and holdsExpired, present only when non-zero.
  */
 export interface SenateVotesRunCounts extends IngestRunCounts {
   readonly fetched: number;
@@ -57,21 +85,28 @@ export interface SenateVotesRunCounts extends IngestRunCounts {
   readonly unresolved: number;
   readonly billsCreated: number;
   readonly relinked: number;
+  readonly failedByKind?: Readonly<Record<string, number>>;
+  readonly holdsExpired?: number;
 }
 
 /** Options of one session run. */
 export interface SenateVotesSessionOptions {
   readonly congress: number;
   readonly session: CongressSession;
-  /** Explicit `--since`: the lower bound of the re-fetch window. Default: last watermark − 1 day. */
+  /**
+   * Explicit `--since`: the lower bound of the re-fetch window. Default: last watermark − 1 day. An
+   * explicit since also fetches the menu unconditionally ({@link menuIfModifiedSince}).
+   */
   readonly since?: Date | undefined;
   /** Force a full pass (every menu vote re-fetched and hash-compared). */
   readonly refresh?: boolean | undefined;
   /**
    * Most stored live votes one full pass may mark removed before its menu is refused as truncated
-   * (default MAX_VANISHED_VOTES_PER_FULL_PASS). A non-negative integer.
+   * (default MAX_VANISHED_VOTES_PER_FULL_PASS; `--max-vanished`). A non-negative integer.
    */
   readonly maxVanishedVotesPerFullPass?: number | undefined;
+  /** `--allow-stale-menu`: accept a menu older than the last trusted one for this run. */
+  readonly allowStaleMenu?: boolean | undefined;
 }
 
 /** Why a vote was not loaded although it was planned. */
@@ -91,7 +126,7 @@ export type SenateVoteItemOutcome =
 /** A planned vote and its result. */
 export interface SenateVoteItem {
   readonly planned: PlannedVoteFetch;
-  readonly result: ItemResult<SenateVoteItemOutcome>;
+  readonly result: ProcessedItem<SenateVoteItemOutcome>;
 }
 
 const NO_POSITION_CHANGES: LoadOutcomeCounts = {
@@ -117,7 +152,11 @@ export const ZERO_SENATE_VOTES_COUNTS: SenateVotesRunCounts = {
   relinked: 0,
 };
 
-/** Pure: folds item results, plan numbers and the full pass's removals into ingest_runs.counts. */
+/**
+ * Pure: folds item results, plan numbers and the full pass's removals into ingest_runs.counts. A
+ * refused menu counts as one more failed item of kind 'menu-lost-votes' (P5); failed votes are
+ * counted per kind; expired holds come from the caller.
+ */
 export function tallySenateVoteCounts(input: {
   readonly items: readonly SenateVoteItem[];
   readonly fetched: number;
@@ -125,8 +164,14 @@ export function tallySenateVoteCounts(input: {
   /** Votes this run marked removed: a full pass whose menu no longer lists them. */
   readonly removedVotes: number;
   readonly relinked: number;
+  readonly menuRefused?: boolean | undefined;
+  readonly holdsExpired?: number | undefined;
 }): SenateVotesRunCounts {
   const results = input.items.map((item) => item.result);
+  const failureKinds = [
+    ...results.flatMap((result) => (result.kind === 'failed' ? [failureKindOf(result.error)] : [])),
+    ...(input.menuRefused === true ? [RECORDED_FAILURE_KINDS.menuLostVotes] : []),
+  ];
   const loaded = results.flatMap((result) => (result.kind === 'loaded' ? [result] : []));
   const voteOutcomes = (outcome: UpsertOutcome): number =>
     loaded.filter((result) => result.outcome === outcome).length;
@@ -143,21 +188,25 @@ export function tallySenateVoteCounts(input: {
       (input.plan?.skippedKnown ?? 0) +
       (input.plan?.unavailable.length ?? 0) +
       results.filter((result) => result.kind === 'skipped').length,
-    failed: results.filter((result) => result.kind === 'failed').length,
+    failed: failureKinds.length,
     unresolved: loaded.reduce((total, result) => total + result.unresolved.length, 0),
     billsCreated: loaded.reduce((total, result) => total + result.billsCreated, 0),
     relinked: input.relinked,
+    ...optionalRunCounts({ failureKinds, holdsExpired: input.holdsExpired }),
   };
 }
 
 /**
- * Eastern midnight of every vote that failed or is not published yet: the watermark is held there
- * so the next run's window (hold − 1 day) and its If-Modified-Since re-cover the vote.
+ * Eastern midnight of every vote that failed or is not published yet, keyed by the vote's source id:
+ * the watermark is held there so the next run's window (hold − 1 day) and its If-Modified-Since
+ * re-cover the vote, for at most the 7-day cap (P1). After the cap, a vote never stored is retried by
+ * any run that gets the menu: the latest session's weekly full pass, a changed menu, or an explicit
+ * `--since` in any session (which fetches the menu unconditionally).
  */
-export function watermarkHolds(items: readonly SenateVoteItem[]): readonly Date[] {
+export function watermarkHolds(items: readonly SenateVoteItem[]): readonly WatermarkHold[] {
   return items
     .filter((item) => item.result.kind === 'failed' || item.result.kind === 'skipped')
-    .map((item) => easternStartOfDay(item.planned.votedOn));
+    .map((item) => ({ key: item.result.key, at: easternStartOfDay(item.planned.votedOn) }));
 }
 
 /**
@@ -183,7 +232,33 @@ export function shouldRunFullPass(input: {
   );
 }
 
-/** The menu's Last-Modified (server clock), else its Date header; [] when neither parses. */
+/**
+ * Pure. The If-Modified-Since of the session's menu request; null sends none (unconditional). A full
+ * pass and an explicit `--since` fetch the menu unconditionally: a vote that was never stored (its
+ * fetch failed and its hold expired, P1) is planned only as "new" (menu minus known), and a 304
+ * carries no menu, so a conditional request would hide that vote until the menu next changes, which
+ * in a closed session (no weekly full pass) may be never. A routine incremental run sends the last
+ * watermark.
+ */
+export function menuIfModifiedSince(input: {
+  readonly mode: VoteFetchMode;
+  readonly explicitSince: Date | undefined;
+  readonly previousWatermark: Date | null;
+}): Date | null {
+  if (input.mode.kind === 'full-pass' || input.explicitSince !== undefined) {
+    return null;
+  }
+  return input.previousWatermark;
+}
+
+/** The menu's Last-Modified header only (the guard's comparison and source_modified_at); null when absent or unparsable. */
+export function menuLastModified(meta: HttpResponseMeta): Date | null {
+  const header = meta.headers['last-modified'];
+  const instant = header === undefined ? Number.NaN : Date.parse(header);
+  return Number.isFinite(instant) ? new Date(instant) : null;
+}
+
+/** The menu's Last-Modified (server clock), else its Date header; [] when neither parses (the watermark's input). */
 export function menuServerTimestamps(meta: HttpResponseMeta): readonly Date[] {
   for (const header of [meta.headers['last-modified'], meta.headers.date]) {
     const instant = header === undefined ? Number.NaN : Date.parse(header);
@@ -218,28 +293,40 @@ function logUnresolvedVoters(logger: Logger, items: readonly SenateVoteItem[]): 
   }
 }
 
+/** The flag that overrides a refusal for one run, for the log line (null: no override exists). */
+function overrideFor(refusal: MenuLossRefusal): string | null {
+  return MENU_LOSS_OVERRIDES[refusal.reason];
+}
+
 /**
- * One session run (design §4.2), scope `senate:votes:{congress}-{session}`, source senate_gov:
- * choose full pass vs incremental, fetch the menu (conditional unless full pass), plan, refuse a
- * menu that would lose stored votes (assertMenuKeepsStoredVotes: empty, stale, or more than
- * `maxVanishedVotesPerFullPass` vanished), load each planned vote in its own transaction
- * (hash-equal votes are not rewritten), on a full pass mark removed the stored votes the menu no
- * longer lists (never deleted; a later menu that lists one restores it in place; see
- * planVoteFetches for the rule), relink positions, then write counts and the watermark (menu
- * Last-Modified, held back by failed or unpublished votes). A menu that does not exist yet
- * (redirect) for a scope with no stored live votes (a session before its first vote) is a
- * succeeded run with zero counts that marks nothing; for a scope that has stored votes it is a
- * failure (invariant 'menu-unavailable'), never an empty session or the week's full pass.
+ * One session run (M1-05 §4.2 with M1-08 P1/P5), scope `senate:votes:{congress}-{session}`, source
+ * senate_gov: choose full pass vs incremental, fetch the menu (conditional only on an incremental run
+ * without an explicit `--since`; see {@link menuIfModifiedSince}), plan,
+ * check the menu with `findMenuLoss` (empty, stale against the last TRUSTED menu's Last-Modified, or
+ * more than `maxVanishedVotesPerFullPass` vanished), load each planned vote in its own transaction
+ * (hash-equal votes are not rewritten), on an accepted full pass mark removed the stored votes the
+ * menu no longer lists (never deleted; a later menu that lists one restores it in place), relink
+ * positions, then write counts, the watermark and the menu's Last-Modified (`source_modified_at`).
  *
- * Any failure outside one vote (menu unreadable or refused, invariant, NoTrackedMembersError, the
- * transport breaker, a database error) finishes the row `failed` with the counts so far and no
- * watermark (so the last successful one holds and no full pass is recorded: the next run retries),
- * and returns a failed report; it throws only when the ingest_runs row itself cannot be written.
+ * A refused menu no longer fails the run (P5): the run falls back to a non-marking incremental plan
+ * over the menu it fetched (new numbers plus the since window), records the refusal as one failed
+ * item of kind 'menu-lost-votes' (exit 3), and finishes `succeeded` with a non-null `since`, so it is
+ * not a full pass and the next run attempts the full pass again. An empty or stale menu advances
+ * neither the watermark nor the stored Last-Modified; a menu refused only for too many vanished votes
+ * is genuine and newer, so its timestamps count. Failed or unpublished votes hold the watermark at
+ * their Eastern date for at most 7 days (P1): older holds are logged and counted `holdsExpired`.
+ *
+ * A menu that does not exist yet (redirect) for a scope with no stored live votes (a session before
+ * its first vote) is a succeeded run with zero counts that marks nothing; for a scope that has stored
+ * votes it is a failure (invariant 'menu-unavailable'). Any failure outside one vote (menu
+ * unreadable, 'menu-unavailable', NoTrackedMembersError, the transport breaker, a database error)
+ * finishes the row `failed` with the counts so far and no watermark, and returns a failed report; it
+ * throws only when the ingest_runs row itself cannot be written.
  */
 export async function runSenateVotesSession(
   deps: SenateVotesDependencies,
   options: SenateVotesSessionOptions,
-): Promise<SenateStepReport<SenateVotesRunCounts>> {
+): Promise<StepReport<SenateVotesRunCounts>> {
   const { congress, session } = options;
   const scope = senateVotesScope(congress, session);
   const logger = deps.logger.child({ scope });
@@ -251,6 +338,10 @@ export async function runSenateVotesSession(
   const voteScope: SenateVoteScope = { sessionId, congressSession: session };
   const previous = await deps.runs.lastSuccessfulWatermark(SENATE_VOTES_SOURCE, scope);
   const lastFullPass = await deps.runs.lastSuccessfulFullPass(SENATE_VOTES_SOURCE, scope);
+  const previousMenuLastModified = await deps.runs.lastSuccessfulSourceModifiedAt(
+    SENATE_VOTES_SOURCE,
+    scope,
+  );
   const fullPass = shouldRunFullPass({
     refresh: options.refresh ?? false,
     previousWatermark: previous,
@@ -271,16 +362,18 @@ export async function runSenateVotesSession(
   const items: SenateVoteItem[] = [];
   let fetched = 0;
   let plan: VoteFetchPlan | null = null;
+  let refusal: MenuLossRefusal | null = null;
+  let effectiveSince = since;
   let removedVoteSourceIds: readonly string[] = [];
   const report = (
     status: 'succeeded' | 'failed',
     counts: SenateVotesRunCounts,
     watermark: Date | null,
     error: unknown,
-  ): SenateStepReport<SenateVotesRunCounts> => ({
+  ): StepReport<SenateVotesRunCounts> => ({
     scope,
     status,
-    since,
+    since: effectiveSince,
     counts,
     watermark,
     error: status === 'failed' ? serializeError(error) : null,
@@ -289,7 +382,7 @@ export async function runSenateVotesSession(
   try {
     const lisLegislatorIds = await deps.reader.loadLisLegislatorIds();
     if (lisLegislatorIds.size === 0) {
-      throw new NoTrackedMembersError(congress);
+      throw new NoTrackedMembersError(congress, SENATE_NO_LIS_IDENTIFIER_HINT);
     }
     // Read before the menu: whether the scope has stored votes decides what a missing menu means.
     const known: ReadonlyMap<number, KnownSenateVote> =
@@ -297,7 +390,7 @@ export async function runSenateVotesSession(
     const menuOutcome = await deps.senateGov.getVoteMenu(
       congress,
       session,
-      mode.kind === 'full-pass' ? null : previous,
+      menuIfModifiedSince({ mode, explicitSince: options.since, previousWatermark: previous }),
     );
     if (menuOutcome.kind === 'not-found') {
       if (known.size > 0) {
@@ -329,22 +422,47 @@ export async function runSenateVotesSession(
       menuOutcome.kind === 'fetched'
         ? mapVoteMenu(menuOutcome.document, { congress, session })
         : null;
-    const seen = menuOutcome.kind === 'fetched' ? menuServerTimestamps(menuOutcome.meta) : [];
-    const fetchPlan = planVoteFetches(menu, known, mode);
+    const lastModified = menuOutcome.kind === 'fetched' ? menuLastModified(menuOutcome.meta) : null;
+    let fetchPlan = planVoteFetches(menu, known, mode);
     if (menu !== null) {
-      // Before any detail is fetched and anything marked: a refused menu fails the run with zero
-      // counts (the plan is not adopted), so nothing is marked and the next run retries.
-      assertMenuKeepsStoredVotes({
+      // Before any detail is fetched and anything marked.
+      refusal = findMenuLoss({
         key: voteMenuKey(congress, session),
         menu,
         storedLiveVotes: known.size,
         vanishedVoteNumbers: fetchPlan.knownMissingFromMenu,
-        menuLastModified: seen[0] ?? null,
-        previousWatermark: previous,
+        menuLastModified: lastModified,
+        previousMenuLastModified,
         maxVanishedVotes: options.maxVanishedVotesPerFullPass ?? MAX_VANISHED_VOTES_PER_FULL_PASS,
+        allowStaleMenu: options.allowStaleMenu ?? false,
+      });
+    }
+    if (refusal !== null && menu !== null) {
+      // P5: keep new votes flowing without marking anything. The window is the run's own, else the
+      // default from the last watermark, else (a scope's first run) the last day.
+      const fallbackSince =
+        since ??
+        resolveSince({ explicitSince: options.since, lastSuccessfulWatermark: previous }) ??
+        new Date(now.getTime() - WATERMARK_OVERLAP_MS);
+      effectiveSince = fallbackSince;
+      logger.warn(
+        {
+          reason: refusal.reason,
+          ...refusal.context,
+          override: overrideFor(refusal),
+          fallbackSince: fallbackSince.toISOString(),
+        },
+        MENU_REFUSED_LOG_MESSAGE,
+      );
+      fetchPlan = planVoteFetches(menu, known, {
+        kind: 'incremental',
+        sinceDate: easternCalendarDate(fallbackSince),
       });
     }
     plan = fetchPlan;
+    // A fetched menu that is not empty or stale may advance the watermark and the stored Last-Modified.
+    const trusted = menuOutcome.kind === 'fetched' && isTrustedMenu(refusal);
+    const seen = trusted ? menuServerTimestamps(menuOutcome.meta) : [];
     if (plan.unavailable.length > 0) {
       logger.info(
         { voteNumbers: plan.unavailable },
@@ -410,7 +528,7 @@ export async function runSenateVotesSession(
     }
 
     // After the loads, so a run the transport breaker stops marks nothing; before the relink,
-    // so the relink covers the final live set.
+    // so the relink covers the final live set. A refused menu's fallback plan never marks.
     if (plan.keepVoteNumbers !== null) {
       const toSourceId = (voteNumber: number): string =>
         senateVoteSourceId(congress, session, voteNumber);
@@ -428,16 +546,26 @@ export async function runSenateVotesSession(
     }
 
     const relinked = await deps.writer.relinkPositions(voteScope);
+    const holds = partitionAndLogHolds(watermarkHolds(items), { now, scope, logger });
     const counts = tallySenateVoteCounts({
       items,
       fetched,
       plan,
       removedVotes: removedVoteSourceIds.length,
       relinked,
+      menuRefused: refusal !== null,
+      holdsExpired: holds.expired,
     });
-    const watermark = foldWatermark({ previous, seen, holds: watermarkHolds(items) });
+    const watermark = foldWatermark({ previous, seen, holds: holds.active });
     logUnresolvedVoters(logger, items);
-    await deps.runs.finish(runId, { status: 'succeeded', counts, watermark, error: null });
+    await deps.runs.finish(runId, {
+      status: 'succeeded',
+      counts,
+      watermark,
+      error: null,
+      since: refusal === null ? undefined : effectiveSince,
+      sourceModifiedAt: trusted ? lastModified : null,
+    });
     logger.info({ counts, watermark }, 'Senate votes session run finished');
     return report('succeeded', counts, watermark, null);
   } catch (error) {
@@ -447,13 +575,15 @@ export async function runSenateVotesSession(
       plan,
       removedVotes: removedVoteSourceIds.length,
       relinked: 0,
+      menuRefused: refusal !== null,
     });
     logger.error({ err: error, counts }, 'Senate votes session run failed');
     await deps.runs.finish(runId, {
       status: 'failed',
       counts,
       watermark: null,
-      error: formatRunError(error),
+      error: describeErrorForRun(error),
+      since: refusal === null ? undefined : effectiveSince,
     });
     return report('failed', counts, null, error);
   }

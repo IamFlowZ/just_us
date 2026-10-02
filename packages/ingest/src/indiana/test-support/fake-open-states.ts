@@ -3,13 +3,18 @@
  * DTOs, counts each page as one request through the request meter (as the HttpClient's budget hook
  * does), records the queries it was asked, and can fail a chosen request.
  */
-import { type HttpResponseMeta, type HttpSuccess, ok } from '@just-us/shared';
+import { err, type HttpResponseMeta, type HttpSuccess, ok } from '@just-us/shared';
 import type {
   OpenStatesBillDto,
   OpenStatesJurisdictionDto,
   OpenStatesPersonDto,
 } from '../client/dtos.js';
-import type { OpenStatesClient, OpenStatesPage } from '../client/open-states-client.js';
+import type {
+  OpenStatesClient,
+  OpenStatesItem,
+  OpenStatesPage,
+  OpenStatesRecordParseFailure,
+} from '../client/open-states-client.js';
 import type { OpenStatesBillsQuery, OpenStatesPeopleQuery } from '../client/urls.js';
 import type { RequestMeter } from '../command/request-meter.js';
 import { OPENSTATES_PAGE_SIZE } from '../constants.js';
@@ -33,6 +38,8 @@ export interface FakeOpenStatesOptions {
   /** Throws `error` instead of serving the n-th request (1-based, across every endpoint). */
   readonly failAtRequest?: { readonly number: number; readonly error: Error };
   readonly jurisdiction?: OpenStatesJurisdictionDto;
+  /** Records that fail their schema, appended to the first page of the current roster. */
+  readonly invalidCurrentPeople?: readonly OpenStatesRecordParseFailure[];
 }
 
 /** The fake and what it saw. */
@@ -93,14 +100,17 @@ export function createFakeOpenStates(
     pages: readonly (readonly T[])[],
     totalItems: number,
     endpoint: string,
+    invalidOnFirstPage: readonly OpenStatesRecordParseFailure[] = [],
   ): AsyncGenerator<OpenStatesPage<T>, void, undefined> {
     for (const [index, items] of pages.entries()) {
       await request();
+      const parsed: OpenStatesItem<T>[] = items.map((item) => ok(item));
       yield {
         page: index + 1,
         maxPage: pages.length,
         totalItems,
-        items: items.map((item) => ok(item)),
+        items:
+          index === 0 ? [...parsed, ...invalidOnFirstPage.map((failure) => err(failure))] : parsed,
         meta: metaFor(endpoint),
       };
     }
@@ -117,10 +127,12 @@ export function createFakeOpenStates(
     listPeople: (query) => {
       peopleQueries.push(query);
       if (query.kind === 'current') {
+        const invalid = options.invalidCurrentPeople ?? [];
         return serve(
           toPages(currentPeople, OPENSTATES_PAGE_SIZE.people),
-          options.claimedPeopleTotal ?? currentPeople.length,
+          options.claimedPeopleTotal ?? currentPeople.length + invalid.length,
           'GET fake/people',
+          invalid,
         );
       }
       const wanted = new Set(query.ids);

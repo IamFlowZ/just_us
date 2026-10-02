@@ -67,7 +67,12 @@ export interface FederalReader {
   readonly legislatorIdsByBioguide: () => Promise<ReadonlyMap<string, string>>;
   /** The session's federal bills by source id. */
   readonly storedBills: (sessionId: string) => Promise<ReadonlyMap<string, StoredBill>>;
-  /** `${billSourceId}|${role}|${bioguideId}` of hydrated bills' live, not-withdrawn sponsorships. */
+  /**
+   * `${billSourceId}|${role}|${bioguideId}` of hydrated bills' live sponsorships, withdrawn ones
+   * included (M1-08 P2): a member's cosponsored list keeps showing a withdrawn bill, and that must
+   * not force a refresh on every run. A rejoin changes the bill's updateDate, so the update feed
+   * refreshes the bill and the rejoin gets its own `cosponsor:{bioguide}:{date}` row.
+   */
   readonly hydratedIndianaPairs: (sessionId: string) => Promise<ReadonlySet<string>>;
   /** Hydration candidates in queue order (see the design §4.3 D.1). */
   readonly hydrationCandidates: (input: {
@@ -217,7 +222,6 @@ export function createFederalReader(db: Database): FederalReader {
             federalBillsOfSession(sessionId),
             isNotNull(bills.detailFetchedAt),
             notRemoved(sponsorships),
-            isNull(sponsorships.withdrawnOn),
           ),
         );
       return new Set(

@@ -1,10 +1,10 @@
 /**
- * `ingest federal`: Indiana's federal delegation, their legislation, and House roll calls from
- * Congress.gov (Clerk XML as the fallback). Senate roll calls join through the injected
- * `SenateVotesStep` (M1-05, wired by M1-08).
+ * `ingest federal`: Indiana's federal delegation, their legislation, House roll calls from
+ * Congress.gov (Clerk XML as the fallback) and Senate roll calls from senate.gov (M1-05, wired by
+ * M1-08 through `senateVotesStep`).
  *
  *   just ingest federal [--congress 119] [--since 2026-09-01] [--only members|bills|votes]
- *                       [--hydrate [n|all]] [--dry-run]
+ *                       [--hydrate [n|all]] [--max-vanished <n>] [--allow-stale-menu] [--dry-run]
  *
  * Exit codes: 0 ok · 1 a step failed or another run holds the lock · 2 invalid usage or
  * configuration · 3 every step succeeded but some items failed.
@@ -31,7 +31,9 @@ import {
   parseFederalOptions,
 } from '../federal/federal-options.js';
 import { EXIT_CODES, type ExitCode, runFederalIngest } from '../federal/run-federal-ingest.js';
-import { notWiredSenateVotesStep, type SenateVotesStep } from '../federal/senate-step.js';
+import { MAX_VANISHED_VOTES_PER_FULL_PASS } from '../federal/senate/menu-loss-guard.js';
+import { senateVotesStep as productionSenateVotesStep } from '../federal/senate/senate-votes-federal-step.js';
+import type { SenateVotesStep } from '../federal/senate-step.js';
 
 /** Test and wiring seams; production uses the defaults. */
 export interface FederalCommandOverrides {
@@ -39,7 +41,7 @@ export interface FederalCommandOverrides {
   readonly clock?: Clock | undefined;
   readonly fetch?: FetchFunction | undefined;
   readonly logger?: Logger | undefined;
-  /** M1-08 passes M1-05's step here. */
+  /** Default: the production step (`senateVotesStep`); tests inject `noSenateVotesStep`. */
   readonly senateVotesStep?: SenateVotesStep | undefined;
   /** Congress.gov page size (tests only). */
   readonly pageSize?: number | undefined;
@@ -106,7 +108,7 @@ export async function runFederalCommand(
         database: handle.db,
         pool: handle.pool,
         http,
-        senateVotesStep: overrides.senateVotesStep ?? notWiredSenateVotesStep,
+        senateVotesStep: overrides.senateVotesStep ?? productionSenateVotesStep,
       },
       options,
     );
@@ -130,7 +132,7 @@ export function registerFederalCommand(
   program
     .command('federal')
     .description(
-      "Federal ingest: Indiana's delegation, their bills, and House roll calls (Senate via M1-05)",
+      "Federal ingest: Indiana's delegation, their bills, and House and Senate roll calls",
     )
     .option('--congress <n>', 'congress number (default: the current congress)')
     .option(
@@ -141,6 +143,14 @@ export function registerFederalCommand(
     .option(
       '--hydrate [n]',
       `hydrate up to n bills (bare: ${DEFAULT_HYDRATION_BUDGET}; "${HYDRATE_ALL}" for every bill)`,
+    )
+    .option(
+      '--max-vanished <n>',
+      `most stored Senate votes one full pass may mark removed (default ${MAX_VANISHED_VOTES_PER_FULL_PASS})`,
+    )
+    .option(
+      '--allow-stale-menu',
+      'accept a Senate vote menu older than the last trusted one (one run)',
     )
     .option('--dry-run', 'fetch, map and diff without writing anything')
     .action(async (rawOptions: unknown) => {

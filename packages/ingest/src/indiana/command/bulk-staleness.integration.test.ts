@@ -10,14 +10,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { OpenStatesBillDto } from '../client/dtos.js';
 import { EXIT_CODES } from '../constants.js';
 import { loadBillBundle } from '../load/load-bill-bundle.js';
-import {
-  findLastSuccessfulWatermark,
-  finishIngestRun,
-  startIngestRun,
-} from '../support/ingest-run-log.js';
 import { bundleOf, readSession2026Id } from '../test-support/bill-bundles.js';
 import { runHarnessedIngest } from '../test-support/ingest-harness.js';
 import { BULK_TRIMMED_ARCHIVE_PATH, recordedBill } from '../test-support/recorded-fixtures.js';
+import { lastOpenStatesWatermark, recordFinishedOpenStatesRun } from '../test-support/run-rows.js';
 
 /** The trimmed archive's README "Generated At". */
 const ARCHIVE_GENERATED_AT = '2026-09-27T23:05:57.623Z';
@@ -81,15 +77,12 @@ describe('bulk staleness', () => {
 
   it('refuses an archive generated before the bills watermark: no request, nothing written, watermark kept', async () => {
     const watermark = new Date('2026-09-28T00:00:00.000Z');
-    const runId = await startIngestRun(database.db, {
-      source: 'openstates',
+    await recordFinishedOpenStatesRun(database.db, {
       scope: BILLS_SCOPE,
       since: null,
       startedAt: new Date('2026-09-28T01:00:00.000Z'),
-    });
-    await finishIngestRun(database.db, runId, {
-      status: 'succeeded',
       finishedAt: new Date('2026-09-28T01:05:00.000Z'),
+      status: 'succeeded',
       counts: {},
       watermark,
       error: null,
@@ -108,7 +101,7 @@ describe('bulk staleness', () => {
     expect(replay.requests()).toHaveLength(0);
     expect(await database.db.select().from(bills)).toEqual([]);
     expect(await database.db.select().from(ingestRuns)).toHaveLength(1);
-    expect(await findLastSuccessfulWatermark(database.db, BILLS_SCOPE)).toEqual(watermark);
+    expect(await lastOpenStatesWatermark(database.db, BILLS_SCOPE)).toEqual(watermark);
   });
 
   it('accepts the same archive again: it was generated exactly at the watermark it set', async () => {

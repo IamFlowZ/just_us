@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { LIS_MEMBER_ID_PATTERN, STATE_CODE_PATTERN } from './roll-call-vote-schema.js';
-import { BIOGUIDE_ID_PATTERN } from './support/identifier-patterns.js';
+import { BIOGUIDE_ID_PATTERN, LIS_MEMBER_ID_PATTERN } from '../identifier-patterns.js';
+import { STATE_CODE_PATTERN } from './roll-call-vote-schema.js';
 
 const cvcSenatorSchema = z.looseObject({
   /** An attribute: <senator lis_member_id="S391">. */

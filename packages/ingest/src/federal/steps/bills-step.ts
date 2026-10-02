@@ -7,8 +7,10 @@
  *   D. hydrate: up to `--hydrate` bills from the queue;
  *   E. counts and the watermark.
  */
+
 import { NoTrackedMembersError } from '../../common/errors.js';
 import type { ItemResult } from '../../common/item-results.js';
+import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { resolveSince } from '../../common/watermark.js';
 import { type BillKey, billKeyFromParts, billSourceId } from '../bill-types.js';
 import { congressForDate } from '../calendar.js';
@@ -34,7 +36,6 @@ import {
   runStep,
   type StepExecution,
   type StepReport,
-  TRACKED_STATE_CODE,
 } from './step-runner.js';
 
 interface RefreshRequest {
@@ -315,7 +316,12 @@ export async function runBillsStep(
     lastSuccessfulWatermark: previousWatermark,
   });
   return runStep(
-    { runs: deps.runs, logger: deps.logger, quota: deps.congressGov.rateLimitStatus },
+    {
+      runs: deps.runs,
+      logger: deps.logger,
+      clock: deps.clock,
+      quota: deps.congressGov.rateLimitStatus,
+    },
     { scope, since, previousWatermark, execute: () => executeBillsStep(deps, options, since) },
   );
 }

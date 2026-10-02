@@ -100,7 +100,8 @@ describe('runSenateVotesStep: first runs and ordering with M1-04', () => {
       ]);
       const before = await step.tableRowCounts();
       const dry = await step.run({ dryRun: true });
-      expect(dry.outcome.crosswalk.counts).toMatchObject({ inserted: 18, unchanged: 2 });
+      // 20 desired rows: 2 lis and 3 bioguide rows (the members step's) are already stored.
+      expect(dry.outcome.crosswalk.counts).toMatchObject({ inserted: 15, unchanged: 5 });
       expect(dry.outcome.votes.counts).toMatchObject({ fetched: 8, inserted: 8, billsCreated: 0 });
       expect(await step.tableRowCounts()).toEqual(before);
     });
@@ -129,7 +130,8 @@ describe('runSenateVotesStep: first runs and ordering with M1-04', () => {
     ]);
     step.clock().advanceBy(HOUR_MS);
     const second = await step.run();
-    expect(second.outcome.crosswalk.counts).toMatchObject({ inserted: 7 });
+    // Banks's seven schemes, minus the bioguide row the members step wrote with the legislator.
+    expect(second.outcome.crosswalk.counts).toMatchObject({ inserted: 6, unchanged: 8 });
     expect(second.outcome.votes.counts).toMatchObject({ relinked: 8, unresolved: 0 });
     const banksPositions = await step.database.db
       .select()
