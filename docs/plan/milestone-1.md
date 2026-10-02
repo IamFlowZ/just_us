@@ -1,6 +1,14 @@
 # Milestone 1 plan (v0.1 — 2026-09-26)
 
-Status: **proposal, awaiting review.** Companion docs: `docs/design/schema.md`,
+Status: **complete 2026-10-02.** Nine cards merged (M1-01..08, M1-10) through the research → design → gate →
+implementation → testing → review → gate pipeline; `main` passes `just check` with 4,821 tests. Both the dev
+database and the production stand-in `justus_production` hold the 2026 Indiana session and the 119th Congress:
+162 legislators, 3,928 bills (2,993 federal, 935 Indiana), 2,280 roll calls, 61,646 positions, 1,386 CRS
+summaries, 0 unresolved names; results in `docs/research/backfill-2026-10.md`. Follow-ups live on M1-09, M1-11,
+M1-12, M1-13 and M1-14 (geocoder benchmark fallback, needed before the M2 signup form). Hard dates ahead: the
+production Indiana re-sync before Nov 4, 2026; the 119th Congress re-sync before Jan 3, 2027.
+
+Original proposal follows. Companion docs: `docs/design/schema.md`,
 `docs/working-methods.md`, `docs/research/*.md`.
 
 ## Goal

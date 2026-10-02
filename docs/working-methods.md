@@ -146,4 +146,5 @@ surface as failing tests rather than as agreement.
 - 2026-09-26 — Agents write their deliverable file early and fill it incrementally, and implementers commit after each unit, so a usage-limit kill loses minutes, not hours.
 - 2026-09-26 — Card files are orchestrator-owned; agents never edit `kanban/` (orchestrator, to avoid merge conflicts).
 - 2026-09-27 — Soft deletes are the project default (Dakota); hard deletes only where keeping data is not an option. Card M1-10 applies it to the loaders.
+- 2026-10-02 — Milestone 1 complete. Pipeline tally: 9 cards, 2 design rounds and 2 review rounds per card on average, every card found at least one real defect in review or testing before merge (loader overwrite, deadlock, redaction leaks, rate-limiter hang, vanished-vote marking, lost-vote path). Per-card test databases and `.env` copies per worktree became standard after suites contended on one Postgres.
 - Open: may the tester fix trivially wrong tests it wrote, or only report? Current rule: report.
