@@ -2,11 +2,14 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-07]
-branch: null
+branch: card/M1-14-geocoder-benchmark-fallback
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-10-03
+    note: "'approve 14'. Open question resolved per the recommendation: the no-match message keeps the intersection suggestion, listed after a same-side neighbour's number, with the one-line caution."
   final: null
 created: 2026-10-02
 updated: 2026-10-02
@@ -73,3 +76,4 @@ available benchmarks and vintages.
 - 2026-10-02 created from a lookup miss during Dakota's M1-08 verification.
 - 2026-10-02 Dakota: start M1-14. Research complete (live diagnosis on the card); moved to design (designer agent).
 - 2026-10-02 design delivered; M1-07 addendum applied; research note corrected (ACS2025 is a vintage, not a benchmark); moved to design-approval (gate 1).
+- 2026-10-03 Dakota approved the design; moved to implementation on branch card/M1-14-geocoder-benchmark-fallback (test db justus_m1_14_test).
