@@ -48,6 +48,7 @@ import {
   type LookupCommandHarness,
   logRecordsWithMessage,
   withoutGuidanceExamples,
+  withoutNoMatchGuidance,
 } from '../testing/lookup-command-harness.js';
 import { untouchableDatabase } from '../testing/untouchable-database.js';
 import type { LookupArguments } from './lookup-arguments.js';
@@ -56,6 +57,7 @@ import { renderMissJson, renderMissText } from './render-lookup-report.js';
 import {
   LOOKUP_FAILED_MESSAGE,
   LOOKUP_FINISHED_MESSAGE,
+  type LookupCommandDependencies,
   runLookupCommand,
 } from './run-lookup-command.js';
 
@@ -98,24 +100,41 @@ function outcomeRecords(
   return commandLogRecords(harness.output);
 }
 
+/** What the leak scans find in a run, per channel. */
+interface RunLeaks {
+  readonly log: ReadonlyArray<string>;
+  readonly stderr: ReadonlyArray<string>;
+  readonly logKeys: ReadonlyArray<string>;
+}
+
+/**
+ * The leak scans. stderr's only exempt text is the whole no-match guidance as printed, which quotes
+ * the Statehouse; an echo of the input anywhere else in stderr is found.
+ */
+function findRunLeaks(harness: LookupCommandHarness, forbidden: ReadonlyArray<string>): RunLeaks {
+  return {
+    log: findForbiddenFragments(harness.output.rawLog(), forbidden),
+    stderr: findForbiddenFragments(withoutNoMatchGuidance(harness.output.stderr()), forbidden),
+    logKeys: findLocationLogKeys(harness.output.logRecords()),
+  };
+}
+
 function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<string>): void {
-  expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
-  expect(
-    findForbiddenFragments(withoutGuidanceExamples(harness.output.stderr()), forbidden),
-  ).toEqual([]);
-  expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
+  expect(findRunLeaks(harness, forbidden)).toEqual({ log: [], stderr: [], logKeys: [] });
 }
 
 let statehouse: RawGeocoderBody;
 let westOhio: RawGeocoderBody;
 let currentNoMatch: RawGeocoderBody;
 let statehouseIn2020: RawLocationsBody;
+let noMatchIn2020: RawLocationsBody;
 
 beforeAll(async () => {
   statehouse = await loadRecordedGeocoderBody(STATEHOUSE_FIXTURE.input);
   westOhio = await loadRecordedGeocoderBody(WEST_OHIO_STREET_FIXTURE.input);
   currentNoMatch = await loadRecordedGeocoderBody(NO_MATCH_FIXTURE.input);
   statehouseIn2020 = await loadRecordedLocationsBody(STATEHOUSE_FIXTURE.input, 'census2020');
+  noMatchIn2020 = await loadRecordedLocationsBody(NO_MATCH_FIXTURE.input, 'census2020');
 });
 
 describe('runLookupCommand on a miss: the database is never touched', () => {
@@ -563,4 +582,51 @@ describe('runLookupCommand after a Current miss (M1-14): the 2020 path', () => {
     expect(harness.output.stderr()).toMatch(/^lookup failed: The database was touched/);
     expectNoLeak(harness, FALLBACK_FORBIDDEN);
   });
+});
+
+describe('the stderr leak scan exempts the whole no-match guidance, never its example strings alone', () => {
+  /** The command's dependencies, with an echo of the Statehouse input after each stderr write. */
+  function echoingInputOnStderr(harness: LookupCommandHarness): LookupCommandDependencies {
+    return {
+      ...harness.dependencies,
+      writeStderr: (text: string): void =>
+        harness.dependencies.writeStderr(`${text}Searched for: ${STATEHOUSE_FIXTURE.input}\n`),
+    };
+  }
+
+  it.each([
+    [
+      'a no-match, whose guidance quotes the same address',
+      () => [respondJson(currentNoMatch), respondJson(noMatchIn2020)],
+      LOOKUP_EXIT_CODES.noMatch,
+    ],
+    [
+      'an ambiguous match',
+      () => [respondJson(withMatches(statehouse, westOhio))],
+      LOOKUP_EXIT_CODES.ambiguousMatch,
+    ],
+  ] as const)(
+    '%s: the scan finds an echo of the Statehouse input injected into stderr',
+    async (_miss, steps, exitCode) => {
+      const harness = harnessServing(steps());
+      expect(
+        await runLookupCommand(
+          echoingInputOnStderr(harness),
+          argumentsFor(STATEHOUSE_FIXTURE.input),
+        ),
+      ).toBe(exitCode);
+      expect(findRunLeaks(harness, STATEHOUSE_FORBIDDEN)).toEqual({
+        log: [],
+        stderr: [STATEHOUSE_FIXTURE.input, 'washington', '46204'],
+        logKeys: [],
+      });
+      // Removing the example strings wherever they stood, as the scan used to, erased the echo too.
+      expect(
+        findForbiddenFragments(
+          withoutGuidanceExamples(harness.output.stderr()),
+          STATEHOUSE_FORBIDDEN,
+        ),
+      ).toEqual([]);
+    },
+  );
 });

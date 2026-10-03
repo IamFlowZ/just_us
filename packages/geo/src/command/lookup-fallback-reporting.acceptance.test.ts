@@ -6,10 +6,12 @@
  * before any database access. Resolved reports are rendered from a synthetic roster (no real
  * people); the database path has its own file (lookup-fallback.acceptance.integration.test.ts).
  *
- * Also proves the stderr exemption the implementer introduced (`NO_MATCH_GUIDANCE_EXAMPLES`): only
- * the exact guidance strings are exempt, an address-shaped string anywhere else is still caught, and
- * the exemption's one blind spot (an echo of the Statehouse itself) is closed by asserting that
- * stderr is exactly the rendered message.
+ * Also proves how wide the stderr exemptions are. Command-level scans remove only the whole no-match
+ * guidance as printed (`withoutNoMatchGuidance`), so an echo of the Statehouse input, which equals
+ * one of the guidance examples, is still caught. `withoutGuidanceExamples`, kept for scans of the
+ * rendered guidance itself, removes exactly the two example strings (`NO_MATCH_GUIDANCE_EXAMPLES`)
+ * and an address-shaped string anywhere else is still caught; its one blind spot (that same echo)
+ * no longer reaches a command-level scan, and exact-equality asserts on stderr remain.
  */
 import { inspect } from 'node:util';
 import {
@@ -76,6 +78,7 @@ import {
   findLocationLogKeys,
   logRecordsWithMessage,
   withoutGuidanceExamples,
+  withoutNoMatchGuidance,
 } from '../testing/lookup-command-harness.js';
 import { untouchableDatabase } from '../testing/untouchable-database.js';
 import type { LookupArguments } from './lookup-arguments.js';
@@ -151,7 +154,7 @@ function expectNoLocationInAnyChannel(
     findLeaks(
       {
         stdout: run.output.stdout(),
-        stderr: withoutGuidanceExamples(run.output.stderr()),
+        stderr: withoutNoMatchGuidance(run.output.stderr()),
         log: logTextWithoutTimestamps(run.output),
       },
       fragments,
@@ -569,7 +572,7 @@ describe('AC2, AC3, AC6: every miss reports its benchmark on stderr or in --json
       findLeaks(
         {
           stdout: run.output.stdout(),
-          stderr: withoutGuidanceExamples(run.output.stderr()),
+          stderr: withoutNoMatchGuidance(run.output.stderr()),
           log: logTextWithoutTimestamps(run.output),
         },
         westOhio,
@@ -889,9 +892,10 @@ describe('AC3: hostile answers that echo the location never put it on stdout, st
 });
 
 /**
- * The stderr exemption: leak scans of a no-match run remove `NO_MATCH_GUIDANCE_EXAMPLES` first,
- * because the guidance prints two public examples. These tests prove the exemption is exactly that
- * wide.
+ * The example exemption: scans of the rendered guidance remove `NO_MATCH_GUIDANCE_EXAMPLES` first,
+ * because the guidance prints two public examples. These tests prove it is exactly that wide.
+ * Command-level stderr scans do not use it: they remove the whole guidance as printed
+ * (`withoutNoMatchGuidance`), which closes the blind spot shown below.
  */
 describe('the stderr exemption for the guidance examples is exactly the two public strings', () => {
   const NEAR_MISSES: ReadonlyArray<readonly [string, string, string]> = [

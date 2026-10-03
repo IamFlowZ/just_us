@@ -20,7 +20,7 @@ import {
   findLocationLogKeys,
   type LookupCommandHarness,
   logRecordsWithMessage,
-  withoutGuidanceExamples,
+  withoutNoMatchGuidance,
 } from '../testing/lookup-command-harness.js';
 import {
   findSessionId,
@@ -75,7 +75,7 @@ function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<st
   expect(harness.output.rawLog().length).toBeGreaterThan(0);
   expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
   expect(
-    findForbiddenFragments(withoutGuidanceExamples(harness.output.stderr()), forbidden),
+    findForbiddenFragments(withoutNoMatchGuidance(harness.output.stderr()), forbidden),
   ).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
 }
@@ -263,7 +263,7 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
       LOOKUP_EXIT_CODES.noMatch,
     );
     expect(run.output.stdout()).toBe('');
-    // stderr is exactly the fixed guidance, so removing its public examples hides nothing else.
+    // stderr is exactly the fixed guidance: the one text the leak scan removes, and only whole.
     expect(run.output.stderr()).toBe(
       renderMissText({ kind: 'no-match', benchmarksTried: ['current', 'census2020'] }),
     );

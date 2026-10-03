@@ -4,12 +4,13 @@
  */
 import type { DatabaseExecutor } from '@just-us/db';
 import { createHttpClient, createLogger, type FetchFunction, instantClock } from '@just-us/shared';
-import { NO_MATCH_GUIDANCE_EXAMPLES } from '../command/render-lookup-report.js';
+import { NO_MATCH_GUIDANCE_EXAMPLES, renderMissText } from '../command/render-lookup-report.js';
 import {
   LOOKUP_FAILED_MESSAGE,
   LOOKUP_FINISHED_MESSAGE,
   type LookupCommandDependencies,
 } from '../command/run-lookup-command.js';
+import { CASCADE_BENCHMARKS } from '../districts/benchmark-cascade.js';
 
 /** Everything one harness has captured so far. */
 export interface CapturedCommandOutput {
@@ -114,15 +115,36 @@ export function findLocationLogKeys(value: unknown): ReadonlyArray<string> {
 
 /**
  * `text` without the no-match guidance's fixed public examples (NO_MATCH_GUIDANCE_EXAMPLES: the
- * Statehouse address and corner). They are constant text, never the resident's input, but one of
- * them is a fixture building's address, so leak scans of stderr remove exactly these first. Tests
- * that use it on a miss also assert that stderr is exactly the rendered miss text.
+ * Statehouse address and corner), wherever they stand. Only for scans of rendered miss text, where
+ * the guidance itself is what is scanned. Command-level stderr scans use withoutNoMatchGuidance:
+ * the Statehouse test input equals one example, so removing the strings alone would also erase an
+ * echo of the input.
  */
 export function withoutGuidanceExamples(text: string): string {
   return NO_MATCH_GUIDANCE_EXAMPLES.reduce(
     (remaining, example) => remaining.replaceAll(example, ''),
     text,
   );
+}
+
+/**
+ * The no-match guidance exactly as the CLI prints it: the cascade's only no-match has searched both
+ * address lists (CASCADE_BENCHMARKS).
+ */
+const PRINTED_NO_MATCH_GUIDANCE = renderMissText({
+  kind: 'no-match',
+  benchmarksTried: CASCADE_BENCHMARKS,
+});
+
+/**
+ * `stderr` without the no-match guidance, removed only whole and exactly as the CLI prints it. The
+ * guidance quotes two public examples, one of them the Statehouse fixture's input, so command-level
+ * leak scans of stderr remove it first. They never remove the example strings on their own: an echo
+ * of the input anywhere else in stderr is still caught, and so is a guidance paragraph with anything
+ * inserted into it, which no longer matches and keeps its examples.
+ */
+export function withoutNoMatchGuidance(stderr: string): string {
+  return stderr.replaceAll(PRINTED_NO_MATCH_GUIDANCE, '');
 }
 
 /** The fragments of `text` (lower-cased) from `forbidden` (lower-cased) that it contains. */
