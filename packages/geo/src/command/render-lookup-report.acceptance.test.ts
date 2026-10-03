@@ -108,6 +108,7 @@ function resolutionFor(districts: DistrictsBySeat): DistrictResolution {
       mapVintage: { congressNumber: 120, stateSenateMapYear: 2026, stateHouseMapYear: 2026 },
     },
     matchedAddress: createSecret('matched-address', MATCHED_ADDRESS_TEXT),
+    benchmark: 'current',
   };
 }
 
@@ -366,14 +367,15 @@ describe('renderRosterWarnings', () => {
 });
 
 const RESOLUTION_MISSES: ReadonlyArray<ResolutionMiss> = [
-  { kind: 'no-match' },
-  { kind: 'ambiguous', matchCount: 7 },
-  { kind: 'outside-indiana', stateFips: '39' },
-  { kind: 'placeholder-district', seat: 'stateHouse', censusGeoid: '18ZZZ' },
+  { kind: 'no-match', benchmarksTried: ['current', 'census2020'] },
+  { kind: 'ambiguous', matchCount: 7, benchmark: 'current' },
+  { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
+  { kind: 'placeholder-district', seat: 'stateHouse', censusGeoid: '18ZZZ', benchmark: 'current' },
   {
     kind: 'layer-missing',
     seat: 'congressional',
     presentLayerKeys: ['2026 State Legislative Districts - Upper'],
+    benchmark: 'current',
   },
 ];
 

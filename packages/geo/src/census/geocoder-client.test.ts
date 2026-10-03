@@ -115,7 +115,10 @@ describe('geocodeAddress over the recorded fixtures', () => {
     const response = await geocodeAddress(http, addressOf(fixture.input));
     const resolution = resolveDistricts(response);
     if (fixture.expected.outcome === 'no-match') {
-      expect(resolution).toEqual({ ok: false, error: { kind: 'no-match' } });
+      expect(resolution).toEqual({
+        ok: false,
+        error: { kind: 'no-match', benchmarksTried: ['current'] },
+      });
       return;
     }
     expect(resolution.ok).toBe(true);

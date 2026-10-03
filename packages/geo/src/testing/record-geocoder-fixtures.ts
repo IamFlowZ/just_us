@@ -1,97 +1,187 @@
 /**
- * Dev-only: re-records `census/fixtures/` from the constant GEOCODER_FIXTURE_ADDRESSES list, then
- * checks each outcome against the list's expectation and that every match carried exactly the three
- * district layers. Takes no argv, so it cannot write a resident's address to disk. Never run by
- * tests or by the CLI.
+ * Dev-only: re-records `census/fixtures/` from the constant lists, then checks each outcome against
+ * the list's expectation and that every geographies answer carried exactly the three district
+ * layers. Takes no argv, so it cannot write a resident's address to disk. Never run by tests or by
+ * the CLI.
  *
  *   node --conditions=development --import tsx packages/geo/src/testing/record-geocoder-fixtures.ts
+ *
+ * 1. GEOCODER_FIXTURE_ADDRESSES go through the benchmark cascade exactly as a lookup does. The four
+ *    buildings stop at Current (one request each); the invented address records its Current and
+ *    Census2020 no-matches (two requests).
+ * 2. FALLBACK_PATH_FIXTURES record the fallback path directly: the Census2020 location, then the
+ *    Current districts at its point (two requests each).
+ * Eight requests in all, under the Census host policy (2 req/s).
  */
-import { createHttpClient, recordingFetch, unwrapOrThrow } from '@just-us/shared';
-import { parseAddressInput } from '../address-input.js';
-import { geocodeAddress } from '../census/geocoder-client.js';
-import type { GeocoderResponse } from '../census/geocoder-response-schema.js';
+import {
+  createHttpClient,
+  type HttpClient,
+  type Result,
+  recordingFetch,
+  replayFetch,
+} from '@just-us/shared';
+import {
+  geocodeAddress,
+  locateAddress,
+  lookUpDistrictGeographiesAtPoint,
+} from '../census/geocoder-client.js';
+import type { Geographies } from '../census/geocoder-response-schema.js';
+import { FALLBACK_BENCHMARK, planAfterFallbackLocation } from '../districts/benchmark-cascade.js';
 import { recognizeDistrictLayerKey } from '../districts/district-layers.js';
 import { CENSUS_DISTRICT_SEATS } from '../districts/district-seats.js';
-import { resolveDistricts } from '../districts/resolve-districts.js';
 import {
+  type DistrictResolution,
+  type ResolutionMiss,
+  resolveDistrictsAtPoint,
+} from '../districts/resolve-districts.js';
+import { resolveDistrictsForAddress } from '../lookup/resolve-districts-for-address.js';
+import {
+  FALLBACK_PATH_FIXTURES,
+  type FallbackPathFixture,
   GEOCODER_FIXTURE_ADDRESSES,
   type GeocoderFixtureAddress,
 } from './geocoder-fixture-addresses.js';
-import { GEOCODER_FIXTURE_DIRECTORY } from './geocoder-fixtures.js';
+import { fixtureAddressInput, GEOCODER_FIXTURE_DIRECTORY } from './geocoder-fixtures.js';
 
 const EXPECTED_DISTRICT_LAYER_COUNT = CENSUS_DISTRICT_SEATS.length;
 
-/** What one recording observed, in the expectation's own shape (public-building data only). */
-function describeObserved(response: GeocoderResponse): string {
-  const resolution = resolveDistricts(response);
-  if (!resolution.ok) {
-    const { kind, ...missFields } = resolution.error;
-    return JSON.stringify({ outcome: kind, ...missFields });
+/** A miss in the expectation's own shape. */
+function describeMiss(miss: ResolutionMiss): string {
+  const { kind, ...missFields } = miss;
+  return JSON.stringify({ outcome: kind, ...missFields });
+}
+
+/** The four codes of a resolution, without the GEOIDs and map vintage. */
+function codesOf(resolution: DistrictResolution): Readonly<Record<string, string>> {
+  const { congressional, usSenate, stateSenate, stateHouse } = resolution.districts;
+  return { congressional, usSenate, stateSenate, stateHouse };
+}
+
+/** What one cascade recording observed, in GeocoderFixtureExpectation's shape and key order. */
+function describeCascadeOutcome(outcome: Result<DistrictResolution, ResolutionMiss>): string {
+  if (!outcome.ok) {
+    return describeMiss(outcome.error);
   }
-  const { districts, matchedAddress } = resolution.value;
+  const resolution = outcome.value;
   return JSON.stringify({
     outcome: 'resolved',
-    codes: {
-      congressional: districts.congressional,
-      usSenate: districts.usSenate,
-      stateSenate: districts.stateSenate,
-      stateHouse: districts.stateHouse,
-    },
-    censusGeoids: districts.censusGeoids,
+    benchmark: resolution.benchmark,
+    codes: codesOf(resolution),
+    censusGeoids: resolution.districts.censusGeoids,
     // Public buildings only (see geocoder-fixture-addresses.ts), so revealing it here is safe.
-    matchedAddress: matchedAddress.reveal(),
+    matchedAddress: resolution.matchedAddress.reveal(),
   });
 }
 
-function layerProblems(response: GeocoderResponse): ReadonlyArray<string> {
-  return response.addressMatches.flatMap((match, index) => {
-    const keys = Object.keys(match.geographies);
-    const recognized = keys.filter((key) => recognizeDistrictLayerKey(key) !== null);
-    return keys.length === EXPECTED_DISTRICT_LAYER_COUNT &&
-      recognized.length === EXPECTED_DISTRICT_LAYER_COUNT
-      ? []
-      : [`match ${index} has layers ${JSON.stringify(keys)}`];
+/** What one fallback-path recording observed, in FallbackPathFixture['expected']'s shape and order. */
+function describeFallbackOutcome(outcome: Result<DistrictResolution, ResolutionMiss>): string {
+  if (!outcome.ok) {
+    return describeMiss(outcome.error);
+  }
+  const resolution = outcome.value;
+  return JSON.stringify({
+    // Public buildings only, so revealing it here is safe.
+    matchedAddress: resolution.matchedAddress.reveal(),
+    codes: codesOf(resolution),
+    censusGeoids: resolution.districts.censusGeoids,
   });
 }
 
-async function recordOne(
-  http: ReturnType<typeof createHttpClient>,
+/** One geographies answer must hold exactly the three district layers, all recognized. */
+function layerProblems(source: string, geographies: Geographies): ReadonlyArray<string> {
+  const keys = Object.keys(geographies);
+  const recognized = keys.filter((key) => recognizeDistrictLayerKey(key) !== null);
+  return keys.length === EXPECTED_DISTRICT_LAYER_COUNT &&
+    recognized.length === EXPECTED_DISTRICT_LAYER_COUNT
+    ? []
+    : [`${source} has layers ${JSON.stringify(keys)}`];
+}
+
+function comparison(expected: string, observed: string): ReadonlyArray<string> {
+  return observed === expected ? [] : [`expected ${expected}`, `observed ${observed}`];
+}
+
+function report(label: string, problems: ReadonlyArray<string>): ReadonlyArray<string> {
+  process.stderr.write(`${problems.length === 0 ? 'ok  ' : 'DIFF'} ${label}\n`);
+  return problems.map((problem) => `  ${label}: ${problem}`);
+}
+
+/**
+ * Records one address through the cascade, then reads its just-recorded Current answer back from
+ * disk (no network) to check the layers of every match.
+ */
+async function recordAddressFixture(
+  http: HttpClient,
+  replay: HttpClient,
   fixture: GeocoderFixtureAddress,
 ): Promise<ReadonlyArray<string>> {
-  const address = unwrapOrThrow(
-    parseAddressInput(fixture.input),
-    (problem) => new Error(`${fixture.label}: invalid fixture input (${problem.reason})`),
-  );
-  const response = await geocodeAddress(http, address);
-  const observed = describeObserved(response);
-  const expected = JSON.stringify(fixture.expected);
-  const problems = [
-    ...(observed === expected ? [] : [`expected ${expected}`, `observed ${observed}`]),
-    ...layerProblems(response),
-  ];
-  process.stderr.write(`${problems.length === 0 ? 'ok  ' : 'DIFF'} ${fixture.label}\n`);
-  return problems.map((problem) => `  ${fixture.label}: ${problem}`);
+  const address = fixtureAddressInput(fixture.input);
+  const outcome = await resolveDistrictsForAddress(http, address);
+  const recordedCurrent = await geocodeAddress(replay, address);
+  return report(fixture.label, [
+    ...comparison(JSON.stringify(fixture.expected), describeCascadeOutcome(outcome)),
+    ...recordedCurrent.addressMatches.flatMap((match, index) =>
+      layerProblems(`Current match ${index}`, match.geographies),
+    ),
+  ]);
+}
+
+/** Records the fallback path for one public building: Census2020 location, then districts at its point. */
+async function recordFallbackPathFixture(
+  http: HttpClient,
+  fixture: FallbackPathFixture,
+): Promise<ReadonlyArray<string>> {
+  const address = fixtureAddressInput(fixture.input);
+  const plan = planAfterFallbackLocation(await locateAddress(http, address, FALLBACK_BENCHMARK));
+  if (plan.next === 'finish') {
+    return report(fixture.label, [
+      `expected one ${FALLBACK_BENCHMARK} match`,
+      `observed ${plan.outcome.ok ? 'a resolution' : describeMiss(plan.outcome.error)}`,
+    ]);
+  }
+  const atPoint = await lookUpDistrictGeographiesAtPoint(http, plan.location.point);
+  const outcome = resolveDistrictsAtPoint(atPoint, {
+    matchedAddress: plan.location.matchedAddress,
+    benchmark: plan.benchmark,
+  });
+  const benchmarkProblems =
+    outcome.ok && outcome.value.benchmark !== FALLBACK_BENCHMARK
+      ? [`resolved under ${outcome.value.benchmark}, not ${FALLBACK_BENCHMARK}`]
+      : [];
+  return report(fixture.label, [
+    ...comparison(JSON.stringify(fixture.expected), describeFallbackOutcome(outcome)),
+    ...benchmarkProblems,
+    ...layerProblems('the coordinates answer', atPoint.geographies),
+  ]);
 }
 
 async function recordGeocoderFixtures(): Promise<number> {
   if (process.argv.length > 2) {
-    process.stderr.write('record-geocoder-fixtures takes no arguments; edit the constant list.\n');
+    process.stderr.write('record-geocoder-fixtures takes no arguments; edit the constant lists.\n');
     return 2;
   }
   const http = createHttpClient({
     fetch: recordingFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
   });
+  const replay = createHttpClient({
+    fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+  });
   const problems: string[] = [];
   for (const fixture of GEOCODER_FIXTURE_ADDRESSES) {
-    problems.push(...(await recordOne(http, fixture)));
+    problems.push(...(await recordAddressFixture(http, replay, fixture)));
+  }
+  for (const fixture of FALLBACK_PATH_FIXTURES) {
+    problems.push(...(await recordFallbackPathFixture(http, fixture)));
   }
   if (problems.length > 0) {
     process.stderr.write(
-      `${problems.join('\n')}\nThe recordings differ from GEOCODER_FIXTURE_ADDRESSES. Do not commit ${GEOCODER_FIXTURE_DIRECTORY} until the differences are understood.\n`,
+      `${problems.join('\n')}\nThe recordings differ from the fixture lists. Do not commit ${GEOCODER_FIXTURE_DIRECTORY} until the differences are understood.\n`,
     );
     return 1;
   }
-  process.stderr.write(`Recorded ${GEOCODER_FIXTURE_ADDRESSES.length} fixtures.\n`);
+  process.stderr.write(
+    `Recorded ${GEOCODER_FIXTURE_ADDRESSES.length} addresses and ${FALLBACK_PATH_FIXTURES.length} fallback path.\n`,
+  );
   return 0;
 }
 

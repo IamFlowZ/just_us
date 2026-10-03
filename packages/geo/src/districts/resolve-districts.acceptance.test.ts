@@ -98,7 +98,10 @@ describe('resolveDistricts (AC1: the four public-building fixtures resolve to th
 
   it('the invented no-match fixture yields a typed no-match result, not one of the four addresses', async () => {
     const result = resolveDistricts(await responseFor(NO_MATCH_FIXTURE.input));
-    expect(result).toEqual({ ok: false, error: { kind: 'no-match' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'no-match', benchmarksTried: ['current'] },
+    });
   });
 });
 
@@ -148,7 +151,12 @@ describe('resolveDistricts (AC2: layer keys accepted regardless of number/year)'
       const result = resolveDistricts(parse(body));
       expect(result).toEqual({
         ok: false,
-        error: { kind: 'layer-missing', seat, presentLayerKeys: expect.any(Array) },
+        error: {
+          kind: 'layer-missing',
+          seat,
+          presentLayerKeys: expect.any(Array),
+          benchmark: 'current',
+        },
       });
     },
   );
@@ -164,6 +172,7 @@ describe('resolveDistricts (AC2: layer keys accepted regardless of number/year)'
           kind: 'layer-missing',
           seat,
           presentLayerKeys: expect.any(Array),
+          benchmark: 'current',
         });
       }
     },
@@ -219,7 +228,10 @@ describe('resolveDistricts (AC3: no-match / ambiguous are typed results; matched
       loadRecordedGeocoderBody(GEOCODER_FIXTURE_ADDRESSES[1].input),
     ]);
     const result = resolveDistricts(parse(withMatches(statehouse, ohio)));
-    expect(result).toEqual({ ok: false, error: { kind: 'ambiguous', matchCount: 2 } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'ambiguous', matchCount: 2, benchmark: 'current' },
+    });
     expect(JSON.stringify(result)).not.toMatch(/washington|ohio|46204/i);
   });
 
@@ -230,7 +242,10 @@ describe('resolveDistricts (AC3: no-match / ambiguous are typed results; matched
       ...RawGeocoderBody[],
     ];
     const result = resolveDistricts(parse(withMatches(...fiftyMatches)));
-    expect(result).toEqual({ ok: false, error: { kind: 'ambiguous', matchCount: 50 } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'ambiguous', matchCount: 50, benchmark: 'current' },
+    });
   });
 
   it('the matched address is redacted by every generic serialization path, and reveal() alone returns it', async () => {
@@ -268,14 +283,20 @@ describe('resolveDistricts (attack list: the fixed order of checks in design §4
     const body = withMatches(withDuplicate, other);
     expect(() => resolveDistricts(parse(body))).not.toThrow();
     const result = resolveDistricts(parse(body));
-    expect(result).toEqual({ ok: false, error: { kind: 'ambiguous', matchCount: 2 } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'ambiguous', matchCount: 2, benchmark: 'current' },
+    });
   });
 
   it('ambiguous (step 1) wins over outside-indiana (step 4): a foreign first match is still just "ambiguous"', async () => {
     const foreign = withStateFips(await statehouseBody(), '39');
     const indiana = await statehouseBody();
     const result = resolveDistricts(parse(withMatches(foreign, indiana)));
-    expect(result).toEqual({ ok: false, error: { kind: 'ambiguous', matchCount: 2 } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'ambiguous', matchCount: 2, benchmark: 'current' },
+    });
   });
 
   it('outside-indiana (step 4) wins over layer-missing (step 5): a foreign point missing a layer is still "outside Indiana"', async () => {
@@ -283,7 +304,10 @@ describe('resolveDistricts (attack list: the fixed order of checks in design §4
     // If layer-missing ran first it would report stateHouse; instead outside-indiana must win.
     const body = withoutLayer(withStateFips(await statehouseBody(), '39'), 'stateHouse');
     const result = resolveDistricts(parse(body));
-    expect(result).toEqual({ ok: false, error: { kind: 'outside-indiana', stateFips: '39' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
+    });
   });
 
   it('outside-indiana (step 4) wins over placeholder-district (step 6)', async () => {
@@ -293,7 +317,10 @@ describe('resolveDistricts (attack list: the fixed order of checks in design §4
     const withPlaceholder = withPlaceholderFeature(await statehouseBody(), 'stateHouse');
     const body = withStateFips(withPlaceholder, '39');
     const result = resolveDistricts(parse(body));
-    expect(result).toEqual({ ok: false, error: { kind: 'outside-indiana', stateFips: '39' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
+    });
   });
 
   it('layer-missing (step 5) wins over placeholder-district (step 6)', async () => {
@@ -305,7 +332,12 @@ describe('resolveDistricts (attack list: the fixed order of checks in design §4
     // layer-missing was decided (over the stateSenate placeholder) rather than placeholder-district.
     expect(result).toEqual({
       ok: false,
-      error: { kind: 'layer-missing', seat: 'stateHouse', presentLayerKeys: expect.any(Array) },
+      error: {
+        kind: 'layer-missing',
+        seat: 'stateHouse',
+        presentLayerKeys: expect.any(Array),
+        benchmark: 'current',
+      },
     });
   });
 
@@ -337,6 +369,7 @@ describe('resolveDistricts (attack list: the fixed order of checks in design §4
         kind: 'placeholder-district',
         seat: 'congressional',
         censusGeoid: expect.stringMatching(/^18Z+$/),
+        benchmark: 'current',
       },
     });
   });
@@ -394,7 +427,10 @@ describe('resolveDistricts (adversarial geocoder responses)', () => {
   it('a GEOID with the wrong state FIPS is outside-indiana, never mistaken for an Indiana miss', async () => {
     const body = withStateFips(await statehouseBody(), '39');
     const result = resolveDistricts(parse(body));
-    expect(result).toEqual({ ok: false, error: { kind: 'outside-indiana', stateFips: '39' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
+    });
   });
 
   it('empty geographies (no layer keys at all) is layer-missing for the first seat in order, not a crash', () => {
@@ -404,7 +440,12 @@ describe('resolveDistricts (adversarial geocoder responses)', () => {
     const result = resolveDistricts(empty);
     expect(result).toEqual({
       ok: false,
-      error: { kind: 'layer-missing', seat: 'congressional', presentLayerKeys: [] },
+      error: {
+        kind: 'layer-missing',
+        seat: 'congressional',
+        presentLayerKeys: [],
+        benchmark: 'current',
+      },
     });
   });
 

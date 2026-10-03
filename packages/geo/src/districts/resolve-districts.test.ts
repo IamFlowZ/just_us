@@ -138,6 +138,7 @@ describe('resolveDistricts over the recorded fixtures (AC 1)', () => {
   it('returns the recorded no-match as a typed miss (AC 3)', async () => {
     expect(missOf(await loadRecordedGeocoderBody(NO_MATCH_FIXTURE.input))).toEqual({
       kind: 'no-match',
+      benchmarksTried: ['current'],
     });
   });
 });
@@ -257,6 +258,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
       kind: 'layer-missing',
       seat,
       presentLayerKeys: STATEHOUSE_LAYER_KEYS,
+      benchmark: 'current',
     });
   });
 
@@ -266,6 +268,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
       kind: 'layer-missing',
       seat: 'congressional',
       presentLayerKeys: ['2026 State Legislative Districts - Upper'],
+      benchmark: 'current',
     });
   });
 
@@ -289,6 +292,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
       kind: 'placeholder-district',
       seat,
       censusGeoid,
+      benchmark: 'current',
     });
     expect(PLACEHOLDER_GEOID_PATTERN.test(PLACEHOLDER_FEATURES[seat].GEOID)).toBe(true);
   });
@@ -324,7 +328,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
 describe('match count and state (AC 3)', () => {
   it('reports two matches as ambiguous, without the candidates', () => {
     const miss = missOf(withMatches(statehouse, westOhio));
-    expect(miss).toEqual({ kind: 'ambiguous', matchCount: 2 });
+    expect(miss).toEqual({ kind: 'ambiguous', matchCount: 2, benchmark: 'current' });
     const serialized = JSON.stringify(miss);
     for (const fragment of ['WASHINGTON', 'OHIO', '46204', 'INDIANAPOLIS', '1807']) {
       expect(serialized).not.toContain(fragment);
@@ -333,18 +337,19 @@ describe('match count and state (AC 3)', () => {
 
   it('reports the 50-match cap as ambiguous', () => {
     const fifty = withMatches(statehouse, ...Array.from({ length: 49 }, () => statehouse));
-    expect(missOf(fifty)).toEqual({ kind: 'ambiguous', matchCount: 50 });
+    expect(missOf(fifty)).toEqual({ kind: 'ambiguous', matchCount: 50, benchmark: 'current' });
   });
 
   it('checks the match count before anything else, even a broken layer contract', () => {
     const brokenPair = withMatches(withDuplicateCongressionalLayer(statehouse), westOhio);
-    expect(missOf(brokenPair)).toEqual({ kind: 'ambiguous', matchCount: 2 });
+    expect(missOf(brokenPair)).toEqual({ kind: 'ambiguous', matchCount: 2, benchmark: 'current' });
   });
 
   it('reports an Ohio match as outside-indiana', () => {
     expect(missOf(withStateFips(statehouse, '39'))).toEqual({
       kind: 'outside-indiana',
       stateFips: '39',
+      benchmark: 'current',
     });
   });
 
@@ -352,6 +357,7 @@ describe('match count and state (AC 3)', () => {
     expect(missOf(withoutLayer(withStateFips(statehouse, '39'), 'stateHouse'))).toEqual({
       kind: 'outside-indiana',
       stateFips: '39',
+      benchmark: 'current',
     });
   });
 
@@ -359,6 +365,7 @@ describe('match count and state (AC 3)', () => {
     expect(missOf(withFeatureField(statehouse, 'stateHouse', 'GEOID', '17097'))).toEqual({
       kind: 'outside-indiana',
       stateFips: '17',
+      benchmark: 'current',
     });
   });
 });

@@ -306,7 +306,11 @@ describe('runLookupCommand (--json shape for a miss)', () => {
       argumentsFor(STATEHOUSE_FIXTURE.input, { json: true }),
     );
     expect(code).toBe(LOOKUP_EXIT_CODES.ambiguousMatch);
-    expect(JSON.parse(harness.output.stdout())).toEqual({ outcome: 'ambiguous', matchCount: 2 });
+    expect(JSON.parse(harness.output.stdout())).toEqual({
+      outcome: 'ambiguous',
+      matchCount: 2,
+      benchmark: 'current',
+    });
     expect(harness.output.stderr()).toBe('');
   });
 });

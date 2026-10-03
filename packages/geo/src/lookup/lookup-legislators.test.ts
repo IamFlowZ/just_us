@@ -46,7 +46,10 @@ describe('lookupLegislatorsForAddress without a database', () => {
       { http, db: untouchableDatabase(), clock },
       addressOf(NO_MATCH_FIXTURE.input),
     );
-    expect(result).toEqual({ ok: false, error: { kind: 'no-match' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'no-match', benchmarksTried: ['current', 'census2020'] },
+    });
   });
 
   it('returns a layer-missing miss before any database access', async () => {

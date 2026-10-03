@@ -119,13 +119,16 @@ describe('runLookupCommand on a miss: the database is never touched', () => {
     );
     expect(exitCode).toBe(LOOKUP_EXIT_CODES.noMatch);
     expect(harness.output.stdout()).toBe('');
-    expect(harness.output.stderr()).toBe(renderMissText({ kind: 'no-match' }));
+    expect(harness.output.stderr()).toBe(
+      renderMissText({ kind: 'no-match', benchmarksTried: ['current', 'census2020'] }),
+    );
     expect(outcomeRecords(harness)).toEqual([
       {
         level: INFO_LEVEL,
         time: expect.any(String),
         component: 'lookup',
         outcome: 'no-match',
+        benchmarksTried: ['current', 'census2020'],
         durationMs: 0,
         msg: LOOKUP_FINISHED_MESSAGE,
       },
@@ -144,25 +147,25 @@ describe('runLookupCommand on a miss: the database is never touched', () => {
       'ambiguous',
       () => withMatches(statehouse, westOhio),
       LOOKUP_EXIT_CODES.ambiguousMatch,
-      { matchCount: 2 },
+      { matchCount: 2, benchmark: 'current' },
     ],
     [
       'outside-indiana',
       () => withStateFips(statehouse, '39'),
       LOOKUP_EXIT_CODES.outsideIndiana,
-      { stateFips: '39' },
+      { stateFips: '39', benchmark: 'current' },
     ],
     [
       'placeholder-district',
       () => withPlaceholderFeature(statehouse, 'stateHouse'),
       LOOKUP_EXIT_CODES.placeholderDistrict,
-      { seat: 'stateHouse', censusGeoid: '18ZZZ' },
+      { seat: 'stateHouse', censusGeoid: '18ZZZ', benchmark: 'current' },
     ],
     [
       'layer-missing',
       () => withoutLayer(statehouse, 'stateSenate'),
       LOOKUP_EXIT_CODES.layerMissing,
-      { seat: 'stateSenate' },
+      { seat: 'stateSenate', benchmark: 'current' },
     ],
   ] as const)(
     'exits %s with its code, in text and JSON modes',
@@ -197,7 +200,9 @@ describe('runLookupCommand on a miss: the database is never touched', () => {
       harness.dependencies,
       argumentsFor(STATEHOUSE_FIXTURE.input, { json: true }),
     );
-    expect(harness.output.stdout()).toBe(renderMissJson({ kind: 'ambiguous', matchCount: 2 }));
+    expect(harness.output.stdout()).toBe(
+      renderMissJson({ kind: 'ambiguous', matchCount: 2, benchmark: 'current' }),
+    );
   });
 });
 
@@ -292,14 +297,20 @@ describe('runLookupCommand on a thrown error', () => {
 
 describe('exit codes', () => {
   const sampleMisses: Readonly<Record<ResolutionMiss['kind'], ResolutionMiss>> = {
-    'no-match': { kind: 'no-match' },
-    ambiguous: { kind: 'ambiguous', matchCount: 2 },
-    'outside-indiana': { kind: 'outside-indiana', stateFips: '39' },
-    'layer-missing': { kind: 'layer-missing', seat: 'stateHouse', presentLayerKeys: [] },
+    'no-match': { kind: 'no-match', benchmarksTried: ['current', 'census2020'] },
+    ambiguous: { kind: 'ambiguous', matchCount: 2, benchmark: 'current' },
+    'outside-indiana': { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
+    'layer-missing': {
+      kind: 'layer-missing',
+      seat: 'stateHouse',
+      presentLayerKeys: [],
+      benchmark: 'current',
+    },
     'placeholder-district': {
       kind: 'placeholder-district',
       seat: 'congressional',
       censusGeoid: '18ZZ',
+      benchmark: 'census2020',
     },
   };
 

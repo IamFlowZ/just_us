@@ -121,6 +121,7 @@ function addressLookup(
         mapVintage: { congressNumber: 120, stateSenateMapYear: 2026, stateHouseMapYear: 2026 },
       },
       matchedAddress: createSecret(MATCHED_ADDRESS_SECRET_LABEL, MATCHED),
+      benchmark: 'current',
     },
     legislators: assembleLegislatorLookup({
       districts: DISTRICTS,
@@ -315,17 +316,23 @@ describe('renderLookupReportJson', () => {
   });
 });
 
+const NO_MATCH_EVERYWHERE: ResolutionMiss = {
+  kind: 'no-match',
+  benchmarksTried: ['current', 'census2020'],
+};
+
 const ALL_MISSES: ReadonlyArray<ResolutionMiss | InvalidAddressInput> = [
-  { kind: 'no-match' },
-  { kind: 'ambiguous', matchCount: 3 },
-  { kind: 'outside-indiana', stateFips: '39' },
+  NO_MATCH_EVERYWHERE,
+  { kind: 'ambiguous', matchCount: 3, benchmark: 'current' },
+  { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
   {
     kind: 'layer-missing',
     seat: 'stateHouse',
     presentLayerKeys: ['120th Congressional Districts', '2026 State Legislative Districts - Upper'],
+    benchmark: 'current',
   },
-  { kind: 'layer-missing', seat: 'congressional', presentLayerKeys: [] },
-  { kind: 'placeholder-district', seat: 'stateSenate', censusGeoid: '18ZZZ' },
+  { kind: 'layer-missing', seat: 'congressional', presentLayerKeys: [], benchmark: 'current' },
+  { kind: 'placeholder-district', seat: 'stateSenate', censusGeoid: '18ZZZ', benchmark: 'current' },
   { kind: 'invalid-address', reason: 'empty', maxLength: 100 },
   { kind: 'invalid-address', reason: 'too-long', maxLength: 100 },
 ];
@@ -353,32 +360,40 @@ describe('renderMissText and renderMissJson', () => {
   });
 
   it('says what the resident can do', () => {
-    expect(renderMissText({ kind: 'no-match' })).toContain('no match');
-    expect(renderMissText({ kind: 'ambiguous', matchCount: 3 })).toContain('matched 3 places');
-    expect(renderMissText({ kind: 'outside-indiana', stateFips: '39' })).toContain(
-      'outside Indiana',
+    expect(renderMissText(NO_MATCH_EVERYWHERE)).toContain('no match');
+    expect(renderMissText({ kind: 'ambiguous', matchCount: 3, benchmark: 'current' })).toContain(
+      'matched 3 places',
     );
-    expect(renderMissText(ALL_MISSES[3] ?? { kind: 'no-match' })).toContain(
+    expect(
+      renderMissText({ kind: 'outside-indiana', stateFips: '39', benchmark: 'current' }),
+    ).toContain('outside Indiana');
+    expect(renderMissText(ALL_MISSES[3] ?? NO_MATCH_EVERYWHERE)).toContain(
       'did not return a state house district',
     );
-    expect(renderMissText(ALL_MISSES[3] ?? { kind: 'no-match' })).toContain(
+    expect(renderMissText(ALL_MISSES[3] ?? NO_MATCH_EVERYWHERE)).toContain(
       'Layers received: 120th Congressional Districts, 2026 State Legislative Districts - Upper',
     );
-    expect(renderMissText(ALL_MISSES[4] ?? { kind: 'no-match' })).toContain(
+    expect(renderMissText(ALL_MISSES[4] ?? NO_MATCH_EVERYWHERE)).toContain(
       'Layers received: (none)',
     );
-    expect(renderMissText(ALL_MISSES[5] ?? { kind: 'no-match' })).toContain('GEOID 18ZZZ');
-    expect(renderMissText(ALL_MISSES[7] ?? { kind: 'no-match' })).toContain(
+    expect(renderMissText(ALL_MISSES[5] ?? NO_MATCH_EVERYWHERE)).toContain('GEOID 18ZZZ');
+    expect(renderMissText(ALL_MISSES[7] ?? NO_MATCH_EVERYWHERE)).toContain(
       'longer than 100 characters',
     );
   });
 
   it('renders JSON as the outcome plus the miss fields', () => {
-    expect(JSON.parse(renderMissJson({ kind: 'ambiguous', matchCount: 3 }))).toEqual({
+    expect(
+      JSON.parse(renderMissJson({ kind: 'ambiguous', matchCount: 3, benchmark: 'current' })),
+    ).toEqual({
       outcome: 'ambiguous',
       matchCount: 3,
+      benchmark: 'current',
     });
-    expect(JSON.parse(renderMissJson({ kind: 'no-match' }))).toEqual({ outcome: 'no-match' });
+    expect(JSON.parse(renderMissJson(NO_MATCH_EVERYWHERE))).toEqual({
+      outcome: 'no-match',
+      benchmarksTried: ['current', 'census2020'],
+    });
     expect(
       JSON.parse(renderMissJson({ kind: 'invalid-address', reason: 'too-long', maxLength: 100 })),
     ).toEqual({ outcome: 'invalid-address', reason: 'too-long', maxLength: 100 });

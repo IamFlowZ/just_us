@@ -1,15 +1,24 @@
 /**
- * Pure resolution: a parsed geocoder response → the resident's four district codes, or a typed
- * miss. There is exactly one success exit and it needs all three Census districts, so a partial
- * result is impossible by construction.
+ * Pure resolution: a parsed geocoder answer → the resident's four district codes, or a typed miss.
+ * Two entry points share one core: the Current geocode (M1-07), and the Current-vintage geographies
+ * at the point the fallback benchmark matched (M1-14). Every outcome says which benchmark's address
+ * ranges matched; district geography always comes from the Current vintage. There is exactly one
+ * success exit and it needs all three Census districts, so a partial result is impossible by
+ * construction.
  */
 import { INDIANA_US_SENATE_DISTRICT_CODE } from '@just-us/db';
 import { err, formatSchemaIssuePath, ok, type Result } from '@just-us/shared';
 import { z } from 'zod';
+import {
+  type GeocoderBenchmark,
+  PRIMARY_GEOCODER_BENCHMARK,
+} from '../census/geocoder-constants.js';
 import type {
   GeocoderResponse,
+  Geographies,
   GeographyFeature,
   MatchedAddress,
+  PointGeographiesResponse,
 } from '../census/geocoder-response-schema.js';
 import { CensusGeographyContractError } from '../errors.js';
 import {
@@ -53,36 +62,57 @@ export interface DistrictResolution {
   /** All four codes, always: there is no partial variant. */
   readonly districts: ResolvedDistrictCodes;
   /**
-   * For the resident's confirmation only: the Census silently corrects wrong ZIPs and typos.
-   * Never logged, persisted, or copied into an error.
+   * For the resident's confirmation only: the Census silently corrects wrong ZIPs and typos. On the
+   * fallback path, the 2020 benchmark's normalization. Never logged, persisted, or copied into an
+   * error.
    */
   readonly matchedAddress: MatchedAddress;
+  /**
+   * Whose address ranges matched: 'current', or 'census2020' when Current had no match. District
+   * geography comes from the Current vintage either way. Log-safe; the CLI and --json report it.
+   */
+  readonly benchmark: GeocoderBenchmark;
 }
+
+/** The benchmarks a final no-match searched, in the order tried. Never empty. */
+export type BenchmarksTried = readonly [GeocoderBenchmark, ...GeocoderBenchmark[]];
 
 /** The input did not identify exactly one place in Indiana. The resident can act: check the address. */
 export type AddressMatchMiss =
-  | { readonly kind: 'no-match' }
-  /** 2..50; the candidates are never returned. */
-  | { readonly kind: 'ambiguous'; readonly matchCount: number }
+  /** No benchmark matched. The cascade's list is ['current', 'census2020']. */
+  | { readonly kind: 'no-match'; readonly benchmarksTried: BenchmarksTried }
+  /** 2..50 in `benchmark`'s address ranges; the candidates are never returned. */
+  | {
+      readonly kind: 'ambiguous';
+      readonly matchCount: number;
+      readonly benchmark: GeocoderBenchmark;
+    }
   /** The GEOID prefix of the first foreign district, e.g. '39'. */
-  | { readonly kind: 'outside-indiana'; readonly stateFips: string };
+  | {
+      readonly kind: 'outside-indiana';
+      readonly stateFips: string;
+      readonly benchmark: GeocoderBenchmark;
+    };
 
 /**
  * One Indiana place matched, but its geographies do not name all three districts: the card's
  * "typed DistrictResolutionError". Plain data that is returned, never thrown (nothing failed in our
- * code, so there is no stack to keep). No partial codes ever come with it.
+ * code, so there is no stack to keep). No partial codes ever come with it. `benchmark` says whose
+ * address ranges placed it.
  */
 export type DistrictResolutionError =
   | {
       readonly kind: 'layer-missing';
       readonly seat: CensusDistrictSeat;
       readonly presentLayerKeys: ReadonlyArray<string>;
+      readonly benchmark: GeocoderBenchmark;
     }
   | {
       readonly kind: 'placeholder-district';
       readonly seat: CensusDistrictSeat;
       /** '18ZZ' or '18ZZZ'. */
       readonly censusGeoid: string;
+      readonly benchmark: GeocoderBenchmark;
     };
 
 /** Every way resolution can end without districts. */
@@ -102,6 +132,11 @@ export const RESOLUTION_MISS_KINDS = [
 
 /** The Census's "not defined" feature: '18ZZ' (congressional), '18ZZZ' (state legislative). */
 export const PLACEHOLDER_GEOID_PATTERN = /^\d{2}Z+$/;
+
+/** What resolveDistricts' own no-match has searched: Current only (the cascade falls back first). */
+const PRIMARY_BENCHMARK_ONLY: BenchmarksTried = Object.freeze([
+  PRIMARY_GEOCODER_BENCHMARK,
+] as const);
 
 /** Two-digit state FIPS, then the district part (digits, or Z placeholders). */
 const DISTRICT_GEOID_PATTERN = /^\d{2}[0-9A-Z]+$/;
@@ -168,7 +203,7 @@ function readDistrictFeature(
 }
 
 function readDistrictFeatures(
-  geographies: Readonly<Record<string, ReadonlyArray<GeographyFeature>>>,
+  geographies: Geographies,
   located: LocatedDistrictLayers,
 ): LocatedFeatures {
   const features: Partial<Record<CensusDistrictSeat, LocatedFeature>> = {};
@@ -252,29 +287,26 @@ function verifyDistrictFeature(located: LocatedFeature): IndianaDistrictReferenc
   return reference;
 }
 
-/**
- * Pure: the checks run in a fixed order, each scanning all three seats before the next check
- * starts, so the reported miss never depends on key order in the JSON:
- *   1. match count (no-match, ambiguous) → 2. duplicate layers (throw) → 3. per-layer feature shape
- *   (throw) → 4. outside-indiana → 5. layer-missing → 6. placeholder-district → 7. per-feature
- *   consistency with the Congress number, the GEOID, and the seed (throw) → 8. the four codes.
- * Returns a full resolution or a miss. Throws CensusGeographyContractError when the Census data
- * contradicts itself. Never reads the matched address except to pass it through on success.
- */
-export function resolveDistricts(
-  response: GeocoderResponse,
-): Result<DistrictResolution, ResolutionMiss> {
-  const [match, ...otherMatches] = response.addressMatches;
-  if (match === undefined) {
-    return err(Object.freeze({ kind: 'no-match' }));
-  }
-  if (otherMatches.length > 0) {
-    return err(Object.freeze({ kind: 'ambiguous', matchCount: response.addressMatches.length }));
-  }
+/** One matched place, as either path hands it to the shared core. Never holds a point. */
+interface MatchedPlace {
+  readonly geographies: Geographies;
+  readonly matchedAddress: MatchedAddress;
+  readonly benchmark: GeocoderBenchmark;
+}
 
-  const layerKeys = Object.keys(match.geographies);
+/** The misses one matched place can produce: every miss that carries a benchmark. */
+type PlaceMiss = Extract<ResolutionMiss, { readonly benchmark: GeocoderBenchmark }>;
+
+/**
+ * Steps 2–8 for one matched place → four codes, or a place-level miss tagged with the place's
+ * benchmark. Shared by both paths. The `ambiguous` arm of PlaceMiss cannot occur here, because only
+ * one place is seen.
+ */
+function resolveMatchedPlace(place: MatchedPlace): Result<DistrictResolution, PlaceMiss> {
+  const { geographies, benchmark } = place;
+  const layerKeys = Object.keys(geographies);
   const located = locateDistrictLayers(layerKeys);
-  const features = readDistrictFeatures(match.geographies, located);
+  const features = readDistrictFeatures(geographies, located);
 
   const foreign = CENSUS_DISTRICT_SEATS.map((seat) => features[seat]).find(
     (candidate) =>
@@ -282,7 +314,11 @@ export function resolveDistricts(
   );
   if (foreign !== undefined) {
     return err(
-      Object.freeze({ kind: 'outside-indiana', stateFips: stateFipsOf(foreign.feature.GEOID) }),
+      Object.freeze({
+        kind: 'outside-indiana',
+        stateFips: stateFipsOf(foreign.feature.GEOID),
+        benchmark,
+      }),
     );
   }
 
@@ -293,6 +329,7 @@ export function resolveDistricts(
         kind: 'layer-missing',
         seat: featureSet.missingSeat,
         presentLayerKeys: Object.freeze(layerKeys.toSorted()),
+        benchmark,
       }),
     );
   }
@@ -307,6 +344,7 @@ export function resolveDistricts(
         kind: 'placeholder-district',
         seat: placeholderSeat,
         censusGeoid: complete[placeholderSeat].feature.GEOID,
+        benchmark,
       }),
     );
   }
@@ -333,7 +371,65 @@ export function resolveDistricts(
           stateHouseMapYear: complete.stateHouse.layer.labelNumber,
         }),
       }),
-      matchedAddress: match.matchedAddress,
+      matchedAddress: place.matchedAddress,
+      benchmark,
     }),
   );
+}
+
+/**
+ * Pure: the checks run in a fixed order, each scanning all three seats before the next check
+ * starts, so the reported miss never depends on key order in the JSON:
+ *   1. match count (no-match, ambiguous) → 2. duplicate layers (throw) → 3. per-layer feature shape
+ *   (throw) → 4. outside-indiana → 5. layer-missing → 6. placeholder-district → 7. per-feature
+ *   consistency with the Congress number, the GEOID, and the seed (throw) → 8. the four codes.
+ * Every outcome is tagged with the Current benchmark: 0 matches → no-match { benchmarksTried:
+ * ['current'] }. The cascade never surfaces that miss, because it falls back first; the recorder and
+ * tests may call this function directly. Throws CensusGeographyContractError when the Census data
+ * contradicts itself. Never reads the matched address except to pass it through on success.
+ */
+export function resolveDistricts(
+  response: GeocoderResponse,
+): Result<DistrictResolution, ResolutionMiss> {
+  const [match, ...otherMatches] = response.addressMatches;
+  if (match === undefined) {
+    return err(Object.freeze({ kind: 'no-match', benchmarksTried: PRIMARY_BENCHMARK_ONLY }));
+  }
+  if (otherMatches.length > 0) {
+    return err(
+      Object.freeze({
+        kind: 'ambiguous',
+        matchCount: response.addressMatches.length,
+        benchmark: PRIMARY_GEOCODER_BENCHMARK,
+      }),
+    );
+  }
+  return resolveMatchedPlace({
+    geographies: match.geographies,
+    matchedAddress: match.matchedAddress,
+    benchmark: PRIMARY_GEOCODER_BENCHMARK,
+  });
+}
+
+/** What the resolver needs about a fallback match: everything except its point. */
+export interface FallbackMatch {
+  readonly matchedAddress: MatchedAddress;
+  readonly benchmark: GeocoderBenchmark;
+}
+
+/**
+ * Pure. Runs steps 2–8 over the Current-vintage geographies at the fallback's point. The results
+ * are ok (four codes), outside-indiana, layer-missing or placeholder-district, each tagged with
+ * match.benchmark, or a thrown CensusGeographyContractError. The point is not a parameter: the
+ * resolver never sees it.
+ */
+export function resolveDistrictsAtPoint(
+  response: PointGeographiesResponse,
+  match: FallbackMatch,
+): Result<DistrictResolution, ResolutionMiss> {
+  return resolveMatchedPlace({
+    geographies: response.geographies,
+    matchedAddress: match.matchedAddress,
+    benchmark: match.benchmark,
+  });
 }

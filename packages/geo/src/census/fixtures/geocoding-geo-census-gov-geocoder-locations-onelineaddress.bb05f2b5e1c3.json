@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "recordedAt": "2026-10-03T10:47:08.338Z",
+  "request": {
+    "method": "GET",
+    "url": "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=200+W+Washington+St%2C+Indianapolis%2C+IN+46204&benchmark=Public_AR_Census2020&format=json"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "content-length": "682",
+      "date": "Sat, 03 Oct 2026 10:47:08 GMT",
+      "cache-control": "private, no-store"
+    },
+    "bodyEncoding": "utf8",
+    "body": "{\"result\":{\"input\":{\"address\":{\"address\":\"200 W Washington St, Indianapolis, IN 46204\"},\"benchmark\":{\"isDefault\":false,\"benchmarkDescription\":\"Public Address Ranges - Census 2020 Benchmark\",\"id\":\"2020\",\"benchmarkName\":\"Public_AR_Census2020\"}},\"addressMatches\":[{\"tigerLine\":{\"side\":\"R\",\"tigerLineId\":\"107991471\"},\"coordinates\":{\"x\":-86.161791915136,\"y\":39.767217599485},\"addressComponents\":{\"zip\":\"46204\",\"streetName\":\"WASHINGTON\",\"preType\":\"\",\"city\":\"INDIANAPOLIS\",\"preDirection\":\"W\",\"suffixDirection\":\"\",\"fromAddress\":\"200\",\"state\":\"IN\",\"suffixType\":\"ST\",\"toAddress\":\"298\",\"suffixQualifier\":\"\",\"preQualifier\":\"\"},\"matchedAddress\":\"200 W WASHINGTON ST, INDIANAPOLIS, IN, 46204\"}]}}"
+  }
+}

@@ -1,6 +1,7 @@
 /**
  * A scripted `fetch` for geocoder tests: answers each call from the next step and counts calls, so
- * tests can prove how many requests (and so how many copies of an address) left the process.
+ * tests can prove how many requests (and so how many copies of an address) left the process. A spy
+ * does the same over any other fetch.
  */
 import type { FetchFunction } from '@just-us/shared';
 
@@ -74,6 +75,22 @@ export function scriptedFetch(steps: ReadonlyArray<FetchStep>): ScriptedFetch {
   };
   return {
     fetch,
+    callCount: () => requestedUrls.length,
+    requestedUrls: () => [...requestedUrls],
+  };
+}
+
+/**
+ * Delegates every call to `fetch` (replayFetch, currentGapFetch, or the real fetch in the live
+ * canary) and records it, so tests can count and read the requests that left the process.
+ */
+export function spyOnFetch(fetch: FetchFunction): ScriptedFetch {
+  const requestedUrls: string[] = [];
+  return {
+    fetch: (url, init) => {
+      requestedUrls.push(url.href);
+      return fetch(url, init);
+    },
     callCount: () => requestedUrls.length,
     requestedUrls: () => [...requestedUrls],
   };

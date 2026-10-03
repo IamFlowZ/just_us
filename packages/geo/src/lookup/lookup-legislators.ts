@@ -1,17 +1,12 @@
 /**
- * The two entry points M2 uses: from an address (geocode → resolve → districts → terms), and from
+ * The two entry points M2 uses: from an address (benchmark cascade → districts → terms), and from
  * stored district codes. Both are read-only.
  */
 import { type DatabaseExecutor, INDIANA_DISTRICT_CYCLE } from '@just-us/db';
 import { type Clock, err, type HttpClient, ok, type Result } from '@just-us/shared';
 import type { AddressInput } from '../address-input.js';
-import { geocodeAddress } from '../census/geocoder-client.js';
 import type { DistrictCodeSet } from '../districts/district-seats.js';
-import {
-  type DistrictResolution,
-  type ResolutionMiss,
-  resolveDistricts,
-} from '../districts/resolve-districts.js';
+import type { DistrictResolution, ResolutionMiss } from '../districts/resolve-districts.js';
 import {
   assembleLegislatorLookup,
   type DistrictsBySeat,
@@ -20,6 +15,7 @@ import {
 import { assertCalendarDate, findCurrentLegislators } from './find-current-legislators.js';
 import { assertCensusGeoidsMatch, findDistrictsByCodes } from './find-districts.js';
 import { indianaCalendarDate } from './indiana-calendar-date.js';
+import { resolveDistrictsForAddress } from './resolve-districts-for-address.js';
 
 /** Options for {@link lookupLegislatorsForDistricts}. */
 export interface DistrictLookupOptions {
@@ -84,15 +80,16 @@ export interface AddressLookupOptions {
 
 /** A resolved address and its legislators. */
 export interface AddressLookup {
-  /** Codes, GEOIDs, map vintage, matched address (Secret). */
+  /** Codes, GEOIDs, map vintage, matched address (Secret), and which benchmark matched. */
   readonly resolution: DistrictResolution;
   readonly legislators: LegislatorLookup;
 }
 
 /**
- * geocode → resolve → districts (with the GEOID cross-check) → current legislators. A miss is
- * returned before any database access. Throws CensusGeographyContractError, DistrictReferenceError,
- * the shared HTTP errors, and database errors unchanged.
+ * Benchmark cascade (up to three Census requests, M1-14) → districts (with the GEOID cross-check)
+ * → current legislators. A miss is returned before any database access. Throws
+ * CensusGeographyContractError, DistrictReferenceError, the shared HTTP errors, and database errors
+ * unchanged.
  */
 export async function lookupLegislatorsForAddress(
   dependencies: AddressLookupDependencies,
@@ -101,8 +98,9 @@ export async function lookupLegislatorsForAddress(
 ): Promise<Result<AddressLookup, ResolutionMiss>> {
   const asOfDate = indianaCalendarDate(dependencies.clock.now());
   const cycle = options.cycle ?? INDIANA_DISTRICT_CYCLE;
-  const response = await geocodeAddress(dependencies.http, address, { signal: options.signal });
-  const resolution = resolveDistricts(response);
+  const resolution = await resolveDistrictsForAddress(dependencies.http, address, {
+    signal: options.signal,
+  });
   if (!resolution.ok) {
     return err(resolution.error);
   }
