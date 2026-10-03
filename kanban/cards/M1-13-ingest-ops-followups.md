@@ -45,6 +45,12 @@ changes. Four units plus the text fixes:
   States' shared 429 floor at seconds, since M1-13 waits for the minute above the shared retries (M1-12's draft §1.3/§4.3
   instead proposed a 60 s `throttleRetryFloorMs` for this host — to be reconciled before the gate); R3 M1-13 owns
   `--refresh` (M1-12 agrees); both cards edit `expiredWatermarkHolds`, whichever merges second rebases one function.
+- **Requests from M1-09** (M1-09 design §1.3, received after this design was handed back): **R1** a run-level
+  advisory lock `0x4a55_0106` around all of `runIndianaIngest` via `withTryAdvisoryLock` (fail fast,
+  `IngestAlreadyRunningError`, exit 1, like federal; per-bill lock kept); **R2** `abandonStaleRuns(source, match)` with
+  `{ scope }` exact or `{ scopePrefix: \`${string}:\` }` family matching, callers migrated, Indiana sweeping `indiana:`
+  under R1. If Dakota approves M1-09 Q3, the orchestrator adds both as an addendum to this design before
+  implementation; they add one exit-1 path (lock held) to `ingest indiana`.
 - **Open question for Dakota:** approve hydrating four bills at a time (≈ 52 min), or drop concurrency and accept
   ≈ 1.8 h with `--rate` alone?
 
@@ -58,3 +64,4 @@ changes. Four units plus the text fixes:
 - 2026-10-02 created from the M1-08 backfill and review.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
 - 2026-10-03 design v0.1 handed back; moved to design-approval (gate 1).
+- 2026-10-03 M1-09 design requests R1 (Indiana run lock) and R2 (exact-scope stale-run abandonment) recorded for gate 1.

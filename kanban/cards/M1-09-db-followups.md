@@ -2,14 +2,14 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
   design: null
   final: null
 created: 2026-09-27
-updated: 2026-09-27
+updated: 2026-10-03
 ---
 ## Goal
 Small `packages/db` items the M1-02 reviewer judged out of scope for that card, plus two design
@@ -46,6 +46,48 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 Reviewer findings on M1-02 (see that card's Review section).
 
 ## Design
+`docs/design/M1-09-db-followups.md` (2026-10-03). No schema change, migration, or dependency. The 22 items (A1–A22)
+map to the acceptance criteria above; highlights:
+- **A1/A9** insert-only placeholder = `updated_at` (else the first non-key column) so conflicting rows take FOR NO KEY
+  UPDATE; JSDoc states that managing `slug` takes FOR UPDATE (§3.1). **A4** READ COMMITTED note; **A6** dated
+  `TODO(PG18)` for `RETURNING old/new` (§3.3, §3.6).
+- **A7** `markRowsRemoved` validates `keepKeys` (non-empty strings) and requires a foreign-key column in `scope`;
+  `withDeletesForbidden` gets one guard function per call (nesting keeps the outer guard); a test walks
+  `getTableConfig().foreignKeys` and pins the three removable-parent edges; the convention grep allows `Map`/`Set`
+  `.delete(` (§3.2, §3.5).
+- **A14** advisory-lock waits get `lock_timeout` (test lock 100 s, migration 10 s) and raise
+  `AdvisoryLockTimeoutError`; schema-conformance takes one information_schema snapshot (§3.4). **A3** lock-contention
+  helper releases earlier holders on any failure (§3.11).
+- **A5** database-name decoding mirrors node-postgres, parity-tested against `pg.Client` (§3.8). **A11** `DbError`
+  extends `JustUsError`; scripts use `loadEnv()` (§3.7, §3.12). **A12** `db-reset` refuses non-local hosts and
+  `*_production` names without `--i-know-this-is-remote` (§3.9, Q4). **A13** `just check` gains `db-check-migrations`
+  (copy `drizzle/`, `drizzle-kit generate` into the copy, `diff -r`) (§3.14). **A18** the env-mutation test injects the
+  connection string and a scan forbids `process.env` writes. **A19** `INDIANA_STATE_FIPS` exported; geo swaps its copy
+  after M1-14 merges. **A20** `just db-clean-test [--dry-run]` drops idle throwaway test databases, never FORCE (§3.10).
+  **A17** write policy for `legislators`/`legislator_identifiers`/`terms`, all-or-nothing per legislator (§4.9).
+- **A2/A21/A22 are the ingest half** and are requested of M1-13 (§1.3): **R1** `withTryAdvisoryLock(0x4a55_0106)`
+  around all of `runIndianaIngest` (fail fast with `IngestAlreadyRunningError`, exit 1, like federal), keeping the
+  per-bill lock; **R2** `abandonStaleRuns(source, { scope } | { scopePrefix: \`${string}:\` })` with exact-or-family
+  matching, Indiana sweeping `indiana:` under R1. Orchestrator: those three items stay on this card until M1-13 merges
+  with R1/R2.
+- **Documentation changes the orchestrator applies on `main` at merge** (§1.2): schema.md loader-contract concurrency
+  paragraph, new "Row locks" paragraph, `markRowsRemoved` line, legislators/identifiers/terms write-policy subsection,
+  `legislative_sessions` date-ownership comment (if Q2 accepted), `ingest_runs.scope` comment, PG 18 note; CLAUDE.md
+  Commands block gains `just db-clean-test` and the `db-check-migrations` note.
+- **Coordination** (§1.4): A19 touches two import lines of `resolve-districts.ts` that M1-14 also edits (geo step
+  last, rebase); justfile merges with M1-13's `dump-production` are trivial; no overlap with M1-12.
+- **Open questions for Dakota** (§10, recommendations in bold):
+  - **Q1 (A15)** versions are never deleted since M1-10, so the summaries cascade cannot fire: confirm "summaries stay
+    attached" and close A15 without a schema change? **Yes**; consider `on delete restrict` on its own card in M3.
+  - **Q2 (A16)** who owns `legislative_sessions` dates? **Seeded, human-verified dates win**; Indiana ingest fills only
+    nulls and keeps Open States' dates in `raw`; federal ingest re-asserts the computed dates (today's behaviour).
+    Follow-up to file: seed the 2027 session before Organization Day (2026-11-17) with `end_on` 2027-04-29.
+  - **Q3 (A2, A21)** Indiana run-level lock, or document that the per-bill lock suffices? **Add the run-level lock (R1)**
+    and keep the per-bill lock.
+  - **Q4 (A12)** must `db-reset` refuse non-local hosts? **Yes** unless `--i-know-this-is-remote`; also refuse
+    `*_production` names without the override, because the production stand-in is local.
+  - **Q5 (minor)** may the two db scripts parse their single flag without zod? **Yes, as a documented exception**;
+    otherwise declare `zod` in `@just-us/db`.
 
 ## Implementation log
 
@@ -58,3 +100,4 @@ Reviewer findings on M1-02 (see that card's Review section).
 - 2026-09-27 added round-2 review follow-ups.
 - 2026-09-27 added M1-10 review follow-ups.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
+- 2026-10-03 design handed back; moved to design-approval (gate 1). A2/A21/A22's ingest half requested of M1-13 (R1/R2).
