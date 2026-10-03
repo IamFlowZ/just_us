@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 describe('the harness log sink', () => {
-  it('stamps every line with the frozen clock, so a wall clock at …:39.765 cannot reach the leak scans', async () => {
+  it('stamps every line with the frozen clock, so a coordinate-shaped wall-clock time cannot reach the leak scans', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: COORDINATE_SHAPED_WALL_CLOCK });
     // The hazard is live: a logger without the harness's sink stamps this wall clock.
     const unpinnedLines: string[] = [];
