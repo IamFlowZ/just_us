@@ -2,7 +2,7 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-07]
 branch: card/M1-14-geocoder-benchmark-fallback
 approvals:
@@ -67,6 +67,21 @@ available benchmarks and vintages.
    drop it? [Keep it with the caution. It is the suggestion most likely to produce a match, and the caution is honest.]
 
 ## Implementation log
+Implementer (2026-10-03; resumed after the weekly-limit interruption), 6 commits on `card/M1-14-geocoder-benchmark-fallback`,
+`packages/geo` only, no new deps. census: constants, response schemas (`locations` and point-geographies), client with
+the two new URL builders, 3 new fixtures (`bb05f2b5e1c3`, `df80b49ce4f0`, `77e87712af84`, the design's predicted names;
+the five existing fixtures re-recorded byte-identical). districts: `benchmark-cascade.ts` (pure plan), `resolve-districts.ts`.
+lookup: `resolve-districts-for-address.ts` (executor, ≤ 3 requests, point held as two `Secret`s), `lookup-legislators.ts`.
+command: report rendering and run. testing: `spyOnFetch`, `currentGapFetch`, fixture addresses, recorder, harness.
+Texts: `Census matched (current address list): …`; `Census matched (2020 Census address list): …` + "The current Census
+address list has no match for this address. Its location comes from the 2020 list; its districts come from the current
+maps."; no-match text per design §3.8; misses after a 2020 match add "Matched only in the 2020 Census address list…".
+Live use: 12 requests (8 recorder, 4 canary), public buildings and the invented address only. Tests 4,821 → 4,953 (+3
+canary skips). Deviations: the design's no-match text quotes the Statehouse address and corner as examples while also
+saying "no miss text contains any fixture input" — text kept, leak scans exempt exactly `NO_MATCH_GUIDANCE_EXAMPLES`
+and every no-match test asserts stderr equals the rendered message; `BenchmarksTried` is a non-empty tuple type;
+constants `PRIMARY_GEOCODER_BENCHMARK`, `CENSUS_DISTRICT_LAYERS`, `CENSUS_RESPONSE_FORMAT`; recorder replays the file
+it just recorded to check layer keys; canary gains "a Current hit makes exactly one request".
 
 ## Test report
 
@@ -77,3 +92,4 @@ available benchmarks and vintages.
 - 2026-10-02 Dakota: start M1-14. Research complete (live diagnosis on the card); moved to design (designer agent).
 - 2026-10-02 design delivered; M1-07 addendum applied; research note corrected (ACS2025 is a vintage, not a benchmark); moved to design-approval (gate 1).
 - 2026-10-03 Dakota approved the design; moved to implementation on branch card/M1-14-geocoder-benchmark-fallback (test db justus_m1_14_test).
+- 2026-10-03 implementation complete (4,953 green); moved to testing (tester agent).
