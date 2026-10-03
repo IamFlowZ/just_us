@@ -860,6 +860,26 @@ describe('AC3: hostile answers that echo the location never put it on stdout, st
     }
   });
 
+  it('prints one line for a failure: only the first line of a multi-line error message reaches stderr', async () => {
+    // A transport that put the request into its message is the documented residual (see the todo below),
+    // which reaches the log; what this pins is that the terminal still gets the first line only.
+    const run = await runCommand(
+      statehouseGapRoutes(recordings, {
+        pointGeographies: (url) =>
+          Promise.reject(new Error(`proxy refused the request\nfor ${url.search}`)),
+      }),
+      STATEHOUSE_FIXTURE.input,
+    );
+    expect(run.code).toBe(LOOKUP_EXIT_CODES.failure);
+    expect(run.output.stderr()).toBe('lookup failed: proxy refused the request\n');
+    expect(
+      findLeaks({ stderr: run.output.stderr(), stdout: run.output.stdout() }, [
+        ...pointLeakFragments(recordings.statehousePoint),
+        ...LOCATION_REQUEST_FRAGMENTS,
+      ]),
+    ).toEqual([]);
+  });
+
   it.todo(
     'KNOWN RESIDUAL (M1-12 AC6, design §5.1): a non-JSON 2xx/3xx body from the point or locations request leaves meta.bodySha256, a digest of a body that may echo the location, in the failure log line',
   );

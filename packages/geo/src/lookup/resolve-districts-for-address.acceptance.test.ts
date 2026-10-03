@@ -59,6 +59,7 @@ import {
   pointLeakFragments,
   type RoutedFetch,
   rejectionOf,
+  respondFromUrl,
   respondRaw,
   respondRedirect,
   routedFetch,
@@ -302,6 +303,19 @@ describe('AC1: the cascade asks Census for exactly three things, in order, and r
       stateHouseMapYear: 2026,
     });
     expect(cascade.routed.kinds()).toEqual([CURRENT, LOCATIONS, POINT]);
+  });
+
+  it('every request is a body-less GET for JSON with no key, no cookie and no redirect following', async () => {
+    const cascade = cascadeOver(statehouseGapRoutes(recordings));
+    await cascade.run();
+    const requests = cascade.routed.requests();
+    expect(requests).toHaveLength(3);
+    for (const { init } of requests) {
+      expect(init.method).toBe('GET');
+      expect(init.redirect).toBe('manual');
+      expect(init.body ?? null).toBeNull();
+      expect(Object.fromEntries(new Headers(init.headers))).toEqual({ accept: 'application/json' });
+    }
   });
 
   it('a Current hit never reads anything from the 2020 list, for every recorded building', async () => {
@@ -641,6 +655,22 @@ const SCENARIOS: ReadonlyArray<CascadeScenario> = [
     expected: { outcome: 'throws', violation: 'unknown-district', seat: 'congressional' },
   },
   {
+    name: 'the 2020 point has a numeric GEOID',
+    routes: currentGapWith((recorded) =>
+      withFeatureField(recorded.statehousePointGeographies, 'congressional', 'GEOID', 1807),
+    ),
+    kinds: [CURRENT, LOCATIONS, POINT],
+    expected: { outcome: 'throws', violation: 'malformed-feature', seat: 'congressional' },
+  },
+  {
+    name: 'the 2020 point has a STATE that disagrees with its GEOID',
+    routes: currentGapWith((recorded) =>
+      withFeatureField(recorded.statehousePointGeographies, 'stateHouse', 'STATE', '39'),
+    ),
+    kinds: [CURRENT, LOCATIONS, POINT],
+    expected: { outcome: 'throws', violation: 'inconsistent-feature', seat: 'stateHouse' },
+  },
+  {
     name: 'the 2020 point names a state-senate GEOID whose BASENAME disagrees',
     routes: currentGapWith((recorded) =>
       withFeatureField(recorded.statehousePointGeographies, 'stateSenate', 'BASENAME', '12'),
@@ -953,6 +983,38 @@ describe('AC1, AC5: a request that fails after Current said no-match is a failur
     },
   );
 
+  it('the retry history of an exhausted request holds statuses and timings only, never anything from a body that echoes the location', async () => {
+    const echoing = (status: number) =>
+      respondFromUrl((url) => ({ status, body: url.search, contentType: 'text/plain' }));
+    for (const [stage, kinds] of [
+      ['fallbackLocations', [CURRENT, LOCATIONS, LOCATIONS]],
+      ['pointGeographies', [CURRENT, LOCATIONS, POINT, POINT]],
+    ] as const) {
+      const step = inOrder(echoing(503), echoing(503));
+      const cascade = cascadeOver(
+        statehouseGapRoutes(
+          recordings,
+          stage === 'fallbackLocations' ? { fallbackLocations: step } : { pointGeographies: step },
+        ),
+      );
+      const thrown = await rejectionOf(cascade.run());
+      expect(thrown).toBeInstanceOf(HttpRetryExhaustedError);
+      const { attempts } = thrown as HttpRetryExhaustedError;
+      expect(attempts.map(({ outcome }) => outcome)).toEqual([
+        { kind: 'status', status: 503, retryAfterMs: null },
+        { kind: 'status', status: 503, retryAfterMs: null },
+      ]);
+      expect(cascade.routed.kinds()).toEqual(kinds);
+      expect(
+        findLeaks({ attempts: JSON.stringify(attempts) }, [
+          ...pointLeakFragments(recordings.statehousePoint),
+          ...LOCATION_REQUEST_FRAGMENTS,
+          ...STATEHOUSE_ADDRESS_FRAGMENTS,
+        ]),
+      ).toEqual([]);
+    }
+  });
+
   it('an R2 timeout on every attempt is a retry-exhausted failure, and the point is never requested', async () => {
     vi.useFakeTimers();
     const cascade = cascadeOver(
@@ -1128,6 +1190,41 @@ describe('AC5: retries happen under the host policy and a transient failure stil
     );
     await cascade.run();
     expect(sleeps).toEqual([]);
+  });
+});
+
+describe('AC5: on the real clock the fallback adds one rate-limit wait of half a second before the point request', () => {
+  it('sends the Current and 2020 requests at once, holds the point request for one token, then resolves', async () => {
+    vi.useFakeTimers();
+    const routed = routedFetch(statehouseGapRoutes(recordings));
+    const http = createHttpClient({ fetch: routed.fetch });
+    const pending = resolveDistrictsForAddress(http, addressInputOf(STATEHOUSE_FIXTURE.input));
+    const halfSecondMs = 1000 / CENSUS_POLICY.rateLimit.tokensPerSecond;
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(routed.kinds()).toEqual([CURRENT, LOCATIONS]);
+    await vi.advanceTimersByTimeAsync(halfSecondMs - 2);
+    expect(routed.kinds()).toEqual([CURRENT, LOCATIONS]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(routed.kinds()).toEqual([CURRENT, LOCATIONS, POINT]);
+    expect(resolutionOf(await pending).benchmark).toBe('census2020');
+  });
+
+  it('a Current hit and a miss on every benchmark never wait on the real clock either', async () => {
+    vi.useFakeTimers();
+    for (const routes of [
+      { currentGeographies: respondJson(recordings.statehouseCurrent) },
+      statehouseGapRoutes(recordings, {
+        fallbackLocations: respondJson(recordings.fallbackNoMatch),
+      }),
+    ]) {
+      const routed = routedFetch(routes);
+      const http = createHttpClient({ fetch: routed.fetch });
+      const pending = resolveDistrictsForAddress(http, addressInputOf(STATEHOUSE_FIXTURE.input));
+      await vi.advanceTimersByTimeAsync(0);
+      await pending;
+      expect(vi.getTimerCount()).toBe(0);
+    }
   });
 });
 

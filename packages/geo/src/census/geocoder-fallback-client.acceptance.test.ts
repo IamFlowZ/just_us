@@ -232,6 +232,66 @@ describe('the URL builders (AC1: the 2020 list gets the address alone; Current m
   });
 });
 
+/** A small deterministic generator (an LCG), so a failure here reproduces exactly. */
+function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x1_0000_0000;
+  };
+}
+
+describe('fuzzing the address through both address URL builders', () => {
+  const ALPHABET = [
+    ...'abcXYZ019 ,.#&=+?%/:;@!$*()[]{}<>|\\^~`"\'-_',
+    'é',
+    'ñ',
+    'ü',
+    '漢',
+    'я',
+    '😀',
+    '\u00a0',
+    '\u200b',
+    '\u202e',
+    '\t',
+    '\n',
+  ];
+
+  it('keeps every address one value, never adds or drops a parameter, and sends R1 and R2 the same text', () => {
+    const next = seededRandom(20261003);
+    let accepted = 0;
+    for (let round = 0; round < 500; round += 1) {
+      const length = 1 + Math.floor(next() * 120);
+      const raw = Array.from({ length }, () => ALPHABET[Math.floor(next() * ALPHABET.length)]).join(
+        '',
+      );
+      const parsed = parseAddressInput(raw);
+      if (!parsed.ok) {
+        continue;
+      }
+      accepted += 1;
+      const typed = parsed.value.reveal();
+      const locations = buildLocationsUrl(parsed.value, 'census2020');
+      const geographies = buildGeocoderUrl(parsed.value);
+      expect([...locations.searchParams.keys()]).toEqual(['address', 'benchmark', 'format']);
+      expect([...geographies.searchParams.keys()]).toEqual([
+        'address',
+        'benchmark',
+        'vintage',
+        'layers',
+        'format',
+      ]);
+      expect(locations.searchParams.get('address')).toBe(typed);
+      expect(geographies.searchParams.get('address')).toBe(typed);
+      expect(locations.searchParams.get('benchmark')).toBe('Public_AR_Census2020');
+      expect(locations.hash).toBe('');
+      expect(locations.href).not.toMatch(/[\s"<>\\^`{|}]/);
+      expect(geographies.href).not.toMatch(/[\s"<>\\^`{|}]/);
+    }
+    expect(accepted).toBeGreaterThan(300);
+  });
+});
+
 describe('the client calls, through the real HTTP client, by the exact recorded URLs', () => {
   it('locateAddress finds the Statehouse in the 2020 list: one match, its address and its point', async () => {
     const response = await locateAddress(

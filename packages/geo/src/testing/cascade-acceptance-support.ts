@@ -61,6 +61,8 @@ export interface CascadeRoutes {
 export interface RoutedRequest {
   readonly kind: CascadeRequestKind;
   readonly href: string;
+  /** What the HTTP client asked fetch for: method, headers, redirect mode. */
+  readonly init: RequestInit;
 }
 
 /** A fetch that answers by request kind and remembers what it was asked. */
@@ -95,7 +97,7 @@ export function routedFetch(routes: CascadeRoutes): RoutedFetch {
         new Error(`${UNEXPECTED_REQUEST_MESSAGE}: ${url.origin}${url.pathname}`),
       );
     }
-    requests.push({ kind, href: url.href });
+    requests.push({ kind, href: url.href, init });
     const step = stepByKind[kind];
     if (step === undefined) {
       return Promise.reject(new Error(`${UNEXPECTED_REQUEST_MESSAGE}: a ${kind} request`));
