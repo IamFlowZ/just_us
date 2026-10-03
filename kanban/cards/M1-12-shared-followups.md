@@ -2,14 +2,14 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-03]
 branch: null
 approvals:
   design: null
   final: null
 created: 2026-09-27
-updated: 2026-09-27
+updated: 2026-10-03
 ---
 ## Goal
 Small `packages/shared` refinements the M1-03 reviewer judged out of scope for that card.
@@ -32,6 +32,38 @@ Small `packages/shared` refinements the M1-03 reviewer judged out of scope for t
 M1-03 review round 1 findings 4 and 5 (see that card).
 
 ## Design
+`docs/design/M1-12-shared-followups.md` (v0.1, 2026-10-03). No DDL, no new dependency. Reconciled with M1-13 (§1.3,
+§1.6): M1-12 owns `packages/shared`; M1-13 changes nothing there.
+- **AC1** a 429/503 `Retry-After` over the 120 s cap ends the request (the error carries `hostPausedUntil`) and pauses
+  the host for up to 1 h (`maxHostPauseMs`); while more than 120 s of pause remains, requests fail fast with the new
+  `HttpHostPausedError` (nothing counted, nothing sent, queued callers released) (§4.2).
+- **AC2** `retry.throttleRetryFloorMs` (1 s default, no host overrides it): a 429 without a usable `Retry-After` waits
+  max(floor, jitter) (§4.3). **AC5** an abandoned wait returns its token and later waiters move up (woken early, FIFO
+  kept); a pause ends with one probe request (`TOKENS_AT_PAUSE_END = 1`) (§4.5, randomised limiter harness §8.2).
+- **AC3** `consume(signal)` ends at once on abort; a late `onConsumed` rejection is logged; no refund (Q1). **AC4** one
+  "attempt lifecycle" JSDoc on `createHttpClient`, five symbols point to it (§3.8).
+- **AC6** misses from `captureBodyPreview: false` hosts carry `bodySha256: null` (§4.6). **AC7/AC9** fake-timer tests
+  across two UTC midnights; `DailyBudgetUsage` gains `utcDay`; the request meter persists the step's last UTC day and
+  count (§4.7); the failing-bill hold was already capped by M1-08.
+- **AC8** shared operational-event hook: `createOperationalEventHook({ sinks, clock? }).emit({ kind, severity, source,
+  subject, summary, context? })`, synchronous sinks (`createLoggingOperationalEventSink`,
+  `createRecordingOperationalEventSink`); the Senate session emits `menu-lost-votes` and `menu-unavailable` (§3.9,
+  §4.8). **AC10** QA keeps expired holds on record (`holdsExpiredOldestAt`, data source
+  `run.unresolvedExpiredHolds`) (§3.12); `--refresh` stays with M1-13.
+- **M1-13's requests:** R1 adopted (`OPENSTATES_BURST = 1`; pacing tests updated here, §8.3); R2 aligned (Open States
+  keeps the 1 s floor; the minute window is M1-13's 61 s wait); R3 aligned. Both cards edit `expiredWatermarkHolds`:
+  M1-12 the data source, M1-13 the remedy sentence; whichever merges second rebases the one function.
+- **Call sites that change** (ingest only): `request-meter`, `ingest-run-requests`, `ingest-run-store`,
+  `commands/indiana`, Senate deps and session, `step-runner`, `item-results`, `failure-kinds`, `watermark`, Indiana
+  `bills-step`, four `qa/` files, two test-support files. M1-04, M1-07 and geo untouched.
+- **Open questions for Dakota** (§10, recommendations in bold):
+  - **Q1** budget refund on abort (AC3; M1-06 relies on it)? **No refund**: budget-before-limiter stays and a slot taken
+    before the rate-limit wait stays counted; over-counts at most one attempt per Ctrl-C in M1's sequential ingest.
+    Alternatives: refund attempts that never left the queue (exact, every persistence handles decrements), or take the
+    slot after the wait (exact, exhaustion surfaces late, documented ordering reverses).
+  - **Q2** where alerts go in M1 (AC8)? **Structured log lines only** (`msg: "operational event"` at warn/error), email
+    or webhook delivery in M5 with hosting. Alternative: an `ALERT_WEBHOOK_URL` sink now (needs a destination and a
+    buffered sink flushed at CLI exit).
 
 ## Implementation log
 
@@ -42,3 +74,4 @@ M1-03 review round 1 findings 4 and 5 (see that card).
 ## Log
 - 2026-09-27 created from the M1-03 review.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
+- 2026-10-03 design v0.1 handed back, reconciled with M1-13 (R1 adopted, R2/R3 aligned); moved to design-approval (gate 1).
