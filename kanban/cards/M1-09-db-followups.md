@@ -42,6 +42,8 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 - [ ] Decide the Indiana run-level lock question: only a per-bill advisory lock exists and the DB-only re-resolve runs outside it; either add a per-scope lock or document why the per-bill lock suffices, and correct `upsertBySourceKey`'s JSDoc claim (M1-06 review).
 - [ ] Indiana stale-run abandonment must match scopes exactly (`indiana:bills:2018` is a prefix of `indiana:bills:2018ss1`); fix the `ingest-run-store` JSDoc claim (M1-08 review).
 
+- [ ] (Orchestrator addendum at gate 1, test-only, no design impact.) `loaders/upsert-by-source-key.round2.integration.test.ts:374` failed once in the M1-14 review run because Postgres `now()` went back 88 ms (VM clock); assert on the row's `xmin` change rather than on `updated_at` ordering (M1-14 reviewer, 2026-10-03).
+
 ## Research
 Reviewer findings on M1-02 (see that card's Review section).
 
@@ -101,3 +103,4 @@ map to the acceptance criteria above; highlights:
 - 2026-09-27 added M1-10 review follow-ups.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
 - 2026-10-03 design handed back; moved to design-approval (gate 1). A2/A21/A22's ingest half requested of M1-13 (R1/R2).
+- 2026-10-03 added the `now()`-went-backwards test flake from the M1-14 review as a test-only item.

@@ -110,6 +110,30 @@ lookup-fallback integration 12, resolve-districts-benchmark 11, transport-error-
   also noted the card Goal named the diagnosis city and ZIP — scrubbed 2026-10-03.
 
 ## Review
+Reviewer (2026-10-03), read-only on 8 commits. **Verdict: approve with the listed fixes** (finding 1 before merge,
+finding 2 in the same pass). Privacy verdict: no path by which the point or an address reaches stdout, stderr, logs,
+errors or JSON; the two residuals are theoretical. Checked and correct: exact R1/R2/R3 URLs; fallback only on a Current
+no-match; at most two extra requests; `benchmark`/`benchmarksTried` on every outcome; texts identical to design §3.8;
+exit codes unchanged; `.reveal()` only where §5.1 item 5 allows; layering intact; schemas drop the echoes; errors carry
+paths and bounds only; redirect queries stripped; merge with `main` clean. All five implementer deviations acceptable
+once the exemption is narrowed (finding 2).
+1. **minor, must fix** `testing/lookup-command-harness.ts:41`: `createLogger` stamps `time` from the wall clock, not the
+   harness's frozen clock, so a line written at `:39.760`–`:39.769` trips the `39.76` forbidden-string scan (1 ms in
+   6,000; the flake pre-dates this branch, which adds ~10 scan sites). Fix in the sink: replace the `"time":"…"` field
+   with the frozen clock's ISO time; add a regression test with `Date` frozen at `2026-10-03T07:09:39.765Z`.
+2. **minor, should fix** `command/run-lookup-command.{test,acceptance.test,integration.test}.ts`:
+   `withoutGuidanceExamples` runs on every stderr scan, not only no-match runs, and the Statehouse test input equals
+   `NO_MATCH_EXAMPLE_ADDRESS`, so miss/failure tests without exact stderr asserts would erase an exact echo of the input
+   before scanning (detection gap, not a leak). Fix: command-level scans remove the whole rendered no-match paragraph.
+3. **minor** `census/transport-error-shape.acceptance.test.ts:44` opens real loopback sockets in the unit tier
+   (CLAUDE.md: no I/O). Orchestrator decision: keep it as a documented exception that skips with a clear reason when
+   binding is denied; it pins the host:port-only error shape the privacy argument relies on.
+4. **nit** test-only `as` casts (`transport-error-shape:68`); `replaceDistrictGeographies`
+   (`testing/geocoder-fixtures.ts:190`) mutates its clone.
+Follow-ups: tester defect 2 (`bodySha256`) is covered by M1-12 AC6, turn the `it.todo` into a test when M1-12 lands;
+tester defect 3 (query string inside a transport error message) is not in M1-12 → new backlog card M1-15; one unrelated
+`just check` flake in `packages/db` `upsert-by-source-key.round2.integration.test.ts:374` (Postgres `now()` went back
+88 ms) → added to M1-09.
 
 ## Log
 - 2026-10-02 created from a lookup miss during Dakota's M1-08 verification.
@@ -118,3 +142,4 @@ lookup-fallback integration 12, resolve-districts-benchmark 11, transport-error-
 - 2026-10-03 Dakota approved the design; moved to implementation on branch card/M1-14-geocoder-benchmark-fallback (test db justus_m1_14_test).
 - 2026-10-03 implementation complete (4,953 green); moved to testing (tester agent).
 - 2026-10-03 testing complete (416 new tests, 3 minor defects); Goal scrubbed of city/ZIP; moved to review (reviewer agent).
+- 2026-10-03 review: approve with fixes (findings 1–4); fix pass handed to the implementer; M1-15 opened for tester defect 3.
