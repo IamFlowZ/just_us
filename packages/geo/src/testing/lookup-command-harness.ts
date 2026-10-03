@@ -4,6 +4,7 @@
  */
 import type { DatabaseExecutor } from '@just-us/db';
 import { createHttpClient, createLogger, type FetchFunction, instantClock } from '@just-us/shared';
+import { NO_MATCH_GUIDANCE_EXAMPLES } from '../command/render-lookup-report.js';
 import {
   LOOKUP_FAILED_MESSAGE,
   LOOKUP_FINISHED_MESSAGE,
@@ -94,6 +95,19 @@ export function findLocationLogKeys(value: unknown): ReadonlyArray<string> {
     ]);
   }
   return [];
+}
+
+/**
+ * `text` without the no-match guidance's fixed public examples (NO_MATCH_GUIDANCE_EXAMPLES: the
+ * Statehouse address and corner). They are constant text, never the resident's input, but one of
+ * them is a fixture building's address, so leak scans of stderr remove exactly these first. Tests
+ * that use it on a miss also assert that stderr is exactly the rendered miss text.
+ */
+export function withoutGuidanceExamples(text: string): string {
+  return NO_MATCH_GUIDANCE_EXAMPLES.reduce(
+    (remaining, example) => remaining.replaceAll(example, ''),
+    text,
+  );
 }
 
 /** The fragments of `text` (lower-cased) from `forbidden` (lower-cased) that it contains. */

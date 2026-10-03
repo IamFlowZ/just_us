@@ -10,6 +10,7 @@ import {
 } from '../lookup/assemble-legislator-lookup.js';
 import type { AddressLookup } from '../lookup/lookup-legislators.js';
 import { GEOCODER_FIXTURE_ADDRESSES } from '../testing/geocoder-fixture-addresses.js';
+import { withoutGuidanceExamples } from '../testing/lookup-command-harness.js';
 import { LOOKUP_USAGE } from './lookup-arguments.js';
 import {
   type LegislatorActivity,
@@ -189,7 +190,7 @@ describe('renderLookupReportText', () => {
     const text = renderLookupReportText(withActivity(addressLookup(FULL_ROSTER)));
     expect(text).toBe(
       [
-        `Census matched: ${MATCHED}`,
+        `Census matched (current address list): ${MATCHED}`,
         '  Not your address? Re-run with the street, city, and ZIP code.',
         '',
         'Districts (map cycle 2022; Census layers: 120th Congress, 2026 state legislative)',
@@ -267,6 +268,7 @@ describe('renderLookupReportJson', () => {
     expect(document).toMatchObject({
       outcome: 'resolved',
       matchedAddress: MATCHED,
+      benchmark: 'current',
       asOfDate: '2026-09-27',
       cycle: '2022',
       mapVintage: { congressNumber: 120, stateSenateMapYear: 2026, stateHouseMapYear: 2026 },
@@ -353,8 +355,10 @@ describe('renderMissText and renderMissJson', () => {
   it.each(ALL_MISSES)('renders $kind without any address fragment', (miss) => {
     for (const rendered of [renderMissText(miss), renderMissJson(miss)]) {
       expect(rendered.endsWith('\n')).toBe(true);
+      // The no-match guidance's two fixed public examples are its only address-like text.
+      const scanned = withoutGuidanceExamples(rendered).toLowerCase();
       for (const fragment of FIXTURE_ADDRESS_FRAGMENTS) {
-        expect(rendered.toLowerCase()).not.toContain(fragment);
+        expect(scanned).not.toContain(fragment);
       }
     }
   });

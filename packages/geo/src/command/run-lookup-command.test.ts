@@ -42,6 +42,7 @@ import {
   findLocationLogKeys,
   type LookupCommandHarness,
   logRecordsWithMessage,
+  withoutGuidanceExamples,
 } from '../testing/lookup-command-harness.js';
 import { untouchableDatabase } from '../testing/untouchable-database.js';
 import type { LookupArguments } from './lookup-arguments.js';
@@ -94,7 +95,9 @@ function outcomeRecords(
 
 function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<string>): void {
   expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
-  expect(findForbiddenFragments(harness.output.stderr(), forbidden)).toEqual([]);
+  expect(
+    findForbiddenFragments(withoutGuidanceExamples(harness.output.stderr()), forbidden),
+  ).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
 }
 

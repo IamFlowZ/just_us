@@ -12,6 +12,7 @@ import {
   findLocationLogKeys,
   type LookupCommandHarness,
   logRecordsWithMessage,
+  withoutGuidanceExamples,
 } from '../testing/lookup-command-harness.js';
 import {
   findSessionId,
@@ -25,6 +26,7 @@ import {
 } from '../testing/lookup-test-data.js';
 import type { LookupArguments } from './lookup-arguments.js';
 import { LOOKUP_EXIT_CODES } from './lookup-exit-codes.js';
+import { renderMissText } from './render-lookup-report.js';
 import { LOOKUP_FINISHED_MESSAGE, runLookupCommand } from './run-lookup-command.js';
 
 const FIXED_NOW = Date.parse('2026-09-27T15:00:00Z');
@@ -64,7 +66,9 @@ function argumentsFor(
 function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<string>): void {
   expect(harness.output.rawLog().length).toBeGreaterThan(0);
   expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
-  expect(findForbiddenFragments(harness.output.stderr(), forbidden)).toEqual([]);
+  expect(
+    findForbiddenFragments(withoutGuidanceExamples(harness.output.stderr()), forbidden),
+  ).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
 }
 
@@ -138,7 +142,7 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
     expect(exitCode).toBe(LOOKUP_EXIT_CODES.resolved);
     const stdout = run.output.stdout();
     expect(stdout.split(MATCHED)).toHaveLength(2);
-    expect(stdout.startsWith(`Census matched: ${MATCHED}\n`)).toBe(true);
+    expect(stdout.startsWith(`Census matched (current address list): ${MATCHED}\n`)).toBe(true);
     const legislatorLines = stdout
       .split('\n')
       .filter((line) => /^ {2}\S.* · (U\.S\.|Indiana) (House|Senate) · IN-/.test(line));
@@ -164,6 +168,7 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
         time: expect.any(String),
         component: 'lookup',
         outcome: 'resolved',
+        benchmark: 'current',
         districtCodes: ['IN-CD-07', 'IN-US-SEN', 'IN-SD-46', 'IN-HD-97'],
         congressNumber: 120,
         legislatorCount: 5,
@@ -233,8 +238,12 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
       LOOKUP_EXIT_CODES.noMatch,
     );
     expect(run.output.stdout()).toBe('');
+    // stderr is exactly the fixed guidance, so removing its public examples hides nothing else.
+    expect(run.output.stderr()).toBe(
+      renderMissText({ kind: 'no-match', benchmarksTried: ['current', 'census2020'] }),
+    );
     expect(commandLogRecords(run.output)).toEqual([
-      expect.objectContaining({ outcome: 'no-match' }),
+      expect.objectContaining({ outcome: 'no-match', benchmarksTried: ['current', 'census2020'] }),
     ]);
     expectNoLeak(run, NO_MATCH_FORBIDDEN);
   });

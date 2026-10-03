@@ -34,10 +34,12 @@ import {
   findForbiddenFragments,
   findLocationLogKeys,
   type LookupCommandHarness,
+  withoutGuidanceExamples,
 } from '../testing/lookup-command-harness.js';
 import { untouchableDatabase } from '../testing/untouchable-database.js';
 import type { LookupArguments } from './lookup-arguments.js';
 import { LOOKUP_EXIT_CODES } from './lookup-exit-codes.js';
+import { renderMissText } from './render-lookup-report.js';
 import {
   LOOKUP_FAILED_MESSAGE,
   LOOKUP_FINISHED_MESSAGE,
@@ -91,7 +93,9 @@ function expectNoLeak(
   forbidden: ReadonlyArray<string> = STATEHOUSE_FORBIDDEN_FRAGMENTS,
 ): void {
   expect(findForbiddenFragments(harness.output.stdout(), forbidden)).toEqual([]);
-  expect(findForbiddenFragments(harness.output.stderr(), forbidden)).toEqual([]);
+  expect(
+    findForbiddenFragments(withoutGuidanceExamples(harness.output.stderr()), forbidden),
+  ).toEqual([]);
   expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
 }
@@ -117,6 +121,10 @@ describe('runLookupCommand (exit codes 1, 3-8, 130; a miss never touches the dat
       // biome-ignore lint/complexity/useLiteralKeys: r is Readonly<Record<string, unknown>>; noPropertyAccessFromIndexSignature requires brackets
       commandLogRecords(harness.output).filter((r) => r['msg'] === LOOKUP_FINISHED_MESSAGE),
     ).toHaveLength(1);
+    // stderr is exactly the fixed guidance, so removing its public examples hides nothing else.
+    expect(harness.output.stderr()).toBe(
+      renderMissText({ kind: 'no-match', benchmarksTried: ['current', 'census2020'] }),
+    );
     expectNoLeak(harness);
   });
 
