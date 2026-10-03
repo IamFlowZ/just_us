@@ -2,7 +2,7 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-07]
 branch: card/M1-14-geocoder-benchmark-fallback
 approvals:
@@ -83,6 +83,19 @@ and every no-match test asserts stderr equals the rendered message; `BenchmarksT
 constants `PRIMARY_GEOCODER_BENCHMARK`, `CENSUS_DISTRICT_LAYERS`, `CENSUS_RESPONSE_FORMAT`; recorder replays the file
 it just recorded to check layer keys; canary gains "a Current hit makes exactly one request".
 
+**Fix pass** (implementer, 2026-10-03; test files and `testing/` only, no source behaviour change): `9f5d408` the harness
+log sink replaces each line's `time` with the frozen clock's time, regression test in
+`testing/lookup-command-harness.test.ts` (37 → 0 failures with the wall clock frozen at the coordinate-shaped instant;
+`9339f45` takes the digits out of the test name); `22223b5` new `withoutNoMatchGuidance` removes only the whole no-match
+paragraph as the CLI prints it (built from `CASCADE_BENCHMARKS`) in the three run-lookup-command files and
+`lookup-fallback-reporting.acceptance.test.ts`, `withoutGuidanceExamples` kept for rendered-text scans only, exact-equality
+asserts unchanged, injected-echo test with no-match and ambiguous rows (two mutants caught); `4ac70a0` loopback test gets
+the file comment and skips with a reason only on EACCES/EPERM (5-row table pins which errors skip; verified under a
+seatbelt profile that denies binding); `c7bb3f2` `instanceof` narrowing replaces the cast, `replaceDistrictGeographies`
+builds a new object. Tests 5,369 → 5,381 passed, 3 skipped, 2 todo. Orchestrator verification: clean tree, 13 commits,
+`packages/geo` only, no residential-address strings in the diff, merge preview against `main` clean, `just check`
+5,381 green, geo suite 1,101 green on a second run.
+
 ## Test report
 Tester (2026-10-03), commits `8372737`, `62436bf`; test files and fixtures only. **All acceptance criteria pass.** 416
 new tests + 2 `it.todo` in ten `*.acceptance.test.ts` files (resolve-districts-for-address 139, lookup-fallback-reporting
@@ -143,3 +156,4 @@ tester defect 3 (query string inside a transport error message) is not in M1-12 
 - 2026-10-03 implementation complete (4,953 green); moved to testing (tester agent).
 - 2026-10-03 testing complete (416 new tests, 3 minor defects); Goal scrubbed of city/ZIP; moved to review (reviewer agent).
 - 2026-10-03 review: approve with fixes (findings 1–4); fix pass handed to the implementer; M1-15 opened for tester defect 3.
+- 2026-10-03 fix pass verified (5,381 green); moved to final-approval (gate 2).
