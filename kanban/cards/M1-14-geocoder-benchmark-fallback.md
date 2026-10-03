@@ -2,7 +2,7 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: testing
+status: review
 depends_on: [M1-07]
 branch: card/M1-14-geocoder-benchmark-fallback
 approvals:
@@ -12,10 +12,10 @@ approvals:
     note: "'approve 14'. Open question resolved per the recommendation: the no-match message keeps the intersection suggestion, listed after a same-side neighbour's number, with the one-line caution."
   final: null
 created: 2026-10-02
-updated: 2026-10-02
+updated: 2026-10-03
 ---
 ## Goal
-A real Granger, IN (St. Joseph County, ZIP 46530) residential address returned `no-match` from `just lookup`
+A real Indiana residential address (recent subdivision) returned `no-match` from `just lookup`
 although it is a valid, established address. Diagnosis (2026-10-02): the street has no address range at all in
 the Census `Public_AR_Current` benchmark (even the bare street name misses, as do neighbouring house numbers),
 while `Public_AR_Census2020` matches the house exactly. The 2020 benchmark's own district layers predate
@@ -84,6 +84,30 @@ constants `PRIMARY_GEOCODER_BENCHMARK`, `CENSUS_DISTRICT_LAYERS`, `CENSUS_RESPON
 it just recorded to check layer keys; canary gains "a Current hit makes exactly one request".
 
 ## Test report
+Tester (2026-10-03), commits `8372737`, `62436bf`; test files and fixtures only. **All acceptance criteria pass.** 416
+new tests + 2 `it.todo` in ten `*.acceptance.test.ts` files (resolve-districts-for-address 139, lookup-fallback-reporting
+88, geocoder-fallback-client 59, fixtures 45, benchmark-cascade 23, location-data-audit 20, lookup-input-limits 18,
+lookup-fallback integration 12, resolve-districts-benchmark 11, transport-error-shape 1) plus
+`testing/cascade-acceptance-support.ts`. About 80 source mutants all killed. `just check` (orchestrator re-run):
+5,369 passed, 3 skipped, 2 todo. One live canary run: Current hit 247–331 ms; locations + coordinates 278 ms combined.
+- AC1 exact R1/R2/R3 URLs; the 2020 list is only ever asked via `locations/`; 2020-vintage geographies returned with R2
+  are ignored. AC2 `benchmark` on every outcome and miss, `benchmarksTried` on no-match, confirmation line, `--json`,
+  one log line. AC5 at most two extra requests, only after a Current no-match. AC7 exact approved text. Exit codes
+  unchanged.
+- **Privacy:** no point or address reached stdout, stderr, logs, errors or JSON in 100+ leak-scanned runs including
+  hostile bodies; the stderr exemption is exactly the two Statehouse strings and its blind spot (an echo of the
+  Statehouse itself) is closed by exact-equality asserts; fixtures are public buildings only, the existing five
+  untouched; a static audit pins the `.reveal()` sites and that only the canary can reach the live Census.
+- **Defects (no blocker or major):** (1) minor, flaky: 37 existing tests in the four run-lookup-command files scan
+  `rawLog()`, whose wall-clock `time` can contain a coordinate-shaped digit run (repro: freeze Date at
+  `…T07:09:39.765Z`; a few percent of `just check` runs); fix by neutralising `time` in the harness sink. (2) minor
+  residual: `meta.bodySha256` of a non-JSON R2/R3 body reaches the failure log (M1-12 AC6 covers it; `it.todo`).
+  (3) minor hardening: a transport whose error message embeds the URL would put the point on stderr and in the log;
+  real Node 24 undici names host:port only (pinned by a loopback test); `it.todo`.
+- **Gaps:** no real Current-gap building exists in fixtures (the R1→R3 pairing is synthesised); the recorder was not
+  run (static audit only).
+- Verdict: ready for review; fix defect 1 first. Orchestrator: defect 1 goes to the post-review fix pass; the tester
+  also noted the card Goal named the diagnosis city and ZIP — scrubbed 2026-10-03.
 
 ## Review
 
@@ -93,3 +117,4 @@ it just recorded to check layer keys; canary gains "a Current hit makes exactly 
 - 2026-10-02 design delivered; M1-07 addendum applied; research note corrected (ACS2025 is a vintage, not a benchmark); moved to design-approval (gate 1).
 - 2026-10-03 Dakota approved the design; moved to implementation on branch card/M1-14-geocoder-benchmark-fallback (test db justus_m1_14_test).
 - 2026-10-03 implementation complete (4,953 green); moved to testing (tester agent).
+- 2026-10-03 testing complete (416 new tests, 3 minor defects); Goal scrubbed of city/ZIP; moved to review (reviewer agent).
