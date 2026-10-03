@@ -2,14 +2,14 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: design
+status: design-approval
 depends_on: [M1-08]
 branch: null
 approvals:
   design: null
   final: null
 created: 2026-10-02
-updated: 2026-10-02
+updated: 2026-10-03
 ---
 ## Goal
 Operational rough edges observed during the first real backfill (M1-08), none blocking the data.
@@ -26,6 +26,27 @@ Operational rough edges observed during the first real backfill (M1-08), none bl
 docs/research/backfill-2026-10.md §7.2; M1-08 review round 1.
 
 ## Design
+`docs/design/M1-13-ingest-ops-followups.md` (v0.1, 2026-10-03). No schema, dependency, `packages/shared`, or exit-code
+changes. Four units plus the text fixes:
+- **U1 Open States minute window vs daily stop.** When the shared retries end on a 429, wait 61 s (the next server
+  minute) and send once more; a second 429 is the `server-daily-quota` stop (exit 75). Timing only: no 429 body is
+  on record, so the rule does not read the body (§1.4 evidence, §3.1, §4.1–4.2).
+- **U2 Congress.gov pacing.** `ingest federal --rate <n/hour>` via the HttpClient hosts override; the first response's
+  `x-ratelimit-limit` is checked and a `--rate` above it fails fast. Hydration runs four bills at a time (≈ 52 min at
+  `--rate 15000`; sequential would be ≈ 1.8 h at any rate) — open question 1 (§3.3–3.4, §4.3–4.4).
+- **U3 `ingest federal --refresh`** passes the Senate code's existing `refresh` option to every session (§3.5, §4.5).
+- **U4 `just dump-production`** (§3.7): `pg_dump -Fc` through the container into `.claude/dumps/` under a UTC-timestamped
+  name, written to a `.partial` first and verified with `pg_restore --list`, never overwrites, prints the restore command
+  and the copy-off-laptop reminder.
+- **AC5 fixes** (§3.6, §3.8): the expired-hold remedy becomes `--only votes --refresh` or `--since <yesterday>` (new
+  `qa/expired-hold-remedy.ts`); the `plan-vote-fetches.ts` JSDoc names `findMenuLoss`; the START+20d policies test is
+  retitled and moved, plus a seam test asserting no If-Modified-Since under `--since`; failing ratios round up.
+- **Requests to M1-12** (§2.3, forwarded to the M1-12 designer 2026-10-03): R1 Open States burst 2 → 1; R2 keep Open
+  States' shared 429 floor at seconds, since M1-13 waits for the minute above the shared retries (M1-12's draft §1.3/§4.3
+  instead proposed a 60 s `throttleRetryFloorMs` for this host — to be reconciled before the gate); R3 M1-13 owns
+  `--refresh` (M1-12 agrees); both cards edit `expiredWatermarkHolds`, whichever merges second rebases one function.
+- **Open question for Dakota:** approve hydrating four bills at a time (≈ 52 min), or drop concurrency and accept
+  ≈ 1.8 h with `--rate` alone?
 
 ## Implementation log
 
@@ -36,3 +57,4 @@ docs/research/backfill-2026-10.md §7.2; M1-08 review round 1.
 ## Log
 - 2026-10-02 created from the M1-08 backfill and review.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
+- 2026-10-03 design v0.1 handed back; moved to design-approval (gate 1).
