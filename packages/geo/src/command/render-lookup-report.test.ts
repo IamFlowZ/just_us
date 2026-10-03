@@ -15,6 +15,9 @@ import { LOOKUP_USAGE } from './lookup-arguments.js';
 import {
   type LegislatorActivity,
   type LookupReport,
+  NO_MATCH_EXAMPLE_ADDRESS,
+  NO_MATCH_EXAMPLE_INTERSECTION,
+  NO_MATCH_GUIDANCE_EXAMPLES,
   renderArgumentsProblemText,
   renderLookupReportJson,
   renderLookupReportText,
@@ -438,5 +441,137 @@ describe('renderRosterWarnings', () => {
     expect(renderRosterWarnings(addressLookup(roster).legislators)).toEqual([
       'IN-SD-46: expected 1 current legislator, found 2; overlapping terms; check terms.end_on',
     ]);
+  });
+});
+
+/** The same lookup, located through the 2020 Census address list. */
+function fallbackLookup(): AddressLookup {
+  const lookup = addressLookup(FULL_ROSTER);
+  return { ...lookup, resolution: { ...lookup.resolution, benchmark: 'census2020' } };
+}
+
+describe('the matching address list (M1-14 AC 2)', () => {
+  it('names the current list on the confirmation line of a Current match', () => {
+    const lines = renderLookupReportText(withActivity(addressLookup(FULL_ROSTER))).split('\n');
+    expect(lines.slice(0, 3)).toEqual([
+      `Census matched (current address list): ${MATCHED}`,
+      '  Not your address? Re-run with the street, city, and ZIP code.',
+      '',
+    ]);
+  });
+
+  it('names the 2020 list and explains where the location and the districts came from', () => {
+    const text = renderLookupReportText(withActivity(fallbackLookup()));
+    expect(text.split('\n').slice(0, 5)).toEqual([
+      `Census matched (2020 Census address list): ${MATCHED}`,
+      '  The current Census address list has no match for this address. Its location comes from the',
+      '  2020 list; its districts come from the current maps.',
+      '  Not your address? Re-run with the street, city, and ZIP code.',
+      '',
+    ]);
+    expect(text.split(MATCHED)).toHaveLength(2);
+    // The rest of the report is unchanged.
+    expect(text.split('\n').slice(5)).toEqual(
+      renderLookupReportText(withActivity(addressLookup(FULL_ROSTER)))
+        .split('\n')
+        .slice(3),
+    );
+  });
+
+  it('reports the benchmark in --json, right after the matched address', () => {
+    for (const [lookup, benchmark] of [
+      [addressLookup(FULL_ROSTER), 'current'],
+      [fallbackLookup(), 'census2020'],
+    ] as const) {
+      const document = JSON.parse(
+        renderLookupReportJson({ lookup, activityByLegislatorId: new Map() }),
+      );
+      expect(document.benchmark).toBe(benchmark);
+      expect(Object.keys(document).slice(0, 3)).toEqual(['outcome', 'matchedAddress', 'benchmark']);
+    }
+  });
+});
+
+/** The no-match guidance after both lists missed, exactly as the design (§3.8) gives it. */
+const NO_MATCH_EVERYWHERE_TEXT = [
+  'The Census Geocoder found no match for that address in its current or 2020 Census address lists.',
+  'Two things usually help:',
+  '  1. Re-enter it with the city, state, and ZIP code, e.g. 200 W Washington St, Indianapolis, IN 46204.',
+  "  2. Use a neighbor's house number on your side of the same block, or the nearest intersection,",
+  '     e.g. W Washington St & N Capitol Ave, Indianapolis, IN 46204. Check the districts it shows:',
+  '     a street can be a district boundary, so an intersection can land on the other side.',
+  'PO boxes do not match; use the street address.',
+  '',
+].join('\n');
+
+const FALLBACK_NOTE =
+  'Matched only in the 2020 Census address list; the current list has no match for it.\n';
+
+describe('the no-match guidance (M1-14 AC 7)', () => {
+  it('is exactly the designed text after both lists missed', () => {
+    expect(renderMissText(NO_MATCH_EVERYWHERE)).toBe(NO_MATCH_EVERYWHERE_TEXT);
+  });
+
+  it("suggests state and ZIP, a neighbor's number, and an intersection, and drops 'very new'", () => {
+    const text = renderMissText(NO_MATCH_EVERYWHERE);
+    expect(text).toContain('state, and ZIP');
+    expect(text).toContain("neighbor's house number");
+    expect(text).toContain('intersection');
+    expect(text.toLowerCase()).not.toContain('very new');
+    // A same-side neighbor first (same census block), the intersection second, with its caution.
+    expect(text.indexOf("neighbor's house number")).toBeLessThan(
+      text.indexOf('nearest intersection'),
+    );
+    expect(text).toContain('a street can be a district boundary');
+  });
+
+  it('names only the lists it searched', () => {
+    const [firstLine] = renderMissText({ kind: 'no-match', benchmarksTried: ['current'] }).split(
+      '\n',
+    );
+    expect(firstLine).toBe(
+      'The Census Geocoder found no match for that address in its current address list.',
+    );
+  });
+
+  it('prints only its two fixed public examples', () => {
+    expect(NO_MATCH_GUIDANCE_EXAMPLES).toEqual([
+      NO_MATCH_EXAMPLE_ADDRESS,
+      NO_MATCH_EXAMPLE_INTERSECTION,
+    ]);
+    for (const example of NO_MATCH_GUIDANCE_EXAMPLES) {
+      expect(renderMissText(NO_MATCH_EVERYWHERE).split(example)).toHaveLength(2);
+    }
+  });
+
+  it('renders benchmarksTried in --json', () => {
+    expect(JSON.parse(renderMissJson({ kind: 'no-match', benchmarksTried: ['current'] }))).toEqual({
+      outcome: 'no-match',
+      benchmarksTried: ['current'],
+    });
+  });
+});
+
+describe('misses after a 2020 match say so in one line', () => {
+  const PLACE_MISSES = [
+    { kind: 'ambiguous', matchCount: 2 },
+    { kind: 'outside-indiana', stateFips: '39' },
+    { kind: 'layer-missing', seat: 'congressional', presentLayerKeys: [] },
+    { kind: 'placeholder-district', seat: 'stateHouse', censusGeoid: '18ZZZ' },
+  ] as const;
+
+  it.each(PLACE_MISSES)('appends the note to $kind when the 2020 list placed it', (miss) => {
+    const current = renderMissText({ ...miss, benchmark: 'current' });
+    const fallback = renderMissText({ ...miss, benchmark: 'census2020' });
+    expect(current).not.toContain('2020');
+    expect(fallback).toBe(`${current}${FALLBACK_NOTE}`);
+  });
+
+  it.each(PLACE_MISSES)('carries the benchmark into --json for $kind', (miss) => {
+    expect(JSON.parse(renderMissJson({ ...miss, benchmark: 'census2020' }))).toEqual({
+      outcome: miss.kind,
+      ...Object.fromEntries(Object.entries(miss).filter(([key]) => key !== 'kind')),
+      benchmark: 'census2020',
+    });
   });
 });

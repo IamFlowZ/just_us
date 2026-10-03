@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { type AddressInput, parseAddressInput } from '../address-input.js';
 import { CensusGeographyContractError } from '../errors.js';
-import { respondJson, respondText, scriptedFetch } from '../testing/fake-fetch.js';
+import { respondJson, respondText, scriptedFetch, spyOnFetch } from '../testing/fake-fetch.js';
 import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '../testing/geocoder-fixture-addresses.js';
 import {
   GEOCODER_FIXTURE_DIRECTORY,
@@ -37,11 +37,9 @@ function clientServing(body: unknown) {
 }
 
 describe('lookupLegislatorsForAddress without a database', () => {
-  it('returns a no-match before any database access', async () => {
-    const http = createHttpClient({
-      fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
-      clock: instantClock(FIXED_NOW),
-    });
+  it('returns a no-match over both address lists, in two requests, before any database access', async () => {
+    const spy = spyOnFetch(replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }));
+    const http = createHttpClient({ fetch: spy.fetch, clock: instantClock(FIXED_NOW) });
     const result = await lookupLegislatorsForAddress(
       { http, db: untouchableDatabase(), clock },
       addressOf(NO_MATCH_FIXTURE.input),
@@ -50,6 +48,7 @@ describe('lookupLegislatorsForAddress without a database', () => {
       ok: false,
       error: { kind: 'no-match', benchmarksTried: ['current', 'census2020'] },
     });
+    expect(spy.callCount()).toBe(2);
   });
 
   it('returns a layer-missing miss before any database access', async () => {
