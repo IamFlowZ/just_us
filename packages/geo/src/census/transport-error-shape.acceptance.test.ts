@@ -102,7 +102,9 @@ describe('the runtime’s own connection error names the host and port, not the 
 
     const thrown = await rejectionOf(http.getJson(url, z.unknown(), { maxAttempts: 1 }));
 
-    expect(thrown).toBeInstanceOf(HttpRetryExhaustedError);
+    if (!(thrown instanceof HttpRetryExhaustedError)) {
+      throw thrown;
+    }
     expect(
       findLeaks({ thrown: describeThrown(thrown) }, [
         ...pointLeakFragments(recordings.statehousePoint),
@@ -112,7 +114,7 @@ describe('the runtime’s own connection error names the host and port, not the 
         'coordinates?',
       ]),
     ).toEqual([]);
-    const { attempts } = thrown as HttpRetryExhaustedError;
+    const { attempts } = thrown;
     expect(attempts).toHaveLength(1);
     expect(attempts[0]?.outcome).toMatchObject({ kind: 'network', errorCode: 'ECONNREFUSED' });
     expect(describeThrown(thrown)).toContain(`127.0.0.1:${port}`);

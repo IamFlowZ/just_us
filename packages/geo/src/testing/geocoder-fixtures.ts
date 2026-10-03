@@ -184,32 +184,41 @@ function isPointGeographiesBody(body: RawGeographiesBody): body is RawPointGeogr
 }
 
 /**
- * Replaces the district geographies of `body`, which must be a fresh copy: `result.geographies` on
- * a coordinates body, the first match's `geographies` otherwise.
+ * A new body with the district geographies of `body` replaced: `result.geographies` on a
+ * coordinates body, the first match's `geographies` otherwise. `body` itself is left as it is.
  */
-function replaceDistrictGeographies(
-  body: RawGeographiesBody,
+function replaceDistrictGeographies<Body extends RawGeographiesBody>(
+  body: Body,
   transform: (geographies: RawGeographies) => RawGeographies,
-): void {
+): Body {
   if (isPointGeographiesBody(body)) {
-    body.result.geographies = transform(body.result.geographies);
-    return;
+    return {
+      ...body,
+      result: { ...body.result, geographies: transform(body.result.geographies) },
+    };
   }
-  const [first] = body.result.addressMatches;
+  const [first, ...otherMatches] = body.result.addressMatches;
   if (first === undefined) {
     throw new Error('The fixture body has no address match to derive a variant from');
   }
-  first.geographies = transform(first.geographies);
+  return {
+    ...body,
+    result: {
+      ...body.result,
+      addressMatches: [{ ...first, geographies: transform(first.geographies) }, ...otherMatches],
+    },
+  };
 }
 
-/** A copy of `body`, of the same kind, with its district geographies transformed. */
+/**
+ * A copy of `body`, of the same kind, with its district geographies transformed. The copy is deep,
+ * so a variant shares no nested object with the recorded body other tests read.
+ */
 function mapDistrictGeographies<Body extends RawGeographiesBody>(
   body: Body,
   transform: (geographies: RawGeographies) => RawGeographies,
 ): Body {
-  const variant = structuredClone(body);
-  replaceDistrictGeographies(variant, transform);
-  return variant;
+  return replaceDistrictGeographies(structuredClone(body), transform);
 }
 
 function layerKeyOf(geographies: RawGeographies, seat: CensusDistrictSeat): string {
