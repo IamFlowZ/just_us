@@ -17,7 +17,7 @@ export interface CapturedCommandOutput {
   readonly stderr: () => string;
   /** Every log line, parsed. */
   readonly logRecords: () => ReadonlyArray<Readonly<Record<string, unknown>>>;
-  /** Every log line exactly as written. */
+  /** Every log line as written, except that `time` is the harness's frozen clock. */
   readonly rawLog: () => string;
 }
 
@@ -27,7 +27,17 @@ export interface LookupCommandHarness {
   readonly output: CapturedCommandOutput;
 }
 
-/** A harness whose HTTP client answers from `fetch` and whose clock is frozen at `now`. */
+/**
+ * pino's envelope `time` field. Every line starts `{"level":N,"time":"…"`, so the first match is
+ * always the envelope's, never a field the code logged.
+ */
+const LOG_TIME_FIELD_PATTERN = /"time":"[^"]*"/;
+
+/**
+ * A harness whose HTTP client answers from `fetch` and whose clock is frozen at `now`. createLogger
+ * stamps `time` from the wall clock, so the log sink rewrites it to `now`: a wall-clock time such as
+ * …:39.765 would otherwise put a coordinate-shaped digit run into the log the leak scans read.
+ */
 export function createLookupCommandHarness(input: {
   readonly fetch: FetchFunction;
   readonly db: DatabaseExecutor;
@@ -36,9 +46,14 @@ export function createLookupCommandHarness(input: {
   const stdout: string[] = [];
   const stderr: string[] = [];
   const logLines: string[] = [];
+  const frozenTimeField = `"time":"${new Date(input.now).toISOString()}"`;
   const logger = createLogger({
     level: 'trace',
-    destination: { write: (line: string): void => void logLines.push(line) },
+    destination: {
+      // A replacer function, so nothing in the replacement is read as a `$` pattern.
+      write: (line: string): void =>
+        void logLines.push(line.replace(LOG_TIME_FIELD_PATTERN, () => frozenTimeField)),
+    },
     bindings: { component: 'lookup' },
   });
   const http = createHttpClient({ fetch: input.fetch, clock: instantClock(input.now), logger });
