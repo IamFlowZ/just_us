@@ -21,6 +21,7 @@ import {
   respondJson,
   respondText,
   scriptedFetch,
+  spyOnFetch,
 } from '../testing/fake-fetch.js';
 import {
   GEOCODER_FIXTURE_ADDRESSES,
@@ -30,9 +31,28 @@ import {
 import {
   GEOCODER_FIXTURE_DIRECTORY,
   loadRecordedGeocoderBody,
+  loadRecordedLocationsBody,
+  loadRecordedPointGeographiesBody,
 } from '../testing/geocoder-fixtures.js';
-import { buildGeocoderUrl, geocodeAddress } from './geocoder-client.js';
-import { CENSUS_GEOCODER_ENDPOINT } from './geocoder-constants.js';
+import {
+  buildGeocoderUrl,
+  buildLocationsUrl,
+  buildPointGeographiesUrl,
+  geocodeAddress,
+  locateAddress,
+  lookUpDistrictGeographiesAtPoint,
+} from './geocoder-client.js';
+import {
+  CENSUS_BENCHMARK_NAMES,
+  CENSUS_DISTRICT_VINTAGE,
+  CENSUS_GEOCODER_ENDPOINT,
+  CENSUS_GEOCODER_FIXED_QUERY,
+  CENSUS_LOCATIONS_ENDPOINT,
+  CENSUS_POINT_GEOGRAPHIES_ENDPOINT,
+  GEOCODER_BENCHMARKS,
+  PRIMARY_GEOCODER_BENCHMARK,
+} from './geocoder-constants.js';
+import { locationsResponseSchema, type MatchedPoint } from './geocoder-response-schema.js';
 
 const FIXED_NOW = Date.parse('2026-09-27T15:00:00Z');
 const STATEHOUSE_URL =
@@ -285,5 +305,266 @@ describe('geocodeAddress retries and failures', () => {
     expect(error).toBeInstanceOf(HttpAbortedError);
     expect(scripted.callCount()).toBe(1);
     expectAddressFree(error);
+  });
+});
+
+/** R2 for the Statehouse (design §8.2), written out. */
+const STATEHOUSE_LOCATIONS_URL =
+  'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=200+W+Washington+St%2C+Indianapolis%2C+IN+46204&benchmark=Public_AR_Census2020&format=json';
+/** R3 at the Statehouse's recorded 2020 point (design §8.2), written out. */
+const STATEHOUSE_POINT_URL =
+  'https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x=-86.161791915136&y=39.767217599485&benchmark=Public_AR_Current&vintage=Current_Current&layers=54%2C56%2C58&format=json';
+/** What no error, message or context may ever contain for the Statehouse's 2020 point. */
+const POINT_FRAGMENTS = [
+  '161791915136',
+  '767217599485',
+  '-86.16',
+  '39.76',
+  '?x=',
+  '&y=',
+  'coordinates?',
+] as const;
+
+/** The Statehouse's recorded 2020 point, parsed exactly as the cascade parses it. */
+async function recordedStatehousePoint(): Promise<MatchedPoint> {
+  const located = locationsResponseSchema.parse(
+    await loadRecordedLocationsBody(STATEHOUSE_FIXTURE.input, 'census2020'),
+  );
+  const [match] = located.addressMatches;
+  if (match === undefined) {
+    throw new Error('the recorded Statehouse location has no match');
+  }
+  return match.point;
+}
+
+function expectFreeOf(error: unknown, fragments: ReadonlyArray<string>): void {
+  const serialized = JSON.stringify({
+    message: error instanceof Error ? error.message : String(error),
+    context: error instanceof Error && 'context' in error ? error.context : null,
+  }).toLowerCase();
+  for (const fragment of fragments) {
+    expect(serialized).not.toContain(fragment);
+  }
+}
+
+describe('the benchmark vocabulary (M1-14 §3.1)', () => {
+  it('cascades current then census2020 only: ACS and LUCA stay out deliberately (§3.7)', () => {
+    expect(GEOCODER_BENCHMARKS).toEqual(['current', 'census2020']);
+    expect(PRIMARY_GEOCODER_BENCHMARK).toBe('current');
+    expect(CENSUS_BENCHMARK_NAMES).toEqual({
+      current: 'Public_AR_Current',
+      census2020: 'Public_AR_Census2020',
+    });
+  });
+
+  it('reads districts from the Current vintage only, with M1-07 values in M1-07 order', () => {
+    expect(CENSUS_DISTRICT_VINTAGE).toBe('Current_Current');
+    expect(CENSUS_GEOCODER_FIXED_QUERY).toEqual([
+      ['benchmark', 'Public_AR_Current'],
+      ['vintage', 'Current_Current'],
+      ['layers', '54,56,58'],
+      ['format', 'json'],
+    ]);
+  });
+});
+
+describe('buildLocationsUrl', () => {
+  it('puts the address first, then the benchmark name and the format, form-encoded (R2)', () => {
+    expect(buildLocationsUrl(addressOf(STATEHOUSE_FIXTURE.input), 'census2020').href).toBe(
+      STATEHOUSE_LOCATIONS_URL,
+    );
+  });
+
+  it('builds from the normalized address, so spacing never changes the request', () => {
+    expect(
+      buildLocationsUrl(
+        addressOf('  200 W  Washington St,   Indianapolis, IN 46204 '),
+        'census2020',
+      ).href,
+    ).toBe(STATEHOUSE_LOCATIONS_URL);
+  });
+
+  it('targets locations/onelineaddress with no vintage or layers: it returns no geographies', () => {
+    const url = buildLocationsUrl(addressOf(STATEHOUSE_FIXTURE.input), 'census2020');
+    expect(`${url.origin}${url.pathname}`).toBe(CENSUS_LOCATIONS_ENDPOINT);
+    expect(url.hostname).toBe(KNOWN_HOSTS.censusGeocoder);
+    expect([...url.searchParams.keys()]).toEqual(['address', 'benchmark', 'format']);
+  });
+
+  it('names each benchmark by its Census name', () => {
+    for (const benchmark of GEOCODER_BENCHMARKS) {
+      const url = buildLocationsUrl(addressOf(STATEHOUSE_FIXTURE.input), benchmark);
+      expect(url.searchParams.get('benchmark')).toBe(CENSUS_BENCHMARK_NAMES[benchmark]);
+    }
+  });
+});
+
+describe('buildPointGeographiesUrl', () => {
+  it('puts x, then y, then the Current fixed query, in order (R3)', async () => {
+    const url = buildPointGeographiesUrl(await recordedStatehousePoint());
+    expect(url.href).toBe(STATEHOUSE_POINT_URL);
+    expect(`${url.origin}${url.pathname}`).toBe(CENSUS_POINT_GEOGRAPHIES_ENDPOINT);
+    expect([...url.searchParams.keys()]).toEqual([
+      'x',
+      'y',
+      'benchmark',
+      'vintage',
+      'layers',
+      'format',
+    ]);
+  });
+});
+
+describe('locateAddress and lookUpDistrictGeographiesAtPoint over the recorded fixtures', () => {
+  function replayClient() {
+    const spy = spyOnFetch(replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }));
+    return {
+      http: createHttpClient({ fetch: spy.fetch, clock: instantClock(FIXED_NOW) }),
+      spy,
+    };
+  }
+
+  it('locates the Statehouse in the 2020 list in one request, by the exact recorded URL', async () => {
+    const { http, spy } = replayClient();
+    const located = await locateAddress(http, addressOf(STATEHOUSE_FIXTURE.input), 'census2020');
+    expect(located.addressMatches).toHaveLength(1);
+    expect(spy.requestedUrls()).toEqual([STATEHOUSE_LOCATIONS_URL]);
+  });
+
+  it('finds nothing for the invented address in the 2020 list, in one request', async () => {
+    const { http, spy } = replayClient();
+    const located = await locateAddress(http, addressOf(NO_MATCH_FIXTURE.input), 'census2020');
+    expect(located).toEqual({ addressMatches: [] });
+    expect(spy.callCount()).toBe(1);
+  });
+
+  it('reads the Current district layers at the 2020 point in one request', async () => {
+    const { http, spy } = replayClient();
+    const response = await lookUpDistrictGeographiesAtPoint(http, await recordedStatehousePoint());
+    expect(Object.keys(response.geographies)).toHaveLength(3);
+    expect(spy.requestedUrls()).toEqual([STATEHOUSE_POINT_URL]);
+  });
+});
+
+describe('locateAddress and lookUpDistrictGeographiesAtPoint retries and failures', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('never retries a 2020 no-match: a 200 with no matches is data', async () => {
+    const noMatch = await loadRecordedLocationsBody(NO_MATCH_FIXTURE.input, 'census2020');
+    const { http, scripted } = clientOver([respondJson(noMatch), respondJson(noMatch)]);
+    await locateAddress(http, addressOf(NO_MATCH_FIXTURE.input), 'census2020');
+    expect(scripted.callCount()).toBe(1);
+  });
+
+  it('retries a 503 once for each new request', async () => {
+    const location = await loadRecordedLocationsBody(STATEHOUSE_FIXTURE.input, 'census2020');
+    const atPoint = await loadRecordedPointGeographiesBody(STATEHOUSE_FIXTURE.input, 'census2020');
+    const { http, scripted } = clientOver([
+      respondText('Service Unavailable', 503, 'text/plain'),
+      respondJson(location),
+      respondText('Service Unavailable', 503, 'text/plain'),
+      respondJson(atPoint),
+    ]);
+    const located = await locateAddress(http, addressOf(STATEHOUSE_FIXTURE.input), 'census2020');
+    const point = located.addressMatches[0]?.point;
+    if (point === undefined) {
+      throw new Error('expected a 2020 match');
+    }
+    await lookUpDistrictGeographiesAtPoint(http, point);
+    expect(scripted.requestedUrls()).toEqual([
+      STATEHOUSE_LOCATIONS_URL,
+      STATEHOUSE_LOCATIONS_URL,
+      STATEHOUSE_POINT_URL,
+      STATEHOUSE_POINT_URL,
+    ]);
+  });
+
+  it('gives up on the locations request after two 503s with a query-free, address-free error', async () => {
+    const { http, scripted } = clientOver([
+      respondText('Service Unavailable', 503, 'text/plain'),
+      respondText('Service Unavailable', 503, 'text/plain'),
+    ]);
+    const error = await rejectionOf(
+      locateAddress(http, addressOf(STATEHOUSE_FIXTURE.input), 'census2020'),
+    );
+    expect(error).toBeInstanceOf(HttpRetryExhaustedError);
+    if (error instanceof HttpRetryExhaustedError) {
+      expect(error.endpoint).toBe(`GET ${CENSUS_LOCATIONS_ENDPOINT}`);
+    }
+    expect(scripted.callCount()).toBe(2);
+    expectAddressFree(error);
+  });
+
+  it('gives up on the coordinates request after two 503s with a query-free, point-free error', async () => {
+    const point = await recordedStatehousePoint();
+    const { http, scripted } = clientOver([
+      respondText('Service Unavailable', 503, 'text/plain'),
+      respondText('Service Unavailable', 503, 'text/plain'),
+    ]);
+    const error = await rejectionOf(lookUpDistrictGeographiesAtPoint(http, point));
+    expect(error).toBeInstanceOf(HttpRetryExhaustedError);
+    if (error instanceof HttpRetryExhaustedError) {
+      expect(error.endpoint).toBe(`GET ${CENSUS_POINT_GEOGRAPHIES_ENDPOINT}`);
+    }
+    expect(scripted.callCount()).toBe(2);
+    expectFreeOf(error, POINT_FRAGMENTS);
+  });
+
+  it('throws HttpStatusError once for a retired benchmark (HTTP 400), withholding the body', async () => {
+    const { http, scripted } = clientOver([
+      respondJson({ errors: ['Invalid benchmark in request'], status: '400' }, 400),
+    ]);
+    const error = await rejectionOf(
+      locateAddress(http, addressOf(STATEHOUSE_FIXTURE.input), 'census2020'),
+    );
+    expect(error).toBeInstanceOf(HttpStatusError);
+    if (error instanceof HttpStatusError) {
+      expect(error.status).toBe(400);
+      expect(error.message).not.toContain('Invalid benchmark');
+    }
+    expect(scripted.callCount()).toBe(1);
+    expectAddressFree(error);
+  });
+
+  it('throws HttpMissError for an HTML 200 at the point, without the point', async () => {
+    const { http } = clientOver([
+      respondText('<html><body>x=-86.161791915136 blocked</body></html>', 200, 'text/html'),
+    ]);
+    const error = await rejectionOf(
+      lookUpDistrictGeographiesAtPoint(http, await recordedStatehousePoint()),
+    );
+    expect(error).toBeInstanceOf(HttpMissError);
+    expectFreeOf(error, POINT_FRAGMENTS);
+  });
+
+  it('throws HttpSchemaMismatchError for a coordinates envelope without geographies, without the point', async () => {
+    const { http, scripted } = clientOver([respondJson({ result: {} })]);
+    const error = await rejectionOf(
+      lookUpDistrictGeographiesAtPoint(http, await recordedStatehousePoint()),
+    );
+    expect(error).toBeInstanceOf(HttpSchemaMismatchError);
+    expect(scripted.callCount()).toBe(1);
+    expectFreeOf(error, POINT_FRAGMENTS);
+  });
+
+  it('never sends either request when the signal is already aborted', async () => {
+    const { http, scripted } = clientOver([respondJson({}), respondJson({})]);
+    const controller = new AbortController();
+    controller.abort();
+    const located = await rejectionOf(
+      locateAddress(http, addressOf(STATEHOUSE_FIXTURE.input), 'census2020', {
+        signal: controller.signal,
+      }),
+    );
+    const atPoint = await rejectionOf(
+      lookUpDistrictGeographiesAtPoint(http, await recordedStatehousePoint(), {
+        signal: controller.signal,
+      }),
+    );
+    expect(located).toBeInstanceOf(HttpAbortedError);
+    expect(atPoint).toBeInstanceOf(HttpAbortedError);
+    expect(scripted.callCount()).toBe(0);
   });
 });
