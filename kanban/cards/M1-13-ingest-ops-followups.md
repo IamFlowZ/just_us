@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: backlog
+status: design
 depends_on: [M1-08]
 branch: null
 approvals:
@@ -35,3 +35,4 @@ docs/research/backfill-2026-10.md §7.2; M1-08 review round 1.
 
 ## Log
 - 2026-10-02 created from the M1-08 backfill and review.
+- 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).

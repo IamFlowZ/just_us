@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: backlog
+status: design
 depends_on: [M1-03]
 branch: null
 approvals:
@@ -41,3 +41,4 @@ M1-03 review round 1 findings 4 and 5 (see that card).
 
 ## Log
 - 2026-09-27 created from the M1-03 review.
+- 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).

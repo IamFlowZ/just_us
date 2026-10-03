@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: backlog
+status: design
 depends_on: [M1-02, M1-03]
 branch: null
 approvals:
@@ -57,3 +57,4 @@ Reviewer findings on M1-02 (see that card's Review section).
 - 2026-09-27 created from the M1-02 review.
 - 2026-09-27 added round-2 review follow-ups.
 - 2026-09-27 added M1-10 review follow-ups.
+- 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
