@@ -113,8 +113,9 @@ under `src/**/fixtures/` (trimmed, never fabricated). Time is controlled with fa
 A redaction hook drops anything shaped like a street address.
 
 **Git.** Conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`). `main`
-always passes `just check`. One branch per card, `card/<id>-<slug>`, squash-merged after final
-approval. Push only the current branch.
+always passes `just check`. One branch per card, `card/<id>-<slug>`, merged with a merge commit (`--no-ff`) after final
+approval so the card's own commits stay in `main`'s history; the branch is deleted right after. Read `main` with
+`git log --first-parent` for one entry per card. Push only the current branch.
 
 **Dependencies.** Adding one is a decision: name it in the hand-back with the reason. The lockfile is
 shared across worktrees, so avoid gratuitous additions.

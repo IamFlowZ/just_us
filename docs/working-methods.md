@@ -126,7 +126,10 @@ surface as failing tests rather than as agreement.
 
 - `main` is always green (`just check` = typecheck + lint + tests).
 - One branch per card: `card/<id>-<slug>`, in its own git worktree.
-- Squash-merge on final approval; commit message is the card title in conventional-commit form.
+- Merge with a merge commit on final approval (`git merge --no-ff card/<id>-<slug>`); the merge commit's message
+  is the card title in conventional-commit form, and `git log --first-parent main` reads as one entry per card.
+  Delete the card branch immediately after merging; its commits live on in `main`'s history. (Milestone 1 used
+  squash merges and kept the branches; those eight branches were archived as `archive/card/*` tags on 2026-10-03.)
 - Migrations are additive within a milestone; destructive changes need their own card.
 
 ## 6. Definition of done per stage
@@ -147,4 +150,5 @@ surface as failing tests rather than as agreement.
 - 2026-09-26 — Card files are orchestrator-owned; agents never edit `kanban/` (orchestrator, to avoid merge conflicts).
 - 2026-09-27 — Soft deletes are the project default (Dakota); hard deletes only where keeping data is not an option. Card M1-10 applies it to the loaders.
 - 2026-10-02 — Milestone 1 complete. Pipeline tally: 9 cards, 2 design rounds and 2 review rounds per card on average, every card found at least one real defect in review or testing before merge (loader overwrite, deadlock, redaction leaks, rate-limiter hang, vanished-vote marking, lost-vote path). Per-card test databases and `.env` copies per worktree became standard after suites contended on one Postgres.
+- 2026-10-03 — Merge rule changed (Dakota): `--no-ff` merge commits instead of squash, branch deleted on merge, so merged work shows as merged and nothing dangles. Milestone 1's eight squash-merged branches were archive-tagged (`archive/card/*`) and deleted.
 - Open: may the tester fix trivially wrong tests it wrote, or only report? Current rule: report.
