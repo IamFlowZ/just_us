@@ -1,10 +1,18 @@
 import { seedAll } from '@just-us/db';
 import { truncateAllTables, useTestDatabase } from '@just-us/db/testing';
-import { replayFetch, unwrapOrThrow } from '@just-us/shared';
+import { type FetchFunction, replayFetch, unwrapOrThrow } from '@just-us/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseAddressInput } from '../address-input.js';
-import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '../testing/geocoder-fixture-addresses.js';
-import { GEOCODER_FIXTURE_DIRECTORY } from '../testing/geocoder-fixtures.js';
+import {
+  NO_MATCH_FIXTURE,
+  STATEHOUSE_FALLBACK_PATH_FIXTURE,
+  STATEHOUSE_FIXTURE,
+} from '../testing/geocoder-fixture-addresses.js';
+import {
+  currentGapFetch,
+  GEOCODER_FIXTURE_DIRECTORY,
+  loadRecordedGeocoderBody,
+} from '../testing/geocoder-fixtures.js';
 import {
   commandLogRecords,
   createLookupCommandHarness,
@@ -78,6 +86,23 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
   function harness(): LookupCommandHarness {
     return createLookupCommandHarness({
       fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+      db: testDatabase.db,
+      now: FIXED_NOW,
+    });
+  }
+
+  /** The Statehouse as if TIGER Current had no range for it: R1 misses, R2 and R3 replay (M1-14). */
+  async function statehouseGapFetch(): Promise<FetchFunction> {
+    return currentGapFetch({
+      fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+      gapInput: STATEHOUSE_FIXTURE.input,
+      noMatchBody: await loadRecordedGeocoderBody(NO_MATCH_FIXTURE.input),
+    });
+  }
+
+  async function fallbackHarness(): Promise<LookupCommandHarness> {
+    return createLookupCommandHarness({
+      fetch: await statehouseGapFetch(),
       db: testDatabase.db,
       now: FIXED_NOW,
     });
@@ -286,6 +311,138 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
     expectNoLeak(run, STATEHOUSE_FORBIDDEN);
   });
 
+  describe('the 2020 Census fallback end to end (M1-14)', () => {
+    const FALLBACK_MATCHED = STATEHOUSE_FALLBACK_PATH_FIXTURE.expected.matchedAddress;
+    /** Design §8.1 AC 3 (a): nothing a log line or stderr may contain, compared case-insensitively. */
+    const FALLBACK_FORBIDDEN = [
+      STATEHOUSE_FIXTURE.input,
+      FALLBACK_MATCHED,
+      'washington',
+      '46204',
+      '-86.1617',
+      '39.7672',
+      '-86.16',
+      '39.76',
+      'address=',
+      '?x=',
+      '&y=',
+      'onelineaddress?',
+      'coordinates?',
+    ];
+    /** AC 3 (b): what stdout may not contain besides its one matched address. */
+    const POINT_FRAGMENTS = ['-86.1617', '39.7672', '161791915136', '767217599485', '?x=', '&y='];
+    /** AC 3 (c): a JSON key that could hold a point. A bare `lat` would flag `legislators`. */
+    const POINT_KEY_PATTERN = /coord|point|latitude|longitude|^(x|y|lat|lng|lon)$/i;
+    const HTTP_COMPLETED_MESSAGE = 'HTTP request completed';
+    const CENSUS = 'GET https://geocoding.geo.census.gov/geocoder';
+
+    function jsonKeys(value: unknown): ReadonlyArray<string> {
+      if (Array.isArray(value)) {
+        return value.flatMap(jsonKeys);
+      }
+      if (typeof value === 'object' && value !== null) {
+        return Object.entries(value).flatMap(([key, child]) => [key, ...jsonKeys(child)]);
+      }
+      return [];
+    }
+
+    /** AC 3 (a), (d), (e): every log line and stderr, for either output mode. */
+    function expectFallbackLogsClean(run: LookupCommandHarness): void {
+      expect(findForbiddenFragments(run.output.rawLog(), FALLBACK_FORBIDDEN)).toEqual([]);
+      expect(findForbiddenFragments(run.output.stderr(), FALLBACK_FORBIDDEN)).toEqual([]);
+      expect(findLocationLogKeys(run.output.logRecords())).toEqual([]);
+      expect(commandLogRecords(run.output)).toEqual([
+        {
+          level: 30,
+          time: expect.any(String),
+          component: 'lookup',
+          outcome: 'resolved',
+          benchmark: 'census2020',
+          districtCodes: ['IN-CD-07', 'IN-US-SEN', 'IN-SD-46', 'IN-HD-97'],
+          congressNumber: 120,
+          legislatorCount: 5,
+          rosterComplete: true,
+          durationMs: 0,
+          msg: LOOKUP_FINISHED_MESSAGE,
+        },
+      ]);
+      expect(
+        logRecordsWithMessage(run.output, HTTP_COMPLETED_MESSAGE).map(
+          // biome-ignore lint/complexity/useLiteralKeys: a parsed log record is Record<string, unknown>
+          (record) => record['endpoint'],
+        ),
+      ).toEqual([
+        `${CENSUS}/geographies/onelineaddress`,
+        `${CENSUS}/locations/onelineaddress`,
+        `${CENSUS}/geographies/coordinates`,
+      ]);
+    }
+
+    it('resolves through the 2020 list and says so on the confirmation line (text)', async () => {
+      await insertActivity();
+      const run = await fallbackHarness();
+      expect(await runLookupCommand(run.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input))).toBe(
+        LOOKUP_EXIT_CODES.resolved,
+      );
+
+      const stdout = run.output.stdout();
+      expect(
+        stdout.startsWith(
+          `Census matched (2020 Census address list): 200 W WASHINGTON ST, INDIANAPOLIS, IN, 46204\n`,
+        ),
+      ).toBe(true);
+      expect(stdout.split('\n').slice(1, 4)).toEqual([
+        '  The current Census address list has no match for this address. Its location comes from the',
+        '  2020 list; its districts come from the current maps.',
+        '  Not your address? Re-run with the street, city, and ZIP code.',
+      ]);
+      const legislatorLines = stdout
+        .split('\n')
+        .filter((line) => /^ {2}\S.* · (U\.S\.|Indiana) (House|Senate) · IN-/.test(line));
+      expect(legislatorLines).toEqual([
+        '  Test Representative CD-07 (Democratic) · U.S. House · IN-CD-07',
+        '  Test Senator Class I (Republican) · U.S. Senate · IN-US-SEN',
+        '  Test Senator Class III (Republican) · U.S. Senate · IN-US-SEN',
+        '  Test State Senator SD-46 (Democratic) · Indiana Senate · IN-SD-46',
+        '  Test State Representative HD-97 (Democratic) · Indiana House · IN-HD-97',
+      ]);
+      // AC 3 (b): the matched address once, and no part of the point.
+      expect(stdout.split(FALLBACK_MATCHED)).toHaveLength(2);
+      expect(findForbiddenFragments(stdout, POINT_FRAGMENTS)).toEqual([]);
+      expect(run.output.stderr()).toBe('');
+      expectFallbackLogsClean(run);
+    });
+
+    it('reports benchmark census2020 in one JSON document with no point-shaped key (--json)', async () => {
+      await insertActivity();
+      const run = await fallbackHarness();
+      expect(
+        await runLookupCommand(
+          run.dependencies,
+          argumentsFor(STATEHOUSE_FIXTURE.input, { json: true }),
+        ),
+      ).toBe(LOOKUP_EXIT_CODES.resolved);
+
+      const stdout = run.output.stdout();
+      expect(stdout.split(FALLBACK_MATCHED)).toHaveLength(2);
+      expect(findForbiddenFragments(stdout, POINT_FRAGMENTS)).toEqual([]);
+      const document = JSON.parse(stdout);
+      expect(document).toMatchObject({
+        outcome: 'resolved',
+        matchedAddress: FALLBACK_MATCHED,
+        benchmark: 'census2020',
+        mapVintage: { congressNumber: 120, stateSenateMapYear: 2026, stateHouseMapYear: 2026 },
+        rosterComplete: true,
+      });
+      expect(
+        document.districts.map((district: { censusGeoid: string | null }) => district.censusGeoid),
+      ).toEqual(['1807', null, '18046', '18097']);
+      expect(jsonKeys(document).filter((key) => POINT_KEY_PATTERN.test(key))).toEqual([]);
+      expect(run.output.stderr()).toBe('');
+      expectFallbackLogsClean(run);
+    });
+  });
+
   it('writes nothing to the database in any mode', async () => {
     await insertActivity();
     const before = await snapshotAllTables(testDatabase.db);
@@ -295,6 +452,13 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
       argumentsFor(NO_MATCH_FIXTURE.input),
     ]) {
       await runLookupCommand(harness().dependencies, args);
+    }
+    // The fallback path, in both output modes, writes nothing either.
+    for (const json of [false, true]) {
+      const run = await fallbackHarness();
+      expect(
+        await runLookupCommand(run.dependencies, argumentsFor(STATEHOUSE_FIXTURE.input, { json })),
+      ).toBe(LOOKUP_EXIT_CODES.resolved);
     }
     expect(await snapshotAllTables(testDatabase.db)).toEqual(before);
   });

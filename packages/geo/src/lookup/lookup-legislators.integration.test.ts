@@ -12,8 +12,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type AddressInput, parseAddressInput } from '../address-input.js';
 import type { DistrictCodeSet } from '../districts/district-seats.js';
 import { DistrictReferenceError } from '../errors.js';
-import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '../testing/geocoder-fixture-addresses.js';
-import { GEOCODER_FIXTURE_DIRECTORY } from '../testing/geocoder-fixtures.js';
+import { spyOnFetch } from '../testing/fake-fetch.js';
+import {
+  NO_MATCH_FIXTURE,
+  STATEHOUSE_FALLBACK_PATH_FIXTURE,
+  STATEHOUSE_FIXTURE,
+} from '../testing/geocoder-fixture-addresses.js';
+import {
+  currentGapFetch,
+  GEOCODER_FIXTURE_DIRECTORY,
+  loadRecordedGeocoderBody,
+} from '../testing/geocoder-fixtures.js';
 import {
   findDistrictId,
   insertDistrictInCycle,
@@ -50,6 +59,24 @@ function replayClient(): HttpClient {
     fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
     clock: instantClock(FIXED_NOW),
   });
+}
+
+/** The Statehouse as if TIGER Current had no range for it: R1 misses, R2 and R3 replay (M1-14). */
+async function statehouseGapClient(): Promise<{
+  readonly http: HttpClient;
+  readonly callCount: () => number;
+}> {
+  const spy = spyOnFetch(
+    currentGapFetch({
+      fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+      gapInput: STATEHOUSE_FIXTURE.input,
+      noMatchBody: await loadRecordedGeocoderBody(NO_MATCH_FIXTURE.input),
+    }),
+  );
+  return {
+    http: createHttpClient({ fetch: spy.fetch, clock: instantClock(FIXED_NOW) }),
+    callCount: spy.callCount,
+  };
 }
 
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
@@ -147,6 +174,56 @@ describe('legislator lookup (Postgres)', () => {
         ),
       );
       expect(representations.map(({ district }) => district.id)).toEqual(districtIds);
+    });
+
+    it('resolves a Current miss through the 2020 list to the same four districts and five legislators (M1-14)', async () => {
+      await insertStatehouseRoster(testDatabase.db);
+      const client = await statehouseGapClient();
+      const result = await lookupLegislatorsForAddress(
+        { http: client.http, db: testDatabase.db, clock: { now: () => FIXED_NOW } },
+        addressOf(STATEHOUSE_FIXTURE.input),
+      );
+      if (!result.ok) {
+        throw new Error(`expected a lookup, got ${result.error.kind}`);
+      }
+      const { resolution, legislators } = result.value;
+      expect(client.callCount()).toBe(3);
+      expect(resolution.benchmark).toBe('census2020');
+      expect(resolution.matchedAddress.reveal()).toBe(
+        STATEHOUSE_FALLBACK_PATH_FIXTURE.expected.matchedAddress,
+      );
+      // The GEOID cross-check ran against Current-vintage GEOIDs and passed.
+      expect(resolution.districts.censusGeoids).toEqual(
+        STATEHOUSE_FALLBACK_PATH_FIXTURE.expected.censusGeoids,
+      );
+      expect(
+        listRepresentations(legislators).map(({ district }) => [
+          district.code,
+          district.censusGeoid,
+        ]),
+      ).toEqual([
+        ['IN-CD-07', '1807'],
+        ['IN-US-SEN', null],
+        ['IN-SD-46', '18046'],
+        ['IN-HD-97', '18097'],
+      ]);
+      expect(listCurrentLegislators(legislators)).toHaveLength(5);
+      expect(isRosterComplete(legislators)).toBe(true);
+      expect(legislators).toEqual((await lookupStatehouse()).legislators);
+    });
+
+    it('throws geoid-mismatch on the fallback path too: its GEOIDs come from the Current vintage', async () => {
+      await insertStatehouseRoster(testDatabase.db);
+      await setDistrictCensusGeoid(testDatabase.db, 'IN-HD-97', '18096');
+      const client = await statehouseGapClient();
+      const error = await rejectionOf(
+        lookupLegislatorsForAddress(
+          { http: client.http, db: testDatabase.db, clock: { now: () => FIXED_NOW } },
+          addressOf(STATEHOUSE_FIXTURE.input),
+        ),
+      );
+      expect(error).toBeInstanceOf(DistrictReferenceError);
+      expect(error).toMatchObject({ problem: 'geoid-mismatch', codes: ['IN-HD-97'] });
     });
 
     it('returns the same lookup from the stored district codes (M2 path)', async () => {
@@ -377,6 +454,15 @@ describe('legislator lookup (Postgres)', () => {
         addressOf(NO_MATCH_FIXTURE.input),
       );
       expect(noMatch.ok).toBe(false);
+      const fallback = await lookupLegislatorsForAddress(
+        {
+          http: (await statehouseGapClient()).http,
+          db: testDatabase.db,
+          clock: { now: () => FIXED_NOW },
+        },
+        addressOf(STATEHOUSE_FIXTURE.input),
+      );
+      expect(fallback.ok && fallback.value.resolution.benchmark).toBe('census2020');
 
       expect(await snapshotAllTables(testDatabase.db)).toEqual(before);
     });
