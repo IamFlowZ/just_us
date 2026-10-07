@@ -46,6 +46,7 @@ export {
   createDailyBudgetTracker,
   type DailyBudgetPersistence,
   type DailyBudgetTracker,
+  LATE_BUDGET_PERSISTENCE_FAILURE_LOG_MESSAGE,
 } from './http/daily-budget-tracker.js';
 export {
   FIXTURE_BODY_ENCODINGS,

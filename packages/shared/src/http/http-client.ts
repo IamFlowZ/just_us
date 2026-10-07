@@ -367,7 +367,13 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       dailyBudget:
         policy.dailyBudget === null
           ? null
-          : createDailyBudgetTracker({ host, limit: policy.dailyBudget, clock, persistence }),
+          : createDailyBudgetTracker({
+              host,
+              limit: policy.dailyBudget,
+              clock,
+              logger,
+              persistence,
+            }),
     });
     hostStates.set(host, state);
     return state;
@@ -600,9 +606,12 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       if (signal?.aborted === true) {
         throw new HttpAbortedError({ endpoint, cause: signal.reason });
       }
-      // Budget before rate limit: the slot is taken, and onConsumed awaited, before the limiter
-      // wait, and is not refunded if the caller aborts while queued (abort and refund: M1-12).
-      await hostState.dailyBudget?.consume();
+      // Budget before rate limit: the slot is taken, and onConsumed awaited (never past the
+      // caller's signal), before the limiter wait, and is never refunded.
+      const { dailyBudget } = hostState;
+      if (dailyBudget !== null) {
+        await abortable(() => dailyBudget.consume(signal), signal, endpoint);
+      }
       waitedMs += await abortable(() => hostState.limiter.acquire(signal), signal, endpoint);
 
       const attemptStartedAt = clock.now();

@@ -281,6 +281,7 @@ describe('daily budget (Open States 250/day)', () => {
     successOf(fulfilledValue(await run(client.getJson(OPENSTATES_BILLS_URL, z.unknown()))));
     expect(client.budgetUsage('v3.openstates.org')).toEqual({
       host: 'v3.openstates.org',
+      utcDay: '2026-09-27',
       limit: 2,
       used: 2,
       remaining: 0,
