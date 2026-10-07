@@ -47,7 +47,8 @@ The main Claude Code session is the orchestrator. It never does stage work itsel
 6. Creates the worktree and branch (`card/<id>-<slug>`) before spawning the implementer, and when the card
    changes migrations, points the worktree's `.env` at its own test database (`justus_<id>_test`) so
    parallel cards on different migration levels do not break each other's suites; the tester
-   and reviewer work in the same worktree; the orchestrator squash-merges after final approval.
+   and reviewer work in the same worktree; the orchestrator merges with `--no-ff` after final approval and
+   deletes the branch.
 
 Once the stage prompts are stable (after Milestone 1), the same pipeline can be codified as
 a saved Workflow (`.claude/workflows/card-pipeline.js`) so a batch of approved cards runs

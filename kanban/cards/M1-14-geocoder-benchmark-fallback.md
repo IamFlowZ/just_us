@@ -2,7 +2,7 @@
 id: M1-14
 title: Geocoder benchmark fallback for addresses missing from TIGER Current
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-07]
 branch: card/M1-14-geocoder-benchmark-fallback
 approvals:
@@ -10,9 +10,9 @@ approvals:
     by: Dakota
     date: 2026-10-03
     note: "'approve 14'. Open question resolved per the recommendation: the no-match message keeps the intersection suggestion, listed after a same-side neighbour's number, with the one-line caution."
-  final: null
+  final: 2026-10-07
 created: 2026-10-02
-updated: 2026-10-03
+updated: 2026-10-07
 ---
 ## Goal
 A real Indiana residential address (recent subdivision) returned `no-match` from `just lookup`
@@ -157,3 +157,4 @@ tester defect 3 (query string inside a transport error message) is not in M1-12 
 - 2026-10-03 testing complete (416 new tests, 3 minor defects); Goal scrubbed of city/ZIP; moved to review (reviewer agent).
 - 2026-10-03 review: approve with fixes (findings 1–4); fix pass handed to the implementer; M1-15 opened for tester defect 3.
 - 2026-10-03 fix pass verified (5,381 green); moved to final-approval (gate 2).
+- 2026-10-07 Dakota approved; merged into main with --no-ff (16f8802), main green (5,381); branch, worktree and test database removed; CLAUDE.md Census row gains the fallback.
