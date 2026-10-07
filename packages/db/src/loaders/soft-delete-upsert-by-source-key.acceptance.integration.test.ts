@@ -66,7 +66,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     const [inserted] = await upsertVotes([vote(sessionId, 'V-100')]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -90,7 +93,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     await upsertVotes([vote(sessionId, 'V-101')]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -111,7 +117,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     await upsertVotes([vote(sessionId, 'V-102', 'On Passage')]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -138,7 +147,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     ]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: ['V-202'], // V-200 and V-201 are now removed
     });
@@ -189,7 +201,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
 
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -216,7 +231,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     for (let cycle = 0; cycle < 2; cycle += 1) {
       await markRowsRemoved(testDatabase.db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'house_clerk' }],
+        scope: [
+          { column: votes.source, value: 'house_clerk' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: [],
       });
@@ -238,7 +256,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
       await upsertVotes([vote(sessionId, 'V-500')]);
       await markRowsRemoved(testDatabase.db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'house_clerk' }],
+        scope: [
+          { column: votes.source, value: 'house_clerk' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: [],
       });

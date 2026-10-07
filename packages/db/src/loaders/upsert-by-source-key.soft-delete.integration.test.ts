@@ -266,7 +266,10 @@ describe('upsertBySourceKey: soft deletes (design rule 6)', () => {
       await markVanishedVotes(db, billId, ['V1']);
       await markRowsRemoved(db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'senate_gov' }],
+        scope: [
+          { column: votes.source, value: 'senate_gov' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: ['S1'],
       });

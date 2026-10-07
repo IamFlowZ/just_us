@@ -3,7 +3,12 @@
  * `removed_at`. Nothing is deleted.
  */
 import { and, eq, getTableName, type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import {
+  type AnyPgColumn,
+  getTableConfig,
+  type PgTable,
+  type PgUpdateSetSource,
+} from 'drizzle-orm/pg-core';
 import type { DatabaseExecutor } from '../client.js';
 import { InvalidLoaderArgumentError } from '../errors.js';
 import {
@@ -27,13 +32,20 @@ export interface RemovalScopeCondition {
 export interface MarkRowsRemovedInput<TTable extends RemovableTable> {
   readonly table: TTable;
   /**
-   * The rows the set covers: every condition must hold. There must be at least one, so a call can
-   * never cover a whole table by accident.
+   * The rows the set covers: every condition must hold. At least one condition must be on a
+   * foreign-key column of `table`, a parent such as `votes.billId`, `votes.sessionId`,
+   * `terms.legislatorId` or `subscriberDistricts.subscriberId`. A call then covers the children of
+   * named parents and never a whole source. A scope of `votes.source` alone would mark every other
+   * bill's votes.
    */
   readonly scope: readonly [RemovalScopeCondition, ...ReadonlyArray<RemovalScopeCondition>];
   /** Identifies a member of the set, e.g. `votes.sourceId`, `terms.id`, `subscriberDistricts.districtId`. */
   readonly keyColumn: AnyPgColumn<{ data: string; notNull: true }>;
-  /** Members that stay live. Every other live row in scope is marked removed; empty marks them all. */
+  /**
+   * Members that stay live, each a non-empty string. Every other live row in scope is marked
+   * removed; an empty list marks them all. A null element is rejected: `not (key = any(array[…,
+   * null]))` is unknown for every key not in the list, so it would silently mark nothing.
+   */
   readonly keepKeys: ReadonlyArray<string>;
 }
 
@@ -51,6 +63,59 @@ export function assertRemovableTable(table: PgTable): asserts table is Removable
   if (!isRemovableTable(table)) {
     throw new InvalidLoaderArgumentError(
       `"${getTableName(table)}" has no removed_at column, so its rows cannot be marked removed (design rule 6)`,
+    );
+  }
+}
+
+/**
+ * SQL names of the columns on the child side of each of `table`'s foreign keys, in declaration
+ * order. Compared by name: the scope columns are already known to belong to `table`.
+ */
+function listForeignKeyColumnNames(table: PgTable): ReadonlyArray<string> {
+  const names = getTableConfig(table).foreignKeys.flatMap((foreignKey) =>
+    foreignKey.reference().columns.map(({ name }) => name),
+  );
+  return [...new Set(names)];
+}
+
+/**
+ * Throws `InvalidLoaderArgumentError` unless some scope condition is on a foreign-key column, e.g.
+ * `markRowsRemoved on "votes" needs a scope condition on a foreign-key column (session_id,
+ * bill_id): without one the scope can cover every parent's rows`.
+ */
+function assertScopeNamesParent(
+  table: RemovableTable,
+  scope: ReadonlyArray<RemovalScopeCondition>,
+): void {
+  const foreignKeyColumnNames = listForeignKeyColumnNames(table);
+  if (scope.some(({ column }) => foreignKeyColumnNames.includes(column.name))) {
+    return;
+  }
+  const candidates =
+    foreignKeyColumnNames.length === 0 ? 'it has none' : foreignKeyColumnNames.join(', ');
+  throw new InvalidLoaderArgumentError(
+    `markRowsRemoved on "${getTableName(table)}" needs a scope condition on a foreign-key column (${candidates}): without one the scope can cover every parent's rows`,
+  );
+}
+
+/** How a rejected `keepKeys` element reads in the error message. */
+function describeRejectedKeepKey(key: unknown): string {
+  if (key === null || key === undefined) {
+    return String(key);
+  }
+  return key === '' ? 'an empty string' : `a ${typeof key} (${String(key)})`;
+}
+
+/**
+ * Throws `InvalidLoaderArgumentError` for the first element that is not a non-empty string, e.g.
+ * `keepKeys[3] for "votes" is null: every kept key must be a non-empty string`. The type already
+ * says string; this catches casts and arrays assembled at run time.
+ */
+function assertKeepKeysAreKeys(tableName: string, keepKeys: ReadonlyArray<unknown>): void {
+  const rejectedIndex = keepKeys.findIndex((key) => typeof key !== 'string' || key.length === 0);
+  if (rejectedIndex !== -1) {
+    throw new InvalidLoaderArgumentError(
+      `keepKeys[${rejectedIndex}] for "${tableName}" is ${describeRejectedKeepKey(keepKeys[rejectedIndex])}: every kept key must be a non-empty string`,
     );
   }
 }
@@ -94,12 +159,14 @@ function buildScopeConditions(
  * - Never restores. Restoration is the upsert loaders' job: writing a key asserts the row is
  *   present in its source.
  * - Fails fast, before any statement, with `InvalidLoaderArgumentError` in these cases: the table
- *   has no `removed_at`, the scope is empty, a scope or key column belongs to another table, or a
- *   scope value is null or undefined.
+ *   has no `removed_at`, the scope is empty, a scope or key column belongs to another table, a
+ *   scope value is null or undefined, no scope condition is on a foreign-key column, or a
+ *   `keepKeys` element is not a non-empty string.
  * - Takes no lock of its own. The caller serializes writers of the scope: `replaceChildSet` holds
- *   its child-set lock, and ingest commands hold a per-scope lock. The marked rows are locked
- *   `FOR NO KEY UPDATE` (`removed_at` is in no unique index), which does not block foreign-key
- *   checks from rows being inserted under them, unlike a DELETE's `FOR UPDATE`.
+ *   its child-set lock; other callers hold a lock that covers the scope (Indiana's per-bill lock, a
+ *   command's run-level lock). The marked rows are locked `FOR NO KEY UPDATE` (`removed_at` is in
+ *   no unique index), which does not block foreign-key checks from rows being inserted under them,
+ *   unlike a DELETE's `FOR UPDATE`.
  * - Opens no transaction: one statement is atomic. Run it inside the transaction that also writes
  *   the kept rows, so both commit or neither does.
  * - Do not call it on the four child tables that `replaceChildSet` manages (`bill_actions`,
@@ -122,7 +189,9 @@ export async function markRowsRemoved<TTable extends RemovableTable>(
   const { table, keyColumn, keepKeys } = input;
   assertRemovableTable(table);
   const scopeConditions = buildScopeConditions(table, input.scope);
+  assertScopeNamesParent(table, input.scope);
   findColumnEntry(table, keyColumn);
+  assertKeepKeysAreKeys(getTableName(table), keepKeys);
 
   const hasUpdatedAt = listTableColumns(table).some(({ key }) => key === UPDATED_AT_COLUMN_KEY);
   const stamp = Object.fromEntries([
