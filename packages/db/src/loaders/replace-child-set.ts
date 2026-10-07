@@ -90,7 +90,7 @@ export interface ChildSetReplacement {
 
 /**
  * The keys among `childKeys` whose rows exist under `parentId` but are removed: the rows the
- * write is about to restore.
+ * write is about to restore. See TODO(PG18) in upsert-outcome.ts.
  */
 async function selectRemovedChildKeys(
   transaction: DatabaseExecutor,
@@ -158,7 +158,13 @@ async function selectRemovedChildKeys(
  *   other writers of the same children lock them in the same order (lock order must match across
  *   concurrent writers; see `upsertBySourceKey`). As there, callers that run loaders concurrently
  *   for overlapping keys must be prepared to retry the enclosing transaction on SQLSTATE 40P01 or
- *   40001; ingest commands avoid that with their per-scope advisory lock (M1-04).
+ *   40001, or serialize them (for example with an advisory lock held for the whole run).
+ * - Isolation: these guarantees assume READ COMMITTED, Postgres's default. There each statement
+ *   sees every row committed before it starts, including rows a concurrent replacement committed
+ *   while this call waited for the child-set lock. Under REPEATABLE READ or SERIALIZABLE the
+ *   transaction's snapshot can predate that wait. The stale-row UPDATE then cannot see the other
+ *   call's new children, so they stay live beside this call's set (a union, not exactly one set),
+ *   or a write fails with SQLSTATE 40001. Call it under READ COMMITTED.
  */
 export async function replaceChildSet<TTable extends ChildTable>(
   executor: DatabaseExecutor,

@@ -57,6 +57,18 @@ export function countChildSetOutcomes(replacement: {
   return { ...countUpsertOutcomes(replacement.rows), removed: replacement.removedCount };
 }
 
+/*
+ * TODO(PG18), noted 2026-10-03. PostgreSQL 18 adds `RETURNING old.*, new.*` to insert … on conflict
+ * do update. Switch outcome detection to it when the project moves off PostgreSQL 17
+ * (docker-compose.yml):
+ * - `old.id is null` replaces `xmax = 0` (inserted);
+ * - `old.removed_at is not null` replaces the three pre-write reads of removed keys
+ *   (selectRemovedSourceKeys, selectRemovedNaturalKeys, selectRemovedChildKeys). That makes
+ *   `restored` exact even without serialized writers, and saves one round trip per call or chunk.
+ * Rows the conflict guard skips are still not returned, so the follow-up SELECT for unchanged rows
+ * stays.
+ */
+
 /**
  * The outcome of a row that `insert ... on conflict do update` returned (the conflict guard skips
  * `unchanged` rows, so they are never returned): `inserted` when `xmax = 0`, `restored` when the

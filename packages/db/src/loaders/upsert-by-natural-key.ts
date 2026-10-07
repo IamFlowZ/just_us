@@ -68,7 +68,8 @@ function naturalKeyText(conflictTarget: ReadonlyArray<AnyPgColumn>): SQL<string>
  * the chunk's write is about to restore. One SELECT per chunk; `(key columns) in ((...), ...)`
  * can use the constraint's index, and each value is bound through its column so column encoders
  * apply. A key with a null part never matches (only possible on a `nulls not distinct` key; no
- * removable table has one), so such a row would be reported `updated` instead of `restored`.
+ * removable table has one), so such a row would be reported `updated` instead of `restored`. See
+ * TODO(PG18) in upsert-outcome.ts.
  */
 async function selectRemovedNaturalKeys<TRow>(
   transaction: DatabaseExecutor,
@@ -116,8 +117,8 @@ async function selectRemovedNaturalKeys<TRow>(
  * - How `restored` is known: in the same transaction, before each chunk's write, one read finds
  *   which of the chunk's keys are removed; a written row the read saw as removed is `restored`.
  *   This is exact when no other transaction removes or restores the same keys at the same time,
- *   which ingest's per-scope locks guarantee. Otherwise a row can be counted `updated` instead of
- *   `restored`, or the reverse, but the stored data is right either way.
+ *   which holds when the caller serializes writers of those keys. Otherwise a row can be counted
+ *   `updated` instead of `restored`, or the reverse, but the stored data is right either way.
  * - Fails fast with `InvalidLoaderArgumentError` before any statement on an empty conflict target,
  *   a conflict-target column of another table, an unknown or loader-owned managed column
  *   (`removedAt` included), a row with no value (`undefined`) for a natural-key or managed column,
@@ -129,8 +130,8 @@ async function selectRemovedNaturalKeys<TRow>(
  *   shared rows in the same order and queue instead of deadlocking. Restorations happen inside the
  *   same sorted statement, and the pre-write reads take no row locks. As with `upsertBySourceKey`,
  *   callers that run loaders concurrently for overlapping keys must be prepared to retry the
- *   enclosing transaction on SQLSTATE 40P01 or 40001; ingest commands avoid that with their
- *   per-scope advisory lock (M1-04).
+ *   enclosing transaction on SQLSTATE 40P01 or 40001, or serialize them (for example with an
+ *   advisory lock held for the whole run).
  */
 export async function upsertByNaturalKey<TTable extends PgTable>(
   executor: DatabaseExecutor,
