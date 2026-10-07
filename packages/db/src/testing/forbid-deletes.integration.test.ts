@@ -1,10 +1,12 @@
 import { eq, sql } from 'drizzle-orm';
 import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
+import { quotePostgresIdentifier } from '../database-admin.js';
 import { legislativeSessions } from '../schema/legislation.js';
 import { votePositions, votes } from '../schema/votes.js';
 import {
-  FORBID_DELETES_TRIGGER_NAME,
+  dropLeftoverDeleteGuards,
+  FORBID_DELETES_FUNCTION_PREFIX,
   FORBIDDEN_DELETE_MESSAGE,
   withDeletesForbidden,
 } from './forbid-deletes.js';
@@ -20,20 +22,35 @@ const NONEXISTENT_ID = '00000000-0000-0000-0000-000000000000';
 describe('withDeletesForbidden', () => {
   const testDatabase = useTestDatabase();
 
-  /** Triggers and functions this helper created that still exist, by name. */
+  /** Triggers and functions this helper created that still exist, by name prefix. */
   async function leftovers(pool: pg.Pool): Promise<{
     readonly triggers: number;
     readonly functions: number;
   }> {
     const triggers = await pool.query<{ count: number }>(
-      'select count(*)::int as count from pg_trigger where tgname = $1',
-      [FORBID_DELETES_TRIGGER_NAME],
+      'select count(*)::int as count from pg_trigger where starts_with(tgname, $1)',
+      [FORBID_DELETES_FUNCTION_PREFIX],
     );
     const functions = await pool.query<{ count: number }>(
-      'select count(*)::int as count from pg_proc where proname = $1',
-      [FORBID_DELETES_TRIGGER_NAME],
+      'select count(*)::int as count from pg_proc where starts_with(proname, $1)',
+      [FORBID_DELETES_FUNCTION_PREFIX],
     );
     return { triggers: triggers.rows[0]?.count ?? -1, functions: functions.rows[0]?.count ?? -1 };
+  }
+
+  /** Runs a DELETE that matches no row and reports whether a guard refused it. */
+  async function deleteIsForbidden(table: 'votes' | 'terms'): Promise<boolean> {
+    try {
+      await testDatabase.pool.query(`delete from ${quotePostgresIdentifier(table)} where id = $1`, [
+        NONEXISTENT_ID,
+      ]);
+      return false;
+    } catch (error) {
+      if (findPostgresError(error)?.code === RAISE_EXCEPTION_SQLSTATE) {
+        return true;
+      }
+      throw error;
+    }
   }
 
   async function captureError(run: () => Promise<unknown>): Promise<unknown> {
@@ -170,5 +187,108 @@ describe('withDeletesForbidden', () => {
       'session',
     );
     expect(stored.identifier).toBe('2026');
+  });
+
+  describe('one guard per call (M1-09 A7b)', () => {
+    it('a nested call on another table leaves the outer guard in place after its cleanup', async () => {
+      const observed = await withDeletesForbidden(testDatabase.pool, ['votes'], async () => {
+        const inner = await withDeletesForbidden(testDatabase.pool, ['terms'], async () => ({
+          votes: await deleteIsForbidden('votes'),
+          terms: await deleteIsForbidden('terms'),
+          guards: await leftovers(testDatabase.pool),
+        }));
+        return {
+          inner,
+          afterInner: {
+            votes: await deleteIsForbidden('votes'),
+            terms: await deleteIsForbidden('terms'),
+            guards: await leftovers(testDatabase.pool),
+          },
+        };
+      });
+
+      expect(observed.inner).toEqual({
+        votes: true,
+        terms: true,
+        guards: { triggers: 2, functions: 2 },
+      });
+      // The inner cleanup dropped only its own function: votes is still guarded.
+      expect(observed.afterInner).toEqual({
+        votes: true,
+        terms: false,
+        guards: { triggers: 1, functions: 1 },
+      });
+      expect(await leftovers(testDatabase.pool)).toEqual({ triggers: 0, functions: 0 });
+      expect(await deleteIsForbidden('votes')).toBe(false);
+    });
+
+    it('a nested call on the same table keeps the outer guard after the inner one ends', async () => {
+      const afterInner = await withDeletesForbidden(testDatabase.pool, ['votes'], async () => {
+        await withDeletesForbidden(testDatabase.pool, ['votes'], async () => {
+          expect(await leftovers(testDatabase.pool)).toEqual({ triggers: 2, functions: 2 });
+        });
+        return deleteIsForbidden('votes');
+      });
+
+      expect(afterInner).toBe(true);
+      expect(await leftovers(testDatabase.pool)).toEqual({ triggers: 0, functions: 0 });
+    });
+
+    it('a failing inner call still leaves the outer guard in place', async () => {
+      const thrown = new Error('the inner code failed');
+
+      const outerStillGuards = await withDeletesForbidden(
+        testDatabase.pool,
+        ['votes'],
+        async () => {
+          const failure = await captureError(() =>
+            withDeletesForbidden(testDatabase.pool, ['votes'], async () => {
+              throw thrown;
+            }),
+          );
+          expect(failure).toBe(thrown);
+          return deleteIsForbidden('votes');
+        },
+      );
+
+      expect(outerStillGuards).toBe(true);
+      expect(await leftovers(testDatabase.pool)).toEqual({ triggers: 0, functions: 0 });
+    });
+  });
+
+  describe('dropLeftoverDeleteGuards', () => {
+    /** What a killed process leaves behind: a guard function and its trigger, never dropped. */
+    async function simulateCrashedGuard(functionName: string): Promise<void> {
+      const quoted = quotePostgresIdentifier(functionName);
+      await testDatabase.pool.query(
+        `create function ${quoted}() returns trigger language plpgsql as $f$
+           begin raise exception 'left behind'; end $f$;
+         create trigger ${quoted} before delete on votes for each statement execute function ${quoted}()`,
+      );
+    }
+
+    it('drops a guard a crashed run left behind, with its trigger, and reports how many', async () => {
+      await simulateCrashedGuard(`${FORBID_DELETES_FUNCTION_PREFIX}0123456789ab`);
+      expect(await deleteIsForbidden('votes')).toBe(true);
+
+      expect(await dropLeftoverDeleteGuards(testDatabase.pool)).toBe(1);
+
+      expect(await leftovers(testDatabase.pool)).toEqual({ triggers: 0, functions: 0 });
+      expect(await deleteIsForbidden('votes')).toBe(false);
+      expect(await dropLeftoverDeleteGuards(testDatabase.pool)).toBe(0);
+    });
+
+    it('leaves alone a function that shares the prefix but not the exact name shape', async () => {
+      const lookalike = `${FORBID_DELETES_FUNCTION_PREFIX}not_hex_at_all`;
+      await simulateCrashedGuard(lookalike);
+      try {
+        expect(await dropLeftoverDeleteGuards(testDatabase.pool)).toBe(0);
+        expect(await leftovers(testDatabase.pool)).toEqual({ triggers: 1, functions: 1 });
+      } finally {
+        await testDatabase.pool.query(
+          `drop function if exists ${quotePostgresIdentifier(lookalike)}() cascade`,
+        );
+      }
+    });
   });
 });
