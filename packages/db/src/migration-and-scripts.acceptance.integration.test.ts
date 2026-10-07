@@ -17,10 +17,15 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from './client.js';
-import { dropDatabase, recreateDatabase } from './database-admin.js';
+import {
+  dropDatabase,
+  listDatabaseSessionCounts,
+  parseDatabaseConnectionString,
+  recreateDatabase,
+} from './database-admin.js';
 import { TestDatabaseUnavailableError } from './errors.js';
 import { applyMigrations, MIGRATIONS_FOLDER } from './migrations.js';
-import { withFreshDatabase } from './testing/fresh-database.js';
+import { buildFreshDatabaseConnectionString, withFreshDatabase } from './testing/fresh-database.js';
 import {
   connectTestDatabase,
   resolveTestDatabaseConnectionString,
@@ -80,10 +85,14 @@ async function countBaseTables(connectionString: string): Promise<number> {
   }
 }
 
-function runScript(scriptPath: string, env: Record<string, string | undefined>) {
+function runScript(
+  scriptPath: string,
+  env: Record<string, string | undefined>,
+  scriptArguments: ReadonlyArray<string> = [],
+) {
   return execFileAsync(
     process.execPath,
-    ['--conditions=development', '--import', 'tsx', scriptPath],
+    ['--conditions=development', '--import', 'tsx', scriptPath, ...scriptArguments],
     { cwd: PACKAGE_ROOT, env: { ...process.env, ...env } },
   );
 }
@@ -161,6 +170,31 @@ describe('migration and scripts: acceptance (M1-02)', () => {
     ).rejects.toMatchObject({
       code: 1,
       stderr: expect.stringContaining('must be different databases'),
+    });
+  }, 30_000);
+
+  it('clean-test-databases --dry-run lists an idle throwaway database under "would drop" and drops nothing (just db-clean-test)', async () => {
+    // Never run without --dry-run here: a server-wide sweep could drop another file's idle database.
+    const throwawayUrl = buildFreshDatabaseConnectionString(resolveTestDatabaseConnectionString());
+    const { databaseName } = parseDatabaseConnectionString(throwawayUrl);
+    await recreateDatabase(throwawayUrl);
+    try {
+      const { stderr } = await runScript('src/clean-test-databases.ts', {}, ['--dry-run']);
+
+      const wouldDrop = stderr.split('\n').find((line) => line.startsWith('would drop (idle): '));
+      expect(wouldDrop?.split(': ')[1]?.split(', ')).toContain(databaseName);
+      expect(stderr).toContain('nothing was dropped');
+      const stillThere = await listDatabaseSessionCounts(throwawayUrl);
+      expect(stillThere.map(({ name }) => name)).toContain(databaseName);
+    } finally {
+      await dropDatabase(throwawayUrl);
+    }
+  }, 30_000);
+
+  it('clean-test-databases rejects an unknown argument before reading the environment', async () => {
+    await expect(runScript('src/clean-test-databases.ts', {}, ['--force'])).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('DB_SCRIPT_USAGE: db-clean-test does not accept "--force"'),
     });
   }, 30_000);
 

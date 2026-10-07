@@ -8,7 +8,11 @@ export {
   FORBIDDEN_DELETE_MESSAGE,
   withDeletesForbidden,
 } from './forbid-deletes.js';
-export { type FreshDatabase, withFreshDatabase } from './fresh-database.js';
+export {
+  buildFreshDatabaseConnectionString,
+  type FreshDatabase,
+  withFreshDatabase,
+} from './fresh-database.js';
 export {
   DEFAULT_LOCK_WAIT_TIMEOUT_MILLIS,
   type RunWritersBehindLocksOptions,

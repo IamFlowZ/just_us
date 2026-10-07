@@ -8,10 +8,11 @@ import {
   dropDatabase,
   parseDatabaseConnectionString,
   recreateDatabase,
+  reencodeLikeNodePostgres,
 } from '../database-admin.js';
+import { buildFreshDatabaseName, THROWAWAY_DATABASE_RANDOM_BYTES } from '../throwaway-databases.js';
 import { connectTestDatabase, resolveTestDatabaseConnectionString } from './test-database.js';
 
-const FRESH_DATABASE_SUFFIX_BYTES = 6;
 const FRESH_POOL_SIZE = 2;
 const FRESH_CONNECTION_TIMEOUT_MILLIS = 3_000;
 
@@ -23,6 +24,23 @@ export interface FreshDatabase {
 }
 
 /**
+ * `baseConnectionString` (TEST_DATABASE_URL) pointed at a new fresh name on the same server:
+ * `<test database>_fresh_<12 hex>` (`buildFreshDatabaseName`), the shape `just db-clean-test`
+ * recognizes when a killed run leaves the database behind. Derived from the string node-postgres
+ * parses, so the credentials and server are the ones the base reaches. Creates nothing.
+ */
+export function buildFreshDatabaseConnectionString(baseConnectionString: string): string {
+  const base = parseDatabaseConnectionString(baseConnectionString);
+  const databaseName = buildFreshDatabaseName(
+    base.databaseName,
+    randomBytes(THROWAWAY_DATABASE_RANDOM_BYTES).toString('hex'),
+  );
+  const url = new URL(reencodeLikeNodePostgres(baseConnectionString));
+  url.pathname = `/${databaseName}`;
+  return url.toString();
+}
+
+/**
  * Creates an empty database named `<test database>_fresh_<random>` on the test server, runs
  * `use` against it, and drops it afterwards (also on failure). Fails fast, like
  * `connectTestDatabase`, when the server is unreachable.
@@ -31,12 +49,10 @@ export async function withFreshDatabase<T>(use: (fresh: FreshDatabase) => Promis
   const probe = await connectTestDatabase();
   await probe.close();
 
-  const baseConnectionString = resolveTestDatabaseConnectionString();
-  const base = parseDatabaseConnectionString(baseConnectionString);
-  const databaseName = `${base.databaseName}_fresh_${randomBytes(FRESH_DATABASE_SUFFIX_BYTES).toString('hex')}`;
-  const url = new URL(baseConnectionString);
-  url.pathname = `/${databaseName}`;
-  const connectionString = url.toString();
+  const connectionString = buildFreshDatabaseConnectionString(
+    resolveTestDatabaseConnectionString(),
+  );
+  const { databaseName } = parseDatabaseConnectionString(connectionString);
 
   await recreateDatabase(connectionString);
   const handle = createDatabase({

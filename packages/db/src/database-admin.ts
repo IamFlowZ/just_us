@@ -1,6 +1,6 @@
 /**
  * Connection-string parsing and database-level administration (drop/create) used by
- * `src/reset.ts` and the fresh-database test helper.
+ * `src/reset.ts`, `src/clean-test-databases.ts` and the fresh-database test helper.
  */
 import pg from 'pg';
 import { DatabaseConfigurationError } from './errors.js';
@@ -238,6 +238,90 @@ export async function recreateDatabase(connectionString: string): Promise<void> 
     const quoted = quotePostgresIdentifier(databaseName);
     await pool.query(`drop database if exists ${quoted} with (force)`);
     await pool.query(`create database ${quoted}`);
+  });
+}
+
+/** SQLSTATE object_in_use: DROP DATABASE without FORCE found a session connected to it. */
+const OBJECT_IN_USE_SQLSTATE = '55006';
+
+/** One database on the server and how many sessions are connected to it. */
+export interface DatabaseSessionCount {
+  readonly name: string;
+  readonly sessions: number;
+}
+
+function isDatabaseSessionCount(row: unknown): row is DatabaseSessionCount {
+  return (
+    typeof row === 'object' &&
+    row !== null &&
+    'name' in row &&
+    typeof row.name === 'string' &&
+    'sessions' in row &&
+    Number.isSafeInteger(row.sessions)
+  );
+}
+
+/**
+ * Every non-template database on the server of `connectionString` and how many sessions are
+ * connected to it (pg_database left join pg_stat_activity), sorted by name. Runs through the
+ * maintenance database, so its own session counts toward `postgres` only.
+ */
+export async function listDatabaseSessionCounts(
+  connectionString: string,
+): Promise<ReadonlyArray<DatabaseSessionCount>> {
+  return withMaintenancePool(connectionString, async (pool) => {
+    const result = await pool.query(
+      `select d.datname as name, count(a.pid)::int as sessions
+         from pg_database d
+         left join pg_stat_activity a on a.datname = d.datname
+        where not d.datistemplate
+        group by d.datname
+        order by d.datname`,
+    );
+    const rows: ReadonlyArray<unknown> = result.rows;
+    return rows.map((row) => {
+      if (!isDatabaseSessionCount(row)) {
+        throw new Error(`pg_database returned an unexpected row: ${JSON.stringify(row)}`);
+      }
+      return { name: row.name, sessions: row.sessions };
+    });
+  });
+}
+
+/** What `dropDatabaseIfIdle` did. */
+export const IDLE_DROP_OUTCOMES = ['dropped', 'in-use'] as const;
+/** One of `IDLE_DROP_OUTCOMES`. */
+export type IdleDropOutcome = (typeof IDLE_DROP_OUTCOMES)[number];
+
+function isObjectInUse(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === OBJECT_IN_USE_SQLSTATE
+  );
+}
+
+/**
+ * `drop database if exists <databaseName>` on the server of `connectionString`, without FORCE: a
+ * database that gained a session is refused by Postgres (SQLSTATE 55006), which is reported as
+ * 'in-use', not thrown. Any other error propagates. Unlike `dropDatabase`, it never terminates a
+ * session.
+ */
+export async function dropDatabaseIfIdle(
+  connectionString: string,
+  databaseName: string,
+): Promise<IdleDropOutcome> {
+  return withMaintenancePool(connectionString, async (pool) => {
+    try {
+      await pool.query(`drop database if exists ${quotePostgresIdentifier(databaseName)}`);
+      return 'dropped';
+    } catch (error) {
+      if (isObjectInUse(error)) {
+        return 'in-use';
+      }
+      throw error;
+    }
   });
 }
 
