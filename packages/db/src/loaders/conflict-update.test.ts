@@ -1,9 +1,10 @@
 import { is, SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { billVersions, sponsorships } from '../schema/legislation.js';
-import { legislatorIdentifiers, legislators } from '../schema/people.js';
-import { buildConflictUpdate } from './conflict-update.js';
+import { bills, billVersions, sponsorships } from '../schema/legislation.js';
+import { districts, legislatorIdentifiers, legislators } from '../schema/people.js';
+import { summaries } from '../schema/summaries.js';
+import { buildConflictUpdate, selectInsertOnlyPlaceholder } from './conflict-update.js';
 import { resolveManagedColumns } from './managed-columns.js';
 import { listTableColumns, type TableColumnEntry } from './table-columns.js';
 
@@ -80,9 +81,61 @@ describe('buildConflictUpdate', () => {
   it('is insert-only without managed columns: a placeholder assignment that never runs', () => {
     const { set, setWhere } = buildConflictUpdate(legislators, [], sourceKey);
 
-    expect(Object.keys(set)).toEqual(['source']);
-    expect(renderAssignment(set, 'source')).toBe('excluded."source"');
+    // updated_at is in no unique constraint, so the conflicting row is locked FOR NO KEY UPDATE
+    // (M1-09 A1); the self-assignment would keep the stored value even if the WHERE ever ran.
+    expect(Object.keys(set)).toEqual(['updatedAt']);
+    expect(renderAssignment(set, 'updatedAt')).toBe('"legislators"."updated_at"');
     expect(render(setWhere)).toBe('false');
+  });
+
+  it('never assigns a conflict-target column in insert-only mode on a source-keyed table', () => {
+    const { set } = buildConflictUpdate(legislators, [], sourceKey);
+
+    expect(Object.keys(set)).not.toContain('source');
+    expect(Object.keys(set)).not.toContain('sourceId');
+  });
+
+  it('falls back to the first non-key column on a table without updated_at (summaries → generator)', () => {
+    const { set, setWhere } = buildConflictUpdate(summaries, [], columnEntries(summaries, ['id']));
+
+    expect(Object.keys(set)).toEqual(['generator']);
+    expect(renderAssignment(set, 'generator')).toBe('"summaries"."generator"');
+    expect(render(setWhere)).toBe('false');
+  });
+
+  it('assigns the first conflict-target column only on a table whose every column is a key column', () => {
+    const identifierKey = columnEntries(legislatorIdentifiers, ['legislatorId', 'scheme']);
+    const { set, setWhere } = buildConflictUpdate(legislatorIdentifiers, [], identifierKey);
+
+    expect(Object.keys(set)).toEqual(['legislatorId']);
+    expect(renderAssignment(set, 'legislatorId')).toBe('"legislator_identifiers"."legislator_id"');
+    expect(render(setWhere)).toBe('false');
+  });
+});
+
+describe('selectInsertOnlyPlaceholder (M1-09 A1)', () => {
+  it('prefers updated_at, a non-key column every source-keyed table has', () => {
+    expect(
+      selectInsertOnlyPlaceholder(bills, columnEntries(bills, ['source', 'sourceId'])).key,
+    ).toBe('updatedAt');
+    expect(
+      selectInsertOnlyPlaceholder(districts, columnEntries(districts, ['code', 'cycle'])).key,
+    ).toBe('updatedAt');
+  });
+
+  it('takes the first column outside every key on a table without updated_at', () => {
+    expect(selectInsertOnlyPlaceholder(summaries, columnEntries(summaries, ['id'])).key).toBe(
+      'generator',
+    );
+  });
+
+  it('takes the first conflict-target column when every column is a key column', () => {
+    expect(
+      selectInsertOnlyPlaceholder(
+        legislatorIdentifiers,
+        columnEntries(legislatorIdentifiers, ['scheme', 'value']),
+      ).key,
+    ).toBe('scheme');
   });
 });
 

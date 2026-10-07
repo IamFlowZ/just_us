@@ -55,7 +55,8 @@ export interface UpsertBySourceKeyOptions<TTable extends SourceKeyedTable> {
    * carry a value for each (`null` clears the column). `source` and `sourceId` may be listed and are
    * ignored; an empty list makes the call insert-only. Required, so each call decides what its
    * source owns; `managedColumnsFromPayload` derives the list when the payload's shape is the
-   * ownership.
+   * ownership. Row locks: managing a column of a unique constraint, such as `slug`, locks every
+   * conflicting row FOR UPDATE; see `buildConflictUpdate`.
    */
   readonly managedColumns: ReadonlyArray<ManagedColumnKey<TTable>>;
   /** Rows per INSERT statement; defaults to what fits Postgres's bind-parameter limit. */

@@ -40,7 +40,8 @@ export interface UpsertByNaturalKeyOptions<TTable extends PgTable> {
    * incoming row; every other column keeps its stored value (omitted = untouched). Every row must
    * carry a value for each (`null` clears the column). Natural-key columns may be listed and are
    * ignored; an empty list makes the call insert-only (a removed row is still restored). Required,
-   * so each call decides what it owns.
+   * so each call decides what it owns. Row locks: managing a column of a unique constraint, such as
+   * a district's seat columns, locks every conflicting row FOR UPDATE; see `buildConflictUpdate`.
    */
   readonly managedColumns: ReadonlyArray<ManagedColumnKey<TTable>>;
   /** Rows per INSERT statement; defaults to what fits Postgres's bind-parameter limit. */

@@ -56,7 +56,8 @@ export interface ReplaceChildSetInput<TTable extends ChildTable> {
    * untouched), e.g. `bill_versions.text_content` fetched by a later stage. Every row must carry a
    * value for each (`null` clears the column). The parent and key columns may be listed and are
    * ignored; an empty list leaves surviving children exactly as stored (a removed one is still
-   * restored). Required, so each call decides what its source owns.
+   * restored). Required, so each call decides what its source owns. Row locks: managing a column of
+   * a unique constraint locks every conflicting row FOR UPDATE; see `buildConflictUpdate`.
    */
   readonly managedColumns: ReadonlyArray<ManagedColumnKey<TTable>>;
   /** Rows per INSERT statement; defaults to what fits Postgres's bind-parameter limit. */
