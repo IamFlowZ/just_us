@@ -145,6 +145,7 @@ export {
   createTokenBucketState,
   pauseTokenBucket,
   returnReservedTokens,
+  TOKENS_AT_PAUSE_END,
   type TokenBucketState,
   takeToken,
 } from './http/token-bucket.js';

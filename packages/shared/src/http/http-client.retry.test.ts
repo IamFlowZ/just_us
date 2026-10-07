@@ -151,7 +151,8 @@ describe('429 with Retry-After (AC)', () => {
     successOf(fulfilledValue(await first));
     successOf(fulfilledValue(await second));
     // Without the pause the second request would have gone out at 100 ms, straight into the 429.
-    expect(calls.map((call) => call.at - START)).toEqual([0, 10_000, 10_000]);
+    // One probe when the pause ends (M1-12): the queued request at 10 s, the retry one refill later.
+    expect(calls.map((call) => call.at - START)).toEqual([0, 10_000, 10_720]);
   });
 
   it('releases the callers held by the pushback at the host spacing, not all at once', async () => {
