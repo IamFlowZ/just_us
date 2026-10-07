@@ -16,8 +16,11 @@ export default defineConfig({
     include: ['packages/*/src/**/*.test.ts', 'tools/**/*.test.ts'],
     passWithNoTests: true,
     // Generous because integration files serialize on a per-database advisory lock and several
-    // worktrees may run suites against one Postgres at once (see kanban M1-09).
+    // worktrees may run suites against one Postgres at once.
     testTimeout: 60_000,
+    // Must exceed TEST_DATABASE_LOCK_TIMEOUT_MILLIS + TEST_MIGRATION_LOCK_TIMEOUT_MILLIS + the
+    // connection timeout (113 s) plus the migration itself, so a stuck lock wait fails with the
+    // error that names the lock (packages/db/src/testing/test-database.ts). Raise them together.
     hookTimeout: 120_000,
   },
 });

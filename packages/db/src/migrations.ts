@@ -16,15 +16,45 @@ export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../drizzle', import.meta
  */
 export const MIGRATION_ADVISORY_LOCK_KEY = 726_020_001;
 
+/** How long applyMigrations waits for another session's migration run before failing. */
+export const DEFAULT_MIGRATION_LOCK_TIMEOUT_MILLIS = 60_000;
+
+/** Options of `applyMigrations`. */
+export interface ApplyMigrationsOptions {
+  /**
+   * How long to wait for MIGRATION_ADVISORY_LOCK_KEY. Defaults to
+   * DEFAULT_MIGRATION_LOCK_TIMEOUT_MILLIS; test helpers pass TEST_MIGRATION_LOCK_TIMEOUT_MILLIS.
+   */
+  readonly lockTimeoutMillis?: number;
+}
+
+/**
+ * Who holds the migration lock: a single bigint advisory key keeps its high half in `classid`, its
+ * low half in `objid`, and `objsubid = 1`.
+ */
+const MIGRATION_LOCK_HOLDER_QUERY = `select pid, application_name, state from pg_stat_activity where pid in (select pid from pg_locks where locktype = 'advisory' and classid = 0 and objid = ${MIGRATION_ADVISORY_LOCK_KEY} and objsubid = 1 and granted)`;
+
 /**
  * Applies every migration that has not been applied yet. Idempotent: a database that is already
  * current is left untouched. Serialized across processes with an advisory lock held on a
  * dedicated pool connection for the duration of the run; if releasing the lock fails as well,
- * the migration error is still reported (see `withSessionAdvisoryLock`).
+ * the migration error is still reported (see `withSessionAdvisoryLock`). Waits at most
+ * `lockTimeoutMillis` for another session's run and then fails with `AdvisoryLockTimeoutError`,
+ * whose message names the query that finds the holder.
  */
-export async function applyMigrations(handle: Pick<DatabaseHandle, 'db' | 'pool'>): Promise<void> {
+export async function applyMigrations(
+  handle: Pick<DatabaseHandle, 'db' | 'pool'>,
+  options: ApplyMigrationsOptions = {},
+): Promise<void> {
   const lockClient = await handle.pool.connect();
-  await withSessionAdvisoryLock(lockClient, MIGRATION_ADVISORY_LOCK_KEY, () =>
-    migrate(handle.db, { migrationsFolder: MIGRATIONS_FOLDER }),
+  await withSessionAdvisoryLock(
+    lockClient,
+    MIGRATION_ADVISORY_LOCK_KEY,
+    {
+      timeoutMillis: options.lockTimeoutMillis ?? DEFAULT_MIGRATION_LOCK_TIMEOUT_MILLIS,
+      lockName: 'the migration lock',
+      remedy: `another session is applying migrations to this database. Find it with: ${MIGRATION_LOCK_HOLDER_QUERY}`,
+    },
+    () => migrate(handle.db, { migrationsFolder: MIGRATIONS_FOLDER }),
   );
 }

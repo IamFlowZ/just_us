@@ -5,10 +5,12 @@
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 import type { Database } from '../client.js';
+import { describeConnectionString } from '../database-admin.js';
 import { applyMigrations } from '../migrations.js';
 import {
   acquireTestDatabaseLock,
   connectTestDatabase,
+  TEST_MIGRATION_LOCK_TIMEOUT_MILLIS,
   type TestDatabase,
   truncateAllTables,
 } from './test-database.js';
@@ -23,7 +25,9 @@ export interface TestDatabaseAccess {
 /**
  * Registers `beforeAll` (connect, take the file lock, migrate), `beforeEach` (truncate every
  * table), and `afterAll` (release, disconnect). Migration is idempotent, so every file can call
- * this and the schema is only applied once per database.
+ * this and the schema is only applied once per database. Both lock waits are bounded
+ * (TEST_DATABASE_LOCK_TIMEOUT_MILLIS, then TEST_MIGRATION_LOCK_TIMEOUT_MILLIS), so a stuck wait
+ * fails with an error naming the lock before Vitest's hook timeout.
  */
 export function useTestDatabase(): TestDatabaseAccess {
   let connected: TestDatabase | undefined;
@@ -41,8 +45,10 @@ export function useTestDatabase(): TestDatabaseAccess {
   beforeAll(async () => {
     const testDatabase = await connectTestDatabase();
     connected = testDatabase;
-    releaseLock = await acquireTestDatabaseLock(testDatabase.pool);
-    await applyMigrations(testDatabase);
+    releaseLock = await acquireTestDatabaseLock(testDatabase.pool, {
+      databaseDescription: describeConnectionString(testDatabase.connectionString),
+    });
+    await applyMigrations(testDatabase, { lockTimeoutMillis: TEST_MIGRATION_LOCK_TIMEOUT_MILLIS });
   });
 
   beforeEach(async () => {

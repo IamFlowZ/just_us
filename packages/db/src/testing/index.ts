@@ -18,13 +18,18 @@ export {
 export { singleRow } from './rows.js';
 export {
   acquireTestDatabaseLock,
+  assertTestDatabaseName,
+  type ConnectTestDatabaseOptions,
   connectTestDatabase,
   listSchemaTableNames,
   resolveTestDatabaseConnectionString,
   TEST_DATABASE_ADVISORY_LOCK_KEY,
+  TEST_DATABASE_LOCK_TIMEOUT_MILLIS,
   TEST_DATABASE_NAME_SUFFIX,
   TEST_DATABASE_URL_VARIABLE,
+  TEST_MIGRATION_LOCK_TIMEOUT_MILLIS,
   type TestDatabase,
+  type TestDatabaseLockOptions,
   truncateAllTables,
 } from './test-database.js';
 export { type TestDatabaseAccess, useTestDatabase } from './use-test-database.js';
