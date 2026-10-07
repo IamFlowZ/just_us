@@ -70,6 +70,12 @@ const RUNTIME_EXPORTS = [
   'recordedExchangeSchema',
   'utcDayKey',
   'nextUtcMidnight',
+  // M1-12
+  'HttpHostPausedError',
+  'THROTTLE_STATUSES',
+  'computeStatusBackoffDelayMs',
+  'TOKENS_AT_PAUSE_END',
+  'LATE_BUDGET_PERSISTENCE_FAILURE_LOG_MESSAGE',
 ] as const;
 
 const EXPORTED_NAMES: ReadonlySet<string> = new Set(Object.keys(shared));
