@@ -14,6 +14,10 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '
 /** What node-postgres connects to when a connection string names no host or port. */
 const DEFAULT_HOST = 'localhost';
 const DEFAULT_PORT = '5432';
+/** What makes pg-connection-string re-encode a whole connection string before parsing it. */
+const NODE_POSTGRES_REENCODE_TRIGGER = / |%[^a-f0-9]|%[a-f0-9][^a-f0-9]/i;
+/** After `encodeURI`, pg-connection-string restores `%25dd` to `%dd` for two decimal digits only. */
+const NODE_POSTGRES_RESTORED_ESCAPE = /%25(\d\d)/g;
 
 /** The parts of a Postgres connection string the admin helpers need. */
 export interface ParsedDatabaseConnectionString {
@@ -29,6 +33,40 @@ export interface ParsedDatabaseConnectionString {
    * `localhost`, and a missing port is 5432. Equal identities mean the same database.
    */
   readonly identity: string;
+  /**
+   * The server host as node-postgres resolves it (a `host` query parameter wins over the URL's):
+   * loopback spellings are 'localhost'; a socket directory stays a path.
+   */
+  readonly host: string;
+  /**
+   * True for 'localhost' (any loopback spelling: localhost, 127.0.0.1, ::1, [::1]) and Unix-socket
+   * directories; false for every other host, including other 127.x addresses.
+   */
+  readonly isLocalServer: boolean;
+}
+
+/**
+ * The string pg-connection-string actually parses: unchanged unless it contains a space or a
+ * malformed percent-escape anywhere, in which case the whole string is re-encoded exactly as the
+ * driver does (`encodeURI`, then `%25dd` back to `%dd` for two decimal digits). A valid escape with a
+ * hex letter elsewhere, such as `%2D`, is then double-encoded and decoded only once, so it survives
+ * literally: `postgres://u:pa%ss@host/just%2Dus` connects to the database "just%2Dus". Every part
+ * the admin helpers derive (database name, host, port, maintenance string) is taken from this
+ * string, so they administer the database the driver connects to.
+ */
+export function reencodeLikeNodePostgres(connectionString: string): string {
+  if (!NODE_POSTGRES_REENCODE_TRIGGER.test(connectionString)) {
+    return connectionString;
+  }
+  try {
+    return encodeURI(connectionString).replace(NODE_POSTGRES_RESTORED_ESCAPE, '%$1');
+  } catch (cause) {
+    // encodeURI rejects lone surrogates; never echo the string, which may carry credentials.
+    throw new DatabaseConfigurationError(
+      'Connection string contains a character that cannot be percent-encoded',
+      { cause },
+    );
+  }
 }
 
 function describeConnectionUrl(url: URL): string {
@@ -52,24 +90,33 @@ function decodeHost(host: string, url: URL): string {
   }
 }
 
-/** `host:port` as node-postgres resolves it, with loopback spellings unified. */
-function identifyServer(url: URL): string {
+/** The host node-postgres connects to, with loopback spellings unified to 'localhost'. */
+function resolveServerHost(url: URL): string {
   const decodedHost = decodeHost(
     firstNonEmpty([url.searchParams.get('host'), url.hostname]) ?? DEFAULT_HOST,
     url,
   );
   // A leading slash is a Unix socket directory: a path, so its case matters.
   const normalizedHost = decodedHost.startsWith('/') ? decodedHost : decodedHost.toLowerCase();
-  const server = LOOPBACK_HOSTS.has(normalizedHost) ? DEFAULT_HOST : normalizedHost;
-  const port = firstNonEmpty([url.searchParams.get('port'), url.port]) ?? DEFAULT_PORT;
-  return `${server}:${port}`;
+  return LOOPBACK_HOSTS.has(normalizedHost) ? DEFAULT_HOST : normalizedHost;
+}
+
+/** The port node-postgres connects to: the `port` query parameter, the URL's, or 5432. */
+function resolveServerPort(url: URL): string {
+  return firstNonEmpty([url.searchParams.get('port'), url.port]) ?? DEFAULT_PORT;
+}
+
+/** A host on this machine: TCP loopback (already unified to 'localhost') or a socket directory. */
+function isLocalHost(host: string): boolean {
+  return host === DEFAULT_HOST || host.startsWith('/');
 }
 
 /**
- * Decodes the database name the way node-postgres does (pg-connection-string applies `decodeURI`),
- * so these helpers administer the database the application actually connects to: `just%20us` is
- * "just us", while `a%23b` stays "a%23b" because `decodeURI` keeps escapes of reserved characters.
- * A malformed escape fails here instead of naming a different database than the driver would.
+ * Decodes the database name the way node-postgres does (pg-connection-string applies `decodeURI`
+ * to the re-encoded string), so these helpers administer the database the application actually
+ * connects to: `just%20us` is "just us", while `a%23b` stays "a%23b" because `decodeURI` keeps
+ * escapes of reserved characters. A malformed escape fails here instead of naming a different
+ * database than the driver would.
  */
 function decodeDatabaseName(url: URL): string {
   const encodedName = url.pathname.replace(/^\//, '');
@@ -83,40 +130,53 @@ function decodeDatabaseName(url: URL): string {
   }
 }
 
-/**
- * Parses `postgres://user:password@host:port/database`. Fails fast with a
- * `DatabaseConfigurationError` on anything that is not a Postgres URL with a database name.
- */
-export function parseDatabaseConnectionString(
-  connectionString: string,
-): ParsedDatabaseConnectionString {
-  let url: URL;
+function parseConnectionUrl(connectionString: string): URL {
   try {
-    url = new URL(connectionString);
+    return new URL(connectionString);
   } catch (cause) {
     throw new DatabaseConfigurationError(
       'Connection string is not a valid URL; expected postgres://user:password@host:port/database',
       { cause },
     );
   }
-  if (!CONNECTION_STRING_SCHEMES.has(url.protocol)) {
+}
+
+/**
+ * Parses `postgres://user:password@host:port/database` the way node-postgres does (see
+ * `reencodeLikeNodePostgres`). Fails fast with a `DatabaseConfigurationError` on anything that is
+ * not a Postgres URL with a database name, and on a malformed percent-escape in the database name
+ * itself: the driver would connect to a database literally named with the `%`, which is never what
+ * was meant. The maintenance string is built from the re-encoded URL; it holds no space and no
+ * malformed escape, so the driver decodes the same user and password from it.
+ */
+export function parseDatabaseConnectionString(
+  connectionString: string,
+): ParsedDatabaseConnectionString {
+  const originalUrl = parseConnectionUrl(connectionString);
+  if (!CONNECTION_STRING_SCHEMES.has(originalUrl.protocol)) {
     throw new DatabaseConfigurationError(
-      `Connection string must use the postgres:// or postgresql:// scheme, got "${url.protocol}"`,
+      `Connection string must use the postgres:// or postgresql:// scheme, got "${originalUrl.protocol}"`,
     );
   }
+  // On the original path: a malformed escape in the name fails here (see above).
+  decodeDatabaseName(originalUrl);
+  const url = parseConnectionUrl(reencodeLikeNodePostgres(connectionString));
   const databaseName = decodeDatabaseName(url);
   if (databaseName.length === 0 || databaseName.includes('/')) {
     throw new DatabaseConfigurationError(
       `Connection string has no database name: ${describeConnectionUrl(url)}`,
     );
   }
+  const host = resolveServerHost(url);
   const maintenanceUrl = new URL(url);
   maintenanceUrl.pathname = `/${POSTGRES_MAINTENANCE_DATABASE}`;
   return {
     databaseName,
     maintenanceConnectionString: maintenanceUrl.toString(),
     description: describeConnectionUrl(url),
-    identity: `${identifyServer(url)}/${databaseName}`,
+    identity: `${host}:${resolveServerPort(url)}/${databaseName}`,
+    host,
+    isLocalServer: isLocalHost(host),
   };
 }
 
