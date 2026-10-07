@@ -235,7 +235,7 @@ describe('createOpenStatesClient over the recorded exchanges', () => {
 });
 
 describe('createOpenStatesClient on the shared HttpClient: rate limit and daily budget (AC7)', () => {
-  it('starts 12 page requests at 0, 0, 6, 12 … 60 s (10/min, burst 2)', async () => {
+  it('starts 12 page requests at 0, 6, 12 … 66 s (10/min, burst 1 since M1-12)', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(START);
     const calls: { url: URL; at: number }[] = [];
@@ -251,7 +251,7 @@ describe('createOpenStatesClient on the shared HttpClient: rate limit and daily 
     const pages = await listing;
     expect(pages).toHaveLength(12);
     expect(calls.map((call) => (call.at - START) / 1_000)).toEqual([
-      0, 0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60,
+      0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66,
     ]);
   });
 

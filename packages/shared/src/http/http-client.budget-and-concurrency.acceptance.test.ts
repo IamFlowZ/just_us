@@ -264,6 +264,55 @@ describe('daily budget accounting integration (gate-1 decision 3)', () => {
     expect(client.budgetUsage('v3.openstates.org')?.used).toBe(241);
   });
 
+  it('M1-12 AC3/AC5: a request aborted while queued keeps its slot, and the next request is not delayed by it', async () => {
+    const sentAt: number[] = [];
+    const fetch: FetchFunction = async () => {
+      sentAt.push(Date.now());
+      return jsonResponse({ ok: true });
+    };
+    // Open States defaults: 10/min, burst 1 (M1-13 R1), 250/day.
+    const client = createHttpClient({ fetch });
+    const url = new URL('https://v3.openstates.org/bills?per_page=20');
+    const first = client.getJson(url, okSchema);
+    const controller = new AbortController();
+    const queued = client.getJson(url, okSchema, { signal: controller.signal }).then(
+      () => 'resolved',
+      (error: unknown) => error,
+    );
+    const third = client.getJson(url, okSchema);
+    await vi.advanceTimersByTimeAsync(2_000);
+    controller.abort(new DOMException('cancelled', 'AbortError'));
+    await vi.runAllTimersAsync();
+    expect(await queued).toBeInstanceOf(HttpAbortedError);
+    expect((await first).ok).toBe(true);
+    expect((await third).ok).toBe(true);
+    // The third request takes the abandoned 6 s slot instead of waiting until 12 s.
+    expect(sentAt).toEqual([0, 6_000]);
+    // No refund (gate-1 Q1): the queued request's slot stays counted.
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(3);
+  });
+
+  it('M1-12 AC4: budget before limiter — every slot is taken at once, each fetch waits for its rate-limit slot', async () => {
+    const sentAt: number[] = [];
+    const consumedAt: number[] = [];
+    const fetch: FetchFunction = async () => {
+      sentAt.push(Date.now());
+      return jsonResponse({ ok: true });
+    };
+    const client = createHttpClient({
+      fetch,
+      dailyBudgets: {
+        'v3.openstates.org': { onConsumed: () => void consumedAt.push(Date.now()) },
+      },
+    });
+    const url = new URL('https://v3.openstates.org/bills?per_page=20');
+    const requests = Array.from({ length: 3 }, () => client.getJson(url, okSchema));
+    await vi.runAllTimersAsync();
+    await Promise.all(requests);
+    expect(consumedAt).toEqual([0, 0, 0]);
+    expect(sentAt).toEqual([0, 6_000, 12_000]);
+  });
+
   it('M1-12 AC7: requests either side of two UTC midnights report their own day, each restarting the count', async () => {
     vi.setSystemTime(Date.parse('2026-10-03T23:59:59.000Z'));
     const fetch: FetchFunction = async () => jsonResponse({ ok: true });

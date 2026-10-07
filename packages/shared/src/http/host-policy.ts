@@ -106,7 +106,12 @@ export const OPENSTATES_REQUESTS_PER_DAY = 250;
 export const POLITE_REQUESTS_PER_SECOND = 2;
 
 const API_DATA_GOV_BURST = 10;
-const OPENSTATES_BURST = 2;
+/**
+ * 1, not 2 (M1-12, adopting M1-13 R1): Open States counts in fixed minutes of its own clock, and a
+ * full bucket of 2 at 10/min lets 11 requests into one server minute (0, 0, 6, …, 54 s). At burst 1
+ * no window shorter than a minute holds more than 10.
+ */
+const OPENSTATES_BURST = 1;
 const POLITE_BURST = 2;
 const DEFAULT_TIMEOUT_MS = 30 * MILLISECONDS_PER_SECOND;
 const OPENSTATES_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // per_page 20 → multi-MB pages

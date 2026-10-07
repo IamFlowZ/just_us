@@ -27,7 +27,9 @@ describe('rate helpers', () => {
 describe('DEFAULT_HOST_POLICIES', () => {
   it('encodes the per-host limits from the design', () => {
     const openStates = DEFAULT_HOST_POLICIES[KNOWN_HOSTS.openStates];
-    expect(openStates.rateLimit.burst).toBe(2);
+    // Burst 1 since M1-12 (M1-13 R1): 10/min in Open States' fixed server minutes.
+    expect(openStates.rateLimit).toEqual(perMinute(10, 1));
+    expect(openStates.rateLimit.burst).toBe(1);
     expect(openStates.rateLimit.tokensPerSecond * 60).toBeCloseTo(10, 10);
     expect(openStates.dailyBudget).toBe(250);
     expect(openStates.timeoutMs).toBe(60_000);
