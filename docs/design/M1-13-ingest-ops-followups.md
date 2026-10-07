@@ -969,3 +969,45 @@ under `packages/shared`; `semgrep scan` on the diff; the recipe never writes to 
 1. **AC2's "under an hour" needs concurrency.** Sequential requests (≈ 0.5 s each) make a full hydration ≈ 1.8 h at
    any rate. The design hydrates four bills at a time (≈ 52 min at `--rate 15000`; §3.4, §4.4). Approve it, or drop it
    and accept ≈ 1.8 h with `--rate` alone?
+
+## 11. Orchestrator addendum (2026-10-07): gate 1 decisions and M1-09's requests
+
+**Decisions.** Dakota approved the design with its recommendation: **Q1** hydrate four bills at a time (§3.4, §4.4).
+Through M1-09 Q3, Dakota also approved M1-09's two requests of this card (M1-09 design §1.3), restated here so the
+implementer needs no second document. §1.1's "no exit-code change" is amended: the lock-held path below exits 1.
+
+**R1 — a run-level advisory lock for `ingest indiana`.**
+- Add `INDIANA_INGEST_ADVISORY_LOCK_KEY = 0x4a55_0106` beside `FEDERAL_INGEST_ADVISORY_LOCK_KEY` (0x4a55_0104). It is a
+  single `bigint` key; Postgres keeps single-key and two-key advisory locks in separate spaces, so it does not collide
+  with the per-bill lock `pg_advisory_xact_lock(INDIANA_BILL_ADVISORY_LOCK_NAMESPACE, hashtext(source_id))`.
+- Wrap all of `runIndianaIngest` (sessions, people, bills, hydration and the DB-only re-resolution) in
+  `withTryAdvisoryLock(pool, INDIANA_INGEST_ADVISORY_LOCK_KEY, …)`. A second run fails fast with
+  `IngestAlreadyRunningError` and exit code 1, as `ingest federal` does. Whether a `--dry-run` takes the lock follows the
+  federal command.
+- Keep the per-bill transaction lock; it also serializes writers outside the command (tests, future tools).
+- Test: with the lock held on another connection, `runIndianaCommand` returns exit 1, names the lock, and writes no
+  `ingest_runs` row (mirror `run-federal-ingest.integration.test.ts:110`).
+
+**R2 — exact-scope stale-run abandonment.**
+- `IngestRunStore.abandonStaleRuns` takes an explicit match:
+  `type StaleRunMatch = { readonly scope: string } | { readonly scopePrefix: \`${string}:\` }` and the signature becomes
+  `abandonStaleRuns(source: SourceSystem, match: StaleRunMatch): Promise<number>`. SQL: `scope = $1` for an exact match,
+  `starts_with(scope, $1)` for a family. The template-literal type makes a prefix without a trailing `:` a compile error;
+  a runtime check (`InvalidIngestOptionsError` or a plain `RangeError`) catches casts.
+- Migrate the callers: federal `{ scopePrefix: 'federal:' }`, crosswalk `{ scope: 'federal:identifiers' }`, Senate
+  session `{ scope: 'senate:votes:{c}-{s}' }`.
+- Indiana, under R1's lock, calls `abandonStaleRuns('openstates', { scopePrefix: 'indiana:' })` right after acquiring
+  it: every `running` Indiana row is stale at that point. A family sweep also closes a killed run's row for another
+  session (`indiana:bills:2025` while 2026 runs).
+- Replace the `ingest-run-store` JSDoc paragraph ("The match is a plain prefix … needs exact matching first (M1-09)")
+  with the contract: "`{ scope }` closes exactly that scope; `{ scopePrefix }` closes a family and must end in ':'. Call
+  only while holding the advisory lock that covers every scope matched."
+- Tests: `indiana:bills:2018` and `indiana:bills:2018ss1` both `running`; an exact match on the first closes only the
+  first; `{ scopePrefix: 'indiana:' }` closes both; a prefix without `:` is rejected.
+
+**Sequencing.** This card now depends on M1-12 and starts from the `main` that contains it. Rebase points: the
+`expiredWatermarkHolds` function (M1-12 changes its data source; this card changes only the remedy sentence through
+`qa/expired-hold-remedy.ts`), the Senate session file (M1-12 adds two emits), and the Open States pacing tests (M1-12
+moves them to burst 1, so U1's timing tests assume instants 0, 6, 12, … s). One sentence for the remedy text, from
+M1-12 §1.3: for a Senate vote that was never stored, `--since <yesterday>` re-fetches the vote but does not re-cover
+the hold's instant, so QA keeps listing that hold until the next full pass; `--refresh` is the primary remedy.

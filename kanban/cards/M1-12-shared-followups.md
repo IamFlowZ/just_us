@@ -2,14 +2,14 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-03]
-branch: null
+branch: card/M1-12-shared-followups
 approvals:
-  design: null
+  design: 2026-10-07
   final: null
 created: 2026-09-27
-updated: 2026-10-03
+updated: 2026-10-07
 ---
 ## Goal
 Small `packages/shared` refinements the M1-03 reviewer judged out of scope for that card.
@@ -65,6 +65,11 @@ M1-03 review round 1 findings 4 and 5 (see that card).
     or webhook delivery in M5 with hosting. Alternative: an `ALERT_WEBHOOK_URL` sink now (needs a destination and a
     buffered sink flushed at CLI exit).
 
+- **Gate 1 (Dakota, 2026-10-07): approved with recommendations.** Q1 no budget refund on abort: budget-before-limiter
+  stays and a slot taken before the rate-limit wait stays counted. Q2 alerts are structured log lines only in M1
+  (`msg: "operational event"` at warn/error); email or webhook delivery comes in M5 with hosting. M1-13 now depends on
+  this card. Addendum in the design (§11).
+
 ## Implementation log
 
 ## Test report
@@ -75,3 +80,4 @@ M1-03 review round 1 findings 4 and 5 (see that card).
 - 2026-09-27 created from the M1-03 review.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
 - 2026-10-03 design v0.1 handed back, reconciled with M1-13 (R1 adopted, R2/R3 aligned); moved to design-approval (gate 1).
+- 2026-10-07 gate 1 approved with recommendations (Q1, Q2); worktree and branch created; moved to implementation (implementer agent).

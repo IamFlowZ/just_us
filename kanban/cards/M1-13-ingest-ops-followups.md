@@ -3,13 +3,13 @@ id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
 status: design-approval
-depends_on: [M1-08]
+depends_on: [M1-08, M1-12]
 branch: null
 approvals:
-  design: null
+  design: 2026-10-07
   final: null
 created: 2026-10-02
-updated: 2026-10-03
+updated: 2026-10-07
 ---
 ## Goal
 Operational rough edges observed during the first real backfill (M1-08), none blocking the data.
@@ -54,6 +54,12 @@ changes. Four units plus the text fixes:
 - **Open question for Dakota:** approve hydrating four bills at a time (≈ 52 min), or drop concurrency and accept
   ≈ 1.8 h with `--rate` alone?
 
+- **Gate 1 (Dakota, 2026-10-07): approved with recommendations.** Q1 hydrate four bills at a time (≈ 52 min at
+  `--rate 15000`). M1-09's R1 (Indiana run-level advisory lock) and R2 (exact-scope stale-run abandonment) are approved
+  through M1-09 Q3 and added to this design as an addendum (§11), which also amends "no exit-code change": the lock-held
+  path exits 1 like `ingest federal`. Sequenced after M1-12 merges (shared Senate, QA and Indiana files; the Open States
+  burst change lands in shared first): `depends_on` gains M1-12; implementation starts from the merged `main`.
+
 ## Implementation log
 
 ## Test report
@@ -65,3 +71,4 @@ changes. Four units plus the text fixes:
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
 - 2026-10-03 design v0.1 handed back; moved to design-approval (gate 1).
 - 2026-10-03 M1-09 design requests R1 (Indiana run lock) and R2 (exact-scope stale-run abandonment) recorded for gate 1.
+- 2026-10-07 gate 1 approved with recommendations; M1-09 R1/R2 added as design addendum; waits for M1-12 to merge before implementation.

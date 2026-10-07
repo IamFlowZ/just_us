@@ -1523,3 +1523,13 @@ menu fixtures, exactly as the menu-guard suites do today.
 2. **Where alerts go in M1 (AC8).** Recommendation: structured log lines only (`msg: "operational event"`, at warn or
    error), with email or webhook delivery in M5 alongside hosting. Alternative: an `ALERT_WEBHOOK_URL` sink now,
    which needs a destination you choose and a buffered sink flushed at CLI exit.
+
+## 11. Orchestrator addendum (2026-10-07): gate 1 decisions
+
+Dakota approved the design with both §10 recommendations: **Q1** no budget refund on abort (budget-before-limiter stays;
+a slot taken before the rate-limit wait stays counted; document the over-count as at most one attempt per interrupted
+run); **Q2** alerts are structured log lines only in M1 (`msg: "operational event"` at warn or error), with email or
+webhook delivery in M5 alongside hosting. R1 (`OPENSTATES_BURST = 1`) stands as designed in §1.6.
+
+M1-13 now depends on this card and starts after it merges, so the `expiredWatermarkHolds` data-source change and the
+Senate session emits land first; M1-13 rebases its remedy sentence onto them (§1.3).

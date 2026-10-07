@@ -1475,3 +1475,19 @@ protections.
 Rationale: CLAUDE.md asks for zod at every boundary, CLI arguments included. Each script takes one literal flag, zod
 is not a dependency of `@just-us/db`, and the orchestrator ruled out new dependencies. The parsing is two lines per
 script and unit-tested. `zod` is already in the lockfile.
+
+## 11. Orchestrator addendum (2026-10-07): gate 1 decisions
+
+Dakota approved the design with every §10 recommendation: **Q1** close A15 without a schema change (`on delete
+restrict` is a candidate card in M3); **Q2** seeded, human-verified `legislative_sessions` dates win, Indiana ingest
+fills only nulls and keeps Open States' dates in `raw`, federal ingest re-asserts the computed dates (apply §1.2 item 5
+at merge); **Q3** the Indiana run-level lock is added, by M1-13 (R1, with R2), keeping the per-bill lock; **Q4** `db-reset`
+refuses non-local hosts and `*_production` names without `--i-know-this-is-remote`; **Q5** the two db scripts parse
+their single flag without zod, as a documented exception.
+
+Two notes for the implementer:
+- **A19 and M1-14.** M1-14 has merged (2026-10-07). The branch starts from the merged `main`, so the `INDIANA_STATE_FIPS`
+  swap in `packages/geo/src/districts/resolve-districts.ts` is a direct edit; §1.4's rebase note no longer applies.
+- **New test-only item (from the M1-14 review, 2026-10-03).** `loaders/upsert-by-source-key.round2.integration.test.ts:374`
+  failed once because Postgres `now()` went back 88 ms (VM clock). Assert that the row's `xmin` changed (or did not)
+  rather than ordering `updated_at` values; do not sleep.

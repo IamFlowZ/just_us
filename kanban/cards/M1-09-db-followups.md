@@ -2,14 +2,14 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-02, M1-03]
-branch: null
+branch: card/M1-09-db-followups
 approvals:
-  design: null
+  design: 2026-10-07
   final: null
 created: 2026-09-27
-updated: 2026-10-03
+updated: 2026-10-07
 ---
 ## Goal
 Small `packages/db` items the M1-02 reviewer judged out of scope for that card, plus two design
@@ -91,6 +91,13 @@ map to the acceptance criteria above; highlights:
   - **Q5 (minor)** may the two db scripts parse their single flag without zod? **Yes, as a documented exception**;
     otherwise declare `zod` in `@just-us/db`.
 
+- **Gate 1 (Dakota, 2026-10-07): approved with recommendations.** Q1 yes: close A15 without a schema change
+  (`on delete restrict` considered on its own card in M3). Q2 seeded, human-verified dates win; Indiana ingest fills
+  only nulls and keeps Open States' dates in `raw`; federal re-asserts the computed dates. Q3 add the Indiana run-level
+  lock (R1) and keep the per-bill lock → M1-13 addendum. Q4 yes: `db-reset` refuses non-local hosts and `*_production`
+  names without `--i-know-this-is-remote`. Q5 yes: the two db scripts parse their single flag without zod, as a
+  documented exception. Addendum in the design (§11).
+
 ## Implementation log
 
 ## Test report
@@ -104,3 +111,4 @@ map to the acceptance criteria above; highlights:
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
 - 2026-10-03 design handed back; moved to design-approval (gate 1). A2/A21/A22's ingest half requested of M1-13 (R1/R2).
 - 2026-10-03 added the `now()`-went-backwards test flake from the M1-14 review as a test-only item.
+- 2026-10-07 gate 1 approved with recommendations (Q1–Q5); worktree and branch created; moved to implementation (implementer agent).
