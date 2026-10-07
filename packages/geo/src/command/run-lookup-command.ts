@@ -1,8 +1,8 @@
 /**
  * `just lookup` as a function: address → report on stdout, one log line on stderr, an exit code.
- * Catches everything, so the CLI wiring stays trivial. Logs carry the outcome, district codes and
- * counts only: never the address, the matched address, or anything derived from them (no hash,
- * no request id).
+ * Catches everything, so the CLI wiring stays trivial. Logs carry the outcome, the benchmark, district
+ * codes and counts only: never the address, the matched address, the matched point, or anything
+ * derived from them (no hash, no request id).
  */
 import type { DatabaseExecutor } from '@just-us/db';
 import {
@@ -53,15 +53,20 @@ export const LOOKUP_FINISHED_MESSAGE = 'address lookup finished';
 /** The message of the log line for a thrown error. */
 export const LOOKUP_FAILED_MESSAGE = 'address lookup failed';
 
-/** Log fields for a miss: its kind as the outcome, plus its own log-safe fields. */
+/**
+ * Log fields for a miss: its kind as the outcome, plus its own log-safe fields (`benchmark`, or
+ * `benchmarksTried` for a no-match: values from GEOCODER_BENCHMARKS only, never a location).
+ */
 function missLogFields(miss: ResolutionMiss): Readonly<Record<string, unknown>> {
   const { kind, ...fields } = miss;
   return { outcome: kind, ...fields };
 }
 
+/** Log fields for a resolution: the outcome, which benchmark matched (AC 6's signal), codes and counts. */
 function resolvedLogFields(lookup: AddressLookup): Readonly<Record<string, unknown>> {
   return {
     outcome: 'resolved',
+    benchmark: lookup.resolution.benchmark,
     districtCodes: listRepresentations(lookup.legislators).map(({ district }) => district.code),
     congressNumber: lookup.resolution.districts.mapVintage.congressNumber,
     legislatorCount: listCurrentLegislators(lookup.legislators).length,

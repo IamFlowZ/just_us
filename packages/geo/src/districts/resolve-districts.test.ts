@@ -4,19 +4,26 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type GeocoderResponse,
   geocoderResponseSchema,
+  locationsResponseSchema,
+  type MatchedAddress,
+  pointGeographiesResponseSchema,
 } from '../census/geocoder-response-schema.js';
 import { CensusGeographyContractError } from '../errors.js';
 import {
   BROWN_COUNTY_COURTHOUSE_FIXTURE,
   NO_MATCH_FIXTURE,
   RESOLVED_GEOCODER_FIXTURES,
+  STATEHOUSE_FALLBACK_PATH_FIXTURE,
   STATEHOUSE_FIXTURE,
   WEST_OHIO_STREET_FIXTURE,
 } from '../testing/geocoder-fixture-addresses.js';
 import {
   loadRecordedGeocoderBody,
+  loadRecordedLocationsBody,
+  loadRecordedPointGeographiesBody,
   PLACEHOLDER_FEATURES,
   type RawGeocoderBody,
+  type RawPointGeographiesBody,
   withCongressionalOrdinal,
   withDuplicateCongressionalLayer,
   withEmptyLayer,
@@ -37,6 +44,7 @@ import {
   RESOLUTION_MISS_KINDS,
   type ResolutionMiss,
   resolveDistricts,
+  resolveDistrictsAtPoint,
 } from './resolve-districts.js';
 
 const STATEHOUSE_CODES = {
@@ -138,6 +146,7 @@ describe('resolveDistricts over the recorded fixtures (AC 1)', () => {
   it('returns the recorded no-match as a typed miss (AC 3)', async () => {
     expect(missOf(await loadRecordedGeocoderBody(NO_MATCH_FIXTURE.input))).toEqual({
       kind: 'no-match',
+      benchmarksTried: ['current'],
     });
   });
 });
@@ -257,6 +266,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
       kind: 'layer-missing',
       seat,
       presentLayerKeys: STATEHOUSE_LAYER_KEYS,
+      benchmark: 'current',
     });
   });
 
@@ -266,6 +276,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
       kind: 'layer-missing',
       seat: 'congressional',
       presentLayerKeys: ['2026 State Legislative Districts - Upper'],
+      benchmark: 'current',
     });
   });
 
@@ -289,6 +300,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
       kind: 'placeholder-district',
       seat,
       censusGeoid,
+      benchmark: 'current',
     });
     expect(PLACEHOLDER_GEOID_PATTERN.test(PLACEHOLDER_FEATURES[seat].GEOID)).toBe(true);
   });
@@ -324,7 +336,7 @@ describe('missing layers and placeholders (AC 2: typed DistrictResolutionError)'
 describe('match count and state (AC 3)', () => {
   it('reports two matches as ambiguous, without the candidates', () => {
     const miss = missOf(withMatches(statehouse, westOhio));
-    expect(miss).toEqual({ kind: 'ambiguous', matchCount: 2 });
+    expect(miss).toEqual({ kind: 'ambiguous', matchCount: 2, benchmark: 'current' });
     const serialized = JSON.stringify(miss);
     for (const fragment of ['WASHINGTON', 'OHIO', '46204', 'INDIANAPOLIS', '1807']) {
       expect(serialized).not.toContain(fragment);
@@ -333,18 +345,19 @@ describe('match count and state (AC 3)', () => {
 
   it('reports the 50-match cap as ambiguous', () => {
     const fifty = withMatches(statehouse, ...Array.from({ length: 49 }, () => statehouse));
-    expect(missOf(fifty)).toEqual({ kind: 'ambiguous', matchCount: 50 });
+    expect(missOf(fifty)).toEqual({ kind: 'ambiguous', matchCount: 50, benchmark: 'current' });
   });
 
   it('checks the match count before anything else, even a broken layer contract', () => {
     const brokenPair = withMatches(withDuplicateCongressionalLayer(statehouse), westOhio);
-    expect(missOf(brokenPair)).toEqual({ kind: 'ambiguous', matchCount: 2 });
+    expect(missOf(brokenPair)).toEqual({ kind: 'ambiguous', matchCount: 2, benchmark: 'current' });
   });
 
   it('reports an Ohio match as outside-indiana', () => {
     expect(missOf(withStateFips(statehouse, '39'))).toEqual({
       kind: 'outside-indiana',
       stateFips: '39',
+      benchmark: 'current',
     });
   });
 
@@ -352,6 +365,7 @@ describe('match count and state (AC 3)', () => {
     expect(missOf(withoutLayer(withStateFips(statehouse, '39'), 'stateHouse'))).toEqual({
       kind: 'outside-indiana',
       stateFips: '39',
+      benchmark: 'current',
     });
   });
 
@@ -359,6 +373,7 @@ describe('match count and state (AC 3)', () => {
     expect(missOf(withFeatureField(statehouse, 'stateHouse', 'GEOID', '17097'))).toEqual({
       kind: 'outside-indiana',
       stateFips: '17',
+      benchmark: 'current',
     });
   });
 });
@@ -517,5 +532,208 @@ describe('never a partial result (AC 2)', () => {
       }
     }
     expect([...kinds].toSorted()).toEqual(['resolved', ...RESOLUTION_MISS_KINDS].toSorted());
+  });
+});
+
+describe('every outcome of resolveDistricts names the Current benchmark (M1-14 AC 2)', () => {
+  it.each(RESOLVED_GEOCODER_FIXTURES)('resolves $label with benchmark current', async (fixture) => {
+    expect(resolvedOf(await loadRecordedGeocoderBody(fixture.input)).benchmark).toBe('current');
+  });
+
+  it('tags every miss with current, and its own no-match with current only', async () => {
+    const misses = [
+      missOf(await loadRecordedGeocoderBody(NO_MATCH_FIXTURE.input)),
+      missOf(withMatches(statehouse, westOhio)),
+      missOf(withStateFips(statehouse, '39')),
+      missOf(withoutLayer(statehouse, 'stateHouse')),
+      missOf(withPlaceholderFeature(statehouse, 'stateSenate')),
+    ];
+    expect(misses.map((miss) => miss.kind)).toEqual([...RESOLUTION_MISS_KINDS]);
+    const [noMatch, ...placeMisses] = misses;
+    expect(noMatch).toEqual({ kind: 'no-match', benchmarksTried: ['current'] });
+    for (const miss of placeMisses) {
+      expect(miss).toMatchObject({ benchmark: 'current' });
+    }
+  });
+
+  it('puts benchmark beside the codes and the matched address, nothing else', () => {
+    expect(Object.keys(resolvedOf(statehouse))).toEqual([
+      'districts',
+      'matchedAddress',
+      'benchmark',
+    ]);
+  });
+});
+
+describe('resolveDistrictsAtPoint (the Current districts at the 2020 point)', () => {
+  let atStatehousePoint: RawPointGeographiesBody;
+  let matchedIn2020: MatchedAddress;
+
+  beforeAll(async () => {
+    atStatehousePoint = await loadRecordedPointGeographiesBody(
+      STATEHOUSE_FALLBACK_PATH_FIXTURE.input,
+      'census2020',
+    );
+    const located = locationsResponseSchema.parse(
+      await loadRecordedLocationsBody(STATEHOUSE_FALLBACK_PATH_FIXTURE.input, 'census2020'),
+    );
+    const [location] = located.addressMatches;
+    if (location === undefined) {
+      throw new Error('the recorded Statehouse location has no match');
+    }
+    matchedIn2020 = location.matchedAddress;
+  });
+
+  function resolveAtPoint(
+    body: RawPointGeographiesBody,
+  ): Result<DistrictResolution, ResolutionMiss> {
+    return resolveDistrictsAtPoint(pointGeographiesResponseSchema.parse(body), {
+      matchedAddress: matchedIn2020,
+      benchmark: 'census2020',
+    });
+  }
+
+  function missAtPoint(body: RawPointGeographiesBody): ResolutionMiss {
+    const result = resolveAtPoint(body);
+    if (result.ok) {
+      throw new Error('expected a miss, got a resolution');
+    }
+    return result.error;
+  }
+
+  it('resolves the recorded Statehouse point to 7 / 46 / 97 from the Current maps, tagged census2020', () => {
+    const result = resolveAtPoint(atStatehousePoint);
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    const resolution = result.value;
+    expect(codesOf(resolution)).toEqual(STATEHOUSE_FALLBACK_PATH_FIXTURE.expected.codes);
+    expect(resolution.districts.censusGeoids).toEqual(
+      STATEHOUSE_FALLBACK_PATH_FIXTURE.expected.censusGeoids,
+    );
+    expect(resolution.districts.mapVintage).toEqual({
+      congressNumber: 120,
+      stateSenateMapYear: 2026,
+      stateHouseMapYear: 2026,
+    });
+    expect(resolution.benchmark).toBe('census2020');
+    expect(resolution.matchedAddress.reveal()).toBe(
+      STATEHOUSE_FALLBACK_PATH_FIXTURE.expected.matchedAddress,
+    );
+  });
+
+  it('holds nothing but codes, the matched address and the benchmark: no slot for the point (AC 3)', () => {
+    const result = resolveAtPoint(atStatehousePoint);
+    if (!result.ok) {
+      throw new Error('expected a resolution');
+    }
+    expect(Object.keys(result.value)).toEqual(['districts', 'matchedAddress', 'benchmark']);
+    expect(Object.isFrozen(result.value)).toBe(true);
+    const printed = [JSON.stringify(result.value), inspect(result.value, { depth: null })];
+    for (const text of printed) {
+      for (const fragment of ['161791915136', '767217599485', '86.1617', '39.7672', 'WASHINGTON']) {
+        expect(text).not.toContain(fragment);
+      }
+    }
+  });
+
+  it('tags the outcome with whichever benchmark the caller names', () => {
+    const result = resolveDistrictsAtPoint(
+      pointGeographiesResponseSchema.parse(atStatehousePoint),
+      {
+        matchedAddress: matchedIn2020,
+        benchmark: 'current',
+      },
+    );
+    expect(result.ok && result.value.benchmark).toBe('current');
+  });
+
+  it('reports a point in another state as outside-indiana, tagged census2020', () => {
+    expect(missAtPoint(withStateFips(atStatehousePoint, '39'))).toEqual({
+      kind: 'outside-indiana',
+      stateFips: '39',
+      benchmark: 'census2020',
+    });
+  });
+
+  it.each([
+    ['congressional', '18ZZ'],
+    ['stateSenate', '18ZZZ'],
+    ['stateHouse', '18ZZZ'],
+  ] as const)(
+    'reports a %s placeholder (%s) at the point, tagged census2020',
+    (seat, censusGeoid) => {
+      expect(missAtPoint(withPlaceholderFeature(atStatehousePoint, seat))).toEqual({
+        kind: 'placeholder-district',
+        seat,
+        censusGeoid,
+        benchmark: 'census2020',
+      });
+    },
+  );
+
+  it('reports a point with no district layer at all as layer-missing with no keys', () => {
+    const noLayers = withoutLayer(
+      withoutLayer(withoutLayer(atStatehousePoint, 'congressional'), 'stateSenate'),
+      'stateHouse',
+    );
+    expect(noLayers.result.geographies).toEqual({});
+    expect(missAtPoint(noLayers)).toEqual({
+      kind: 'layer-missing',
+      seat: 'congressional',
+      presentLayerKeys: [],
+      benchmark: 'census2020',
+    });
+  });
+
+  it.each(CENSUS_DISTRICT_SEATS)(
+    'reports an empty %s layer at the point as layer-missing',
+    (seat) => {
+      expect(missAtPoint(withEmptyLayer(atStatehousePoint, seat))).toMatchObject({
+        kind: 'layer-missing',
+        seat,
+        benchmark: 'census2020',
+      });
+    },
+  );
+
+  it('throws the same contract violations as the Current path, without the point', () => {
+    let caught: unknown;
+    try {
+      resolveAtPoint(withFeatures(atStatehousePoint, 'stateHouse', 2));
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(CensusGeographyContractError);
+    expect(caught).toMatchObject({ violation: 'multiple-features', seat: 'stateHouse' });
+    const serialized =
+      caught instanceof CensusGeographyContractError
+        ? JSON.stringify({ message: caught.message, context: caught.context })
+        : '';
+    for (const fragment of ['161791915136', '767217599485', '86.16', '39.76']) {
+      expect(serialized).not.toContain(fragment);
+    }
+  });
+
+  it('never returns a partial result over any derived point body', () => {
+    const variants: ReadonlyArray<RawPointGeographiesBody> = [
+      atStatehousePoint,
+      withStateFips(atStatehousePoint, '39'),
+      ...CENSUS_DISTRICT_SEATS.flatMap((seat) => [
+        withoutLayer(atStatehousePoint, seat),
+        withEmptyLayer(atStatehousePoint, seat),
+        withPlaceholderFeature(atStatehousePoint, seat),
+      ]),
+    ];
+    for (const variant of variants) {
+      const result = resolveAtPoint(variant);
+      if (result.ok) {
+        expect(Object.values(result.value.districts.censusGeoids)).toHaveLength(3);
+      } else {
+        expect(result).not.toHaveProperty('value');
+        expect(JSON.stringify(result.error)).not.toMatch(/IN-(CD|SD|HD)-/);
+      }
+    }
   });
 });

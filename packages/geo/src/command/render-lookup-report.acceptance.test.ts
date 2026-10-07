@@ -14,6 +14,7 @@ import {
 } from '../lookup/assemble-legislator-lookup.js';
 import type { AddressLookup } from '../lookup/lookup-legislators.js';
 import type { RecentSponsorship, RecentVotePosition } from '../lookup/recent-activity.js';
+import { withoutGuidanceExamples } from '../testing/lookup-command-harness.js';
 import { LOOKUP_USAGE, type LookupArgumentsProblem } from './lookup-arguments.js';
 import {
   type LegislatorActivity,
@@ -108,6 +109,7 @@ function resolutionFor(districts: DistrictsBySeat): DistrictResolution {
       mapVintage: { congressNumber: 120, stateSenateMapYear: 2026, stateHouseMapYear: 2026 },
     },
     matchedAddress: createSecret('matched-address', MATCHED_ADDRESS_TEXT),
+    benchmark: 'current',
   };
 }
 
@@ -211,6 +213,7 @@ interface RenderedDistrictJson {
 interface RenderedLookupJson {
   readonly outcome: string;
   readonly matchedAddress: string;
+  readonly benchmark: string;
   readonly asOfDate: string;
   readonly cycle: string;
   readonly mapVintage: {
@@ -234,6 +237,7 @@ describe('renderLookupReportJson (design §4.1 step 6 shape; "--json" acceptance
     expect(Object.keys(document).sort()).toEqual(
       [
         'asOfDate',
+        'benchmark',
         'cycle',
         'districts',
         'mapVintage',
@@ -244,6 +248,7 @@ describe('renderLookupReportJson (design §4.1 step 6 shape; "--json" acceptance
     );
     expect(document.outcome).toBe('resolved');
     expect(document.matchedAddress).toBe(MATCHED_ADDRESS_TEXT);
+    expect(document.benchmark).toBe('current');
     expect(document.asOfDate).toBe(ASOF_DATE);
     expect(document.cycle).toBe(CYCLE);
     expect(document.mapVintage).toEqual({
@@ -319,7 +324,7 @@ describe('renderLookupReportText (human-readable; must reveal the matched addres
     const text = renderLookupReportText(report);
     const matches = text.split(MATCHED_ADDRESS_TEXT).length - 1;
     expect(matches).toBe(1);
-    expect(text).toContain(`Census matched: ${MATCHED_ADDRESS_TEXT}`);
+    expect(text).toContain(`Census matched (current address list): ${MATCHED_ADDRESS_TEXT}`);
     for (const district of Object.values(DISTRICTS)) {
       expect(text).toContain(district.code);
     }
@@ -366,14 +371,15 @@ describe('renderRosterWarnings', () => {
 });
 
 const RESOLUTION_MISSES: ReadonlyArray<ResolutionMiss> = [
-  { kind: 'no-match' },
-  { kind: 'ambiguous', matchCount: 7 },
-  { kind: 'outside-indiana', stateFips: '39' },
-  { kind: 'placeholder-district', seat: 'stateHouse', censusGeoid: '18ZZZ' },
+  { kind: 'no-match', benchmarksTried: ['current', 'census2020'] },
+  { kind: 'ambiguous', matchCount: 7, benchmark: 'current' },
+  { kind: 'outside-indiana', stateFips: '39', benchmark: 'current' },
+  { kind: 'placeholder-district', seat: 'stateHouse', censusGeoid: '18ZZZ', benchmark: 'current' },
   {
     kind: 'layer-missing',
     seat: 'congressional',
     presentLayerKeys: ['2026 State Legislative Districts - Upper'],
+    benchmark: 'current',
   },
 ];
 
@@ -383,7 +389,10 @@ describe('renderMissText / renderMissJson (one branch per outcome, never an addr
     (miss) => {
       const text = renderMissText(miss);
       expect(text.length).toBeGreaterThan(0);
-      expect(text.toLowerCase()).not.toMatch(/washington|46204|indianapolis/);
+      // The no-match guidance's two fixed public examples are its only address-like text.
+      expect(withoutGuidanceExamples(text).toLowerCase()).not.toMatch(
+        /washington|46204|indianapolis/,
+      );
     },
   );
 

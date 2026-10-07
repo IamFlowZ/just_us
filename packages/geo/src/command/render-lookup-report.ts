@@ -1,13 +1,19 @@
 /**
  * Pure renderers for `just lookup`: the report on stdout (text or one JSON document), one stderr
  * paragraph per miss, and roster warnings. The confirmation line and the `--json` field are the
- * only places outside the geocoder URL where an address is revealed: it goes to the person who
- * typed it, on stdout, and nowhere else.
+ * only places outside the geocoder URLs where an address is revealed: it goes to the person who
+ * typed it, on stdout, and nowhere else. Both name the benchmark whose address list matched, so a
+ * resident can judge the match.
  */
 import { assertNever } from '@just-us/shared';
 import type { InvalidAddressInput } from '../address-input.js';
+import type { GeocoderBenchmark } from '../census/geocoder-constants.js';
 import { DISTRICT_SEAT_DESCRIPTIONS, type DistrictSeat } from '../districts/district-seats.js';
-import type { CensusMapVintage, ResolutionMiss } from '../districts/resolve-districts.js';
+import type {
+  BenchmarksTried,
+  CensusMapVintage,
+  ResolutionMiss,
+} from '../districts/resolve-districts.js';
 import { formatOrdinal } from '../format-ordinal.js';
 import {
   type CurrentLegislator,
@@ -57,6 +63,53 @@ const VOTE_OPTION_LABELS = {
   excused: 'Excused',
   other: 'Other',
 } as const;
+
+/**
+ * How text output names each benchmark's address list. Residents read "address list"; "benchmark"
+ * is Census jargon. Text only: not part of the JSON or log contract.
+ */
+const ADDRESS_LIST_NAMES = {
+  current: 'current',
+  census2020: '2020 Census',
+} as const satisfies Readonly<Record<GeocoderBenchmark, string>>;
+
+/** The confirmation line's name for each benchmark, e.g. "Census matched (2020 Census address list): …". */
+const BENCHMARK_LABELS = {
+  current: 'current address list',
+  census2020: '2020 Census address list',
+} as const satisfies Readonly<Record<GeocoderBenchmark, string>>;
+
+/** Lines under the confirmation line explaining a match outside the current address list. */
+const BENCHMARK_CONFIRMATION_NOTES = {
+  current: [],
+  census2020: [
+    'The current Census address list has no match for this address. Its location comes from the',
+    '2020 list; its districts come from the current maps.',
+  ],
+} as const satisfies Readonly<Record<GeocoderBenchmark, ReadonlyArray<string>>>;
+
+/** The line a miss paragraph gains when the place came from outside the current address list. */
+const BENCHMARK_MISS_NOTES = {
+  current: '',
+  census2020:
+    'Matched only in the 2020 Census address list; the current list has no match for it.\n',
+} as const satisfies Readonly<Record<GeocoderBenchmark, string>>;
+
+/** The example address in the no-match guidance: the Indiana Statehouse, a public building. */
+export const NO_MATCH_EXAMPLE_ADDRESS = '200 W Washington St, Indianapolis, IN 46204' as const;
+
+/** The example intersection in the no-match guidance: the Statehouse corner (matched live 2026-10-02). */
+export const NO_MATCH_EXAMPLE_INTERSECTION =
+  'W Washington St & N Capitol Ave, Indianapolis, IN 46204' as const;
+
+/**
+ * The fixed public examples the no-match guidance prints. They are constant text, never the
+ * resident's input; leak tests remove exactly these before scanning stderr for address fragments.
+ */
+export const NO_MATCH_GUIDANCE_EXAMPLES: ReadonlyArray<string> = Object.freeze([
+  NO_MATCH_EXAMPLE_ADDRESS,
+  NO_MATCH_EXAMPLE_INTERSECTION,
+]);
 
 const CODE_COLUMN_PADDING = 2;
 const ACTIVITY_LABEL_WIDTH = 'Sponsored'.length + 2;
@@ -134,7 +187,8 @@ export function renderLookupReportText(report: LookupReport): string {
   const codeWidth =
     Math.max(...representations.map(({ district }) => district.code.length)) + CODE_COLUMN_PADDING;
   const lines = [
-    `Census matched: ${resolution.matchedAddress.reveal()}`,
+    `Census matched (${BENCHMARK_LABELS[resolution.benchmark]}): ${resolution.matchedAddress.reveal()}`,
+    ...BENCHMARK_CONFIRMATION_NOTES[resolution.benchmark].map((note) => `${INDENT}${note}`),
     `${INDENT}Not your address? Re-run with the street, city, and ZIP code.`,
     '',
     `Districts (map cycle ${legislators.cycle}; Census layers: ${describeMapVintage(resolution.districts.mapVintage)})`,
@@ -168,12 +222,16 @@ function legislatorJson(
   };
 }
 
-/** One JSON document for stdout. The only other place the matched address is revealed. */
+/**
+ * One JSON document for stdout. The only other place the matched address is revealed; `benchmark`
+ * (one of GEOCODER_BENCHMARKS) follows it.
+ */
 export function renderLookupReportJson(report: LookupReport): string {
   const { resolution, legislators } = report.lookup;
   const document = {
     outcome: 'resolved',
     matchedAddress: resolution.matchedAddress.reveal(),
+    benchmark: resolution.benchmark,
     asOfDate: legislators.asOfDate,
     cycle: legislators.cycle,
     mapVintage: resolution.districts.mapVintage,
@@ -192,22 +250,45 @@ export function renderLookupReportJson(report: LookupReport): string {
   return `${JSON.stringify(document)}\n`;
 }
 
-/** One stderr paragraph per miss kind; never mentions the address. */
+/**
+ * The no-match guidance: which address lists were searched (from benchmarksTried), then the two
+ * things that actually help. A same-side neighbor's number comes first (same census block, so the
+ * same districts); the nearest intersection second, with its caution (gate-1 decision, 2026-10-03).
+ */
+function noMatchText(benchmarksTried: BenchmarksTried): string {
+  const listNames = benchmarksTried.map((benchmark) => ADDRESS_LIST_NAMES[benchmark]);
+  const searched = `${listNames.join(' or ')} address ${listNames.length === 1 ? 'list' : 'lists'}`;
+  return [
+    `The Census Geocoder found no match for that address in its ${searched}.`,
+    'Two things usually help:',
+    `  1. Re-enter it with the city, state, and ZIP code, e.g. ${NO_MATCH_EXAMPLE_ADDRESS}.`,
+    "  2. Use a neighbor's house number on your side of the same block, or the nearest intersection,",
+    `     e.g. ${NO_MATCH_EXAMPLE_INTERSECTION}. Check the districts it shows:`,
+    '     a street can be a district boundary, so an intersection can land on the other side.',
+    'PO boxes do not match; use the street address.',
+    '',
+  ].join('\n');
+}
+
+/**
+ * One stderr paragraph per miss kind; never mentions the address. A miss whose place came from the
+ * 2020 address list says so in one extra line.
+ */
 export function renderMissText(miss: ResolutionMiss | InvalidAddressInput): string {
   switch (miss.kind) {
     case 'no-match':
-      return 'The Census Geocoder found no match for that address.\nCheck the house number, street, city, and ZIP code. PO boxes and very new addresses do not match.\n';
+      return noMatchText(miss.benchmarksTried);
     case 'ambiguous':
-      return `The Census Geocoder matched ${miss.matchCount} places for that address.\nAdd the city and ZIP code so it names exactly one place.\n`;
+      return `The Census Geocoder matched ${miss.matchCount} places for that address.\nAdd the city and ZIP code so it names exactly one place.\n${BENCHMARK_MISS_NOTES[miss.benchmark]}`;
     case 'outside-indiana':
-      return `That address is outside Indiana (Census state code ${miss.stateFips}). just_us covers Indiana only.\n`;
+      return `That address is outside Indiana (Census state code ${miss.stateFips}). just_us covers Indiana only.\n${BENCHMARK_MISS_NOTES[miss.benchmark]}`;
     case 'layer-missing': {
       const received =
         miss.presentLayerKeys.length === 0 ? '(none)' : miss.presentLayerKeys.join(', ');
-      return `The Census did not return a ${DISTRICT_SEAT_DESCRIPTIONS[miss.seat]} for that address, so its legislators cannot be looked up.\nLayers received: ${received}. If this happens for known Indiana addresses, the Census changed its district layers (docs/research/census-geocoder-and-indiana-context.md §A5).\n`;
+      return `The Census did not return a ${DISTRICT_SEAT_DESCRIPTIONS[miss.seat]} for that address, so its legislators cannot be looked up.\nLayers received: ${received}. If this happens for known Indiana addresses, the Census changed its district layers (docs/research/census-geocoder-and-indiana-context.md §A5).\n${BENCHMARK_MISS_NOTES[miss.benchmark]}`;
     }
     case 'placeholder-district':
-      return `The Census places that address in no ${DISTRICT_SEAT_DESCRIPTIONS[miss.seat]} (GEOID ${miss.censusGeoid}), as happens for points on water or at a map edge.\nCheck the address.\n`;
+      return `The Census places that address in no ${DISTRICT_SEAT_DESCRIPTIONS[miss.seat]} (GEOID ${miss.censusGeoid}), as happens for points on water or at a map edge.\nCheck the address.\n${BENCHMARK_MISS_NOTES[miss.benchmark]}`;
     case 'invalid-address':
       return miss.reason === 'empty'
         ? 'The address is empty. Enter a street address, city, and ZIP code.\n'

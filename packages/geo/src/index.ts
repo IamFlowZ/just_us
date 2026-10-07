@@ -10,6 +10,7 @@ export {
   type InvalidAddressReason,
   parseAddressInput,
 } from './address-input.js';
+export { GEOCODER_BENCHMARKS, type GeocoderBenchmark } from './census/geocoder-constants.js';
 export type { MatchedAddress } from './census/geocoder-response-schema.js';
 export {
   CENSUS_DISTRICT_SEATS,
@@ -21,6 +22,7 @@ export {
 } from './districts/district-seats.js';
 export {
   type AddressMatchMiss,
+  type BenchmarksTried,
   type CensusGeoidSet,
   type CensusMapVintage,
   type DistrictResolution,
