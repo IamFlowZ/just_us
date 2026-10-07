@@ -6,6 +6,7 @@ import {
   type HttpAttempt,
   HttpDailyBudgetExhaustedError,
   HttpFixtureMissingError,
+  HttpHostPausedError,
   HttpMissError,
   HttpRetryExhaustedError,
   HttpSchemaMismatchError,
@@ -51,8 +52,40 @@ describe('HttpRetryExhaustedError', () => {
     expect(error.name).toBe('HttpRetryExhaustedError');
     expect(error.code).toBe('HTTP_RETRY_EXHAUSTED');
     expect(error.attempts).toEqual(attempts);
-    expect(error.context).toEqual({ endpoint: MENU_ENDPOINT, reason: 'max-attempts', attempts });
+    expect(error.context).toEqual({
+      endpoint: MENU_ENDPOINT,
+      reason: 'max-attempts',
+      attempts,
+      hostPausedUntil: null,
+    });
     expect(Object.isFrozen(error.attempts)).toBe(true);
+  });
+
+  it('defaults hostPausedUntil to null and adds the pause clause only when it is set (M1-12)', () => {
+    const congressEndpoint = 'GET https://api.congress.gov/v3/bill/119?format=json';
+    const exceeded = {
+      ...attempt(1, null),
+      outcome: { kind: 'status', status: 429, retryAfterMs: 3_600_000 },
+    } as const;
+    const withoutPause = new HttpRetryExhaustedError({
+      endpoint: congressEndpoint,
+      reason: 'retry-after-exceeds-cap',
+      attempts: [exceeded],
+    });
+    expect(withoutPause.hostPausedUntil).toBeNull();
+    expect(withoutPause.message).not.toContain('host paused');
+
+    const paused = new HttpRetryExhaustedError({
+      endpoint: congressEndpoint,
+      reason: 'retry-after-exceeds-cap',
+      attempts: [exceeded],
+      hostPausedUntil: '2026-10-03T13:00:00.000Z',
+    });
+    expect(paused.hostPausedUntil).toBe('2026-10-03T13:00:00.000Z');
+    expect(paused.message).toBe(
+      `${congressEndpoint} failed after 1 attempt (retry-after-exceeds-cap); last: HTTP 429, Retry-After 3600000 ms; host paused until 2026-10-03T13:00:00.000Z`,
+    );
+    expect(paused.context).toMatchObject({ hostPausedUntil: '2026-10-03T13:00:00.000Z' });
   });
 
   it('describes network and timeout outcomes', () => {
@@ -80,6 +113,44 @@ describe('HttpRetryExhaustedError', () => {
       attempts: [{ ...attempt(1, null), outcome: { kind: 'timeout', timeoutMs: 30_000 } }],
     });
     expect(timeout.message).toContain('last: timed out after 30000 ms');
+  });
+});
+
+describe('HttpHostPausedError (M1-12)', () => {
+  it('names the host, the endpoint and the pause end, with a frozen, log-safe context', () => {
+    const attempts = [attempt(1, null)];
+    const error = new HttpHostPausedError({
+      host: 'api.congress.gov',
+      endpoint: 'GET https://api.congress.gov/v3/bill/119?format=json',
+      pausedUntil: '2026-10-03T13:00:00.000Z',
+      attempts,
+    });
+    expect(error.name).toBe('HttpHostPausedError');
+    expect(error.code).toBe('HTTP_HOST_PAUSED');
+    expect(isJustUsError(error)).toBe(true);
+    expect(error.message).toBe(
+      'GET https://api.congress.gov/v3/bill/119?format=json was not sent: api.congress.gov is paused by server pushback until 2026-10-03T13:00:00.000Z',
+    );
+    expect(error.context).toEqual({
+      host: 'api.congress.gov',
+      endpoint: 'GET https://api.congress.gov/v3/bill/119?format=json',
+      pausedUntil: '2026-10-03T13:00:00.000Z',
+      attempts,
+    });
+    expect(Object.isFrozen(error.context)).toBe(true);
+    expect(Object.isFrozen(error.attempts)).toBe(true);
+    expect(error.attempts).not.toBe(attempts);
+    expect(error.attempts).toEqual(attempts);
+  });
+
+  it('carries no attempts when nothing went out', () => {
+    const error = new HttpHostPausedError({
+      host: 'v3.openstates.org',
+      endpoint: 'GET https://v3.openstates.org/bills?jurisdiction=Indiana',
+      pausedUntil: '2026-10-03T13:00:00.000Z',
+      attempts: [],
+    });
+    expect(error.attempts).toEqual([]);
   });
 });
 

@@ -99,6 +99,7 @@ export {
   HttpDailyBudgetExhaustedError,
   HttpFixtureInvalidError,
   HttpFixtureMissingError,
+  HttpHostPausedError,
   HttpMissError,
   HttpRetryExhaustedError,
   HttpSchemaMismatchError,
@@ -129,6 +130,7 @@ export {
   classifyFetchFailure,
   classifyStatus,
   computeBackoffDelayMs,
+  computeStatusBackoffDelayMs,
   FETCH_FAILURE_KINDS,
   type FetchFailureKind,
   NOT_FOUND_STATUSES,
@@ -137,6 +139,7 @@ export {
   SERVER_PUSHBACK_STATUSES,
   STATUS_CLASSES,
   type StatusClass,
+  THROTTLE_STATUSES,
 } from './http/retry.js';
 export {
   createTokenBucketState,

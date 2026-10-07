@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '../logging/create-logger.js';
-import { KNOWN_HOSTS, perSecond } from './host-policy.js';
+import { DEFAULT_RETRY_POLICY, KNOWN_HOSTS, perSecond } from './host-policy.js';
 import { createHttpClient, type HttpClientOptions } from './http-client.js';
 import { HttpAbortedError, HttpRetryExhaustedError, HttpStatusError } from './http-errors.js';
 import {
@@ -301,12 +301,7 @@ describe('network error retry (AC)', () => {
       {
         hosts: {
           'api.congress.gov': {
-            retry: {
-              maxAttempts: 2,
-              baseDelayMs: 1_000,
-              maxDelayMs: 30_000,
-              maxRetryAfterMs: 120_000,
-            },
+            retry: { ...DEFAULT_RETRY_POLICY, maxAttempts: 2 },
           },
         },
       },
@@ -334,12 +329,7 @@ describe('network error retry (AC)', () => {
       {
         hosts: {
           'geocoding.geo.census.gov': {
-            retry: {
-              maxAttempts: 1,
-              baseDelayMs: 1_000,
-              maxDelayMs: 30_000,
-              maxRetryAfterMs: 120_000,
-            },
+            retry: { ...DEFAULT_RETRY_POLICY, maxAttempts: 1 },
           },
         },
       },
@@ -570,6 +560,7 @@ describe('max-attempts exhaustion carries the attempt history (AC)', () => {
       endpoint: CONGRESS_ENDPOINT,
       reason: 'max-attempts',
       attempts: error.attempts,
+      hostPausedUntil: null,
     });
     expect(error.message).toBe(
       `${CONGRESS_ENDPOINT} failed after 4 attempts (max-attempts); last: HTTP 503`,

@@ -12,8 +12,25 @@ export interface RetryPolicy {
   readonly baseDelayMs: number;
   /** Backoff cap. */
   readonly maxDelayMs: number;
-  /** A larger `Retry-After` ends the request instead of sleeping (a CLI must not hang for an hour). */
+  /**
+   * The longest one request waits for server pushback. A `Retry-After` up to this is slept and
+   * retried. A longer one ends the request and pauses the host (see `maxHostPauseMs`). While a host
+   * pause has more than this left, requests to the host fail at once (HttpHostPausedError) instead
+   * of being held: a CLI must not hang for an hour.
+   */
   readonly maxRetryAfterMs: number;
+  /**
+   * M1-12. The least a 429 without a usable `Retry-After` waits before its retry, and how long it
+   * holds the host. An immediate retry is certain to be throttled again, and it still costs an
+   * attempt (and a daily-budget slot on a budgeted host). Full jitter above the floor is kept.
+   */
+  readonly throttleRetryFloorMs: number;
+  /**
+   * M1-12. The longest pause a `Retry-After` beyond `maxRetryAfterMs` can put on the host. A longer
+   * one is clamped to this, so a misbehaving server cannot shut a host for days. When the pause
+   * ends, one probe request goes out, and the server may pause the host again.
+   */
+  readonly maxHostPauseMs: number;
 }
 
 /** Everything the client needs to know about one host. */
@@ -26,13 +43,21 @@ export interface HostPolicy {
   readonly retry: RetryPolicy;
   /** false ⇒ endpoints (and redirect locations) in logs, errors and meta are origin + pathname only. */
   readonly logQueryString: boolean;
-  /** false ⇒ error and miss body previews are withheld (the Census geocoder echoes the address). */
+  /**
+   * false ⇒ error and miss body previews are withheld, and misses carry no body digest (the Census
+   * geocoder echoes the address).
+   */
   readonly captureBodyPreview: boolean;
 }
 
 const MILLISECONDS_PER_SECOND = 1_000;
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3_600;
+
+/** The least wait after a 429 without Retry-After (card: "e.g. 1 s"). */
+const THROTTLE_RETRY_FLOOR_MS = 1_000;
+/** api.data.gov lifts a blocked key "by waiting an hour" (docs/research/congress-gov-api.md). */
+const MAX_HOST_PAUSE_MS = SECONDS_PER_HOUR * MILLISECONDS_PER_SECOND;
 
 /** The largest delay `setTimeout` honours; longer delays fire immediately. */
 export const MAX_TIMER_DELAY_MS = 2_147_483_647;
@@ -90,12 +115,14 @@ const BULK_DOWNLOAD_TIMEOUT_MS = 300 * MILLISECONDS_PER_SECOND;
 const CENSUS_GEOCODER_TIMEOUT_MS = 10 * MILLISECONDS_PER_SECOND;
 const CENSUS_GEOCODER_MAX_ATTEMPTS = 2;
 
-/** 4 attempts, full jitter from 1 s capped at 30 s, Retry-After honoured up to 120 s. */
+/** 4 attempts; full jitter from 1 s capped at 30 s; Retry-After honoured up to 120 s; 429 floor 1 s; host pause ≤ 1 h. */
 export const DEFAULT_RETRY_POLICY: RetryPolicy = Object.freeze({
   maxAttempts: 4,
   baseDelayMs: 1_000,
   maxDelayMs: 30_000,
   maxRetryAfterMs: 120_000,
+  throttleRetryFloorMs: THROTTLE_RETRY_FLOOR_MS,
+  maxHostPauseMs: MAX_HOST_PAUSE_MS,
 });
 
 /** Applied to hosts nobody registered: conservative, and logged once per host at warn. */
@@ -240,6 +267,14 @@ function describePolicyProblems(policy: HostPolicy): readonly string[] {
     [isDelay(retry.baseDelayMs), `retry.baseDelayMs must be in 0..${MAX_TIMER_DELAY_MS}`],
     [isDelay(retry.maxDelayMs), `retry.maxDelayMs must be in 0..${MAX_TIMER_DELAY_MS}`],
     [isDelay(retry.maxRetryAfterMs), `retry.maxRetryAfterMs must be in 0..${MAX_TIMER_DELAY_MS}`],
+    [
+      isDelay(retry.throttleRetryFloorMs) && retry.throttleRetryFloorMs <= retry.maxRetryAfterMs,
+      'retry.throttleRetryFloorMs must be in 0..retry.maxRetryAfterMs',
+    ],
+    [
+      isDelay(retry.maxHostPauseMs) && retry.maxHostPauseMs >= retry.maxRetryAfterMs,
+      `retry.maxHostPauseMs must be in retry.maxRetryAfterMs..${MAX_TIMER_DELAY_MS}`,
+    ],
   ];
   return checks.filter(([valid]) => !valid).map(([, problem]) => problem);
 }

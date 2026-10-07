@@ -112,6 +112,8 @@ describe('computeBackoffDelayMs — full jitter bounds (design §7: DEFAULT_RETR
     baseDelayMs: 1_000,
     maxDelayMs: 30_000,
     maxRetryAfterMs: 120_000,
+    throttleRetryFloorMs: 1_000,
+    maxHostPauseMs: 3_600_000,
   };
 
   it('random() → 0 always yields a 0 ms delay', () => {
