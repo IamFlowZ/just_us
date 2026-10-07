@@ -1,10 +1,11 @@
 /**
- * Shared entry-point wrapper for the package's scripts (`migrate`, `reset`, `seed`). Prints a
- * one-line message for expected configuration errors and the full error otherwise, then sets a
- * non-zero exit code. Scripts may write progress to stderr; stdout stays clean for piping.
+ * Shared entry-point wrapper for the package's scripts (`migrate`, `reset`, `seed`,
+ * `clean-test-databases`). Prints `CODE: message` for the project's own errors (configuration,
+ * usage, refusals) and the full error otherwise, then sets a non-zero exit code. Scripts may write
+ * progress to stderr; stdout stays clean for piping.
  */
 import { inspect } from 'node:util';
-import { DbError } from './errors.js';
+import { isJustUsError } from '@just-us/shared';
 
 const CAUSE_INDENT = '  ';
 
@@ -16,13 +17,13 @@ function indentLines(text: string): string {
 }
 
 /**
- * Formats a script failure for stderr: a `DbError` as one `CODE: message` line; an
- * `AggregateError` as its message followed by each cause, numbered and indented (recursively, so
- * a `DbError` cause still reads as one line); anything else as Node prints it, with its stack and
- * cause chain.
+ * Formats a script failure for stderr: any `JustUsError` (`DbError`, `EnvValidationError`, ...) as
+ * `CODE: message`; an `AggregateError` as its message followed by each cause, numbered and indented
+ * (recursively, so a `JustUsError` cause still reads as `CODE: message`); anything else as Node
+ * prints it, with its stack and cause chain.
  */
 export function formatScriptError(error: unknown): string {
-  if (error instanceof DbError) {
+  if (isJustUsError(error)) {
     return `${error.code}: ${error.message}`;
   }
   if (error instanceof AggregateError) {

@@ -1,5 +1,6 @@
+import { EnvValidationError, JustUsError } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
-import { DatabaseConfigurationError } from './errors.js';
+import { DatabaseConfigurationError, DatabaseResetRefusedError } from './errors.js';
 import { formatScriptError } from './run-script.js';
 
 describe('formatScriptError', () => {
@@ -34,6 +35,29 @@ describe('formatScriptError', () => {
       '  1. AggregateError: middle',
       '    1. DB_CONFIGURATION: inner',
     ]);
+  });
+
+  it('prints any JustUsError, not only a DbError, as CODE: message (EnvValidationError from loadEnv)', () => {
+    const formatted = formatScriptError(
+      new EnvValidationError([{ variable: 'DATABASE_URL', problem: 'missing' }]),
+    );
+
+    expect(formatted.split('\n')).toEqual([
+      'ENV_INVALID: Invalid environment (1 problem). Copy .env.example to .env and fill in:',
+      '  - DATABASE_URL: missing',
+    ]);
+    expect(formatScriptError(new JustUsError({ code: 'GEO_EXAMPLE', message: 'm' }))).toBe(
+      'GEO_EXAMPLE: m',
+    );
+  });
+
+  it('prints a refusal as one CODE: message line, without a stack', () => {
+    const formatted = formatScriptError(
+      new DatabaseResetRefusedError('remote-host', 'DATABASE_URL', 'db.example.com:5432/justus'),
+    );
+
+    expect(formatted).toMatch(/^DB_RESET_REFUSED: Refusing to reset DATABASE_URL /);
+    expect(formatted).not.toMatch(/\n\s+at /);
   });
 
   it('prints other errors with their stack, and strings as they are', () => {
