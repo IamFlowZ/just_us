@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -104,6 +104,16 @@ no new dependency; no DDL. Tests 5,381 → 5,531 passed, 3 skipped, 2 todo (impl
 - Implementer's attack suggestions for the tester: releasing queued waiters when a long pause starts; the re-plan after
   an aborted wait.
 
+**Fix pass** (implementer, 2026-11-07): `7b1f346` the §12 rule — the expiring run stores `expiredHolds: [{ key, at }]`
+beside `holdsExpired`; every run that is not a full pass stores `retriedKeys` (sorted keys of the items it fetched and
+stored or found unchanged: Senate vote source ids, federal item keys, Open States bill ids; empty when nothing was
+retried); a hold clears only with a later successful full pass (no `since`, no `retriedKeys`) or a later successful run
+whose `retriedKeys` holds its key; rows from before §12 clear only on a full pass; pure-rule tests cover the 304 run,
+the window that missed the item and the failed run for all three paths. `095eb7e` the logging sink writes `scope` at
+the top level unless the logger already carries one. Two tester tests were changed to the §12 rule (the `since`-clears
+cases now assert the hold stays; the Senate "`--since` after the instant" case keeps upstream broken so the retry fails
+and the hold stays) — flagged for the reviewer. `just check`: 5,768 passed, 3 skipped, 2 todo.
+
 ## Test report
 Tester (2026-11-07), commits `1cdef06` (shared) and `8326747` (ingest), 212 new tests in 13 acceptance files.
 `just check`: 5,742 passed, **1 failed**, 3 skipped, 2 todo (baseline 5,531); typecheck and lint clean.
@@ -141,3 +151,4 @@ Tester (2026-11-07), commits `1cdef06` (shared) and `8326747` (ingest), 212 new 
 - 2026-10-07 gate 1 approved with recommendations (Q1, Q2); worktree and branch created; moved to implementation (implementer agent).
 - 2026-11-07 implementation complete after the resume (5,531 green per implementer); moved to testing (tester agent).
 - 2026-11-07 testing found a major AC10 defect (coverage rule); design §12 replaces the rule; back to implementation for the fix pass (defects 1–2).
+- 2026-11-07 fix pass complete (5,768 green); moved to review (reviewer agent).
