@@ -38,8 +38,24 @@ async function just(argv: ReadonlyArray<string>): Promise<JustRun> {
   }
 }
 
+/**
+ * How long a scratch copy may take to disappear. Other files in the same run also call the recipe,
+ * and their copies exist only while their drizzle-kit runs (seconds); a leaked copy never goes away.
+ */
+const SCRATCH_GRACE_MS = 30_000;
+const SCRATCH_POLL_MS = 500;
+
+/** Scratch copies still present once concurrent runs have had time to finish and clean up. */
 async function scratchCopiesLeft(): Promise<ReadonlyArray<string>> {
-  return (await readdir(DB_PACKAGE)).filter((name) => name.startsWith('.drizzle-check-'));
+  const list = async (): Promise<ReadonlyArray<string>> =>
+    (await readdir(DB_PACKAGE)).filter((name) => name.startsWith('.drizzle-check-'));
+  const deadline = Date.now() + SCRATCH_GRACE_MS;
+  let left = await list();
+  while (left.length > 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, SCRATCH_POLL_MS));
+    left = await list();
+  }
+  return left;
 }
 
 describe('just check includes the migration zero-diff step (A13)', () => {
