@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -195,3 +195,4 @@ all read and found correct.
 - 2026-11-07 review: request changes (federal-bills `retriedKeys` counts unfetched discovery items); fix pass 2 to the implementer; DB suites held until the server is clear.
 - 2026-11-07 fix pass 2 code complete; `just check` held until the hung review run on `justus_m1_12_test` is cleared and M1-09's rerun finishes.
 - 2026-11-07 fix pass 2 `just check`: 5,769 passed, 1 failed (pre-existing redaction timing budget, filed on M1-11), new federal-bills integration test passed; one quiet rerun requested.
+- 2026-11-07 quiet rerun: 5,766 passed, 4 failed — all pre-existing redaction/logger timing budgets (285/191/103 ms vs 100 ms; 219 vs 200 ms) under macOS post-upgrade indexing load (~30 on 8 cores); nothing else failed. Treated as a machine-state flake (M1-11); moved to review for the fix-pass-2 re-check.
