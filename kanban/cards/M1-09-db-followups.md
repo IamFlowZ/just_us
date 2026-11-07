@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
@@ -12,7 +12,7 @@ approvals:
     note: "'approve 14 and 09, 12, 13 with recommendations'. Q1–Q5 resolved per the recommendations (design §11)."
   final: null
 created: 2026-09-27
-updated: 2026-10-07
+updated: 2026-11-07
 ---
 ## Goal
 Small `packages/db` items the M1-02 reviewer judged out of scope for that card, plus two design
@@ -102,6 +102,37 @@ map to the acceptance criteria above; highlights:
   documented exception. Addendum in the design (§11).
 
 ## Implementation log
+Implementer (started 2026-10-07, stalled with the API stream that evening, resumed 2026-11-07), 18 commits on
+`card/M1-09-db-followups`, rebased onto `main` 3a781ea; clean tree; no new dependency; no schema change. Tests 5,381 →
+5,701 passed, 3 skipped, 2 todo (implementer's run; the orchestrator did not re-run the full suite, the tester does).
+- `eaa366f` `DbError` extends `JustUsError`; `AdvisoryLockTimeoutError`, `DatabaseResetRefusedError`, `ScriptUsageError`
+  (A11). `f2060ec` insert-only conflicts take FOR NO KEY UPDATE, with a lock test that failed before (A1, A9).
+  `f58cd42` `markRowsRemoved` validates `keepKeys` and requires a foreign-key column in `scope` (A7a, A7d). `e743cb7`
+  JSDoc corrections and the PG 18 note (A4, A6, A21). `15c284e` foreign-key walk test (A7c). `fbba52c` narrower DELETE
+  guard (A7e). `eeebc0d` lock waits time out with an error naming the lock: 100 s test lock, 10 s / 60 s migration lock
+  (A14). `2070b6b` delete guards nest, plus `dropLeftoverDeleteGuards` (A7b). `eea5242` lock-contention helper releases
+  earlier holders on failure (A3). `a210c70` (+ `4284ad1` lint) conformance suite reads the catalog once, 74 cases
+  under a second (A14). `600f306` database names decoded as `pg` does, plus `host`/`isLocalServer` (A5). `cc2be21`
+  `db-clean-test`: idle databases matching the two throwaway name patterns only, never FORCE; tests prove
+  `justus_m1_12_test` is never selected and an in-use database is skipped (A20). `0d163b4` `db-reset` guard and the
+  scripts on `loadEnv()`; the acceptance test injects the connection string instead of writing `process.env`
+  (A11, A12, A18). `6b723cb` `check` runs `db-check-migrations`; `db-clean-test` and `db-reset` recipes take arguments;
+  the check passed on the unchanged schema, failed on a deliberately added column (naming the would-be `0003_*.sql`),
+  passed after the revert (A13). `a3d8000` geo imports `INDIANA_STATE_FIPS` from `@just-us/db` (A19). `b2c4127` seeded
+  session dates win, with a test (A16). `9d8b6d1` the round2 test asserts `xmin`, no sleep.
+- Files outside `packages/db`: `justfile`, `.gitignore`, `vitest.config.ts`, `tools/justfile-db-recipes.acceptance.integration.test.ts`
+  (new), geo `districts/indiana-district-index.ts` (+ test), `districts/resolve-districts.ts`, `testing/lookup-test-data.ts`.
+- Deviations: geo's `removeTestTerm`/`removeTestVote` helpers scoped by primary key and failed the new parent-column
+  rule, fixed by looking up the row's legislator or session first (design §8.3 "fix any other site", but a geo edit the
+  design did not list). The `*_production` refusal ignores case and cannot be overridden by `--i-know-this-is-remote`
+  (the §10 recommendation's "with no override"; the §11 wording was looser — orchestrator accepts the stricter reading).
+  A17's write-policy text is the orchestrator's schema.md edit at merge.
+- Still open: A2, A21 (lock half) and A22 wait on M1-13. Other db tests still order `updated_at` after short sleeps
+  (`replace-child-set.soft-delete`, `upsert-by-source-key.integration`) and can flake the same way — for the tester and
+  reviewer to weigh. `db-clean-test` matches throwaway names server-wide by design: run it only when no worktree's suite
+  is running (M1-12's idle `*_ingest_*_test` databases were present); the suite itself only runs it with `--dry-run`.
+- At merge: apply design §1.2 (schema.md and CLAUDE.md), including that production-named databases are refused with
+  no override.
 
 ## Test report
 
@@ -115,3 +146,4 @@ map to the acceptance criteria above; highlights:
 - 2026-10-03 design handed back; moved to design-approval (gate 1). A2/A21/A22's ingest half requested of M1-13 (R1/R2).
 - 2026-10-03 added the `now()`-went-backwards test flake from the M1-14 review as a test-only item.
 - 2026-10-07 gate 1 approved with recommendations (Q1–Q5); worktree and branch created; moved to implementation (implementer agent).
+- 2026-11-07 implementation complete after the resume (5,701 green per implementer); moved to testing (tester agent).
