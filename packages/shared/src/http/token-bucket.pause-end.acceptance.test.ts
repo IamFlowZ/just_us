@@ -1,3 +1,8 @@
+/*
+ * Documented exception to the "unit tests do no I/O" rule (orchestrator decision, M1-12 review): the
+ * AC4 block below reads this repository's own source files to check their JSDoc. The read is local
+ * and deterministic (no network, no database, no clock), so the file stays a unit test.
+ */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { perHour, perMinute, perSecond } from './host-policy.js';
