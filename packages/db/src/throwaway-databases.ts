@@ -11,15 +11,16 @@ export const THROWAWAY_DATABASE_RANDOM_BYTES = 6;
 
 const RANDOM_HEX_PATTERN = /^[0-9a-f]{12}$/;
 /** `withFreshDatabase` and the scripts acceptance test: `<test database>_fresh_<12 hex>`. */
-const FRESH_DATABASE_NAME_PATTERN = /^.+_test_fresh_[0-9a-f]{12}$/;
+const FRESH_DATABASE_NAME_PATTERN = /^\S+_test_fresh_[0-9a-f]{12}$/;
 /** `@just-us/ingest`'s useIsolatedTestDatabase: `<test database stem>_ingest_<12 hex>_test`. */
-const INGEST_DATABASE_NAME_PATTERN = /^.+_ingest_[0-9a-f]{12}_test$/;
+const INGEST_DATABASE_NAME_PATTERN = /^\S+_ingest_[0-9a-f]{12}_test$/;
 
 /**
  * True for exactly the shapes the test helpers create, and nothing else:
- * - `^.+_test_fresh_[0-9a-f]{12}$`   withFreshDatabase (its base always ends in `_test`);
- * - `^.+_ingest_[0-9a-f]{12}_test$`  @just-us/ingest's useIsolatedTestDatabase.
- * Both are anchored and end in random hex, so no dev, test, or production database matches
+ * - `^\S+_test_fresh_[0-9a-f]{12}$`   withFreshDatabase (its base always ends in `_test`);
+ * - `^\S+_ingest_[0-9a-f]{12}_test$`  @just-us/ingest's useIsolatedTestDatabase.
+ * The stem has no whitespace (the helpers never create such names). Both are anchored and end in
+ * random hex, so no dev, test, or production database matches
  * (`justus`, `justus_test`, `justus_m1_12_test`, `justus_production` all fail).
  */
 export function isThrowawayDatabaseName(databaseName: string): boolean {

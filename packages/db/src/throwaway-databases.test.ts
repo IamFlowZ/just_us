@@ -66,6 +66,10 @@ describe('isThrowawayDatabaseName', () => {
     'justus_ingest_0123456789ab_test_old',
     '_test_fresh_0123456789ab',
     'justus_test_m1_02_scratch_migrate_0123abcd',
+    ' justus_test_fresh_0123456789ab',
+    'just us_test_fresh_0123456789ab',
+    '\tjustus_ingest_0123456789ab_test',
+    'justus\n_ingest_0123456789ab_test',
   ])('does not match %s', (databaseName) => {
     expect(isThrowawayDatabaseName(databaseName)).toBe(false);
   });
