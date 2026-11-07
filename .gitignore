@@ -11,3 +11,5 @@ coverage/
 .vitest/
 # production stand-in dumps (M1-08); kept off git, copy them off the laptop
 .claude/dumps/
+# db-check-migrations scratch copies (removed on exit)
+packages/db/.drizzle-check-*/
