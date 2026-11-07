@@ -5,7 +5,7 @@
  * `replace-child-set.soft-delete.integration.test.ts`, which works mostly with `sponsorships`, so
  * this file cannot pass merely by repeating the fixtures the implementation was written against.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Database, DatabaseExecutor } from '../client.js';
 import {
@@ -163,7 +163,10 @@ describe('replaceChildSet: soft-delete contract (design §3.7, §4.1, §6)', () 
       await replaceVersions(billId, [version(billId, 'ih', 1, 'Introduced in House')]);
       await replaceVersions(billId, []); // removes it
       const removedRow = singleRow(
-        await testDatabase.db.select().from(billVersions).where(eq(billVersions.billId, billId)),
+        await testDatabase.db
+          .select({ ...getTableColumns(billVersions), xmin: sql<string>`xmin::text` })
+          .from(billVersions)
+          .where(eq(billVersions.billId, billId)),
         'removed version',
       );
       expect(removedRow.removedAt).not.toBeNull();
@@ -175,12 +178,16 @@ describe('replaceChildSet: soft-delete contract (design §3.7, §4.1, §6)', () 
       expect(result.rows).toEqual([{ id: removedRow.id, childKey: 'ih', outcome: 'restored' }]);
       expect(result.restoredCount).toBe(1);
       const after = singleRow(
-        await testDatabase.db.select().from(billVersions).where(eq(billVersions.billId, billId)),
+        await testDatabase.db
+          .select({ ...getTableColumns(billVersions), xmin: sql<string>`xmin::text` })
+          .from(billVersions)
+          .where(eq(billVersions.billId, billId)),
         'restored version',
       );
       expect(after.removedAt).toBeNull();
-      // A managed column was unchanged, but restoring still writes: updated_at moved forward.
-      expect(after.updatedAt.getTime()).toBeGreaterThan(removedRow.updatedAt.getTime());
+      // A managed column was unchanged, but restoring still writes: a new row version. (Not an
+      // updated_at ordering, which flakes when the server's clock steps backwards.)
+      expect(after.xmin).not.toBe(removedRow.xmin);
     });
 
     it('restores with changed managed columns in the same write: the new value applies, unmanaged columns keep their stored value', async () => {

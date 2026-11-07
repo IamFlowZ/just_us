@@ -73,7 +73,8 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
-    expect((await storedVote('V-100')).removedAt).not.toBeNull();
+    const removedRow = await storedVote('V-100');
+    expect(removedRow.removedAt).not.toBeNull();
 
     const [restored] = await upsertVotes([vote(sessionId, 'V-100')]);
 
@@ -85,7 +86,9 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     });
     const after = await storedVote('V-100');
     expect(after.removedAt).toBeNull();
-    expect(after.updatedAt.getTime()).toBeGreaterThan(after.createdAt.getTime());
+    // Restoring writes a new row version even with unchanged columns; not an updated_at ordering,
+    // which flakes when the server's clock steps backwards or repeats within a millisecond.
+    expect(after.xmin).not.toBe(removedRow.xmin);
   });
 
   it('reports "unchanged" on a second identical run after the restore (idempotent)', async () => {
