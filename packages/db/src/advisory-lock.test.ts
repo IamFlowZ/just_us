@@ -146,6 +146,14 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
     expect(client.releases).toEqual([true]);
   });
 
+  it('destroys the client when the lock call fails with an AggregateError (e.g. a refused reconnect)', async () => {
+    const refused = new AggregateError([new Error('ECONNREFUSED')], '');
+    const client = fakeClient({ lock: refused });
+
+    await expect(acquireSessionAdvisoryLock(client, LOCK_KEY, WAIT)).rejects.toBe(refused);
+    expect(client.releases).toEqual([true]);
+  });
+
   it('passes any other lock failure through unchanged', async () => {
     const terminated = postgresError('terminating connection', '57P01');
     const client = fakeClient({ lock: terminated });
@@ -206,6 +214,10 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
 
     expect(failure).toBeInstanceOf(AdvisoryLockTimeoutError);
     expect((failure as AdvisoryLockTimeoutError).cause).toBe(reason);
+    // Aborted early: the message must not claim the 60 s limit ran out.
+    expect((failure as AdvisoryLockTimeoutError).message).toMatch(
+      /^Gave up waiting for the migration lock after \d+\.\d s, before its 60 s limit \(advisory lock 42\)/,
+    );
     expect(control.queries).toHaveLength(1);
     expect(client.releases).toEqual([true]);
   });

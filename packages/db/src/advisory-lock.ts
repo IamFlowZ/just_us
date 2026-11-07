@@ -90,11 +90,13 @@ function readBackendPid(result: unknown): number | undefined {
   return undefined;
 }
 
-/** Why a wait was abandoned on the client side. */
+/** Why a wait was abandoned on the client side, and whether the caller aborted it early. */
 class WaitAbandoned {
   readonly reason: unknown;
-  constructor(reason: unknown) {
+  readonly aborted: boolean;
+  constructor(reason: unknown, aborted: boolean) {
     this.reason = reason;
+    this.aborted = aborted;
   }
 }
 
@@ -127,6 +129,14 @@ export async function acquireSessionAdvisoryLock(
     );
   }
   let backendPid: number | undefined;
+  let clientDestroyed = false;
+  const destroyClient = (): void => {
+    if (!clientDestroyed) {
+      clientDestroyed = true;
+      client.release(true);
+    }
+  };
+  const startedAt = performance.now();
   const sequence = (async (): Promise<void> => {
     await client.query('begin', []);
     backendPid = readBackendPid(
@@ -141,20 +151,22 @@ export async function acquireSessionAdvisoryLock(
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
   const abandoned = new Promise<WaitAbandoned>((resolve) => {
-    const abandon = (reason: unknown): void => resolve(new WaitAbandoned(reason));
+    const abandon = (reason: unknown, aborted: boolean): void =>
+      resolve(new WaitAbandoned(reason, aborted));
     deadline = setTimeout(
       () =>
         abandon(
           new Error(
             `No answer from the server ${ADVISORY_LOCK_DEADLINE_GRACE_MILLIS} ms after lock_timeout`,
           ),
+          false,
         ),
       wait.timeoutMillis + ADVISORY_LOCK_DEADLINE_GRACE_MILLIS,
     );
     if (wait.signal?.aborted === true) {
-      abandon(wait.signal.reason);
+      abandon(wait.signal.reason, true);
     }
-    onAbort = () => abandon(wait.signal?.reason);
+    onAbort = () => abandon(wait.signal?.reason, true);
     wait.signal?.addEventListener('abort', onAbort, { once: true });
   });
   try {
@@ -173,8 +185,13 @@ export async function acquireSessionAdvisoryLock(
               wait.control?.query('select pg_terminate_backend($1)', [backendPid]) ??
               Promise.resolve(),
           );
-    client.release(true);
-    const timeout = new AdvisoryLockTimeoutError(lockKey, wait, outcome.reason);
+    destroyClient();
+    const timeout = new AdvisoryLockTimeoutError(
+      lockKey,
+      wait,
+      outcome.reason,
+      outcome.aborted ? performance.now() - startedAt : undefined,
+    );
     if (terminated !== undefined && !terminated.ok) {
       throw new AggregateError(
         [timeout, terminated.error],
@@ -183,10 +200,11 @@ export async function acquireSessionAdvisoryLock(
     }
     throw timeout;
   } catch (error) {
+    // Every failure path ends the session exactly once; the abandonment path above already did.
+    destroyClient();
     if (error instanceof AdvisoryLockTimeoutError || error instanceof AggregateError) {
       throw error;
     }
-    client.release(true);
     if (isLockNotAvailable(error)) {
       throw new AdvisoryLockTimeoutError(lockKey, wait, error);
     }

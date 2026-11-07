@@ -160,16 +160,33 @@ export class AdvisoryLockTimeoutError extends DbError {
   readonly lockKey: number;
   readonly timeoutMillis: number;
 
-  /** `wait` is the `AdvisoryLockWait` that ran out; `cause` is the 55P03 error. */
+  /**
+   * `wait` is the `AdvisoryLockWait` that ran out; `cause` is the 55P03 error or the abandonment
+   * reason. `abortedAfterMillis` is set when the caller gave the wait up before its limit, so the
+   * message says so instead of claiming a timeout.
+   */
   constructor(
     lockKey: number,
     wait: { readonly timeoutMillis: number; readonly lockName: string; readonly remedy: string },
     cause: unknown,
+    abortedAfterMillis?: number,
   ) {
+    const limitSeconds = wait.timeoutMillis / MILLISECONDS_PER_SECOND;
+    const headline =
+      abortedAfterMillis === undefined
+        ? `Timed out after ${limitSeconds} s waiting for ${wait.lockName}`
+        : `Gave up waiting for ${wait.lockName} after ${(abortedAfterMillis / MILLISECONDS_PER_SECOND).toFixed(1)} s, before its ${limitSeconds} s limit`;
     super(
       DB_ERROR_CODES.advisoryLockTimeout,
-      `Timed out after ${wait.timeoutMillis / MILLISECONDS_PER_SECOND} s waiting for ${wait.lockName} (advisory lock ${lockKey}): ${wait.remedy}`,
-      { cause, context: { lockKey, timeoutMillis: wait.timeoutMillis } },
+      `${headline} (advisory lock ${lockKey}): ${wait.remedy}`,
+      {
+        cause,
+        context: {
+          lockKey,
+          timeoutMillis: wait.timeoutMillis,
+          ...(abortedAfterMillis === undefined ? {} : { abortedAfterMillis }),
+        },
+      },
     );
     this.lockKey = lockKey;
     this.timeoutMillis = wait.timeoutMillis;
