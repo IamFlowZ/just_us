@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { createManualClock } from '../federal/senate/testing/test-http.js';
 import { useIsolatedTestDatabase } from '../federal/testing/isolated-test-database.js';
 import { DRY_RUN_ID_PREFIX } from './dry-run.js';
-import { recordIngestRunApiRequests, sumApiRequestsSince } from './ingest-run-requests.js';
+import { recordIngestRunApiRequests, sumApiRequestsOnUtcDay } from './ingest-run-requests.js';
 import {
   ABANDONED_RUN_ERROR,
   createDryRunIngestRunStore,
@@ -276,7 +276,7 @@ describe('the dry-run store', () => {
 });
 
 describe('progress and request metering (M1-06 semantics, moved to common)', () => {
-  it('progress replaces the counts; the budget hook merges apiRequests without clobbering them', async () => {
+  it('progress replaces the counts; the budget hook merges its keys without clobbering them', async () => {
     const runs = createIngestRunStore(database.db, createManualClock(TODAY));
     const id = await runs.start({
       source: 'openstates',
@@ -284,49 +284,105 @@ describe('progress and request metering (M1-06 semantics, moved to common)', () 
       since: undefined,
     });
     await runs.recordProgress(id, { fetched: 20, inserted: 3 });
-    await recordIngestRunApiRequests(database.db, id, 2);
-    await recordIngestRunApiRequests(database.db, id, 3);
-    expect((await rowOf(id))?.counts).toEqual({ fetched: 20, inserted: 3, apiRequests: 3 });
-    await runs.recordProgress(id, { fetched: 40 });
-    expect((await rowOf(id))?.counts).toEqual({ fetched: 40 });
-  });
-
-  it("a run that crossed midnight: its after-start-day requests survive progress and finish, and count toward the next day's budget", async () => {
-    const clock = createManualClock(new Date('2026-09-26T23:50:00Z'));
-    const runs = createIngestRunStore(database.db, clock);
-    const id = await runs.start({
-      source: 'openstates',
-      scope: 'indiana:bills:2026',
-      since: undefined,
+    await recordIngestRunApiRequests(database.db, id, {
+      apiRequests: 2,
+      lastUtcDay: '2026-09-27',
+      onLastUtcDay: 2,
     });
-    await recordIngestRunApiRequests(database.db, id, 30);
-    await recordIngestRunApiRequests(database.db, id, 45, 15);
-    await runs.recordProgress(id, { fetched: 60 });
-    clock.setTo(new Date('2026-09-27T00:20:00Z'));
+    await recordIngestRunApiRequests(database.db, id, {
+      apiRequests: 3,
+      lastUtcDay: '2026-09-27',
+      onLastUtcDay: 3,
+    });
+    expect((await rowOf(id))?.counts).toEqual({
+      fetched: 20,
+      inserted: 3,
+      apiRequests: 3,
+      apiRequestsLastUtcDay: '2026-09-27',
+      apiRequestsOnLastUtcDay: 3,
+    });
+    await runs.recordProgress(id, { fetched: 40 });
     await runs.finish(id, {
       status: 'succeeded',
-      counts: { fetched: 80 },
+      counts: { fetched: 41 },
       watermark: null,
       error: null,
     });
-    expect((await rowOf(id))?.counts).toEqual({ fetched: 80, apiRequestsAfterStartDay: 15 });
+    // Progress and finish replace the counts but keep every meter-only key (M1-12).
+    expect((await rowOf(id))?.counts).toEqual({
+      fetched: 41,
+      apiRequestsLastUtcDay: '2026-09-27',
+      apiRequestsOnLastUtcDay: 3,
+    });
+  });
 
-    clock.setTo(new Date('2026-09-27T01:00:00Z'));
-    const today = await runs.start({
-      source: 'openstates',
-      scope: 'indiana:sessions',
-      since: undefined,
-    });
-    await recordIngestRunApiRequests(database.db, today, 2);
-    // Two days back is out of reach: a run is not expected to cross two midnights.
-    clock.setTo(new Date('2026-09-25T23:00:00Z'));
-    const old = await runs.start({
-      source: 'openstates',
-      scope: 'indiana:bills:2026',
-      since: undefined,
-    });
-    await recordIngestRunApiRequests(database.db, old, 40);
-    expect(await sumApiRequestsSince(database.db, 'openstates', TODAY)).toBe(15 + 2);
+  it('counts a run on each UTC day by its persisted last day; legacy rows by their own rule (M1-12 AC9)', async () => {
+    const at = (iso: string): Date => new Date(iso);
+    const day = '2026-10-05';
+    await database.db.insert(ingestRuns).values([
+      // (a) a step started on 10-03 that crossed two midnights: 3 of its requests on 10-05.
+      {
+        source: 'openstates',
+        scope: 'indiana:bills:2026',
+        status: 'succeeded',
+        startedAt: at('2026-10-03T23:00:00Z'),
+        counts: countsWith({
+          apiRequests: 18,
+          apiRequestsLastUtcDay: '2026-10-05',
+          apiRequestsOnLastUtcDay: 3,
+        }),
+      },
+      // (b) its last request on 10-04: nothing on 10-05.
+      {
+        source: 'openstates',
+        scope: 'indiana:people',
+        status: 'succeeded',
+        startedAt: at('2026-10-04T10:00:00Z'),
+        counts: countsWith({
+          apiRequests: 9,
+          apiRequestsLastUtcDay: '2026-10-04',
+          apiRequestsOnLastUtcDay: 9,
+        }),
+      },
+      // (c) a legacy row started on 10-05.
+      {
+        source: 'openstates',
+        scope: 'indiana:sessions',
+        status: 'failed',
+        startedAt: at('2026-10-05T01:00:00Z'),
+        counts: countsWith({ apiRequests: 7 }),
+      },
+      // (d) a legacy row started on 10-04 that crossed into 10-05.
+      {
+        source: 'openstates',
+        scope: 'indiana:bills:2026',
+        status: 'succeeded',
+        startedAt: at('2026-10-04T23:00:00Z'),
+        counts: countsWith({ apiRequests: 30, apiRequestsAfterStartDay: 4 }),
+      },
+      // (e) started eight days earlier: beyond the lookback, not read.
+      {
+        source: 'openstates',
+        scope: 'indiana:bills:2026',
+        status: 'running',
+        startedAt: at('2026-09-27T00:00:00Z'),
+        counts: countsWith({
+          apiRequests: 500,
+          apiRequestsLastUtcDay: '2026-10-05',
+          apiRequestsOnLastUtcDay: 500,
+        }),
+      },
+      // (f) malformed: 0.
+      {
+        source: 'openstates',
+        scope: 'indiana:sessions',
+        status: 'succeeded',
+        startedAt: at('2026-10-05T02:00:00Z'),
+        counts: countsWith({ apiRequestsLastUtcDay: 'yesterday', apiRequestsOnLastUtcDay: 'x' }),
+      },
+    ]);
+    expect(await sumApiRequestsOnUtcDay(database.db, 'openstates', day)).toBe(3 + 7 + 4);
+    expect(await sumApiRequestsOnUtcDay(database.db, 'openstates', '2026-10-04')).toBe(9 + 30);
   });
 
   it("sums today's requests over succeeded, failed and running rows of the source only; a malformed count is 0", async () => {
@@ -375,6 +431,6 @@ describe('progress and request metering (M1-06 semantics, moved to common)', () 
         counts: countsWith({ apiRequests: 500 }),
       },
     ]);
-    expect(await sumApiRequestsSince(database.db, 'openstates', TODAY)).toBe(1 + 4 + 10);
+    expect(await sumApiRequestsOnUtcDay(database.db, 'openstates', '2026-09-27')).toBe(1 + 4 + 10);
   });
 });

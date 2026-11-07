@@ -12,9 +12,10 @@ import { useIsolatedTestDatabase } from '../federal/testing/isolated-test-databa
 import { contentDigests } from '../qa/testing/acceptance-world.js';
 import { DRY_RUN_ID_PREFIX } from './dry-run.js';
 import {
-  REQUESTS_AFTER_START_DAY_KEY,
+  REQUESTS_LAST_UTC_DAY_KEY,
+  REQUESTS_ON_LAST_UTC_DAY_KEY,
   recordIngestRunApiRequests,
-  sumApiRequestsSince,
+  sumApiRequestsOnUtcDay,
 } from './ingest-run-requests.js';
 import {
   ABANDONED_RUN_ERROR,
@@ -274,13 +275,18 @@ describe('start, progress and finish', () => {
       scope: 'indiana:bills:2026',
       since: undefined,
     });
-    await recordIngestRunApiRequests(database.db, id, 7, 3);
+    await recordIngestRunApiRequests(database.db, id, {
+      apiRequests: 7,
+      lastUtcDay: '2026-10-04',
+      onLastUtcDay: 3,
+    });
     const progress: ExtendedCounts = { fetched: 50, apiRequests: 7 };
     await store.recordProgress(id, progress);
     expect((await rowOf(id)).counts).toEqual({
       fetched: 50,
       apiRequests: 7,
-      [REQUESTS_AFTER_START_DAY_KEY]: 3,
+      [REQUESTS_LAST_UTC_DAY_KEY]: '2026-10-04',
+      [REQUESTS_ON_LAST_UTC_DAY_KEY]: 3,
     });
     const finalCounts: ExtendedCounts = { fetched: 935, apiRequests: 12 };
     await store.finish(id, {
@@ -292,7 +298,8 @@ describe('start, progress and finish', () => {
     expect((await rowOf(id)).counts).toEqual({
       fetched: 935,
       apiRequests: 12,
-      [REQUESTS_AFTER_START_DAY_KEY]: 3,
+      [REQUESTS_LAST_UTC_DAY_KEY]: '2026-10-04',
+      [REQUESTS_ON_LAST_UTC_DAY_KEY]: 3,
     });
   });
 
@@ -424,26 +431,39 @@ describe('the Open States request meter', () => {
     await seedAll(database.db);
   });
 
-  it('sums the requests spent since a UTC midnight, whatever the status, plus a run’s after-midnight spill', async () => {
-    const midnight = new Date('2026-10-02T00:00:00Z');
-    const spend = async (startedAt: string, requests: number, spill?: number): Promise<void> => {
+  it('sums the requests counted on a UTC day, whatever the status, including a run started the day before', async () => {
+    const day = '2026-10-02';
+    const spend = async (
+      startedAt: string,
+      requests: number,
+      lastUtcDay: string,
+      onLastUtcDay = requests,
+    ): Promise<void> => {
       clock.now = Date.parse(startedAt);
       const id = await store.start({
         source: 'openstates',
         scope: 'indiana:bills:2026',
         since: undefined,
       });
-      await recordIngestRunApiRequests(database.db, id, requests, spill);
+      await recordIngestRunApiRequests(database.db, id, {
+        apiRequests: requests,
+        lastUtcDay,
+        onLastUtcDay,
+      });
     };
-    await spend('2026-10-01T20:00:00Z', 60, 12); // started yesterday, 12 of its 60 after midnight
-    await spend('2026-10-02T00:30:00Z', 40); // today, left running (a killed run spent its requests)
+    await spend('2026-10-01T20:00:00Z', 60, day, 12); // started yesterday, 12 of its 60 today
+    await spend('2026-10-02T00:30:00Z', 40, day); // today, left running (a killed run spent its requests)
     clock.now = Date.parse('2026-10-02T01:00:00Z');
     const failed = await store.start({
       source: 'openstates',
       scope: 'indiana:people',
       since: undefined,
     });
-    await recordIngestRunApiRequests(database.db, failed, 5);
+    await recordIngestRunApiRequests(database.db, failed, {
+      apiRequests: 5,
+      lastUtcDay: day,
+      onLastUtcDay: 5,
+    });
     const spent: ExtendedCounts = { apiRequests: 5 };
     await store.finish(failed, {
       status: 'failed',
@@ -451,7 +471,7 @@ describe('the Open States request meter', () => {
       watermark: null,
       error: 'quota',
     });
-    await spend('2026-09-30T10:00:00Z', 999); // two days ago: not in today's budget
+    await spend('2026-09-30T10:00:00Z', 999, '2026-09-30'); // two days ago: not in today's budget
     // Another source's requests are not Open States'.
     clock.now = Date.parse('2026-10-02T02:00:00Z');
     const other = await store.start({
@@ -459,10 +479,14 @@ describe('the Open States request meter', () => {
       scope: 'federal:bills:119',
       since: undefined,
     });
-    await recordIngestRunApiRequests(database.db, other, 500);
+    await recordIngestRunApiRequests(database.db, other, {
+      apiRequests: 500,
+      lastUtcDay: day,
+      onLastUtcDay: 500,
+    });
 
-    expect(await sumApiRequestsSince(database.db, 'openstates', midnight)).toBe(12 + 40 + 5);
-    expect(await sumApiRequestsSince(database.db, 'congress_gov', midnight)).toBe(500);
-    expect(await sumApiRequestsSince(database.db, 'senate_gov', midnight)).toBe(0);
+    expect(await sumApiRequestsOnUtcDay(database.db, 'openstates', day)).toBe(12 + 40 + 5);
+    expect(await sumApiRequestsOnUtcDay(database.db, 'congress_gov', day)).toBe(500);
+    expect(await sumApiRequestsOnUtcDay(database.db, 'senate_gov', day)).toBe(0);
   });
 });

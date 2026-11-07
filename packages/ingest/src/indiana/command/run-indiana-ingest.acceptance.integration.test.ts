@@ -11,7 +11,7 @@ import { useTestDatabase } from '@just-us/db/testing';
 import { HttpDailyBudgetExhaustedError, KNOWN_HOSTS } from '@just-us/shared';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { sumApiRequestsSince } from '../../common/ingest-run-requests.js';
+import { sumApiRequestsOnUtcDay } from '../../common/ingest-run-requests.js';
 import type { OpenStatesBillDto } from '../client/dtos.js';
 import { EXIT_CODES } from '../constants.js';
 import { createFakeOpenStates, type FakeOpenStates } from '../test-support/fake-open-states.js';
@@ -22,7 +22,6 @@ import {
   TEST_API_KEY,
 } from '../test-support/recorded-fixtures.js';
 import { lastOpenStatesWatermark, recordFinishedOpenStatesRun } from '../test-support/run-rows.js';
-import { startOfUtcDay } from './daily-budget.js';
 import { renderIndianaIngestReport } from './indiana-report.js';
 
 const access = useTestDatabase();
@@ -205,11 +204,7 @@ describe('runIndianaIngest / AC7: quota stop exits 75 and never records a waterm
   });
 
   it("seeds today's budget from prior ingest_runs and persists new usage back into ingest_runs", async () => {
-    const usedBefore = await sumApiRequestsSince(
-      access.db,
-      'openstates',
-      startOfUtcDay(new Date(NOW)),
-    );
+    const usedBefore = await sumApiRequestsOnUtcDay(access.db, 'openstates', NOW.slice(0, 10));
     expect(usedBefore).toBe(0);
 
     const first = await runHarnessedIngest(access.db, {
@@ -220,11 +215,7 @@ describe('runIndianaIngest / AC7: quota stop exits 75 and never records a waterm
     expect(first.report.budget.usedBeforeRun).toBe(0);
     expect(first.report.budget.usedThisRun).toBeGreaterThan(0);
 
-    const usedAfterFirst = await sumApiRequestsSince(
-      access.db,
-      'openstates',
-      startOfUtcDay(new Date(NOW)),
-    );
+    const usedAfterFirst = await sumApiRequestsOnUtcDay(access.db, 'openstates', NOW.slice(0, 10));
     expect(usedAfterFirst).toBe(first.report.budget.usedThisRun);
 
     const second = await runHarnessedIngest(access.db, {
