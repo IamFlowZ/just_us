@@ -114,6 +114,16 @@ the top level unless the logger already carries one. Two tester tests were chang
 cases now assert the hold stays; the Senate "`--since` after the instant" case keeps upstream broken so the retry fails
 and the hold stays) — flagged for the reviewer. `just check`: 5,768 passed, 3 skipped, 2 todo.
 
+**Fix pass 2** (implementer, 2026-11-07, code complete; database-backed run pending the server): `684937a` a federal bill
+that discovery only lists is no longer counted as retried (a retried key is a loaded item whose request actually went
+out: refresh, hydration, discovery's own loads; the already-hydrated short-circuit is marked not fetched), with a tally
+unit test and a new integration test (hold expires, incremental run past the bill, QA still `warn`, not yet run);
+`fdc7576` QA parses each run's counts once, House-votes list size noted as a known cost; `a2914bb` the AC4 test file is a
+documented no-I/O exception. Ingest unit tests 2,065 green; shared 1,505. Load-sensitive failures reproduced under
+`tsc` load: wall-clock performance budgets in `logging/redaction.test.ts`, `text-normalisation.test.ts`,
+`create-logger.test.ts` (pre-date M1-12, failed in the October baseline too) — left unchanged; follow-up for M1-11:
+count work instead of timing it. Follow-up: the QA hold scan is O(runs × holds × keys).
+
 ## Test report
 Tester (2026-11-07), commits `1cdef06` (shared) and `8326747` (ingest), 212 new tests in 13 acceptance files.
 `just check`: 5,742 passed, **1 failed**, 3 skipped, 2 todo (baseline 5,531); typecheck and lint clean.
@@ -183,3 +193,4 @@ all read and found correct.
 - 2026-11-07 testing found a major AC10 defect (coverage rule); design §12 replaces the rule; back to implementation for the fix pass (defects 1–2).
 - 2026-11-07 fix pass complete (5,768 green); moved to review (reviewer agent).
 - 2026-11-07 review: request changes (federal-bills `retriedKeys` counts unfetched discovery items); fix pass 2 to the implementer; DB suites held until the server is clear.
+- 2026-11-07 fix pass 2 code complete; `just check` held until the hung review run on `justus_m1_12_test` is cleared and M1-09's rerun finishes.
