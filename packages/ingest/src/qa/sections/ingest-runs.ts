@@ -39,6 +39,14 @@ const nullableInstant = z
   .refine((value) => !Number.isNaN(Date.parse(value)))
   .nullable()
   .catch(null);
+/** §12 lists, read leniently: anything malformed reads as absent (null). */
+const expiredHoldsSchema = z
+  .array(
+    z.object({ key: z.string(), at: z.string().refine((at) => !Number.isNaN(Date.parse(at))) }),
+  )
+  .nullable()
+  .catch(null);
+const retriedKeysSchema = z.array(z.string()).nullable().catch(null);
 /** `counts` read back leniently: a missing or malformed key is 0 (or no kinds). */
 const runCountsSchema = z
   .object({
@@ -53,6 +61,8 @@ const runCountsSchema = z
     failedByKind: z.record(z.string(), counter).catch({}).default({}),
     holdsExpired: counter.default(0),
     holdsExpiredOldestAt: nullableInstant,
+    expiredHolds: expiredHoldsSchema,
+    retriedKeys: retriedKeysSchema,
     votesMoved: counter.default(0),
   })
   .loose()
@@ -68,8 +78,27 @@ const runCountsSchema = z
     failedByKind: {},
     holdsExpired: 0,
     holdsExpiredOldestAt: null,
+    expiredHolds: null,
+    retriedKeys: null,
     votesMoved: 0,
   });
+
+/** What the expired-hold record reads from a run's counts besides QaRunCounts (design §12). */
+interface HoldRecordCounts {
+  readonly votesMoved: number;
+  readonly expiredHolds: readonly { readonly key: string; readonly at: string }[] | null;
+  readonly retriedKeys: readonly string[] | null;
+}
+
+/** Pure: a stored counts object → QaRunCounts plus what the expired-hold record reads. */
+function readRunRecordCounts(counts: unknown): QaRunCounts & HoldRecordCounts {
+  const parsed = runCountsSchema.parse(counts ?? {});
+  return {
+    ...readRunCounts(counts),
+    expiredHolds: parsed.expiredHolds ?? null,
+    retriedKeys: parsed.retriedKeys ?? null,
+  };
+}
 
 /** Pure: a stored counts object → QaRunCounts plus votesMoved. */
 export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMoved: number } {
@@ -201,13 +230,15 @@ export function summarizeScopeRuns(
         ).length,
         unresolvedExpiredHolds: unresolvedExpiredHolds(
           runs.map((run) => {
-            const counts = readRunCounts(run.counts);
+            const counts = readRunRecordCounts(run.counts);
             return {
               status: run.status,
               startedAt: run.startedAt,
               since: run.since,
               holdsExpired: counts.holdsExpired,
               holdsExpiredOldestAt: counts.holdsExpiredOldestAt,
+              expiredHolds: counts.expiredHolds,
+              retriedKeys: counts.retriedKeys,
             };
           }),
         ),

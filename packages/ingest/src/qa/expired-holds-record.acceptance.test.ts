@@ -87,14 +87,60 @@ describe('an expired hold stays on record until a later run re-covers it', () =>
     expect(checkFor(rows)).toMatchObject({ status: 'pass', observed: 'none' });
   });
 
+  // Design §12 (2026-11-07) replaced the §3.12 window rule: a window reaching back to the held
+  // instant proves nothing (a 304 menu fetches no vote), so no `since` alone ever clears a hold.
   it.each([
-    ['since well before the instant', '2026-09-01T00:00:00.000Z', true],
-    ['since exactly at the instant', EXPIRY_INSTANT, true],
-    ['since one millisecond after the instant', '2026-09-20T04:00:00.001Z', false],
-    ['since the day after', '2026-09-21T00:00:00.000Z', false],
-  ])('a later succeeded incremental run with %s', (_label, since, clears) => {
-    const rows = [expiry(), row({ startedAt: '2026-10-01T00:00:00.000Z', since })];
-    expect(recordOf(rows).count).toBe(clears ? 0 : 1);
+    ['since well before the instant', '2026-09-01T00:00:00.000Z'],
+    ['since exactly at the instant', EXPIRY_INSTANT],
+    ['since one millisecond after the instant', '2026-09-20T04:00:00.001Z'],
+    ['since the day after', '2026-09-21T00:00:00.000Z'],
+  ])(
+    'a later succeeded incremental run with %s and no retried item does not clear it',
+    (_label, since) => {
+      const rows = [expiry(), row({ startedAt: '2026-10-01T00:00:00.000Z', since })];
+      expect(recordOf(rows)).toEqual({ count: 1, oldestAt: EXPIRY_INSTANT });
+      const retriedNothing = [
+        expiry(),
+        row({ startedAt: '2026-10-01T00:00:00.000Z', since, counts: { retriedKeys: [] } }),
+      ];
+      expect(recordOf(retriedNothing).count).toBe(1);
+    },
+  );
+
+  it('§12 (b): a later succeeded run that retried the held item clears exactly that hold', () => {
+    const keyed = expiry({
+      counts: {
+        failed: 2,
+        holdsExpired: 2,
+        holdsExpiredOldestAt: EXPIRY_INSTANT,
+        expiredHolds: [
+          { key: '119-2-00244', at: '2026-09-24T04:00:00.000Z' },
+          { key: '119-2-00241', at: EXPIRY_INSTANT },
+        ],
+      },
+    });
+    const retried244 = row({
+      startedAt: '2026-10-01T00:00:00.000Z',
+      since: '2026-09-30T00:00:00.000Z',
+      counts: { retriedKeys: ['119-2-00244'] },
+    });
+    expect(recordOf([keyed, retried244])).toEqual({ count: 1, oldestAt: EXPIRY_INSTANT });
+    const failedRetry = row({
+      startedAt: '2026-10-01T00:00:00.000Z',
+      status: 'failed',
+      counts: { retriedKeys: ['119-2-00241', '119-2-00244'] },
+    });
+    expect(recordOf([keyed, failedRetry]).count).toBe(2);
+    // A `--bill`-style run (no window, but a list of retried items) is not a full pass.
+    const partialWithoutWindow = row({
+      startedAt: '2026-10-01T00:00:00.000Z',
+      since: null,
+      counts: { retriedKeys: ['119-2-00241'] },
+    });
+    expect(recordOf([keyed, partialWithoutWindow])).toEqual({
+      count: 1,
+      oldestAt: '2026-09-24T04:00:00.000Z',
+    });
   });
 
   it.each(['failed', 'running'] as const)('a %s covering run does not clear it', (status) => {
@@ -123,10 +169,10 @@ describe('an expired hold stays on record until a later run re-covers it', () =>
       startedAt: '2026-09-27T00:00:00.000Z',
       counts: { holdsExpired: 3, holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z' },
     });
-    // A run that started after the older expiry (09-10) with since <= its instant (09-01) covers it.
+    // A full pass after the older expiry (09-10) covers it (§12 (a); a window alone no longer would).
     const coversOlder = row({
       startedAt: '2026-09-15T00:00:00.000Z',
-      since: '2026-08-30T00:00:00.000Z',
+      since: null,
     });
     const result = recordOf([older, newer, coversOlder]);
     // coversOlder started 09-15, before the newer expiry (09-27), so the newer one remains.

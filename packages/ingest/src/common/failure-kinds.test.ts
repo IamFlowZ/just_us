@@ -88,3 +88,25 @@ describe('optionalRunCounts: holdsExpiredOldestAt (M1-12)', () => {
     });
   });
 });
+
+describe('optionalRunCounts: the §12 record keys (M1-12 fix)', () => {
+  const at = new Date('2026-09-20T04:00:00.000Z');
+
+  it('writes the expired holds by key beside holdsExpired, and only then', () => {
+    expect(
+      optionalRunCounts({ holdsExpired: 1, expiredHolds: [{ key: '119-2-00244', at }] }),
+    ).toEqual({
+      holdsExpired: 1,
+      expiredHolds: [{ key: '119-2-00244', at: '2026-09-20T04:00:00.000Z' }],
+    });
+    expect(optionalRunCounts({ expiredHolds: [{ key: 'k', at }] })).toEqual({});
+  });
+
+  it('writes retriedKeys sorted and unique whenever given, even empty; omits them on a full pass', () => {
+    expect(optionalRunCounts({ retriedKeys: ['b', 'a', 'b'] })).toEqual({
+      retriedKeys: ['a', 'b'],
+    });
+    expect(optionalRunCounts({ retriedKeys: [] })).toEqual({ retriedKeys: [] });
+    expect(optionalRunCounts({})).toEqual({});
+  });
+});

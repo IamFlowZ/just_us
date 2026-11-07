@@ -91,6 +91,10 @@ export interface SenateVotesRunCounts extends IngestRunCounts {
   readonly holdsExpired?: number;
   /** M1-12. ISO instant of the oldest expired hold; present exactly with holdsExpired. */
   readonly holdsExpiredOldestAt?: string;
+  /** M1-12 §12. The expired holds by vote source id, for QA's record. */
+  readonly expiredHolds?: readonly { readonly key: string; readonly at: string }[];
+  /** M1-12 §12. On any run but a full pass: the source ids of the votes it loaded. */
+  readonly retriedKeys?: readonly string[];
 }
 
 /** Options of one session run. */
@@ -171,6 +175,9 @@ export function tallySenateVoteCounts(input: {
   readonly menuRefused?: boolean | undefined;
   readonly holdsExpired?: number | undefined;
   readonly holdsExpiredOldestAt?: Date | null | undefined;
+  readonly expiredHolds?: readonly WatermarkHold[] | undefined;
+  /** M1-12 §12. True on an accepted full pass (no retriedKeys); otherwise the loaded votes are listed. */
+  readonly fullPass?: boolean | undefined;
 }): SenateVotesRunCounts {
   const results = input.items.map((item) => item.result);
   const failureKinds = [
@@ -201,6 +208,11 @@ export function tallySenateVoteCounts(input: {
       failureKinds,
       holdsExpired: input.holdsExpired,
       holdsExpiredOldestAt: input.holdsExpiredOldestAt,
+      expiredHolds: input.expiredHolds,
+      retriedKeys:
+        input.fullPass === false
+          ? input.items.flatMap((item) => (item.result.kind === 'loaded' ? [item.result.key] : []))
+          : undefined,
     }),
   };
 }
@@ -575,6 +587,9 @@ export async function runSenateVotesSession(
       menuRefused: refusal !== null,
       holdsExpired: holds.expired,
       holdsExpiredOldestAt: holds.oldestExpiredAt,
+      expiredHolds: holds.expiredHolds,
+      // The row's since is null exactly for an accepted full pass (a refusal falls back to a window).
+      fullPass: refusal === null && mode.kind === 'full-pass',
     });
     const watermark = foldWatermark({ previous, seen, holds: holds.active });
     logUnresolvedVoters(logger, items);

@@ -57,6 +57,8 @@ export interface PartitionedHolds {
   readonly expired: number;
   /** M1-12. The oldest expired hold (QA keeps it on record); null when none expired. */
   readonly oldestExpiredAt: Date | null;
+  /** M1-12 §12. The expired holds themselves, by item key. */
+  readonly expiredHolds: readonly WatermarkHold[];
 }
 
 /** No holds: what a failed step (which writes no watermark) uses. */
@@ -64,6 +66,7 @@ export const NO_PARTITIONED_HOLDS: PartitionedHolds = Object.freeze({
   active: [],
   expired: 0,
   oldestExpiredAt: null,
+  expiredHolds: [],
 });
 
 /**
@@ -89,6 +92,7 @@ export function partitionAndLogHolds(
     active: active.map((hold) => hold.at),
     expired: expired.length,
     oldestExpiredAt: earliestHoldAt(expired),
+    expiredHolds: expired,
   };
 }
 
@@ -234,6 +238,9 @@ export async function runStep(
     deactivated: execution.deactivated,
     holdsExpired: holds.expired,
     holdsExpiredOldestAt: holds.oldestExpiredAt,
+    expiredHolds: holds.expiredHolds,
+    // A step without a window is a full pass; any other run records the items it retried (§12).
+    fullPass: definition.since === undefined,
   });
   const watermark = failed
     ? null

@@ -83,10 +83,15 @@ describe('Senate expired holds on record (M1-12 AC10)', () => {
     expect(record).toEqual({ count: 1, oldestAt: HOLD_INSTANT });
   });
 
-  it('a succeeded run with --since AFTER the held instant does not clear it; a --since at or before it, once upstream is fixed, does', async () => {
+  it('a succeeded run whose retry of the held vote fails again does not clear it; a run that retries and stores it, once upstream is fixed, does', async () => {
     await runToExpiry();
     step.clock().setTo(new Date('2026-10-01T05:00:00Z'));
-    await step.run({ since: new Date('2026-09-25T00:00:00Z') });
+    // Design §12: only a run that retried the vote and stored it clears the hold. Vote 244 was never
+    // stored, so any run that fetches the menu plans it as new whatever its window; while upstream
+    // is still broken that retry fails again and the hold stays on record.
+    const after = await step.run({ since: new Date('2026-09-26T00:00:00Z') }, tallyBroken());
+    expect(after.detailRequests).toContain(detailUrl(244));
+    expect(after.outcome.votes.counts).toMatchObject({ failed: 1 });
     expect((await qa(step)).status).toBe('warn');
 
     step.clock().setTo(new Date('2026-10-01T06:00:00Z'));

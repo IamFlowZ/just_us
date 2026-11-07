@@ -247,6 +247,9 @@ describe('the federal step runner applies the cap (members, House votes and bill
     expect(dropped.report.watermark).toEqual(previous);
     expect(dropped.report.counts.holdsExpired).toBe(1);
     expect(dropped.report.counts.holdsExpiredOldestAt).toBe(older.toISOString());
+    // §12: the hold by key, for QA's record; a full pass (no window) lists no retried keys.
+    expect(dropped.report.counts.expiredHolds).toEqual([{ key: 'older', at: older.toISOString() }]);
+    expect(dropped.report.counts).not.toHaveProperty('retriedKeys');
     expect(dropped.report.counts.failed).toBe(1);
     const warning = dropped.logs.find((line) => line['msg'] === WATERMARK_HOLD_EXPIRED_LOG_MESSAGE);
     expect(warning).toMatchObject({
