@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
@@ -188,6 +188,29 @@ skipped, 2 todo (baseline 5,701). geo suite 1,100 green.
   the nit, and the eight strict-ordering sites converted to the `xmin` pattern), then review.
 
 ## Review
+Reviewer (2026-11-07), read-only on 25 commits (suite deferred to the implementer's run). **Verdict: approve once the
+two flaky tests are fixed.** Production code matches the design for A1–A22 (ingest half of A2/A21/A22 → M1-13); no
+correctness defect in the loaders, the reset guard, `db-clean-test` or `db-check-migrations`; in the lock machinery no
+path lets an abandoned waiter become a holder that is never released (every failure path destroys the client; a
+destroyed socket's backend leaves the queue within 250 ms or exits when granted). Merge with M1-12 is clean (it adds one
+error code and uses none of the changed db APIs). `tsc -b` clean; biome shows main's one existing warning.
+1. **major (flaky)** `clean-test-databases.acceptance.integration.test.ts:175`: `existingDatabaseNames()` lists every
+   database on the server and expects it unchanged across a child process while sibling files create and drop
+   throwaway databases. Fix: compare only owned names.
+2. **major (flaky)** `testing/helpers.acceptance.integration.test.ts:412`: `connectionCount()` counts every session on
+   the test database; neighbours' pools drift the count. Fix: `application_name` or own backend pids.
+3. **minor** `advisory-lock.integration.test.ts:55`: the `pg_locks` probe lacks a `database =` filter.
+4. **minor (guard gap)** `database-admin.ts:96`: a URL with no host is classified local, but `pg` falls back to
+   `PGHOST` (confirmed: `PGHOST=db.example.com` + `postgres:///justus` connects remotely with `isLocalServer` true).
+   Fix: fail closed for host-less URLs unless the resolved `PGHOST` is local.
+5. **minor** `seed.integration.test.ts:108`, `upsert-by-natural-key.integration.test.ts:82` still assert `updated_at >=`.
+- Nits: `advisory-lock.ts:186` rethrows `AggregateError` without releasing the client; the abandoned-wait message says
+  "Timed out" when aborted early; `pool.end()` usually precedes `pg_terminate_backend` in `afterAll` (destroying the
+  socket still covers it; pinned). Follow-up: `client_connection_check_interval` is rejected on servers without
+  socket-close detection (Windows), where every `applyMigrations` would fail.
+- Reviewer incident: with `fd` absent, a unit-test command ran the whole suite without `TEST_DATABASE_URL`; 115 of 118
+  integration files failed fast on the missing variable; no database was contacted; worktree clean.
+- Orchestrator: items 1–5 and the two cheap nits → fix pass 3, then `just check` alone and final approval.
 
 ## Log
 - 2026-09-27 created from the M1-02 review.
@@ -202,3 +225,4 @@ skipped, 2 todo (baseline 5,701). geo suite 1,100 green.
 - 2026-11-07 15:00 incident: the fix pass's `just check` and M1-12's review run, concurrent on the shared server, both crawled with every DB file failing at hookTimeout while a rotating idle session held the per-database test lock (key 726020002); timed-out waiters left queued `pg_advisory_lock` requests that later acquired the lock with no release. `lock_timeout` is honoured for advisory waits (verified by hand: 2 s). Root cause and the bounded/abandon-safe wait added to the fix pass; rule: one full suite per server at a time until this merges.
 - 2026-11-07 fix pass committed incl. the abandon-safe test lock (3eec515); root cause recorded; final `just check` authorised alone.
 - 2026-11-07 full check green alone (6,135); moved to review (reviewer agent; database suites serialised after M1-12's run).
+- 2026-11-07 review: approve once two flaky tests are fixed, plus the host-less URL guard gap; fix pass 3 to the implementer.
