@@ -90,18 +90,8 @@ interface HoldRecordCounts {
   readonly retriedKeys: readonly string[] | null;
 }
 
-/** Pure: a stored counts object → QaRunCounts plus what the expired-hold record reads. */
+/** Pure: one stored counts object → QaRunCounts plus what the expired-hold record reads, parsed once. */
 function readRunRecordCounts(counts: unknown): QaRunCounts & HoldRecordCounts {
-  const parsed = runCountsSchema.parse(counts ?? {});
-  return {
-    ...readRunCounts(counts),
-    expiredHolds: parsed.expiredHolds ?? null,
-    retriedKeys: parsed.retriedKeys ?? null,
-  };
-}
-
-/** Pure: a stored counts object → QaRunCounts plus votesMoved. */
-export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMoved: number } {
   const parsed = runCountsSchema.parse(counts ?? {});
   return {
     fetched: parsed.fetched,
@@ -116,7 +106,18 @@ export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMo
     holdsExpired: parsed.holdsExpired,
     holdsExpiredOldestAt: parsed.holdsExpiredOldestAt ?? null,
     votesMoved: parsed.votesMoved,
+    // Known cost: a House-votes run lists every vote it walked (fetched or confirmed unchanged
+    // against the listed date), up to the session's roll calls; the federal-bills list holds only
+    // what went out. Bounded per run row, read once per QA report.
+    expiredHolds: parsed.expiredHolds ?? null,
+    retriedKeys: parsed.retriedKeys ?? null,
   };
+}
+
+/** Pure: a stored counts object → QaRunCounts plus votesMoved. */
+export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMoved: number } {
+  const { expiredHolds: _holds, retriedKeys: _keys, ...counted } = readRunRecordCounts(counts);
+  return counted;
 }
 
 /** The latest source updates the data holds, for the "latest update seen" column. */
