@@ -129,4 +129,26 @@ describe('seedAll', () => {
     );
     expect(stateSession.isActive).toBe(false);
   });
+
+  it('a re-seed restores the seeded 2026 dates after they were overwritten (M1-09 A16: seeded dates win)', async () => {
+    await seedAll(testDatabase.db);
+    const stateSession = and(
+      eq(legislativeSessions.level, 'state'),
+      eq(legislativeSessions.identifier, '2026'),
+    );
+    // What an ingest that copied Open States' constitutional-deadline dates would leave behind.
+    await testDatabase.db
+      .update(legislativeSessions)
+      .set({ startOn: '2026-01-09', endOn: '2026-04-29' })
+      .where(stateSession);
+
+    const report = await seedAll(testDatabase.db);
+
+    expect(report.sessions).toEqual({ inserted: 0, updated: 1, unchanged: 1, restored: 0 });
+    const restored = singleRow(
+      await testDatabase.db.select().from(legislativeSessions).where(stateSession),
+      'state session',
+    );
+    expect(restored).toMatchObject({ startOn: '2025-11-18', endOn: '2026-02-27' });
+  });
 });

@@ -22,6 +22,11 @@ export interface SeedReport {
  *
  * `legislative_sessions.is_active` is set on insert only: ingest discovers the active session at
  * runtime and owns that flag afterwards, so a re-seed never flips it back.
+ *
+ * Session dates are seed-owned where the seed has the row (M1-09 A16): `start_on`/`end_on` are
+ * managed, so a re-seed restores the researched, git-tracked dates; correct a date by editing the
+ * seed and re-seeding. Indiana ingest fills a date only while it is null and keeps Open States' own
+ * dates in `raw`; federal ingest re-asserts the computed 20th-Amendment dates, which equal the seed.
  */
 export async function seedAll(executor: DatabaseExecutor): Promise<SeedReport> {
   return executor.transaction(async (transaction) => {

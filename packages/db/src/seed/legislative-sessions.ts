@@ -4,7 +4,11 @@
  */
 import type { LegislativeSessionInsert } from '../schema/legislation.js';
 
-/** `federal:119` and `state:2026`; `is_active` is set on insert only (see `seedAll`). */
+/**
+ * `federal:119` and `state:2026`; `is_active` is set on insert only (see `seedAll`). The dates are
+ * human-verified and win over ingest: a re-seed restores them (M1-09 A16). `end_on` of a state
+ * session is the actual sine die once known (2026: 2026-02-27, not Open States' 04-29 deadline).
+ */
 export const SEEDED_LEGISLATIVE_SESSIONS: ReadonlyArray<LegislativeSessionInsert> = [
   {
     level: 'federal',
