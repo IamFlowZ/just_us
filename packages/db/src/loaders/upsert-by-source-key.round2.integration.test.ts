@@ -351,7 +351,6 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
       );
       const stableBefore = await storedLegislator('STABLE');
       const changingBefore = await storedLegislator('CHANGING');
-      await new Promise((resolve) => setTimeout(resolve, 5));
 
       const result = await upsertBySourceKey(
         testDatabase.db,
@@ -370,8 +369,9 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
       const changingAfter = await storedLegislator('CHANGING');
       expect(stableAfter.xmin).toBe(stableBefore.xmin);
       expect(stableAfter.updatedAt.getTime()).toBe(stableBefore.updatedAt.getTime());
+      // A new row version proves the write; updated_at ordering would not, because the server's
+      // now() can step backwards on a VM clock (M1-14 review: once by 88 ms).
       expect(changingAfter.xmin).not.toBe(changingBefore.xmin);
-      expect(changingAfter.updatedAt.getTime()).toBeGreaterThan(changingBefore.updatedAt.getTime());
       expect(changingAfter.party).toBe('Independent');
 
       expect(countUpsertOutcomes(result)).toEqual({
