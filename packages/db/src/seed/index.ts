@@ -50,6 +50,7 @@ export async function seedAll(executor: DatabaseExecutor): Promise<SeedReport> {
 export {
   buildIndianaDistrictSeedRows,
   INDIANA_DISTRICT_CYCLE,
+  INDIANA_STATE_FIPS,
   INDIANA_US_SENATE_DISTRICT_CODE,
 } from './indiana-districts.js';
 export { SEEDED_LEGISLATIVE_SESSIONS } from './legislative-sessions.js';

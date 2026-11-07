@@ -6,7 +6,7 @@
  * success exit and it needs all three Census districts, so a partial result is impossible by
  * construction.
  */
-import { INDIANA_US_SENATE_DISTRICT_CODE } from '@just-us/db';
+import { INDIANA_STATE_FIPS, INDIANA_US_SENATE_DISTRICT_CODE } from '@just-us/db';
 import { err, formatSchemaIssuePath, ok, type Result } from '@just-us/shared';
 import { z } from 'zod';
 import {
@@ -33,7 +33,6 @@ import {
 } from './district-seats.js';
 import {
   findIndianaDistrictByGeoid,
-  INDIANA_STATE_FIPS,
   type IndianaDistrictReference,
 } from './indiana-district-index.js';
 

@@ -10,13 +10,6 @@ import {
   EXPECTED_DISTRICT_KIND,
 } from './district-seats.js';
 
-/**
- * Census state FIPS code for Indiana, the prefix of every district GEOID. The same constant exists
- * in `@just-us/db`'s seed but is not exported yet (requested from M1-02); a unit test checks every
- * seeded GEOID starts with this value, so the two cannot drift apart unnoticed.
- */
-export const INDIANA_STATE_FIPS = '18';
-
 /** What resolution needs to know about one seeded district. */
 export interface IndianaDistrictReference {
   /** 'IN-SD-46' */

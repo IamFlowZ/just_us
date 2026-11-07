@@ -23,13 +23,20 @@ export {
 } from './database-admin.js';
 export * from './errors.js';
 export * from './loaders/index.js';
-export { applyMigrations, MIGRATION_ADVISORY_LOCK_KEY, MIGRATIONS_FOLDER } from './migrations.js';
+export {
+  type ApplyMigrationsOptions,
+  applyMigrations,
+  DEFAULT_MIGRATION_LOCK_TIMEOUT_MILLIS,
+  MIGRATION_ADVISORY_LOCK_KEY,
+  MIGRATIONS_FOLDER,
+} from './migrations.js';
 export * from './removable-table.js';
 export * from './schema/index.js';
 export * as schema from './schema/index.js';
 export {
   buildIndianaDistrictSeedRows,
   INDIANA_DISTRICT_CYCLE,
+  INDIANA_STATE_FIPS,
   INDIANA_US_SENATE_DISTRICT_CODE,
   SEEDED_LEGISLATIVE_SESSIONS,
   type SeedReport,
