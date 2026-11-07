@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -143,6 +143,36 @@ Tester (2026-11-07), commits `1cdef06` (shared) and `8326747` (ingest), 212 new 
   replaced (design §12 addendum); fix pass to the implementer, then review.
 
 ## Review
+Reviewer (2026-11-07), read-only on 13 commits. **Verdict: request changes (one major).** Privacy: clean. The four
+fix-pass test edits all follow from §12 and none loosens anything (`watermark-hold-cap`, `bills-policies`: additions
+only; `expired-holds-record`: since-only cases now assert the hold stays with exact `{count, oldestAt}`, new (b) cases;
+the Senate case runs with upstream broken because a never-stored vote is retried by every menu fetch). Limiter re-plan,
+FIFO, wake-early, termination on a frozen clock, queued callers released on a long pause, the second pause check after
+the budget step, AC1–AC9, `bodySha256: null` on private-host misses, top-level `scope`, throwing-sink behaviour per §5:
+all read and found correct.
+1. **major, must fix** `federal/steps/bills-step.ts:156-160` with `common/item-results.ts:172`: discovery records a
+   `loaded/unchanged` result for every hydrated tracked bill without fetching it, and `tallyCounts` puts every loaded key
+   into `retriedKeys`, so a federal-bills hold (refresh path C, `:238`) clears when the next incremental run's feed
+   window has moved past the bill — defect 1 again on this path. Fix: only items that actually went out (C, D, and
+   discovery's `processItem` loads) count as retried (flag those results or have the step return its own retried set).
+   Add an integration test: a federal-bills hold expires, the next incremental run follows, QA still warns. Senate (only
+   fetched votes), House votes (`unchanged` checked against the listed update date) and Indiana (only fetched records)
+   are correct.
+2. **minor** `qa/sections/ingest-runs.ts:93-101`: jsonb growth — federal-bills `retriedKeys` lists thousands of bills
+   (≈ 60–90 KB per daily row), House votes every roll call of the session (≈ 10 KB); QA loads every `ingest_runs` row
+   and parses `counts` twice. Fix 1 shrinks the list; parse once. `unresolvedExpiredHolds` is O(expiring runs × holds ×
+   runs × keys): fine now; follow-up (Set, or read only scopes with expiries).
+3. **minor** `shared/src/http/token-bucket.pause-end.acceptance.test.ts:140`: the AC4 test reads source files from a
+   unit test (no-I/O rule); deterministic, will not flake. Orchestrator decision: keep as a documented exception with a
+   file-level comment (M1-14 precedent).
+4. **minor** a `vitest run packages/shared` under machine load failed 7 tests in 3 files (names not captured); two later
+   clean runs passed 1,505/1,505. Timing-sensitive, load-dependent; one reproduction attempt in the fix pass, else a
+   follow-up note.
+- For M1-13's rebase: `--refresh` must yield `mode.kind === 'full-pass'` with no refusal (row has `since` null and no
+  `retriedKeys`) or it will not clear holds; the remedy sentence should say holds clear by a full pass or a retry of the
+  item, not by `--since` alone; conflicting files `qa/evaluate-qa-checks.ts`, `senate-votes-session.ts` (`fullPass`),
+  `indiana/command/bills-step.ts`, `common/failure-kinds.ts`.
+- Full `just check` deferred (server lock cascade, see M1-09 incident); semgrep not installed.
 
 ## Log
 - 2026-09-27 created from the M1-03 review.
@@ -152,3 +182,4 @@ Tester (2026-11-07), commits `1cdef06` (shared) and `8326747` (ingest), 212 new 
 - 2026-11-07 implementation complete after the resume (5,531 green per implementer); moved to testing (tester agent).
 - 2026-11-07 testing found a major AC10 defect (coverage rule); design §12 replaces the rule; back to implementation for the fix pass (defects 1–2).
 - 2026-11-07 fix pass complete (5,768 green); moved to review (reviewer agent).
+- 2026-11-07 review: request changes (federal-bills `retriedKeys` counts unfetched discovery items); fix pass 2 to the implementer; DB suites held until the server is clear.
