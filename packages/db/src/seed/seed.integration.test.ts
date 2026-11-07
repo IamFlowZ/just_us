@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { legislativeSessions } from '../schema/legislation.js';
 import { districts } from '../schema/people.js';
@@ -9,6 +9,17 @@ import { INDIANA_US_SENATE_DISTRICT_CODE } from './indiana-districts.js';
 
 describe('seedAll', () => {
   const testDatabase = useTestDatabase();
+
+  /** The row's xmin: it changes whenever Postgres writes a new row version. */
+  async function districtRowVersion(id: string): Promise<string> {
+    return singleRow(
+      await testDatabase.db
+        .select({ xmin: sql<string>`xmin::text` })
+        .from(districts)
+        .where(eq(districts.id, id)),
+      'district version',
+    ).xmin;
+  }
 
   async function snapshotDistricts(): Promise<ReadonlyArray<typeof districts.$inferSelect>> {
     return testDatabase.db.select().from(districts).orderBy(districts.code);
@@ -95,6 +106,7 @@ describe('seedAll', () => {
       .update(districts)
       .set({ name: 'Renamed by accident' })
       .where(eq(districts.id, original.id));
+    const driftedVersion = await districtRowVersion(original.id);
 
     const report = await seedAll(testDatabase.db);
 
@@ -105,7 +117,9 @@ describe('seedAll', () => {
     );
     expect(repaired.id).toBe(original.id);
     expect(repaired.name).toBe('Indiana Senate District 46');
-    expect(repaired.updatedAt.getTime()).toBeGreaterThanOrEqual(original.updatedAt.getTime());
+    // The repair wrote a new row version (stamped by the loader); updated_at ordering would flake
+    // when the server's clock steps backwards.
+    expect(await districtRowVersion(original.id)).not.toBe(driftedVersion);
   });
 
   it('leaves is_active to ingest: a flipped flag is not reverted', async () => {
