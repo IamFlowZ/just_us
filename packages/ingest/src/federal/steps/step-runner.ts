@@ -123,6 +123,8 @@ export function loadedOutcome(
     readonly unresolved?: number;
     readonly deferredSummaries?: number;
     readonly seenUpdate?: Date | null;
+    /** M1-12 §12. false: the item was not fetched this run (it never counts as retried). */
+    readonly fetched?: false;
   } = {},
 ): ItemOutcome {
   return {
@@ -134,6 +136,7 @@ export function loadedOutcome(
     seenUpdate: extra.seenUpdate ?? null,
     removed: load.removed,
     restored: load.restored,
+    ...(extra.fetched === false ? { fetched: false } : {}),
   };
 }
 

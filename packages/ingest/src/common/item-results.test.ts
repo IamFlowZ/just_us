@@ -151,3 +151,17 @@ describe('tallyCounts: retried keys for QA (M1-12 §12)', () => {
     expect(tallyCounts([loaded()], { fetched: 1 })).not.toHaveProperty('retriedKeys');
   });
 });
+
+describe('tallyCounts: listed-only items are never retried (M1-12 review)', () => {
+  it('leaves out loaded results flagged fetched: false', () => {
+    const counts = tallyCounts(
+      [
+        loaded({ key: '119-hr-5103', outcome: 'unchanged', fetched: false }),
+        loaded({ key: '119-hr-1', outcome: 'unchanged' }),
+      ],
+      { fetched: 2, fullPass: false },
+    );
+    expect(counts.retriedKeys).toEqual(['119-hr-1']);
+    expect(counts.unchanged).toBe(2);
+  });
+});

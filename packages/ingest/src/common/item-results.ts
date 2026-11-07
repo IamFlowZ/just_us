@@ -43,6 +43,12 @@ export type ItemResult =
       readonly removed: number;
       /** Child rows (and terms) this item's load restored; a restored root counts via `outcome`. */
       readonly restored: number;
+      /**
+       * M1-12 §12. false when the item was not fetched this run (a discovery listing short-circuited
+       * to `unchanged`); such an item never counts as retried, so it cannot clear an expired hold.
+       * Absent: fetched.
+       */
+      readonly fetched?: false | undefined;
     }
   | { readonly kind: 'skipped'; readonly key: string; readonly reason: SkipReason }
   | {
@@ -169,7 +175,11 @@ export function tallyCounts(
       holdsExpired: extra.holdsExpired,
       holdsExpiredOldestAt: extra.holdsExpiredOldestAt,
       expiredHolds: extra.expiredHolds,
-      retriedKeys: extra.fullPass === false ? loaded.map((result) => result.key) : undefined,
+      // Only items that went out count as retried: a listing short-circuited to `unchanged` proves nothing.
+      retriedKeys:
+        extra.fullPass === false
+          ? loaded.filter((result) => result.fetched !== false).map((result) => result.key)
+          : undefined,
     }),
   };
 }
