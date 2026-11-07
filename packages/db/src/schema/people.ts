@@ -85,6 +85,14 @@ export type KnownLegislatorIdentifierScheme = (typeof KNOWN_LEGISLATOR_IDENTIFIE
 /**
  * Cross-source identity. senate.gov votes use LIS ids, not bioguide ids, and one person can
  * appear in both Open States (state) and Congress.gov (federal).
+ *
+ * Write policy (M1-09 A17): all or nothing per legislator. A legislator's row, its identifiers and
+ * its terms from one load are written in one transaction (one per member, or one per roster), so a
+ * reader never sees a legislator without the identifiers and terms of the same load. Identifiers
+ * are upserted on `(legislator_id, scheme)` managing only `value`, and never removed (no
+ * `removed_at`, no writer deletes). A `(scheme, value)` held by another legislator is never moved
+ * silently: the writer fails or skips the item; the unique violation is not control flow. Writers
+ * of the same legislators run under one run-level advisory lock.
  */
 export const legislatorIdentifiers = pgTable(
   'legislator_identifiers',
@@ -143,6 +151,13 @@ export type DistrictInsert = typeof districts.$inferInsert;
 /**
  * A legislator holding a seat over a time range. Resolves "who represents district X on
  * date D", survives the January 2027 turnover, and attributes historical votes to the right seat.
+ *
+ * Write policy (M1-09 A17): all or nothing per legislator, in one transaction with the legislator's
+ * row and identifiers; deactivation and closing that legislator's open terms share one transaction
+ * too. A writer reconciles only its own source: `markRowsRemoved` scoped by `terms.legislatorId`
+ * and `terms.sourceRef`, then an upsert on `(legislator_id, district_id, start_on)`, which restores a
+ * returning term with the same id. A seat that ends is closed with `end_on`; removal is only for
+ * terms that vanished from their source (corrections).
  */
 export const terms = pgTable(
   'terms',
