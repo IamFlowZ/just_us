@@ -134,6 +134,21 @@ Implementer (started 2026-10-07, stalled with the API stream that evening, resum
 - At merge: apply design §1.2 (schema.md and CLAUDE.md), including that production-named databases are refused with
   no override.
 
+**Fix pass** (implementer, 2026-11-07): `2712259` A17 write-policy JSDoc on `legislatorIdentifiers` and `terms`;
+`67912c4` `db-check-migrations` fails unless drizzle-kit prints a completion line; `98c8319` the recipe test gives a
+concurrent run's scratch folder time to disappear; `d4b5b10` the eight strict `updated_at` orderings now assert `xmin`;
+`0b12a42` throwaway names cannot contain whitespace; `3eec515` a timed-out or aborted test-lock waiter has its backend
+terminated and its client destroyed, setup gives up at 110 s, `afterAll` cancels any pending wait, operational rule in
+the JSDoc; the new test fails when the server's dropped-connection check is off. **Root cause of the 15:00 incident** (the
+implementer's evidence): `advisory-lock.ts` was correct and `lock_timeout` works (real-clock test, 2 s → 55P03); when a
+file's `beforeAll` ran past the 120 s hook limit, `afterAll` had no release function yet and `pool.end()` waited forever
+on the client still queued for the lock; Postgres later granted that request to a session nothing would release; the
+holder rotated once per hook timeout. Files that waited the normal 100 s failed cleanly; others ran 887–1,674 s before
+failing (why some waiters exceeded 100 s is unproven; snapshots requested during the rerun). Last full run before
+`3eec515`: 6,126 passed, 3 skipped, 2 todo, with 3 `packages/shared` speed-limit failures under load average 64 that
+pass alone; lock and harness suites 195/195 after. Leftover throwaway databases dropped by exact name. Proposed
+follow-up: a database per test file, as ingest's `isolated-test-database.ts` does. Final `just check` running now.
+
 ## Test report
 Tester (2026-11-07), commit `f222de5`, about 413 new tests in 11 files (db 10, incl. `reset-guard.acceptance.test.ts`
 188 and `clean-test-databases.acceptance.test.ts` 80; ingest `session-date-ownership` 11; `tools/db-check-migrations`
@@ -181,3 +196,4 @@ skipped, 2 todo (baseline 5,701). geo suite 1,100 green.
 - 2026-11-07 implementation complete after the resume (5,701 green per implementer); moved to testing (tester agent).
 - 2026-11-07 testing: A17 JSDoc missing (orchestrator's skip instruction), db-check-migrations passes on a drizzle-kit crash; back to implementation for the fix pass.
 - 2026-11-07 15:00 incident: the fix pass's `just check` and M1-12's review run, concurrent on the shared server, both crawled with every DB file failing at hookTimeout while a rotating idle session held the per-database test lock (key 726020002); timed-out waiters left queued `pg_advisory_lock` requests that later acquired the lock with no release. `lock_timeout` is honoured for advisory waits (verified by hand: 2 s). Root cause and the bounded/abandon-safe wait added to the fix pass; rule: one full suite per server at a time until this merges.
+- 2026-11-07 fix pass committed incl. the abandon-safe test lock (3eec515); root cause recorded; final `just check` authorised alone.
