@@ -131,6 +131,8 @@ export interface TestDatabaseLockOptions {
   readonly timeoutMillis?: number;
   /** `host:port/database`, for the timeout message. */
   readonly databaseDescription: string;
+  /** Abandons the wait (the file is closing, or its hook budget ran out). */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -138,26 +140,25 @@ export interface TestDatabaseLockOptions {
  * `timeoutMillis` (`acquireSessionAdvisoryLock`). Vitest runs test files in parallel workers;
  * holding this lock for the life of a file keeps two files from truncating each other's data. A
  * wait that runs out throws `AdvisoryLockTimeoutError`, whose remedy says that another test file (a
- * slow one, or another worktree pointed at the same TEST_DATABASE_URL) holds the database. Returns
- * the release function.
+ * slow one, or another worktree pointed at the same TEST_DATABASE_URL) holds the database. A wait
+ * abandoned through `signal` (or the client-side deadline) terminates the queued backend through
+ * `pool` and destroys its client, so it can never take the lock later with nobody to release it.
+ * Returns the release function.
  */
 export async function acquireTestDatabaseLock(
   pool: pg.Pool,
   options: TestDatabaseLockOptions,
 ): Promise<() => Promise<void>> {
   const client = await pool.connect();
-  try {
-    await acquireSessionAdvisoryLock(client, TEST_DATABASE_ADVISORY_LOCK_KEY, {
-      timeoutMillis: options.timeoutMillis ?? TEST_DATABASE_LOCK_TIMEOUT_MILLIS,
-      lockName: `the test-database lock on ${options.databaseDescription}`,
-      remedy:
-        'another test file holds it (a slow suite, or another worktree using the same TEST_DATABASE_URL); give each worktree its own test database',
-    });
-  } catch (error) {
-    // The session may hold an aborted transaction: end it rather than pool it.
-    client.release(true);
-    throw error;
-  }
+  // On failure acquireSessionAdvisoryLock destroys the client itself: it is never pooled again.
+  await acquireSessionAdvisoryLock(client, TEST_DATABASE_ADVISORY_LOCK_KEY, {
+    timeoutMillis: options.timeoutMillis ?? TEST_DATABASE_LOCK_TIMEOUT_MILLIS,
+    lockName: `the test-database lock on ${options.databaseDescription}`,
+    remedy:
+      'another test file holds it (a slow suite, or another worktree using the same TEST_DATABASE_URL); give each worktree its own test database',
+    control: pool,
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  });
   let released = false;
   return async () => {
     if (released) {

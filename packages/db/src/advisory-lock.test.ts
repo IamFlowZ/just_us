@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ADVISORY_LOCK_CONNECTION_CHECK_MILLIS,
+  ADVISORY_LOCK_DEADLINE_GRACE_MILLIS,
   type AdvisoryLockClient,
   type AdvisoryLockWait,
   acquireSessionAdvisoryLock,
@@ -18,7 +20,7 @@ const WAIT: AdvisoryLockWait = {
 /** The statements a successful bounded lock wait sends, in order. */
 const LOCK_SEQUENCE = [
   'begin',
-  "select set_config('lock_timeout', $1, true)",
+  "select pg_backend_pid() as pid, set_config('lock_timeout', $1, true), set_config('client_connection_check_interval', $2, true)",
   'select pg_advisory_lock($1)',
   'commit',
 ] as const;
@@ -40,16 +42,54 @@ function postgresError(message: string, code: string): Error {
   return Object.assign(new Error(message), { code });
 }
 
-/** Records statements and releases; fails the lock or unlock statement when told to. */
-function fakeClient(failures: { readonly lock?: Error; readonly unlock?: Error } = {}): FakeClient {
+const FAKE_BACKEND_PID = 4242;
+
+/** A control connection that records what it was asked to run, and optionally fails. */
+function fakeControl(failure?: Error): {
+  readonly queries: Array<{ readonly text: string; readonly values: ReadonlyArray<unknown> }>;
+  query(text: string, values: unknown[]): Promise<unknown>;
+} {
+  const queries: Array<{ readonly text: string; readonly values: ReadonlyArray<unknown> }> = [];
+  return {
+    queries,
+    async query(text: string, values: unknown[]): Promise<unknown> {
+      queries.push({ text, values });
+      if (failure !== undefined) {
+        throw failure;
+      }
+      return undefined;
+    },
+  };
+}
+
+/**
+ * Records statements and releases; fails the lock or unlock statement when told to, or leaves the
+ * lock call unanswered (until the client is destroyed) to stand for a wedged wait.
+ */
+function fakeClient(
+  failures: {
+    readonly lock?: Error;
+    readonly unlock?: Error;
+    readonly lockNeverAnswers?: boolean;
+  } = {},
+): FakeClient {
   const queries: RecordedQuery[] = [];
   const releases: boolean[] = [];
+  const destroyed: Array<() => void> = [];
   return {
     queries,
     statements: () => queries.map(({ text }) => text),
     releases,
     async query(text: string, values: unknown[]): Promise<unknown> {
       queries.push({ text, values });
+      if (text.includes('pg_backend_pid()')) {
+        return { rows: [{ pid: FAKE_BACKEND_PID }] };
+      }
+      if (text.includes('pg_advisory_lock(') && failures.lockNeverAnswers === true) {
+        return new Promise((_resolve, reject) => {
+          destroyed.push(() => reject(new Error('Connection terminated')));
+        });
+      }
       if (text.includes('pg_advisory_lock(') && failures.lock !== undefined) {
         throw failures.lock;
       }
@@ -60,6 +100,11 @@ function fakeClient(failures: { readonly lock?: Error; readonly unlock?: Error }
     },
     release(destroy = false): void {
       releases.push(destroy);
+      if (destroy) {
+        for (const fail of destroyed) {
+          fail();
+        }
+      }
     },
   };
 }
@@ -72,7 +117,10 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
 
     expect(client.statements()).toEqual([...LOCK_SEQUENCE]);
     // set_config(..., true) is transaction-local: it ends with the commit, the lock does not.
-    expect(client.queries[1]?.values).toEqual(['200']);
+    expect(client.queries[1]?.values).toEqual([
+      '200',
+      String(ADVISORY_LOCK_CONNECTION_CHECK_MILLIS),
+    ]);
     expect(client.queries[2]?.values).toEqual([LOCK_KEY]);
     expect(client.releases).toEqual([]);
   });
@@ -93,8 +141,9 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
     expect((failure as AdvisoryLockTimeoutError).message).toBe(
       'Timed out after 0.2 s waiting for the migration lock (advisory lock 42): find the other migrating session',
     );
-    // No commit after the failed statement: the caller destroys the session instead.
+    // No commit after the failed statement: the session is destroyed instead, never pooled.
     expect(client.statements()).toEqual(LOCK_SEQUENCE.slice(0, 3));
+    expect(client.releases).toEqual([true]);
   });
 
   it('passes any other lock failure through unchanged', async () => {
@@ -102,6 +151,7 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
     const client = fakeClient({ lock: terminated });
 
     await expect(acquireSessionAdvisoryLock(client, LOCK_KEY, WAIT)).rejects.toBe(terminated);
+    expect(client.releases).toEqual([true]);
   });
 
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
@@ -113,8 +163,70 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
         acquireSessionAdvisoryLock(client, LOCK_KEY, { ...WAIT, timeoutMillis }),
       ).rejects.toThrow(RangeError);
       expect(client.statements()).toEqual([]);
+      expect(client.releases).toEqual([true]);
     },
   );
+
+  it('abandons a wait the server never answers at timeout + grace: terminates the backend and destroys the client', async () => {
+    const client = fakeClient({ lockNeverAnswers: true });
+    const control = fakeControl();
+    const startedAt = Date.now();
+
+    const failure: unknown = await acquireSessionAdvisoryLock(client, LOCK_KEY, {
+      ...WAIT,
+      timeoutMillis: 50,
+      control,
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AdvisoryLockTimeoutError);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(
+      50 + ADVISORY_LOCK_DEADLINE_GRACE_MILLIS - 20,
+    );
+    expect(control.queries).toEqual([
+      { text: 'select pg_terminate_backend($1)', values: [FAKE_BACKEND_PID] },
+    ]);
+    expect(client.releases).toEqual([true]);
+  });
+
+  it('abandons the wait as soon as the signal aborts, keeping the abort reason as cause', async () => {
+    const client = fakeClient({ lockNeverAnswers: true });
+    const control = fakeControl();
+    const abort = new AbortController();
+    const reason = new Error('the file is closing');
+
+    const pending = acquireSessionAdvisoryLock(client, LOCK_KEY, {
+      ...WAIT,
+      timeoutMillis: 60_000,
+      signal: abort.signal,
+      control,
+    }).catch((error: unknown) => error);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    abort.abort(reason);
+    const failure = await pending;
+
+    expect(failure).toBeInstanceOf(AdvisoryLockTimeoutError);
+    expect((failure as AdvisoryLockTimeoutError).cause).toBe(reason);
+    expect(control.queries).toHaveLength(1);
+    expect(client.releases).toEqual([true]);
+  });
+
+  it('reports a failed termination beside the timeout, and still destroys the client', async () => {
+    const client = fakeClient({ lockNeverAnswers: true });
+    const refused = new Error('permission denied to terminate process');
+    const abort = new AbortController();
+    abort.abort(new Error('closing'));
+
+    const failure: unknown = await acquireSessionAdvisoryLock(client, LOCK_KEY, {
+      ...WAIT,
+      signal: abort.signal,
+      control: fakeControl(refused),
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).errors[0]).toBeInstanceOf(AdvisoryLockTimeoutError);
+    expect((failure as AggregateError).errors[1]).toBe(refused);
+    expect(client.releases).toEqual([true]);
+  });
 });
 
 describe('withSessionAdvisoryLock', () => {

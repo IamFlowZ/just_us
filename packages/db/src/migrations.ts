@@ -26,6 +26,8 @@ export interface ApplyMigrationsOptions {
    * DEFAULT_MIGRATION_LOCK_TIMEOUT_MILLIS; test helpers pass TEST_MIGRATION_LOCK_TIMEOUT_MILLIS.
    */
   readonly lockTimeoutMillis?: number;
+  /** Abandons the wait for the migration lock (see `acquireSessionAdvisoryLock`). */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -54,6 +56,8 @@ export async function applyMigrations(
       timeoutMillis: options.lockTimeoutMillis ?? DEFAULT_MIGRATION_LOCK_TIMEOUT_MILLIS,
       lockName: 'the migration lock',
       remedy: `another session is applying migrations to this database. Find it with: ${MIGRATION_LOCK_HOLDER_QUERY}`,
+      control: handle.pool,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
     },
     () => migrate(handle.db, { migrationsFolder: MIGRATIONS_FOLDER }),
   );
