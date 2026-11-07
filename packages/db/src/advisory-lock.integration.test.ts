@@ -53,7 +53,8 @@ describe('acquireSessionAdvisoryLock against Postgres (M1-09 A14)', () => {
   }> {
     const rows = await pool().query<{ readonly pid: number; readonly granted: boolean }>(
       `select pid, granted from pg_locks
-        where locktype = 'advisory' and classid = 0 and objid = $1 and objsubid = 1`,
+        where locktype = 'advisory' and classid = 0 and objid = $1 and objsubid = 1
+          and database = (select oid from pg_database where datname = current_database())`,
       [PROBE_LOCK_KEY],
     );
     return {
