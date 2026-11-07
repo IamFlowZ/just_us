@@ -90,10 +90,19 @@ function decodeHost(host: string, url: URL): string {
   }
 }
 
-/** The host node-postgres connects to, with loopback spellings unified to 'localhost'. */
-function resolveServerHost(url: URL): string {
+/** The environment node-postgres falls back to for a host or port the URL leaves out. */
+export type ConnectionEnvironment = Readonly<Record<string, string | undefined>>;
+
+/**
+ * The host node-postgres connects to, with loopback spellings unified to 'localhost'. A URL that
+ * names no host (`postgres:///justus`) does not mean this machine: pg then uses `PGHOST`, and only
+ * when that is unset or empty its default, localhost. So a host-less URL is local only when
+ * `PGHOST` resolves locally (fail closed: `PGHOST=db.example.com` makes it remote).
+ */
+function resolveServerHost(url: URL, environment: ConnectionEnvironment): string {
   const decodedHost = decodeHost(
-    firstNonEmpty([url.searchParams.get('host'), url.hostname]) ?? DEFAULT_HOST,
+    firstNonEmpty([url.searchParams.get('host'), url.hostname, environment['PGHOST'] ?? null]) ??
+      DEFAULT_HOST,
     url,
   );
   // A leading slash is a Unix socket directory: a path, so its case matters.
@@ -101,9 +110,12 @@ function resolveServerHost(url: URL): string {
   return LOOPBACK_HOSTS.has(normalizedHost) ? DEFAULT_HOST : normalizedHost;
 }
 
-/** The port node-postgres connects to: the `port` query parameter, the URL's, or 5432. */
-function resolveServerPort(url: URL): string {
-  return firstNonEmpty([url.searchParams.get('port'), url.port]) ?? DEFAULT_PORT;
+/** The port node-postgres connects to: the `port` query parameter, the URL's, `PGPORT`, or 5432. */
+function resolveServerPort(url: URL, environment: ConnectionEnvironment): string {
+  return (
+    firstNonEmpty([url.searchParams.get('port'), url.port, environment['PGPORT'] ?? null]) ??
+    DEFAULT_PORT
+  );
 }
 
 /** A host on this machine: TCP loopback (already unified to 'localhost') or a socket directory. */
@@ -147,10 +159,13 @@ function parseConnectionUrl(connectionString: string): URL {
  * not a Postgres URL with a database name, and on a malformed percent-escape in the database name
  * itself: the driver would connect to a database literally named with the `%`, which is never what
  * was meant. The maintenance string is built from the re-encoded URL; it holds no space and no
- * malformed escape, so the driver decodes the same user and password from it.
+ * malformed escape, so the driver decodes the same user and password from it. A URL without a host
+ * or port takes them from `environment` (`PGHOST`, `PGPORT`; default `process.env`), as the driver
+ * does; tests inject it instead of writing to `process.env`.
  */
 export function parseDatabaseConnectionString(
   connectionString: string,
+  environment: ConnectionEnvironment = process.env,
 ): ParsedDatabaseConnectionString {
   const originalUrl = parseConnectionUrl(connectionString);
   if (!CONNECTION_STRING_SCHEMES.has(originalUrl.protocol)) {
@@ -167,14 +182,14 @@ export function parseDatabaseConnectionString(
       `Connection string has no database name: ${describeConnectionUrl(url)}`,
     );
   }
-  const host = resolveServerHost(url);
+  const host = resolveServerHost(url, environment);
   const maintenanceUrl = new URL(url);
   maintenanceUrl.pathname = `/${POSTGRES_MAINTENANCE_DATABASE}`;
   return {
     databaseName,
     maintenanceConnectionString: maintenanceUrl.toString(),
     description: describeConnectionUrl(url),
-    identity: `${host}:${resolveServerPort(url)}/${databaseName}`,
+    identity: `${host}:${resolveServerPort(url, environment)}/${databaseName}`,
     host,
     isLocalServer: isLocalHost(host),
   };

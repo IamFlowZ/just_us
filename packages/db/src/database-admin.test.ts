@@ -247,3 +247,38 @@ describe('host and isLocalServer (M1-09 A12)', () => {
     expect(parsed.isLocalServer).toBe(false);
   });
 });
+
+describe('a URL without a host follows PGHOST, as node-postgres does (fail closed)', () => {
+  const HOSTLESS = 'postgres:///justus';
+
+  it.each([
+    ['PGHOST unset', {}, 'localhost'],
+    ['PGHOST empty', { PGHOST: '' }, 'localhost'],
+    ['PGHOST a loopback address', { PGHOST: '127.0.0.1' }, 'localhost'],
+    ['PGHOST a socket directory', { PGHOST: '/var/run/postgresql' }, '/var/run/postgresql'],
+  ])('%s: local (%j)', (_label, environment, host) => {
+    const parsed = parseDatabaseConnectionString(HOSTLESS, environment);
+    expect(parsed.host).toBe(host);
+    expect(parsed.isLocalServer).toBe(true);
+  });
+
+  it('PGHOST naming another machine makes a host-less URL remote', () => {
+    const parsed = parseDatabaseConnectionString(HOSTLESS, {
+      PGHOST: 'db.example.com',
+      PGPORT: '6543',
+    });
+    expect(parsed.host).toBe('db.example.com');
+    expect(parsed.isLocalServer).toBe(false);
+    expect(parsed.identity).toBe('db.example.com:6543/justus');
+  });
+
+  it('a host in the URL (or its host parameter) wins over PGHOST', () => {
+    const remote = { PGHOST: 'db.example.com' };
+    expect(
+      parseDatabaseConnectionString('postgres://u:p@localhost:5433/justus', remote).isLocalServer,
+    ).toBe(true);
+    expect(
+      parseDatabaseConnectionString('postgres:///justus?host=/tmp', remote).isLocalServer,
+    ).toBe(true);
+  });
+});

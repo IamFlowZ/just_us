@@ -123,3 +123,23 @@ describe('assertDatabaseResettable (M1-09 A12, Q4)', () => {
     ).toThrow(`databases named *${PROTECTED_DATABASE_NAME_SUFFIX} are never reset`);
   });
 });
+
+describe('assertDatabaseResettable on a URL without a host (M1-09 review)', () => {
+  it('refuses it when PGHOST names another machine, and allows it when PGHOST is local or unset', () => {
+    const refusal = (environment: Readonly<Record<string, string>>): string => {
+      try {
+        assertDatabaseResettable(
+          parseDatabaseConnectionString('postgres:///justus', environment),
+          'DATABASE_URL',
+          WITHOUT_FLAG,
+        );
+        return 'allowed';
+      } catch (error) {
+        return error instanceof DatabaseResetRefusedError ? error.reason : 'other';
+      }
+    };
+    expect(refusal({ PGHOST: 'db.example.com' })).toBe('remote-host');
+    expect(refusal({ PGHOST: 'localhost' })).toBe('allowed');
+    expect(refusal({})).toBe('allowed');
+  });
+});
