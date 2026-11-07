@@ -6,7 +6,10 @@ status: implementation
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
-  design: 2026-10-07
+  design:
+    by: Dakota
+    date: 2026-10-07
+    note: "'approve 14 and 09, 12, 13 with recommendations'. Q1 no refund, Q2 log-only alerts (design §11)."
   final: null
 created: 2026-09-27
 updated: 2026-10-07

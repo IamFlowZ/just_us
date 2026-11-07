@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-10-03
     note: "'approve 14'. Open question resolved per the recommendation: the no-match message keeps the intersection suggestion, listed after a same-side neighbour's number, with the one-line caution."
-  final: 2026-10-07
+  final:
+    by: Dakota
+    date: 2026-10-07
+    note: "'approve 14 and 09, 12, 13 with recommendations'. Merged to main with --no-ff by the orchestrator (16f8802)."
 created: 2026-10-02
 updated: 2026-10-07
 ---

@@ -6,7 +6,10 @@ status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
-  design: 2026-10-07
+  design:
+    by: Dakota
+    date: 2026-10-07
+    note: "'approve 14 and 09, 12, 13 with recommendations'. Q1–Q5 resolved per the recommendations (design §11)."
   final: null
 created: 2026-09-27
 updated: 2026-10-07

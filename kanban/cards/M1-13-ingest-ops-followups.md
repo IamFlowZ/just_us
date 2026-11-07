@@ -6,7 +6,10 @@ status: design-approval
 depends_on: [M1-08, M1-12]
 branch: null
 approvals:
-  design: 2026-10-07
+  design:
+    by: Dakota
+    date: 2026-10-07
+    note: "'approve 14 and 09, 12, 13 with recommendations'. Q1 four-wide hydration; M1-09 R1/R2 adopted (design §11); sequenced after M1-12."
   final: null
 created: 2026-10-02
 updated: 2026-10-07
