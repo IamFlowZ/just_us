@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
@@ -147,7 +147,11 @@ holder rotated once per hook timeout. Files that waited the normal 100 s failed 
 failing (why some waiters exceeded 100 s is unproven; snapshots requested during the rerun). Last full run before
 `3eec515`: 6,126 passed, 3 skipped, 2 todo, with 3 `packages/shared` speed-limit failures under load average 64 that
 pass alone; lock and harness suites 195/195 after. Leftover throwaway databases dropped by exact name. Proposed
-follow-up: a database per test file, as ingest's `isolated-test-database.ts` does. Final `just check` running now.
+follow-up: a database per test file, as ingest's `isolated-test-database.ts` does. Final `just check` (alone): **6,135 passed, 3 skipped, 2 todo, 0 failed** in 347 s;
+worktree clean; no `.drizzle-check-*` scratch folder; six `pg_stat_activity` polls 30 s apart showed 1–5 waiters on the
+test lock at 2–28 s each, every wait inside its own begin/`lock_timeout` transaction, none near 100 s. Branch: 18
+implementation commits, the tester's `f222de5`, and the fix pass `2712259`, `67912c4`, `98c8319`, `d4b5b10`, `0b12a42`,
+`3eec515`.
 
 ## Test report
 Tester (2026-11-07), commit `f222de5`, about 413 new tests in 11 files (db 10, incl. `reset-guard.acceptance.test.ts`
@@ -197,3 +201,4 @@ skipped, 2 todo (baseline 5,701). geo suite 1,100 green.
 - 2026-11-07 testing: A17 JSDoc missing (orchestrator's skip instruction), db-check-migrations passes on a drizzle-kit crash; back to implementation for the fix pass.
 - 2026-11-07 15:00 incident: the fix pass's `just check` and M1-12's review run, concurrent on the shared server, both crawled with every DB file failing at hookTimeout while a rotating idle session held the per-database test lock (key 726020002); timed-out waiters left queued `pg_advisory_lock` requests that later acquired the lock with no release. `lock_timeout` is honoured for advisory waits (verified by hand: 2 s). Root cause and the bounded/abandon-safe wait added to the fix pass; rule: one full suite per server at a time until this merges.
 - 2026-11-07 fix pass committed incl. the abandon-safe test lock (3eec515); root cause recorded; final `just check` authorised alone.
+- 2026-11-07 full check green alone (6,135); moved to review (reviewer agent; database suites serialised after M1-12's run).
