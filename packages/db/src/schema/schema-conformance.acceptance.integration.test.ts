@@ -816,11 +816,11 @@ interface CatalogSnapshot {
 function groupBy<TRow, TValue>(
   rows: ReadonlyArray<TRow>,
   keyOf: (row: TRow) => string,
-  valueOf: (row: TRow) => TValue,
+  projectRow: (row: TRow) => TValue,
 ): ReadonlyMap<string, ReadonlyArray<TValue>> {
   const keys = [...new Set(rows.map(keyOf))];
   return new Map(
-    keys.map((key) => [key, rows.filter((row) => keyOf(row) === key).map(valueOf)] as const),
+    keys.map((key) => [key, rows.filter((row) => keyOf(row) === key).map(projectRow)] as const),
   );
 }
 
