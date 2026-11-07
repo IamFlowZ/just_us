@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -12,7 +12,7 @@ approvals:
     note: "'approve 14 and 09, 12, 13 with recommendations'. Q1 no refund, Q2 log-only alerts (design §11)."
   final: null
 created: 2026-09-27
-updated: 2026-10-07
+updated: 2026-11-07
 ---
 ## Goal
 Small `packages/shared` refinements the M1-03 reviewer judged out of scope for that card.
@@ -74,6 +74,35 @@ M1-03 review round 1 findings 4 and 5 (see that card).
   this card. Addendum in the design (§11).
 
 ## Implementation log
+Implementer (started 2026-10-07, stalled with the API stream that evening, resumed 2026-11-07), 9 commits on
+`card/M1-12-shared-followups`, rebased onto `main` 3a781ea; clean tree; `packages/shared` and `packages/ingest` only;
+no new dependency; no DDL. Tests 5,381 → 5,531 passed, 3 skipped, 2 todo (implementer's run; the tester re-runs).
+- `abb8aa1` 429 retry floor, host-pause cap (`maxHostPauseMs`), `HttpHostPausedError`, `hostPausedUntil` (AC1, AC2).
+  `a6d8096` one probe after a pause; abandoned waits return their token with FIFO re-planning; `pausedUntil()`; the
+  3,000-trial seeded simulation I1–I6, ≈ 4.5 s, identical outcomes in two processes (AC5). `75f92fd` `consume(signal)`,
+  late `onConsumed` failure logged, no refund; `utcDay`; two-midnight tests (AC3, AC7). `630943e` client: attempt-lifecycle
+  JSDoc (AC4), host-pause check, queued callers released, 429 floor, `bodySha256: null` on Census misses (AC6).
+  `30bf1be` `OPENSTATES_BURST = 1` with the pacing tests in shared and ingest (M1-13 R1). `d18e2bd` operations module:
+  hook, logging sink, recording sink (AC8). `82f1f37` request meter persists the step's last UTC day;
+  `sumApiRequestsOnUtcDay` (AC9). `f7a1968` Senate session emits `menu-lost-votes` and `menu-unavailable` (AC8).
+  `0a84bbe` QA record of expired holds: `holdsExpiredOldestAt`, `run.unresolvedExpiredHolds` (AC10).
+- Ingest files changed (M1-13 rebases onto these): `common/{ingest-run-requests,ingest-run-store,watermark,failure-kinds,
+  item-results,operational-events*}.ts`, `commands/indiana.ts`, `indiana/command/{request-meter,bills-step,indiana-report}.ts`,
+  `federal/steps/step-runner.ts`, `federal/senate/{senate-votes-dependencies,senate-votes-session,menu-refusal-event*}.ts`,
+  `qa/{qa-report,evaluate-qa-checks,render-qa-report,unresolved-expired-holds*}.ts`, `qa/sections/ingest-runs.ts`; test
+  support `indiana/test-support/{fake-open-states,ingest-harness}.ts`, `federal/senate/testing/step-harness.ts`,
+  `qa/testing/qa-report-builders.ts`; matching tests.
+- Deviations: (1) the client checks for a long host pause a second time right after the budget step, so a request still
+  waiting on `onConsumed` when a long pause starts fails fast instead of waiting up to an hour in the limiter (its budget
+  slot stays counted); (2) the limiter rejects a caller whose signal had already aborted before it takes a token and
+  re-checks the signal after each sleep; (3) the fake Open States client and harness callback take a
+  `FakeOpenStatesMeter` (`onConsumed` plus the run clock) so usages carry the right `utcDay`; (4) the event summary says
+  "continued incrementally from …" for incremental runs; event `source` and `subject` are address-scrubbed like
+  `summary`; event context must be plain data; (5) the AC4 test expects the third request at +12 s (burst 1).
+- Undone: the `docs/design/schema.md` note on the new `counts` keys (orchestrator, at merge); the two-midnight case in
+  the Indiana harness (fixed clock) — covered by the meter unit test and the run-store integration test instead.
+- Implementer's attack suggestions for the tester: releasing queued waiters when a long pause starts; the re-plan after
+  an aborted wait.
 
 ## Test report
 
@@ -84,3 +113,4 @@ M1-03 review round 1 findings 4 and 5 (see that card).
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
 - 2026-10-03 design v0.1 handed back, reconciled with M1-13 (R1 adopted, R2/R3 aligned); moved to design-approval (gate 1).
 - 2026-10-07 gate 1 approved with recommendations (Q1, Q2); worktree and branch created; moved to implementation (implementer agent).
+- 2026-11-07 implementation complete after the resume (5,531 green per implementer); moved to testing (tester agent).
