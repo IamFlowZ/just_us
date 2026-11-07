@@ -1533,3 +1533,23 @@ webhook delivery in M5 alongside hosting. R1 (`OPENSTATES_BURST = 1`) stands as 
 
 M1-13 now depends on this card and starts after it merges, so the `expiredWatermarkHolds` data-source change and the
 Senate session emits land first; M1-13 rebases its remedy sentence onto them (§1.3).
+
+## 12. Orchestrator addendum (2026-11-07): the expired-hold coverage rule is replaced
+
+Testing showed §3.12's rule — an expired hold counts as covered once a later run of the scope has `since` ≤ the held
+instant — is wrong: a Senate run that receives a 304 menu stores such a `since` and fetches nothing, and the same holds
+for the federal-bills and Indiana-bills paths whenever the window reaches back without the item being fetched.
+
+**Replacement rule.** An expired hold is resolved only by a later *successful* run of the same scope that either
+(a) completed a full pass covering the scope after the hold expired (`--full`, `--refresh`, or an equivalent full
+rescan), or (b) retried the held item itself: the item's key (Senate vote number, bill id) appears among the items that
+run fetched and stored or confirmed unchanged. A run that fetched nothing for the item (a 304 menu, an incremental
+window that did not include it, a run that failed) never resolves it. Until then QA keeps the hold on record with
+`holdsExpiredOldestAt` and the `expired-watermark-holds` check stays `warn`.
+
+The run row must therefore carry enough to evaluate (b) for every expired hold: the keys the run retried (or the
+held keys it resolved) in the existing jsonb payload, no DDL. The implementer chooses the representation; the tester's
+failing test (`senate-expired-hold-record.acceptance.integration.test.ts`) is the acceptance test, and the pure rule's
+unit tests in `qa/` must gain the three cases above (304 run, non-covering window, failed run) for each of the three
+paths. The default logging hook also puts `scope` at the top level of the `operational event` line (§4.8), in
+addition to `context.scope`.

@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -105,6 +105,32 @@ no new dependency; no DDL. Tests 5,381 → 5,531 passed, 3 skipped, 2 todo (impl
   an aborted wait.
 
 ## Test report
+Tester (2026-11-07), commits `1cdef06` (shared) and `8326747` (ingest), 212 new tests in 13 acceptance files.
+`just check`: 5,742 passed, **1 failed**, 3 skipped, 2 todo (baseline 5,531); typecheck and lint clean.
+- AC1–AC9 PASS (AC4 checked by reading the sources). **AC10 FAIL** (defect 1); the `--refresh` half is M1-13's.
+- **Defect 1, major (AC10):** QA forgets an expiry after one clean incremental run. Repro
+  `federal/senate/senate-expired-hold-record.acceptance.integration.test.ts` > "a clean incremental run afterwards does
+  NOT make QA forget it": after vote 244's hold expires, the next run gets a 304 menu and stores `since` = watermark − 1
+  day ≤ the held instant; `unresolvedExpiredHolds` treats that as covered and `expired-watermark-holds` goes back to
+  `pass`, although vote 244 was neither fetched nor stored. Cause: design §3.12's rule "a later run's `since` ≤ the held
+  instant" does not mean the item was retried; the federal-bills and Indiana-bills paths use the same rule.
+- **Defect 2, minor (design §4.8):** the default logging hook is built over the parent logger, so `operational event`
+  lines carry no top-level `scope` (it is present as `operationalEvent.context.scope`).
+- Observations: a transport error that embeds a URL keeps the query keys with the address value scrubbed (M1-15, not
+  this card); a throwing sink on the refusal path is absorbed into a failed run row while on the outage path the error
+  propagates after the row is written — neither leaves a row `running`; both pinned.
+- Limiter simulation, seeds 3001–3600 with the tester's own generator and conformance checker: 600 trials, 0
+  violations across termination, conformance, pause hold, one probe, FIFO, no stale timer, abort transparency against a
+  twin run; hand-built schedules (all abort at once, abort at a pause end, abort of the probe); timers return to 0;
+  termination on `fixedNowReplayClock` and `instantClock()`; queued callers released with `HttpHostPausedError` and
+  another host unaffected.
+- **Privacy: clean.** No address, query string or body digest in any error, cause chain, event or log line on the
+  Census paths (host-pause, retry-exhausted, released callers, every miss kind); Senate events address-scrubbed; an
+  address in a redirect Location never reached an event or log line.
+- Gaps: Indiana-bills and federal-bills hold expiry not run end to end (pure rule + Senate path only); the AC4 test
+  reads source files; test bodies embed the Statehouse address in HTML strings (inputs, not fixtures).
+- Verdict: not ready for review until defect 1 is fixed or the rule is explicitly accepted. Orchestrator: the rule is
+  replaced (design §12 addendum); fix pass to the implementer, then review.
 
 ## Review
 
@@ -114,3 +140,4 @@ no new dependency; no DDL. Tests 5,381 → 5,531 passed, 3 skipped, 2 todo (impl
 - 2026-10-03 design v0.1 handed back, reconciled with M1-13 (R1 adopted, R2/R3 aligned); moved to design-approval (gate 1).
 - 2026-10-07 gate 1 approved with recommendations (Q1, Q2); worktree and branch created; moved to implementation (implementer agent).
 - 2026-11-07 implementation complete after the resume (5,531 green per implementer); moved to testing (tester agent).
+- 2026-11-07 testing found a major AC10 defect (coverage rule); design §12 replaces the rule; back to implementation for the fix pass (defects 1–2).
