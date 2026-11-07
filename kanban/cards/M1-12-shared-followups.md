@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: review
+status: final-approval
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -184,6 +184,13 @@ all read and found correct.
   `indiana/command/bills-step.ts`, `common/failure-kinds.ts`.
 - Full `just check` deferred (server lock cascade, see M1-09 incident); semgrep not installed.
 
+**Re-review** (2026-11-07, read-only on the three fix-pass-2 commits): **approve.** The major is closed on every path that
+produces `retriedKeys` (federal bills: discovery's already-hydrated skip marked not fetched and excluded; holds only
+arise from refresh, which runs only on hydrated bills; Senate: only votes whose detail was requested; House: `unchanged`
+requires the stored update date to equal the listed one, which a never-written held vote cannot meet; Indiana: only
+fetched and loaded bills). `fdc7576` and `a2914bb` introduce nothing new; the new integration test pins the bug
+scenario. Full `just check`: two implementer runs green except the pre-existing timing budgets (M1-11).
+
 ## Log
 - 2026-09-27 created from the M1-03 review.
 - 2026-10-03 Dakota: run backlog cards in parallel with M1-14; research done (review findings); moved to design (designer agent).
@@ -196,3 +203,4 @@ all read and found correct.
 - 2026-11-07 fix pass 2 code complete; `just check` held until the hung review run on `justus_m1_12_test` is cleared and M1-09's rerun finishes.
 - 2026-11-07 fix pass 2 `just check`: 5,769 passed, 1 failed (pre-existing redaction timing budget, filed on M1-11), new federal-bills integration test passed; one quiet rerun requested.
 - 2026-11-07 quiet rerun: 5,766 passed, 4 failed — all pre-existing redaction/logger timing budgets (285/191/103 ms vs 100 ms; 219 vs 200 ms) under macOS post-upgrade indexing load (~30 on 8 cores); nothing else failed. Treated as a machine-state flake (M1-11); moved to review for the fix-pass-2 re-check.
+- 2026-11-07 re-review approve; moved to final-approval (gate 2).
