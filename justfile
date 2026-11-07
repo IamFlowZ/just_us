@@ -83,9 +83,12 @@ db-check-migrations:
     cp -R "{{drizzle_migrations}}" "$scratch"
     # CLI flags instead of drizzle.config.ts, so the output goes to the scratch copy. stdin is /dev/null,
     # so an ambiguous rename fails instead of waiting for an answer.
-    if ! npx drizzle-kit generate --dialect postgresql --schema ./src/schema/index.ts --out "./$scratch" </dev/null >"$log" 2>&1; then
+    # drizzle-kit exits 0 even when it crashes (an unreadable journal, a schema module that throws),
+    # so fail closed: the run counts only if it printed one of its two completion lines.
+    if ! npx drizzle-kit generate --dialect postgresql --schema ./src/schema/index.ts --out "./$scratch" </dev/null >"$log" 2>&1 \
+      || ! grep -Eq 'No schema changes, nothing to migrate|Your SQL migration file' "$log"; then
       cat "$log" >&2
-      echo "db-check-migrations: drizzle-kit generate failed; run 'just db-generate' to see it interactively." >&2
+      echo "db-check-migrations: drizzle-kit generate failed (no completion line in its output); run 'just db-generate' to see it interactively." >&2
       exit 1
     fi
     if ! diff -r "{{drizzle_migrations}}" "$scratch" >/dev/null; then
