@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
@@ -135,6 +135,38 @@ Implementer (started 2026-10-07, stalled with the API stream that evening, resum
   no override.
 
 ## Test report
+Tester (2026-11-07), commit `f222de5`, about 413 new tests in 11 files (db 10, incl. `reset-guard.acceptance.test.ts`
+188 and `clean-test-databases.acceptance.test.ts` 80; ingest `session-date-ownership` 11; `tools/db-check-migrations`
+11). `just check`: typecheck, lint and `db-check-migrations` pass; tests 6,123 passed, **2 failed** (the defects), 3
+skipped, 2 todo (baseline 5,701). geo suite 1,100 green.
+- PASS: A1/A9 (two real connections), A3, A4, A5 (200-string fuzz against `pg.Client`, 0 disagreements), A6, A7a–e,
+  A11, A12 (guard and script), A13 (7 schema mutations fail, clean schema passes, no temp files, `drizzle/` unmodified),
+  A14, A15, A16, A18, A19, A20. Not testable here: A2/A21/A22 (M1-13), A8/A10 (decisions).
+- **Defect 1, minor (A17):** `schema/people.ts` has no write-policy JSDoc on `legislatorIdentifiers` or `terms`; design
+  §2/§4.9 promise it there. Repro `m1-09-conventions.acceptance.test.ts` "A17: the write policy…". Orchestrator's error:
+  the implementer was told to skip A17, conflating the code JSDoc with the schema.md subsection applied at merge.
+- **Defect 2, minor/major (A13):** `drizzle-kit generate` exits 0 when it crashes (unreadable journal, schema module
+  that throws on import); the recipe then diffs an unchanged copy and passes, so `just check` can pass falsely. Repro
+  `tools/db-check-migrations.acceptance.integration.test.ts` "a migrations folder drizzle-kit cannot read fails…".
+- Nit: `isThrowawayDatabaseName` accepts a leading-space stem (matches the design's `^.+`).
+- Local-vs-remote decisions pinned: local = `localhost` (any case), `127.0.0.1`, `::1`/`[::1]`, socket paths, `?host=`
+  wins over the URL host; refused fail-closed = `localhost.`, `127.0.0.2`, `127.1`, `0.0.0.0`, `[::ffff:127.0.0.1]`,
+  `host.docker.internal`, host lists.
+- **Flake audit** (none rewritten): strict `>` after a 5 ms sleep (fails on a clock step back > 5 ms; 88 ms observed) —
+  `upsert-by-source-key.integration.test.ts` :100, :323; `replace-child-set.soft-delete.integration.test.ts` :378,
+  :400, :402; `upsert-by-source-key.soft-delete.integration.test.ts` :200. Strict `>` with no sleep (also fails on
+  same-millisecond equality; highest risk) — `soft-delete-replace-child-set.acceptance.integration.test.ts` :183;
+  `soft-delete-upsert-by-source-key.acceptance.integration.test.ts` :88. `>=` (fails only on a backwards step) —
+  `upsert-by-natural-key.integration.test.ts` :82; `seed.integration.test.ts` :108. The round2 `xmin` test has no
+  ordering.
+- Database safety: only `justus_m1_09_test_fresh_*`, `justus_m1_09_ingest_*_test` and look-alikes created and dropped;
+  `justus`, `justus_test`, `justus_production`, `justus_m1_12_test` intact; the real `db-clean-test` ran only with
+  `--dry-run` on the shared server, its dropping path verified by hand against a throwaway `postgres:17-alpine`
+  container (not committed, server-wide script); `db-reset` exercised only via child processes on port 1 / `.invalid`.
+- Gaps: no committed test for `db-clean-test`'s dropping run; A7e's grep not independently tested (scanner not
+  exported); the Postgres clock cannot be stepped back, so the `xmin` test is checked statically.
+- Verdict: ready for review once defects 1 and 2 are fixed. Orchestrator: fix pass to the implementer (defects 1–2,
+  the nit, and the eight strict-ordering sites converted to the `xmin` pattern), then review.
 
 ## Review
 
@@ -147,3 +179,4 @@ Implementer (started 2026-10-07, stalled with the API stream that evening, resum
 - 2026-10-03 added the `now()`-went-backwards test flake from the M1-14 review as a test-only item.
 - 2026-10-07 gate 1 approved with recommendations (Q1–Q5); worktree and branch created; moved to implementation (implementer agent).
 - 2026-11-07 implementation complete after the resume (5,701 green per implementer); moved to testing (tester agent).
+- 2026-11-07 testing: A17 JSDoc missing (orchestrator's skip instruction), db-check-migrations passes on a drizzle-kit crash; back to implementation for the fix pass.
