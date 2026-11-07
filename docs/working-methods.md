@@ -43,6 +43,9 @@ The main Claude Code session is the orchestrator. It never does stage work itsel
    **The orchestrator is the only writer of `kanban/`**; agents report in their hand-back. This
    keeps card files out of branch merges.
 4. Stops at gates and reports to you with a short summary and what to look at.
+   Runs at most one database-backed test suite (`just check`, `just test`) against the shared Postgres server at a
+   time, across all worktrees and agents: two concurrent suites deadlocked the per-database test lock on 2026-10-07
+   and 2026-11-07 (M1-09 incident log). The orchestrator serialises agents' full runs explicitly.
 5. Runs independent cards in parallel (one worktree per card), never two agents on one card.
 6. Creates the worktree and branch (`card/<id>-<slug>`) before spawning the implementer, and when the card
    changes migrations, points the worktree's `.env` at its own test database (`justus_<id>_test`) so
