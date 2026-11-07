@@ -180,4 +180,23 @@ export {
   STREET_ADDRESS_PATTERN,
   scrubStreetAddresses,
 } from './logging/redaction.js';
+export {
+  createOperationalEvent,
+  OPERATIONAL_EVENT_KIND_PATTERN,
+  OPERATIONAL_EVENT_SEVERITIES,
+  type OperationalEvent,
+  type OperationalEventInput,
+  type OperationalEventSeverity,
+} from './operations/operational-event.js';
+export {
+  createOperationalEventHook,
+  type OperationalEventHook,
+  type OperationalEventSink,
+} from './operations/operational-event-hook.js';
+export {
+  createLoggingOperationalEventSink,
+  createRecordingOperationalEventSink,
+  OPERATIONAL_EVENT_LOG_MESSAGE,
+  type RecordingOperationalEventSink,
+} from './operations/operational-event-sinks.js';
 export { type Err, err, isErr, isOk, type Ok, ok, type Result, unwrapOrThrow } from './result.js';

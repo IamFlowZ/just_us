@@ -76,6 +76,13 @@ const RUNTIME_EXPORTS = [
   'computeStatusBackoffDelayMs',
   'TOKENS_AT_PAUSE_END',
   'LATE_BUDGET_PERSISTENCE_FAILURE_LOG_MESSAGE',
+  'OPERATIONAL_EVENT_SEVERITIES',
+  'OPERATIONAL_EVENT_KIND_PATTERN',
+  'OPERATIONAL_EVENT_LOG_MESSAGE',
+  'createOperationalEvent',
+  'createOperationalEventHook',
+  'createLoggingOperationalEventSink',
+  'createRecordingOperationalEventSink',
 ] as const;
 
 const EXPORTED_NAMES: ReadonlySet<string> = new Set(Object.keys(shared));
