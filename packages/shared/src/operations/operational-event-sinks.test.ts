@@ -50,6 +50,41 @@ describe('createLoggingOperationalEventSink', () => {
   });
 });
 
+describe('createLoggingOperationalEventSink: scope at the top level (§4.8)', () => {
+  it('lifts a string context.scope to the line, once, and leaves the event intact', () => {
+    const logs = logCapture();
+    const sink = createLoggingOperationalEventSink(
+      createLogger({ destination: logs.destination, level: 'warn' }),
+    );
+    const event = createOperationalEvent(BASE, AT);
+    sink(event);
+    expect(logs.records()).toEqual([
+      expect.objectContaining({ scope: 'senate:votes:119-2', operationalEvent: event }),
+    ]);
+    expect(logs.raw().match(/"scope":/g)).toHaveLength(2); // the line's and the event context's
+  });
+
+  it('does not duplicate a scope the logger already binds, and adds none without a string scope', () => {
+    const logs = logCapture();
+    const logger = createLogger({ destination: logs.destination, level: 'warn' });
+    createLoggingOperationalEventSink(logger.child({ scope: 'bound' }))(
+      createOperationalEvent(BASE, AT),
+    );
+    createLoggingOperationalEventSink(logger)(
+      createOperationalEvent({ ...BASE, context: { scope: 7 } }, AT),
+    );
+    const [bound, numeric] = logs.records();
+    expect(bound?.['scope']).toBe('bound');
+    expect(
+      logs
+        .raw()
+        .split('\n')[0]
+        ?.match(/"scope":"bound"/g),
+    ).toHaveLength(1);
+    expect(numeric).not.toHaveProperty('scope');
+  });
+});
+
 describe('createRecordingOperationalEventSink', () => {
   it('keeps events in order and returns frozen snapshots', () => {
     const recorder = createRecordingOperationalEventSink();

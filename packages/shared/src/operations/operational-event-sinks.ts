@@ -11,17 +11,31 @@ import type { OperationalEventSink } from './operational-event-hook.js';
 export const OPERATIONAL_EVENT_LOG_MESSAGE = 'operational event' as const;
 
 /**
+ * The logger for one event's line: when its context names a string `scope` and the logger does not
+ * already bind one, a child carrying it, so the line has `scope` at the top level (design §4.8) and a
+ * log rule can filter by scope without opening the event.
+ */
+function loggerFor(logger: Logger, event: OperationalEvent): Logger {
+  const scope = event.context['scope'];
+  return typeof scope === 'string' && logger.bindings()['scope'] === undefined
+    ? logger.child({ scope })
+    : logger;
+}
+
+/**
  * Logs each event as `{ operationalEvent: event }` with OPERATIONAL_EVENT_LOG_MESSAGE: at warn for
- * 'warning' and at error for 'critical'. The logger's redaction still applies.
+ * 'warning' and at error for 'critical', with the context's `scope` also at the top level. The
+ * logger's redaction still applies.
  */
 export function createLoggingOperationalEventSink(logger: Logger): OperationalEventSink {
   return (event: OperationalEvent): void => {
+    const target = loggerFor(logger, event);
     switch (event.severity) {
       case 'warning':
-        logger.warn({ operationalEvent: event }, OPERATIONAL_EVENT_LOG_MESSAGE);
+        target.warn({ operationalEvent: event }, OPERATIONAL_EVENT_LOG_MESSAGE);
         return;
       case 'critical':
-        logger.error({ operationalEvent: event }, OPERATIONAL_EVENT_LOG_MESSAGE);
+        target.error({ operationalEvent: event }, OPERATIONAL_EVENT_LOG_MESSAGE);
         return;
       default:
         assertNever(event.severity, 'Unknown operational event severity');

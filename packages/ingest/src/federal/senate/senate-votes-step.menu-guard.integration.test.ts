@@ -433,6 +433,7 @@ describe('runSenateVotesStep: refusals and outages reach the operational-event h
     expect(lines).toEqual([
       expect.objectContaining({
         level: 50,
+        scope: 'senate:votes:119-2',
         operationalEvent: expect.objectContaining({
           kind: 'menu-unavailable',
           severity: 'critical',
