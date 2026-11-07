@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: implementation
+status: final-approval
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
@@ -222,6 +222,13 @@ error code and uses none of the changed db APIs). `tsc -b` clean; biome shows ma
   integration files failed fast on the missing variable; no database was contacted; worktree clean.
 - Orchestrator: items 1–5 and the two cheap nits → fix pass 3, then `just check` alone and final approval.
 
+**Re-review** (2026-11-07, read-only on the six fix-pass-3 commits): **approve.** Every finding closed as intended;
+the host-less URL resolution is fail-closed in every case tried (local: `PGHOST` empty, unset, a `localhost` variant,
+`::1`, a socket path; refused: whitespace-only, a host list, another machine; ignored as pg does: `PGHOST` when the URL
+or `?host=` names a host, and `PGHOSTADDR`). Nit, no fix needed: `database-admin.ts:105` percent-decodes `PGHOST`, which
+pg does not, so `PGHOST=%2Ftmp` counts as local here while pg could not resolve it. `tsc -b` clean; 7 touched unit files
+pass (454 tests).
+
 ## Log
 - 2026-09-27 created from the M1-02 review.
 - 2026-09-27 added round-2 review follow-ups.
@@ -237,3 +244,4 @@ error code and uses none of the changed db APIs). `tsc -b` clean; biome shows ma
 - 2026-11-07 full check green alone (6,135); moved to review (reviewer agent; database suites serialised after M1-12's run).
 - 2026-11-07 review: approve once two flaky tests are fixed, plus the host-less URL guard gap; fix pass 3 to the implementer.
 - 2026-11-07 fix pass 3 complete, 6,144 green; short read-only re-review requested before gate 2.
+- 2026-11-07 re-review approve; moved to final-approval (gate 2).
