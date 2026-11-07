@@ -4,7 +4,14 @@
  * row, and bioguide resolution through `legislator_identifiers`.
  */
 import type { Database } from '@just-us/db';
-import type { Clock, HttpClient, Logger } from '@just-us/shared';
+import {
+  type Clock,
+  createLoggingOperationalEventSink,
+  createOperationalEventHook,
+  type HttpClient,
+  type Logger,
+  type OperationalEventHook,
+} from '@just-us/shared';
 import { DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
 import {
   createDryRunIngestRunStore,
@@ -42,6 +49,8 @@ export interface SenateVotesDependencies {
   readonly runs: IngestRunStore;
   readonly clock: Clock;
   readonly logger: Logger;
+  /** M1-12. Where invariant refusals are announced (menu-lost-votes, menu-unavailable). */
+  readonly operationalEvents: OperationalEventHook;
 }
 
 /** The inputs of {@link createSenateVotesDependencies}. */
@@ -51,6 +60,8 @@ export interface SenateVotesContext {
   readonly http: HttpClient;
   readonly logger: Logger;
   readonly clock: Clock;
+  /** M1-12. Default: a hook with one logging sink over `logger`, stamped by `clock`. */
+  readonly operationalEvents?: OperationalEventHook | undefined;
 }
 
 /**
@@ -77,5 +88,8 @@ export function createSenateVotesDependencies(
     runs: options.dryRun ? createDryRunIngestRunStore(db) : createIngestRunStore(db, clock),
     clock,
     logger,
+    operationalEvents:
+      context.operationalEvents ??
+      createOperationalEventHook({ clock, sinks: [createLoggingOperationalEventSink(logger)] }),
   };
 }

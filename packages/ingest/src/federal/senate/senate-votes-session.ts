@@ -8,6 +8,7 @@ import {
   optionalRunCounts,
   RECORDED_FAILURE_KINDS,
 } from '../../common/failure-kinds.js';
+import { sourceInvariantEvent } from '../../common/operational-events.js';
 import {
   assertSourceAvailable,
   type ProcessedItem,
@@ -33,6 +34,7 @@ import {
   MENU_LOSS_OVERRIDES,
   type MenuLossRefusal,
 } from './menu-loss-guard.js';
+import { menuRefusalEvent } from './menu-refusal-event.js';
 import {
   type KnownSenateVote,
   type PlannedVoteFetch,
@@ -321,7 +323,9 @@ function overrideFor(refusal: MenuLossRefusal): string | null {
  * votes it is a failure (invariant 'menu-unavailable'). Any failure outside one vote (menu
  * unreadable, 'menu-unavailable', NoTrackedMembersError, the transport breaker, a database error)
  * finishes the row `failed` with the counts so far and no watermark, and returns a failed report; it
- * throws only when the ingest_runs row itself cannot be written.
+ * throws only when the ingest_runs row itself cannot be written (or an operational-event sink throws,
+ * which is a bug). A refusal emits 'menu-lost-votes' (warning) and a 'menu-unavailable' failure emits
+ * a critical event, after its row is written, through `deps.operationalEvents` (M1-12 AC8).
  */
 export async function runSenateVotesSession(
   deps: SenateVotesDependencies,
@@ -454,6 +458,14 @@ export async function runSenateVotesSession(
         },
         MENU_REFUSED_LOG_MESSAGE,
       );
+      deps.operationalEvents.emit(
+        menuRefusalEvent({
+          scope,
+          menuKey: voteMenuKey(congress, session),
+          refusal,
+          fallbackSince,
+        }),
+      );
       fetchPlan = planVoteFetches(menu, known, {
         kind: 'incremental',
         sinceDate: easternCalendarDate(fallbackSince),
@@ -585,6 +597,11 @@ export async function runSenateVotesSession(
       error: describeErrorForRun(error),
       since: refusal === null ? undefined : effectiveSince,
     });
+    // After the row is written, so a (buggy) throwing sink cannot leave it `running`.
+    const event = sourceInvariantEvent(error, scope);
+    if (event !== null) {
+      deps.operationalEvents.emit(event);
+    }
     return report('failed', counts, null, error);
   }
 }
