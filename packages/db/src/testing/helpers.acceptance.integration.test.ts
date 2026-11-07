@@ -354,11 +354,24 @@ describe('M1-09 testing helpers', () => {
           .for('update');
     }
 
-    async function connectionCount(): Promise<number> {
+    /**
+     * The helper's own sessions, recognized by an `application_name` carried in its connection
+     * string: other files open and close connections on this database in parallel, so a count of
+     * every session drifts.
+     */
+    async function connectionCount(applicationName: string): Promise<number> {
       const result = await testDatabase.pool.query<{ n: number }>(
-        'select count(*)::int as n from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()',
+        'select count(*)::int as n from pg_stat_activity where datname = current_database() and application_name = $1',
+        [applicationName],
       );
       return result.rows[0]?.n ?? -1;
+    }
+
+    /** TEST_DATABASE_URL with `application_name` set, so the helper's sessions can be counted. */
+    function taggedConnectionString(applicationName: string): string {
+      const url = new URL(resolveTestDatabaseConnectionString());
+      url.searchParams.set('application_name', applicationName);
+      return url.toString();
     }
 
     it.each([
@@ -378,11 +391,12 @@ describe('M1-09 testing helpers', () => {
             throw new Error(`stage ${failingStage} exploded`);
           },
         ];
-        const before = await connectionCount();
+        const applicationName = `m1_09_a3_stage_${failingStage}_${process.pid}`;
+        expect(await connectionCount(applicationName)).toBe(0);
 
         const startedAt = Date.now();
         const failure = await runWritersBehindLocks({
-          connectionString: resolveTestDatabaseConnectionString(),
+          connectionString: taggedConnectionString(applicationName),
           lockStages: stages,
           writers: [async () => 'never starts'],
         }).then(
@@ -409,7 +423,7 @@ describe('M1-09 testing helpers', () => {
         }
         // ...and no connection of the helper survives.
         await delay(100);
-        expect(await connectionCount()).toBe(before);
+        expect(await connectionCount(applicationName)).toBe(0);
       },
     );
 

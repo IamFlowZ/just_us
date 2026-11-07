@@ -155,7 +155,12 @@ describe('db-clean-test against real throwaway databases (A20)', () => {
     it(
       'exits 0, lists idle databases under "would drop" and the held-open one under "in use", and drops nothing',
       async () => {
-        const before = await existingDatabaseNames();
+        // Only the names this file owns: sibling files create and drop their own databases in
+        // parallel, so the server's full list is not stable across the child process.
+        const watched = async (): Promise<ReadonlyArray<string>> =>
+          (await existingDatabaseNames()).filter((name) => OWNED.includes(name));
+        const before = await watched();
+        expect([...before].sort()).toEqual([...OWNED].sort());
 
         const run = await runClean(['--dry-run'], {
           TEST_DATABASE_URL: testUrl,
@@ -172,7 +177,7 @@ describe('db-clean-test against real throwaway databases (A20)', () => {
         expect(inUse).toContain(HELD_OPEN);
         expect(inUse).not.toContain(IDLE);
         expect(run.stderr).toMatch(/nothing was dropped/i);
-        expect(await existingDatabaseNames()).toEqual(before);
+        expect(await watched()).toEqual(before);
       },
       TIMEOUT_MS,
     );
