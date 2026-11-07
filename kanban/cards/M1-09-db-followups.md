@@ -153,6 +153,16 @@ test lock at 2–28 s each, every wait inside its own begin/`lock_timeout` trans
 implementation commits, the tester's `f222de5`, and the fix pass `2712259`, `67912c4`, `98c8319`, `d4b5b10`, `0b12a42`,
 `3eec515`.
 
+**Fix pass 3** (implementer, 2026-11-07): `48c475a` the db-clean-test dry-run test compares only the databases it
+created; `d7d8a87` the A3 case tags the lock-contention helper's connections with `application_name` and counts only
+those (+ a case proving the tag is seen); `ddd541a` a host-less URL follows `PGHOST`/`PGPORT` as `pg` does and is local
+only when `PGHOST` is unset, empty, loopback or a socket directory (injected in tests; `db-reset` refuses a host-less
+URL when `PGHOST` points elsewhere); `174c59c` the `pg_locks` probe is filtered to the current database; `9aac4d5` the
+last two `updated_at >=` checks assert `xmin`; `7464e0b` the lock client is destroyed exactly once on every failure path
+(flag) and an early-aborted wait says "Gave up waiting … before its limit". Not done (follow-up):
+`client_connection_check_interval` is rejected on servers without socket-close detection (Windows), where every
+`applyMigrations` would fail. `just check` alone: **6,144 passed, 3 skipped, 2 todo, 0 failed** (timing budgets passed).
+
 ## Test report
 Tester (2026-11-07), commit `f222de5`, about 413 new tests in 11 files (db 10, incl. `reset-guard.acceptance.test.ts`
 188 and `clean-test-databases.acceptance.test.ts` 80; ingest `session-date-ownership` 11; `tools/db-check-migrations`
@@ -226,3 +236,4 @@ error code and uses none of the changed db APIs). `tsc -b` clean; biome shows ma
 - 2026-11-07 fix pass committed incl. the abandon-safe test lock (3eec515); root cause recorded; final `just check` authorised alone.
 - 2026-11-07 full check green alone (6,135); moved to review (reviewer agent; database suites serialised after M1-12's run).
 - 2026-11-07 review: approve once two flaky tests are fixed, plus the host-less URL guard gap; fix pass 3 to the implementer.
+- 2026-11-07 fix pass 3 complete, 6,144 green; short read-only re-review requested before gate 2.
