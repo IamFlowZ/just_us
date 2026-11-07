@@ -8,9 +8,15 @@
  * hard-coding `justus`/`justus_test` (confirmed by reading the scripts), so both are exercised here
  * as real child processes against disposable, randomly-named throwaway databases on the same
  * Postgres server as TEST_DATABASE_URL — never against the shared dev or test database.
+ *
+ * M1-09: the scripts read the environment through `loadEnv()` (A11), `db-reset` refuses remote and
+ * `*_production` databases before any statement (A12), scratch databases carry the throwaway shape
+ * `db-clean-test` recognizes (A20), and nothing here mutates `process.env` (A18): children get
+ * `{ ...process.env, ...overrides }` or an environment built by destructuring, and the unreachable
+ * case injects its connection string. The refusal tests point at `.invalid` hosts or names that do
+ * not exist, so a guard that failed would touch nothing real.
  */
 import { execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +35,6 @@ import { buildFreshDatabaseConnectionString, withFreshDatabase } from './testing
 import {
   connectTestDatabase,
   resolveTestDatabaseConnectionString,
-  TEST_DATABASE_URL_VARIABLE,
 } from './testing/test-database.js';
 
 const execFileAsync = promisify(execFile);
@@ -66,10 +71,70 @@ async function readJournalTags(): Promise<ReadonlyArray<string>> {
   });
 }
 
-function scratchDatabaseUrl(baseConnectionString: string, label: string): string {
-  const url = new URL(baseConnectionString);
-  url.pathname = `/justus_test_m1_02_scratch_${label}_${randomBytes(4).toString('hex')}`;
+/** A throwaway-shaped scratch database URL beside TEST_DATABASE_URL (nothing is created). */
+function scratchDatabaseUrl(): string {
+  return buildFreshDatabaseConnectionString(resolveTestDatabaseConnectionString());
+}
+
+/** TEST_DATABASE_URL's server, pointed at `databaseName` (nothing is created). */
+function sameServerUrl(databaseName: string): string {
+  const url = new URL(resolveTestDatabaseConnectionString());
+  url.pathname = `/${databaseName}`;
   return url.toString();
+}
+
+/** How a failed child process rejects (`execFile`'s error). */
+interface ChildFailure {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** The parent environment without one variable: built by destructuring, never by `delete`. */
+function environmentWithout(variable: 'DATABASE_URL' | 'TEST_DATABASE_URL'): NodeJS.ProcessEnv {
+  const { [variable]: _omitted, ...rest } = process.env;
+  return rest;
+}
+
+/** Runs a package script as a child process with exactly `env`. */
+function runScriptInEnvironment(
+  scriptPath: string,
+  env: NodeJS.ProcessEnv,
+  scriptArguments: ReadonlyArray<string> = [],
+) {
+  return execFileAsync(
+    process.execPath,
+    ['--conditions=development', '--import', 'tsx', scriptPath, ...scriptArguments],
+    { cwd: PACKAGE_ROOT, env },
+  );
+}
+
+/** Runs a package script with the parent environment plus `overrides` (process.env is untouched). */
+function runScript(
+  scriptPath: string,
+  overrides: Record<string, string | undefined>,
+  scriptArguments: ReadonlyArray<string> = [],
+) {
+  return runScriptInEnvironment(scriptPath, { ...process.env, ...overrides }, scriptArguments);
+}
+
+/** Awaits a script run that must fail, and returns its exit code and output. */
+async function expectScriptFailure(run: Promise<unknown>): Promise<ChildFailure> {
+  try {
+    await run;
+  } catch (error) {
+    return error as ChildFailure;
+  }
+  throw new Error('the script was expected to fail, but it exited 0');
+}
+
+/** Runs the script with `overrides`, expecting it to fail. */
+function runFailingScript(
+  scriptPath: string,
+  overrides: Record<string, string | undefined>,
+  scriptArguments: ReadonlyArray<string> = [],
+): Promise<ChildFailure> {
+  return expectScriptFailure(runScript(scriptPath, overrides, scriptArguments));
 }
 
 async function countBaseTables(connectionString: string): Promise<number> {
@@ -83,18 +148,6 @@ async function countBaseTables(connectionString: string): Promise<number> {
   } finally {
     await handle.close();
   }
-}
-
-function runScript(
-  scriptPath: string,
-  env: Record<string, string | undefined>,
-  scriptArguments: ReadonlyArray<string> = [],
-) {
-  return execFileAsync(
-    process.execPath,
-    ['--conditions=development', '--import', 'tsx', scriptPath, ...scriptArguments],
-    { cwd: PACKAGE_ROOT, env: { ...process.env, ...env } },
-  );
 }
 
 describe('migration and scripts: acceptance (M1-02)', () => {
@@ -134,8 +187,7 @@ describe('migration and scripts: acceptance (M1-02)', () => {
   });
 
   it('the migrate script applies the migration to a fresh, disposable database (just db-migrate)', async () => {
-    const baseUrl = resolveTestDatabaseConnectionString();
-    const targetUrl = scratchDatabaseUrl(baseUrl, 'migrate');
+    const targetUrl = scratchDatabaseUrl();
     // migrate.ts only migrates; it does not create the database, so create it empty first.
     await recreateDatabase(targetUrl);
     try {
@@ -147,9 +199,8 @@ describe('migration and scripts: acceptance (M1-02)', () => {
   }, 30_000);
 
   it('the reset script drops, recreates, and migrates two disposable databases (just db-reset)', async () => {
-    const baseUrl = resolveTestDatabaseConnectionString();
-    const devUrl = scratchDatabaseUrl(baseUrl, 'reset_dev');
-    const testUrl = scratchDatabaseUrl(baseUrl, 'reset_test');
+    const devUrl = scratchDatabaseUrl();
+    const testUrl = scratchDatabaseUrl();
     try {
       await runScript('src/reset.ts', { DATABASE_URL: devUrl, TEST_DATABASE_URL: testUrl });
       expect(await countBaseTables(devUrl)).toBe(EXPECTED_TABLE_COUNT);
@@ -161,8 +212,7 @@ describe('migration and scripts: acceptance (M1-02)', () => {
   }, 30_000);
 
   it('the reset script refuses when DATABASE_URL and TEST_DATABASE_URL name the same database', async () => {
-    const baseUrl = resolveTestDatabaseConnectionString();
-    const sameUrl = scratchDatabaseUrl(baseUrl, 'reset_same');
+    const sameUrl = scratchDatabaseUrl();
     // No pre-create and no cleanup needed: the equality check runs before either database is
     // touched, so this never creates `sameUrl`.
     await expect(
@@ -199,20 +249,118 @@ describe('migration and scripts: acceptance (M1-02)', () => {
   }, 30_000);
 
   it('connectTestDatabase fails fast with an actionable message when the port is unreachable', async () => {
-    const originalUrl = process.env[TEST_DATABASE_URL_VARIABLE];
     // Port 1 is a reserved, unlisted port: connections to it refuse immediately rather than hang.
-    process.env[TEST_DATABASE_URL_VARIABLE] = 'postgres://justus:justus@localhost:1/justus_test';
-    try {
-      const startedAt = Date.now();
-      await expect(connectTestDatabase()).rejects.toBeInstanceOf(TestDatabaseUnavailableError);
-      expect(Date.now() - startedAt).toBeLessThan(10_000);
-      await expect(connectTestDatabase()).rejects.toThrow(/just up/);
-    } finally {
-      if (originalUrl === undefined) {
-        delete process.env[TEST_DATABASE_URL_VARIABLE];
-      } else {
-        process.env[TEST_DATABASE_URL_VARIABLE] = originalUrl;
-      }
-    }
+    // Injected, never written to process.env: sibling files in this worker read it (M1-09 A18).
+    const unreachable = { connectionString: 'postgres://justus:justus@localhost:1/justus_test' };
+    const startedAt = Date.now();
+    await expect(connectTestDatabase(unreachable)).rejects.toBeInstanceOf(
+      TestDatabaseUnavailableError,
+    );
+    expect(Date.now() - startedAt).toBeLessThan(10_000);
+    await expect(connectTestDatabase(unreachable)).rejects.toThrow(/just up/);
   });
+
+  it('the migrate script reports a missing DATABASE_URL through loadEnv (ENV_INVALID)', async () => {
+    const failure = await expectScriptFailure(
+      runScriptInEnvironment('src/migrate.ts', environmentWithout('DATABASE_URL')),
+    );
+
+    expect(failure.code).toBe(1);
+    expect(failure.stderr).toContain('ENV_INVALID: Invalid environment');
+    expect(failure.stderr).toContain('DATABASE_URL: missing');
+  }, 30_000);
+
+  it('the reset script requires TEST_DATABASE_URL, which it recreates too', async () => {
+    const failure = await expectScriptFailure(
+      runScriptInEnvironment('src/reset.ts', environmentWithout('TEST_DATABASE_URL')),
+    );
+
+    expect(failure.code).toBe(1);
+    expect(failure.stderr).toContain('DB_CONFIGURATION: TEST_DATABASE_URL is not set');
+  }, 30_000);
+});
+
+describe('the db-reset guard (M1-09 A12)', () => {
+  /** A remote server that never resolves: reaching it fails with ENOTFOUND, never touches anything. */
+  const REMOTE_URL = 'postgres://u:p@db.example.invalid:5432/justus_x';
+
+  it('refuses a remote DATABASE_URL before connecting to anything', async () => {
+    const failure = await runFailingScript('src/reset.ts', {
+      DATABASE_URL: REMOTE_URL,
+      TEST_DATABASE_URL: scratchDatabaseUrl(),
+    });
+
+    expect(failure.code).toBe(1);
+    expect(failure.stderr).toContain(
+      'DB_RESET_REFUSED: Refusing to reset DATABASE_URL (db.example.invalid:5432/justus_x): it is not on this machine.',
+    );
+    expect(failure.stderr).toContain('--i-know-this-is-remote');
+    expect(failure.stderr).not.toContain('ENOTFOUND');
+  }, 30_000);
+
+  it('lets a remote DATABASE_URL through with --i-know-this-is-remote (it then fails to connect)', async () => {
+    // The remote database is reset first, so its connection error stops the script before the
+    // local test URL (a fresh name that is never created) is touched.
+    const testUrl = scratchDatabaseUrl();
+    try {
+      const failure = await runFailingScript(
+        'src/reset.ts',
+        { DATABASE_URL: REMOTE_URL, TEST_DATABASE_URL: testUrl },
+        ['--i-know-this-is-remote'],
+      );
+
+      expect(failure.code).toBe(1);
+      expect(failure.stderr).toContain('ENOTFOUND');
+      expect(failure.stderr).not.toContain('DB_RESET_REFUSED');
+    } finally {
+      await dropDatabase(testUrl);
+    }
+  }, 30_000);
+
+  it('refuses a *_production database even with --i-know-this-is-remote', async () => {
+    // Neither database exists; a broken guard would create them, and the finally drops them.
+    const productionNamedUrl = sameServerUrl('m1_09_guard_production');
+    const testUrl = scratchDatabaseUrl();
+    try {
+      const failure = await runFailingScript(
+        'src/reset.ts',
+        { DATABASE_URL: productionNamedUrl, TEST_DATABASE_URL: testUrl },
+        ['--i-know-this-is-remote'],
+      );
+
+      expect(failure.code).toBe(1);
+      expect(failure.stderr).toContain('DB_RESET_REFUSED: Refusing to reset DATABASE_URL');
+      expect(failure.stderr).toContain('databases named *_production are never reset');
+    } finally {
+      await dropDatabase(productionNamedUrl);
+      await dropDatabase(testUrl);
+    }
+  }, 30_000);
+
+  it('refuses a *_production TEST_DATABASE_URL too', async () => {
+    const devUrl = scratchDatabaseUrl();
+    const productionNamedUrl = sameServerUrl('m1_09_guard_test_production');
+    try {
+      const failure = await runFailingScript('src/reset.ts', {
+        DATABASE_URL: devUrl,
+        TEST_DATABASE_URL: productionNamedUrl,
+      });
+
+      expect(failure.code).toBe(1);
+      expect(failure.stderr).toContain('DB_RESET_REFUSED: Refusing to reset TEST_DATABASE_URL');
+    } finally {
+      await dropDatabase(devUrl);
+      await dropDatabase(productionNamedUrl);
+    }
+  }, 30_000);
+
+  it('rejects an unknown argument before reading the environment (DB_SCRIPT_USAGE)', async () => {
+    const failure = await runFailingScript('src/reset.ts', { DATABASE_URL: REMOTE_URL }, [
+      '--force',
+    ]);
+
+    expect(failure.code).toBe(1);
+    expect(failure.stderr).toContain('DB_SCRIPT_USAGE: db-reset does not accept "--force"');
+    expect(failure.stderr).toContain('Usage: just db-reset [--i-know-this-is-remote]');
+  }, 30_000);
 });
