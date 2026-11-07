@@ -58,24 +58,33 @@ export function countFailureKinds(
 export interface OptionalRunCounts {
   readonly failedByKind?: Readonly<Record<string, number>>;
   readonly holdsExpired?: number;
+  /** M1-12. ISO instant of the run's oldest expired hold: present exactly when holdsExpired is. */
+  readonly holdsExpiredOldestAt?: string;
   readonly votesMoved?: number;
 }
 
 /**
  * The S2 keys to spread into a run's counts: `failedByKind` from the kinds (absent when there are
- * none), `holdsExpired` and `votesMoved` only when positive.
+ * none), `holdsExpired` and `votesMoved` only when positive, `holdsExpiredOldestAt` beside
+ * `holdsExpired` when known (M1-12, QA's record of expired holds).
  */
 export function optionalRunCounts(input: {
   readonly failureKinds?: readonly string[] | undefined;
   readonly holdsExpired?: number | undefined;
+  /** M1-12. Written (as ISO) only when holdsExpired > 0 and this is not null. */
+  readonly holdsExpiredOldestAt?: Date | null | undefined;
   readonly votesMoved?: number | undefined;
 }): OptionalRunCounts {
   const failedByKind = countFailureKinds(input.failureKinds ?? []);
   const holdsExpired = input.holdsExpired ?? 0;
   const votesMoved = input.votesMoved ?? 0;
+  const oldestAt = input.holdsExpiredOldestAt ?? null;
   return {
     ...(failedByKind === undefined ? {} : { failedByKind }),
     ...(holdsExpired > 0 ? { holdsExpired } : {}),
+    ...(holdsExpired > 0 && oldestAt !== null
+      ? { holdsExpiredOldestAt: oldestAt.toISOString() }
+      : {}),
     ...(votesMoved > 0 ? { votesMoved } : {}),
   };
 }

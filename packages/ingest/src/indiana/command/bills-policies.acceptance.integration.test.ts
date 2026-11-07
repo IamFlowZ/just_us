@@ -113,7 +113,10 @@ describe('the 7-day hold cap on the Indiana bills scope, to the millisecond', ()
       }),
     );
     const rows = await billsRuns();
-    expect(rows.at(-1)?.counts).toMatchObject({ holdsExpired: 1 });
+    expect(rows.at(-1)?.counts).toMatchObject({
+      holdsExpired: 1,
+      holdsExpiredOldestAt: new Date(failedAt).toISOString(),
+    });
     expect(rows.at(-1)?.watermark?.toISOString()).toBe(new Date(newest.updated_at).toISOString());
   }, 120_000);
 

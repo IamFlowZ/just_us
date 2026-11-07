@@ -23,6 +23,7 @@ import {
   trailingTransportFailures,
 } from '../../common/process-item.js';
 import {
+  earliestHoldAt,
   foldWatermark,
   partitionWatermarkHolds,
   type WatermarkHold,
@@ -50,6 +51,21 @@ export interface StepReport<
   readonly error: SerializedError | null;
 }
 
+/** Holds split at the cap: the active instants, how many expired, and the oldest expired instant. */
+export interface PartitionedHolds {
+  readonly active: readonly Date[];
+  readonly expired: number;
+  /** M1-12. The oldest expired hold (QA keeps it on record); null when none expired. */
+  readonly oldestExpiredAt: Date | null;
+}
+
+/** No holds: what a failed step (which writes no watermark) uses. */
+export const NO_PARTITIONED_HOLDS: PartitionedHolds = Object.freeze({
+  active: [],
+  expired: 0,
+  oldestExpiredAt: null,
+});
+
 /**
  * Splits holds by the 7-day cap at `now` (the pure `partitionWatermarkHolds`) and logs the expired
  * ones at warn (`watermark hold expired`, with each key and instant), its one side effect: they no
@@ -58,7 +74,7 @@ export interface StepReport<
 export function partitionAndLogHolds(
   holds: readonly WatermarkHold[],
   input: { readonly now: Date; readonly scope: string; readonly logger: Logger },
-): { readonly active: readonly Date[]; readonly expired: number } {
+): PartitionedHolds {
   const { active, expired } = partitionWatermarkHolds(holds, input.now);
   if (expired.length > 0) {
     input.logger.warn(
@@ -69,7 +85,11 @@ export function partitionAndLogHolds(
       WATERMARK_HOLD_EXPIRED_LOG_MESSAGE,
     );
   }
-  return { active: active.map((hold) => hold.at), expired: expired.length };
+  return {
+    active: active.map((hold) => hold.at),
+    expired: expired.length,
+    oldestExpiredAt: earliestHoldAt(expired),
+  };
 }
 
 /** Everything a federal step needs; the writer and run store are swapped for a dry run. */
@@ -200,7 +220,7 @@ export async function runStep(
   const failed = execution.stepError !== undefined;
   // A failed step writes no watermark, so its holds neither hold nor expire.
   const holds = failed
-    ? { active: [], expired: 0 }
+    ? NO_PARTITIONED_HOLDS
     : partitionAndLogHolds(
         execution.results.flatMap((result) =>
           result.kind === 'failed' && result.holdWatermarkAt !== null
@@ -213,6 +233,7 @@ export async function runStep(
     fetched: execution.fetched,
     deactivated: execution.deactivated,
     holdsExpired: holds.expired,
+    holdsExpiredOldestAt: holds.oldestExpiredAt,
   });
   const watermark = failed
     ? null

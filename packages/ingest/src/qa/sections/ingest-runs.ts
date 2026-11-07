@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { parseIngestScope } from '../parse-ingest-scope.js';
 import type { QaRunCounts, QaScopeRuns, QaVoteGroup } from '../qa-report.js';
 import { QA_THRESHOLDS } from '../qa-thresholds.js';
+import { unresolvedExpiredHolds } from '../unresolved-expired-holds.js';
 import { isoInstant, nullableInstantSchema, selectRows } from './sql-rows.js';
 
 /** One `ingest_runs` row as QA reads it. */
@@ -32,6 +33,12 @@ export interface QaRunRow {
 }
 
 const counter = z.number().int().nonnegative().catch(0);
+/** An ISO instant, else null (missing, malformed, or a row written before M1-12). */
+const nullableInstant = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)))
+  .nullable()
+  .catch(null);
 /** `counts` read back leniently: a missing or malformed key is 0 (or no kinds). */
 const runCountsSchema = z
   .object({
@@ -45,6 +52,7 @@ const runCountsSchema = z
     failed: counter.default(0),
     failedByKind: z.record(z.string(), counter).catch({}).default({}),
     holdsExpired: counter.default(0),
+    holdsExpiredOldestAt: nullableInstant,
     votesMoved: counter.default(0),
   })
   .loose()
@@ -59,6 +67,7 @@ const runCountsSchema = z
     failed: 0,
     failedByKind: {},
     holdsExpired: 0,
+    holdsExpiredOldestAt: null,
     votesMoved: 0,
   });
 
@@ -76,6 +85,7 @@ export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMo
     failed: parsed.failed,
     failedByKind: parsed.failedByKind,
     holdsExpired: parsed.holdsExpired,
+    holdsExpiredOldestAt: parsed.holdsExpiredOldestAt ?? null,
     votesMoved: parsed.votesMoved,
   };
 }
@@ -189,6 +199,18 @@ export function summarizeScopeRuns(
         staleRunning: runs.filter(
           (run) => run.status === 'running' && Date.parse(run.startedAt) < staleBefore,
         ).length,
+        unresolvedExpiredHolds: unresolvedExpiredHolds(
+          runs.map((run) => {
+            const counts = readRunCounts(run.counts);
+            return {
+              status: run.status,
+              startedAt: run.startedAt,
+              since: run.since,
+              holdsExpired: counts.holdsExpired,
+              holdsExpiredOldestAt: counts.holdsExpiredOldestAt,
+            };
+          }),
+        ),
       };
     })
     .toSorted(

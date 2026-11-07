@@ -293,9 +293,17 @@ describe('readRunCounts', () => {
         failed: 1,
         failedByKind: { x: 1 },
         holdsExpired: 0,
+        holdsExpiredOldestAt: null,
         votesMoved: 2,
       },
     );
+    expect(
+      readRunCounts({ holdsExpired: 2, holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z' }),
+    ).toMatchObject({ holdsExpired: 2, holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z' });
+    expect(readRunCounts({ holdsExpired: 1, holdsExpiredOldestAt: 'soon' })).toMatchObject({
+      holdsExpired: 1,
+      holdsExpiredOldestAt: null,
+    });
     expect(readRunCounts({ fetched: 'many', failedByKind: 'x' })).toMatchObject({
       fetched: 0,
       failedByKind: {},
@@ -378,6 +386,40 @@ describe('summarizeScopeRuns', () => {
     ]);
     expect(summaries[0]?.staleRunning).toBe(1);
     expect(summaries[1]?.latestSourceUpdateSeen).toBe('2026-10-01T08:18:12.085Z');
+  });
+
+  it('keeps an expiry on record until a later succeeded run re-covers it (M1-12 AC10)', () => {
+    const expiry = run({
+      scope: 'senate:votes:119-2',
+      source: 'senate_gov',
+      startedAt: '2026-09-27T12:00:00.000Z',
+      since: '2026-09-25T00:00:00.000Z',
+      counts: { failed: 1, holdsExpired: 1, holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z' },
+    });
+    const clean = run({
+      scope: 'senate:votes:119-2',
+      source: 'senate_gov',
+      startedAt: '2026-09-28T12:00:00.000Z',
+      since: '2026-09-26T00:00:00.000Z',
+    });
+    const [onRecord] = summarizeScopeRuns([expiry, clean], new Date('2026-10-01T00:00:00Z'), index);
+    expect(onRecord?.latest.counts.holdsExpired).toBe(0);
+    expect(onRecord?.unresolvedExpiredHolds).toEqual({
+      count: 1,
+      oldestAt: '2026-09-20T04:00:00.000Z',
+    });
+    const fullPass = run({
+      scope: 'senate:votes:119-2',
+      source: 'senate_gov',
+      startedAt: '2026-10-01T12:00:00.000Z',
+      since: null,
+    });
+    const [cleared] = summarizeScopeRuns(
+      [expiry, clean, fullPass],
+      new Date('2026-10-02T00:00:00Z'),
+      index,
+    );
+    expect(cleared?.unresolvedExpiredHolds).toEqual({ count: 0, oldestAt: null });
   });
 });
 

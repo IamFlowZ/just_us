@@ -80,6 +80,8 @@ export interface FederalRunCounts extends IngestRunCounts {
   readonly failedByKind?: Readonly<Record<string, number>>;
   /** Failed items whose watermark hold passed the 7-day cap (P1); absent when 0. */
   readonly holdsExpired?: number;
+  /** M1-12. ISO instant of the oldest of those holds; present exactly with holdsExpired. */
+  readonly holdsExpiredOldestAt?: string;
 }
 
 /** Every counter at zero. */
@@ -129,6 +131,8 @@ export function tallyCounts(
     readonly fetched: number;
     readonly deactivated?: number | undefined;
     readonly holdsExpired?: number | undefined;
+    /** M1-12. The oldest expired hold's instant (QA keeps it on record). */
+    readonly holdsExpiredOldestAt?: Date | null | undefined;
   },
 ): FederalRunCounts {
   const loaded = results.filter(isLoaded);
@@ -151,7 +155,11 @@ export function tallyCounts(
     billsCreated: countTag(loaded, 'bill-created'),
     deactivated: extra.deactivated ?? 0,
     summariesDeferred: sumOf(loaded, (result) => result.deferredSummaries),
-    ...optionalRunCounts({ failureKinds, holdsExpired: extra.holdsExpired }),
+    ...optionalRunCounts({
+      failureKinds,
+      holdsExpired: extra.holdsExpired,
+      holdsExpiredOldestAt: extra.holdsExpiredOldestAt,
+    }),
   };
 }
 

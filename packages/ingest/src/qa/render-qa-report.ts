@@ -115,7 +115,7 @@ function runsSection(report: QaReport): readonly string[] {
   return report.runs.flatMap((run) => [
     `  ${run.scope} (${run.source}): last run ${run.latest.startedAt} ${run.latest.status}${run.latest.error === null ? '' : ` (${run.latest.error})`}`,
     `    watermark ${orDash(run.watermark)}; last full pass ${orDash(run.lastFullPassAt)}; source modified ${orDash(run.sourceModifiedAt)}; latest update seen ${orDash(run.latestSourceUpdateSeen)}`,
-    `    counts: ${describeCounts(run.latest.counts)}; holds expired ${number(run.latest.counts.holdsExpired)}; votes moved (all runs) ${number(run.votesMovedTotal)}${run.staleRunning > 0 ? `; STALE RUNNING ${run.staleRunning}` : ''}`,
+    `    counts: ${describeCounts(run.latest.counts)}; holds expired ${number(run.latest.counts.holdsExpired)}; expired holds on record ${number(run.unresolvedExpiredHolds.count)}${run.unresolvedExpiredHolds.oldestAt === null ? '' : ` since ${run.unresolvedExpiredHolds.oldestAt}`}; votes moved (all runs) ${number(run.votesMovedTotal)}${run.staleRunning > 0 ? `; STALE RUNNING ${run.staleRunning}` : ''}`,
   ]);
 }
 

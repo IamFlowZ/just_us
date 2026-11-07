@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  earliestHoldAt,
   foldWatermark,
   MAX_WATERMARK_HOLD_AGE_MS,
   partitionWatermarkHolds,
@@ -179,5 +180,18 @@ describe('partitionWatermarkHolds (P1: the 7-day hold cap)', () => {
     expect(() => partitionWatermarkHolds([hold('bad', new Date(Number.NaN))], NOW)).toThrow(
       RangeError,
     );
+  });
+});
+
+describe('earliestHoldAt (M1-12)', () => {
+  it('is the earliest instant among the holds, null for none', () => {
+    expect(earliestHoldAt([])).toBeNull();
+    expect(
+      earliestHoldAt([
+        { key: 'b', at: at('2026-09-22T04:00:00Z') },
+        { key: 'a', at: at('2026-09-20T04:00:00Z') },
+        { key: 'c', at: at('2026-09-21T04:00:00Z') },
+      ]),
+    ).toEqual(at('2026-09-20T04:00:00Z'));
   });
 });

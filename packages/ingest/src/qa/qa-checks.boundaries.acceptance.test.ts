@@ -223,6 +223,7 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
               holdsExpired: 1,
             },
           },
+          unresolvedExpiredHolds: { count: 1, oldestAt: '2026-09-20T04:00:00.000Z' },
         }),
       ],
       votes: [

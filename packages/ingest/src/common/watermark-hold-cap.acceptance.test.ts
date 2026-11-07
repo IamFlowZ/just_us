@@ -240,11 +240,13 @@ describe('the federal step runner applies the cap (members, House votes and bill
     const kept = await runWith([failedItem('exact', exactly)]);
     expect(kept.report.watermark).toEqual(exactly);
     expect(kept.report.counts).not.toHaveProperty('holdsExpired');
+    expect(kept.report.counts).not.toHaveProperty('holdsExpiredOldestAt');
 
     const older = new Date(NOW.getTime() - 7 * DAY_MS - 1);
     const dropped = await runWith([failedItem('older', older)]);
     expect(dropped.report.watermark).toEqual(previous);
     expect(dropped.report.counts.holdsExpired).toBe(1);
+    expect(dropped.report.counts.holdsExpiredOldestAt).toBe(older.toISOString());
     expect(dropped.report.counts.failed).toBe(1);
     const warning = dropped.logs.find((line) => line['msg'] === WATERMARK_HOLD_EXPIRED_LOG_MESSAGE);
     expect(warning).toMatchObject({
@@ -259,7 +261,11 @@ describe('the federal step runner applies the cap (members, House votes and bill
     const expired = new Date(NOW.getTime() - 12 * DAY_MS);
     const { report } = await runWith([failedItem('a', active), failedItem('e', expired)]);
     expect(report.watermark).toEqual(active);
-    expect(report.counts).toMatchObject({ failed: 2, holdsExpired: 1 });
+    expect(report.counts).toMatchObject({
+      failed: 2,
+      holdsExpired: 1,
+      holdsExpiredOldestAt: expired.toISOString(),
+    });
   });
 
   it('a failed item without a hold instant neither holds nor expires', async () => {

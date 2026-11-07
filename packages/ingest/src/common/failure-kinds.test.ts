@@ -69,3 +69,22 @@ describe('optionalRunCounts', () => {
     });
   });
 });
+
+describe('optionalRunCounts: holdsExpiredOldestAt (M1-12)', () => {
+  const oldest = new Date('2026-09-20T04:00:00.000Z');
+
+  it('is written as ISO exactly beside holdsExpired', () => {
+    expect(optionalRunCounts({ holdsExpired: 2, holdsExpiredOldestAt: oldest })).toEqual({
+      holdsExpired: 2,
+      holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z',
+    });
+  });
+
+  it('is omitted without expired holds, and when the instant is unknown', () => {
+    expect(optionalRunCounts({ holdsExpired: 0, holdsExpiredOldestAt: oldest })).toEqual({});
+    expect(optionalRunCounts({ holdsExpiredOldestAt: oldest })).toEqual({});
+    expect(optionalRunCounts({ holdsExpired: 1, holdsExpiredOldestAt: null })).toEqual({
+      holdsExpired: 1,
+    });
+  });
+});

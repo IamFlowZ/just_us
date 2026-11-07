@@ -89,6 +89,8 @@ export interface SenateVotesRunCounts extends IngestRunCounts {
   readonly relinked: number;
   readonly failedByKind?: Readonly<Record<string, number>>;
   readonly holdsExpired?: number;
+  /** M1-12. ISO instant of the oldest expired hold; present exactly with holdsExpired. */
+  readonly holdsExpiredOldestAt?: string;
 }
 
 /** Options of one session run. */
@@ -168,6 +170,7 @@ export function tallySenateVoteCounts(input: {
   readonly relinked: number;
   readonly menuRefused?: boolean | undefined;
   readonly holdsExpired?: number | undefined;
+  readonly holdsExpiredOldestAt?: Date | null | undefined;
 }): SenateVotesRunCounts {
   const results = input.items.map((item) => item.result);
   const failureKinds = [
@@ -194,7 +197,11 @@ export function tallySenateVoteCounts(input: {
     unresolved: loaded.reduce((total, result) => total + result.unresolved.length, 0),
     billsCreated: loaded.reduce((total, result) => total + result.billsCreated, 0),
     relinked: input.relinked,
-    ...optionalRunCounts({ failureKinds, holdsExpired: input.holdsExpired }),
+    ...optionalRunCounts({
+      failureKinds,
+      holdsExpired: input.holdsExpired,
+      holdsExpiredOldestAt: input.holdsExpiredOldestAt,
+    }),
   };
 }
 
@@ -567,6 +574,7 @@ export async function runSenateVotesSession(
       relinked,
       menuRefused: refusal !== null,
       holdsExpired: holds.expired,
+      holdsExpiredOldestAt: holds.oldestExpiredAt,
     });
     const watermark = foldWatermark({ previous, seen, holds: holds.active });
     logUnresolvedVoters(logger, items);
