@@ -374,6 +374,17 @@ describe('M1-09 testing helpers', () => {
       return url.toString();
     }
 
+    it('the application_name tag identifies a connection opened with the tagged string', async () => {
+      const applicationName = `m1_09_a3_tag_check_${process.pid}`;
+      const tagged = new pg.Client({ connectionString: taggedConnectionString(applicationName) });
+      await tagged.connect();
+      try {
+        expect(await connectionCount(applicationName)).toBe(1);
+      } finally {
+        await tagged.end();
+      }
+    });
+
     it.each([
       ['the second of two stages', 2],
       ['the third of three stages', 3],
