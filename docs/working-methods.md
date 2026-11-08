@@ -30,6 +30,12 @@ changes. Nothing is implemented against an unapproved design.
 **Gate 2 (after review).** The card sits in `final-approval` until you approve the branch for
 merge (or send it back to implementation). You merge, or tell the orchestrator to merge.
 
+**Page-card variant (agreed 2026-11-07, for Milestone 2 page templates and copy).** Research and design are one
+combined note written by the designer (`docs/design/<card>.md`, with a short "verified facts" section in place of a
+separate research document); gate 1 applies to that note; implementation, testing, review and gate 2 are unchanged.
+Cards marked "P" in `docs/plan/milestone-2.md` use it. Wrong guesses on a template are cheap to fix and a real page
+beats a document about one.
+
 Loop-backs are normal: `testing → implementation` on defects, `review → implementation` on
 findings, `design-approval → design` on requested changes. Each loop-back is logged on the card.
 

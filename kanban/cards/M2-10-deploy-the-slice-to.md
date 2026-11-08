@@ -1,0 +1,35 @@
+---
+id: M2-10
+title: Deploy the slice to EC2 staging
+milestone: M2
+status: backlog
+depends_on: [M2-02, M2-06, M2-07, M2-08, M2-09]
+branch: null
+approvals:
+  design: null
+  final: null
+created: 2026-11-07
+updated: 2026-11-07
+---
+## Goal
+From M2-02's runbook: provision the instance, Postgres in Docker restored from the latest production dump, the site built and served, the two routes behind the proxy with TLS, systemd timers for incremental ingests, `qa`, the dump to S3 and the static rebuild, and the M1-12 operational-event lines going somewhere a human reads.
+
+Process: Full pipeline.
+
+## Acceptance criteria
+- [ ] A staging URL serves the four page types from live data.
+- [ ] A timer-driven ingest runs and rebuilds the site; a dump lands in S3.
+- [ ] A runbook in `docs/research/` says how to redo it from nothing.
+
+## Research
+
+## Design
+
+## Implementation log
+
+## Test report
+
+## Review
+
+## Log
+- 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
