@@ -1,6 +1,6 @@
 ---
 id: M2-02
-title: Research: EC2 deployment shape and cost
+title: "Research: EC2 deployment shape and cost"
 milestone: M2
 status: backlog
 depends_on: []

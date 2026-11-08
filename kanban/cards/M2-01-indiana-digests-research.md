@@ -1,6 +1,6 @@
 ---
 id: M2-01
-title: Research: Indiana LSA bill digests, source and extraction
+title: "Research: Indiana LSA bill digests, source and extraction"
 milestone: M2
 status: backlog
 depends_on: []

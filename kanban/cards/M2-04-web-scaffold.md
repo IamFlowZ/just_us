@@ -1,6 +1,6 @@
 ---
 id: M2-04
-title: Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain
+title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
 status: backlog
 depends_on: []
