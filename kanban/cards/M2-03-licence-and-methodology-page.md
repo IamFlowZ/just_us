@@ -2,7 +2,7 @@
 id: M2-03
 title: Licence and methodology page
 milestone: M2
-status: research
+status: design-approval
 depends_on: []
 branch: null
 approvals:
@@ -22,6 +22,17 @@ Process: Research card: researcher writes the research note; no design gate; clo
 - [ ] Methodology copy ready for the M2-06 layout, in plain language.
 
 ## Research
+`docs/research/licence-and-methodology.md` (2026-11-15). **Recommendation: AGPL-3.0** plus a CLA (not a bare DCO, so a
+future foundation or 501(c)(3) can relicense) plus a trademark and fork policy on the name; runner-up Apache-2.0 with
+the same trademark policy. A licence cannot enforce neutrality or privacy (such terms would make it non-OSI); AGPL is
+the only candidate whose source-publication duty is triggered by running a modified version as a network service, so a
+hosted fork must publish its changes (visible, not prevented). All five candidates are OSI-approved (cloud-credit
+programme terms not verified live). Trade-off for Dakota: forced reciprocity and visibility vs some institutions and
+vendors refusing the code, and CLA friction for contributors. Methodology copy: a grade-8 draft is in the report; it
+needs facts only Dakota has (who runs it, funding, corrections email and reply time, promised cadence, whether campaign
+and lawmaker money is refused, email provider and no-sharing statement, repo URL, licence name, trademark). Flags: no
+dependency-licence audit run; no reading-level tool run; Open States data-licence terms not re-read; a separate content
+licence (e.g. CC BY) is an open decision; "just_us" read aloud by screen readers needs an M2-06 check.
 
 ## Design
 
@@ -34,3 +45,4 @@ Process: Research card: researcher writes the research note; no design gate; clo
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-11-15 Dakota: start Milestone 2 in parallel; moved to research (researcher agent).
+- 2026-11-15 research complete; waits for Dakota's licence decision (gate 1 stands in for it).
