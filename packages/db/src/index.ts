@@ -33,5 +33,6 @@ export {
   INDIANA_US_SENATE_DISTRICT_CODE,
   SEEDED_LEGISLATIVE_SESSIONS,
   type SeedReport,
+  type SessionNaturalKey,
   seedAll,
 } from './seed/index.js';
