@@ -10,9 +10,10 @@ state representative) and email a digest. Public pages per legislator, bill, and
 - **MVP scope:** Indiana only. Indiana General Assembly (House 100 seats, Senate 50) plus Indiana's
   federal delegation (9 US House members, 2 US senators).
 - **Digest:** weekly during session, monthly otherwise, skipped when nothing significant happened.
-- **Summaries:** Claude API, generated once per bill version and cached by input hash, with a human
-  review queue for high-significance items. **Neutrality is a hard requirement: describe effects,
-  never judge them.**
+- **Summaries:** official text only at launch (decided 2026-11-07): Congressional Research Service summaries for
+  federal bills, Legislative Services Agency digests for Indiana bills; no generated text. The `summaries` table
+  keeps a `generator` column so a Claude-written layer can return later. **Neutrality is a hard requirement:
+  describe effects, never judge them.**
 - **Launch:** Indiana 2027 session, January 2027. Dates that matter: Nov 3 2026 election; Nov 4 2026
   new state legislators take office; Nov 17 2026 Organization Day; Jan 3 2027 the 120th Congress
   convenes; Apr 29 2027 adjournment deadline (budget session).
@@ -25,7 +26,8 @@ state representative) and email a digest. Public pages per legislator, bill, and
 
 TypeScript (strict) on Node 24 · npm workspaces · Postgres 17 in Docker · Drizzle ORM + drizzle-kit ·
 Biome (lint + format) · Vitest · tsx (run sources, no build step) · `just` as the command runner.
-Later: Astro (web, M2), Claude API (summaries, M3), Postmark or Resend (email, M4).
+M2 (in progress): Astro static pages + Vue islands + shadcn-vue + Tailwind in `packages/web`; one small EC2 instance.
+Later: email provider TBD (M4, Postmark or Resend).
 
 ## Repo map
 
@@ -34,6 +36,7 @@ packages/shared   env config (zod), pino logger, HTTP client (rate limit + retry
 packages/db       Drizzle schema, migrations, client, loader primitives, district seed
 packages/ingest   source clients, pure mappers, loaders, `ingest` CLI, `qa` report
 packages/geo      Census Geocoder client, district resolution, legislator lookup, `lookup` CLI
+packages/web      Astro site: static legislator/bill/vote pages, address lookup route (M2)
 tools/            repo tooling (kanban board renderer)
 kanban/           the board: one Markdown card per unit of work (orchestrator-owned)
 docs/research     verified facts about data sources (research stage output)
@@ -108,6 +111,12 @@ magic-link tokens, account-deletion requests, test databases.
 **Tests.** Colocated. `*.test.ts` = unit, no I/O, always runnable. `*.integration.test.ts` = needs
 `TEST_DATABASE_URL`, fails fast if the database is unreachable. Fixtures are recorded real responses
 under `src/**/fixtures/` (trimmed, never fabricated). Time is controlled with fake timers.
+
+**Accessibility (a product pillar).** WCAG 2.2 AA. Every page is complete HTML with no JavaScript; forms work
+without scripts; Vue islands only enhance. Contrast, focus visibility, target size, reflow at 400% zoom and reduced
+motion are checked by the toolchain in `just check`; data tables carry header scope; copy we write is plain language;
+fonts are self-hosted and there are no third-party scripts; each page type has a weight budget measured on the built
+output. Reviewers record a manual screen-reader pass on page cards.
 
 **Logging.** pino, structured JSON. `console.log` is a lint error (`console.error` allowed in CLIs).
 A redaction hook drops anything shaped like a street address.

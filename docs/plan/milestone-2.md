@@ -1,6 +1,6 @@
 # Milestone 2 plan — the public product, as a slice first (v0.1 draft — 2026-11-07)
 
-Status: **draft for Dakota's approval.** Written while M1-09 and M1-12 wait at final approval. Supersedes the
+Status: **started 2026-11-15** (Dakota: "start working on milestone 2"). CLAUDE.md edits from §"To apply on approval" applied the same day. Written while M1-09 and M1-12 wait at final approval. Supersedes the
 "Later milestones" sketch at the end of `docs/plan/milestone-1.md`.
 
 ## What changed since the Milestone 1 sketch
