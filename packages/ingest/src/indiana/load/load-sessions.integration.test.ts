@@ -29,7 +29,9 @@ describe('loadSessions', () => {
       datesFilled: 0,
     });
     const rows = await stateSessions();
-    expect(rows).toHaveLength(20);
+    // The recorded 20 plus the seeded 2027, which the recording predates.
+    expect(rows).toHaveLength(21);
+    // Ingest owns is_active: while upstream does not list 2027, it re-activates 2026 (M2-12).
     expect(rows.filter((row) => row.isActive).map((row) => row.identifier)).toEqual(['2026']);
     expect(rows.find((row) => row.identifier === '2026')).toMatchObject({
       startOn: '2025-11-18',
@@ -79,14 +81,20 @@ describe('loadSessions', () => {
         },
       ],
     };
-    // 2027 is inserted active; only 2026 flips.
+    // The seeded 2027 (demoted by the first load) gains its raw and the active flag back; 2026
+    // flips off. Its seeded dates win over Open States' (design M1-09 §4.10).
     expect(await loadSessions(database.db, mapJurisdictionSessions(with2027))).toMatchObject({
-      inserted: 1,
-      activeChanged: 1,
+      inserted: 0,
+      updated: 1,
+      activeChanged: 2,
       datesFilled: 1,
     });
     const rows = await stateSessions();
     expect(rows.filter((row) => row.isActive).map((row) => row.identifier)).toEqual(['2027']);
+    expect(rows.find((row) => row.identifier === '2027')).toMatchObject({
+      startOn: '2026-11-17',
+      endOn: '2027-04-29',
+    });
     expect(rows.find((row) => row.identifier === '2025')?.startOn).toBe('2025-01-09');
     expect(rows.find((row) => row.identifier === '2026')?.startOn).toBe('2025-11-18');
   });
