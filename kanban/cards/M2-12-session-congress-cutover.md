@@ -30,8 +30,7 @@ Unit 1 (implementer, 2026-11-15): `ae74002` `seedAll` demotes a level's other se
 one (fires only on the run that inserts the new row, so `is_active` stays ingest's afterwards); `31e839c` seeds 2027
 (2026-11-17 → 2027-04-29 as a deadline placeholder, active) and sets 2026 `isActive: false`. Tests: seed data and the
 activation rule (unit); re-seed of a database holding 2026 active ends with 2027 active, 2026 inactive, 2026 bills
-untouched (integration); existing seed and `load-sessions` tests updated. Orchestrator's `just check` (alone, after the
-machine slept through the implementer's attempts): green, exit 0. Apply to the production stand-in with
+untouched (integration); existing seed and `load-sessions` tests updated. Orchestrator's first `just check` was corrupted by the laptop sleeping (four tests ran ~950 s, no summary printed); rerun pending. Apply to the production stand-in with
 `DATABASE_URL=<production url> just db-seed` (expect "1 inserted … activated state:2027, 1 other session(s)
 deactivated"). Caveats: Open States lists sessions 2009–2026 only (one live request), so any Indiana ingest run makes
 2026 active again and `--session 2027` fails with `OpenStatesSessionNotFoundError` until Open States adds it; roster
