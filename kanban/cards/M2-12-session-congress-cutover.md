@@ -30,7 +30,7 @@ Unit 1 (implementer, 2026-11-15): `ae74002` `seedAll` demotes a level's other se
 one (fires only on the run that inserts the new row, so `is_active` stays ingest's afterwards); `31e839c` seeds 2027
 (2026-11-17 → 2027-04-29 as a deadline placeholder, active) and sets 2026 `isActive: false`. Tests: seed data and the
 activation rule (unit); re-seed of a database holding 2026 active ends with 2027 active, 2026 inactive, 2026 bills
-untouched (integration); existing seed and `load-sessions` tests updated. Orchestrator's first `just check` was corrupted by the laptop sleeping (four tests ran ~950 s, no summary printed); rerun pending. Apply to the production stand-in with
+untouched (integration); existing seed and `load-sessions` tests updated. Orchestrator's first `just check` was corrupted by the laptop sleeping (four tests ran ~950 s, no summary printed); the rerun on a quiet machine: **5,395 passed, 3 skipped, 2 todo, 0 failed** (main baseline 5,381). Apply to the production stand-in with
 `DATABASE_URL=<production url> just db-seed` (expect "1 inserted … activated state:2027, 1 other session(s)
 deactivated"). Caveats: Open States lists sessions 2009–2026 only (one live request), so any Indiana ingest run makes
 2026 active again and `--session 2027` fails with `OpenStatesSessionNotFoundError` until Open States adds it; roster
@@ -44,3 +44,4 @@ runs from the 17th date new terms from 2026-11-17.
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-11-15 Dakota: start Milestone 2; worktree `card/M2-12-session-congress-cutover` created; 2027 session seed to the implementer (Organization Day is 2026-11-17).
 - 2026-11-15 unit 1 (2027 seed) green; moved to final-approval (gate 2) for the merge and the production seed command.
+- 2026-11-15 full check rerun green (5,395); awaiting Dakota's merge approval and the production seed command.
