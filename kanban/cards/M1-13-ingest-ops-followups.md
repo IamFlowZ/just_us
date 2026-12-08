@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-08, M1-12]
 branch: card/M1-13-ingest-ops
 approvals:
@@ -84,6 +84,11 @@ ordering; the minute-window model and the second 429 → `OpenStatesRateLimitPer
 concurrent runs, a crash leaving `.partial`, credentials never in output; two `ingest indiana` at once; the abandon sweep
 must not reach `indiana:bills:2018ss1` for scope `indiana:bills:2018`.
 
+Fix pass (2026-12-08): be9cab0 `dump-production` partial is `"$target.$$.partial"`, claimed exclusively under noclobber (`: >`)
+before the EXIT trap is registered, `pg_dump` writes with `>|` into the claimed file; final-name refusal, `pg_restore --list`
+check, `ln` claim and no-credentials output unchanged. Recipe tests 12/12 (concurrent case passed 4 times); typecheck
+clean; lint the two pre-existing warnings; no throwaway `justus_dump%` databases left.
+
 ## Test report
 Tester (2026-12-08, 3fdcce9, 8 files, ~60 cases): verdict back to implementation for one minor defect. Defect 1 (AC4): two
 `dump-production` runs in the same UTC second share the `.partial` name; the loser's EXIT trap deletes the winner's
@@ -116,3 +121,4 @@ verified the worktree is clean and 3fdcce9 touches only the eight new test files
 - 2026-12-08 server free (M2-04 tester done); worktree `.claude/worktrees/M1-13-ingest-ops`, test db `justus_m1_13_test`; implementer (opus) started on main 489ac46+ (M1-09, M1-12, M2-12 merged).
 - 2026-12-08 implementation handed back (24 commits); moved to testing (tester agent).
 - 2026-12-08 tester: one minor defect (dump recipe concurrency); fix pass sent to the implementer; then review.
+- 2026-12-08 fix pass done; moved to review (reviewer agent).
