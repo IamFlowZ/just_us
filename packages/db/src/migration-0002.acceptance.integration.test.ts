@@ -110,7 +110,8 @@ async function readSnapshot(name: string): Promise<Snapshot> {
 describe('migration 0002 on disk', () => {
   it('is the third journal entry, stamped after 0001 so migrated databases still apply it', async () => {
     const journal = await readJournal();
-    expect(journal.map((entry) => [entry.idx, entry.tag])).toEqual([
+    // Later migrations (0003_web_reader_role, M2-04, …) follow; these three keep their places.
+    expect(journal.slice(0, 3).map((entry) => [entry.idx, entry.tag])).toEqual([
       [0, INITIAL],
       [1, SOFT_DELETES],
       [2, SOURCE_MODIFIED_AT],
