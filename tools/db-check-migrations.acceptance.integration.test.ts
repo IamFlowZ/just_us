@@ -105,6 +105,14 @@ async function leakedScratchCopies(before: ReadonlyArray<string>): Promise<Reado
   return leaked;
 }
 
+/** `0004` when the committed journal holds 0000–0003: the number drizzle-kit gives the next migration. */
+async function nextMigrationPrefix(): Promise<string> {
+  const journal = JSON.parse(await readFile(join(COMMITTED, 'meta', '_journal.json'), 'utf8')) as {
+    entries: ReadonlyArray<unknown>;
+  };
+  return String(journal.entries.length).padStart(4, '0');
+}
+
 async function alteredCopy(alter: (snapshot: Snapshot) => void): Promise<string> {
   const copy = await mkdtemp(join(tmpdir(), 'm1-09-drizzle-copy-'));
   await cp(COMMITTED, copy, { recursive: true });
@@ -255,7 +263,8 @@ describe('just db-check-migrations (A13)', () => {
         expect(run.stderr).toContain('just db-generate');
         // Failing for the right reason: drizzle-kit ran and would have written files.
         expect(run.stderr).not.toContain('drizzle-kit generate failed');
-        expect(run.stderr).toMatch(/Only in .*0003_/);
+        // The migration drizzle-kit would add next: one past the committed journal (0004 since M2-11).
+        expect(run.stderr).toMatch(new RegExp(`Only in .*${await nextMigrationPrefix()}_`));
         expect(leftoverTempEntries).toEqual([]);
         expect(await leakedScratchCopies(before)).toEqual([]);
         expect(await digestDirectory(copy)).toBe(copyDigest);
