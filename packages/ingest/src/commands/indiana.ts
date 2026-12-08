@@ -9,7 +9,8 @@
  *   just ingest indiana --dry-run
  *
  * Exit codes: 0 success, 1 failure, 75 clean stop on the Open States daily quota (run again after
- * the reset at 00:00 UTC).
+ * the reset at 00:00 UTC). A 429 first waits 61 s for a new minute window; only a 429 that outlasts
+ * the wait is the daily-quota stop.
  */
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '@just-us/db';
@@ -105,7 +106,13 @@ export async function runIndianaCommand(
         [KNOWN_HOSTS.openStates]: { consumedToday: usedToday, onConsumed: requestMeter.onConsumed },
       },
     });
-    const openStates = createOpenStatesClient({ http, apiKey: env.OPENSTATES_API_KEY });
+    // The minute-window wait (M1-13 U1) sleeps on the system clock and warns through the command's logger.
+    const openStates = createOpenStatesClient({
+      http,
+      apiKey: env.OPENSTATES_API_KEY,
+      clock: systemClock,
+      logger,
+    });
     const report = await runIndianaIngest(
       {
         db: handle.db,

@@ -4,7 +4,11 @@
  * header; URLs, logs and fixtures never contain it. Page envelopes are parsed by `getJson`; each
  * record inside a page is parsed on its own, so one malformed bill never fails the other 19.
  */
+
+import type { Logger } from '@just-us/shared';
 import {
+  type Clock,
+  createLogger,
   err,
   type HttpClient,
   type HttpResponseMeta,
@@ -15,6 +19,7 @@ import {
   type SchemaIssueSummary,
   type Secret,
   summarizeSchemaIssues,
+  systemClock,
 } from '@just-us/shared';
 import type { ZodType } from 'zod';
 import { OpenStatesApiKeyMissingError } from '../errors.js';
@@ -28,6 +33,7 @@ import {
   openStatesPersonSchema,
 } from './dtos.js';
 import { parseOpenStatesInstant } from './instants.js';
+import { sendWithMinuteWindowWait } from './minute-window-wait.js';
 import {
   buildBillsUrl,
   buildJurisdictionUrl,
@@ -64,18 +70,29 @@ export interface OpenStatesPage<T> {
   readonly meta: HttpResponseMeta;
 }
 
-/** Typed access to the three endpoints the Indiana ingest reads. */
+/**
+ * Typed access to the three endpoints the Indiana ingest reads. A request whose retries end on 429
+ * waits OPENSTATES_MINUTE_WINDOW_WAIT_MS and is sent once more (M1-13 U1).
+ */
 export interface OpenStatesClient {
-  /** The Indiana jurisdiction with its sessions (and their bulk `downloads[]`). */
+  /**
+   * The Indiana jurisdiction with its sessions (and their bulk `downloads[]`). Throws
+   * OpenStatesRateLimitPersistedError when a 429 outlasts a minute-window wait.
+   */
   readonly getJurisdiction: () => Promise<HttpSuccess<OpenStatesJurisdictionDto>>;
   /**
-   * Pages 1…max_page, re-reading max_page from each response. Throws what HttpClient throws; a
-   * miss (404, redirect, non-JSON body) is a bug here and throws HttpMissError.
+   * Pages 1…max_page, re-reading max_page from each response. Throws what HttpClient throws, except
+   * a 429 exhaustion: that waits for a new minute window, and throws
+   * OpenStatesRateLimitPersistedError when a 429 outlasts the wait. A miss (404, redirect, non-JSON
+   * body) is a bug here and throws HttpMissError.
    */
   readonly listPeople: (
     query: OpenStatesPeopleQuery,
   ) => AsyncGenerator<OpenStatesPage<OpenStatesPersonDto>, void, undefined>;
-  /** As {@link OpenStatesClient.listPeople}, for bills with every include. */
+  /**
+   * As {@link OpenStatesClient.listPeople}, for bills with every include; throws
+   * OpenStatesRateLimitPersistedError when a 429 outlasts a minute-window wait.
+   */
   readonly listBills: (
     query: OpenStatesBillsQuery,
   ) => AsyncGenerator<OpenStatesPage<OpenStatesBillDto>, void, undefined>;
@@ -88,6 +105,10 @@ export interface OpenStatesClientOptions {
   /** Optional in the environment; a missing key fails here, before any request. */
   readonly apiKey: Secret<'OPENSTATES_API_KEY'> | undefined;
   readonly signal?: AbortSignal | undefined;
+  /** Sleeps through a minute-window wait. Default systemClock (vi fake timers control it). */
+  readonly clock?: Pick<Clock, 'sleep'> | undefined;
+  /** Receives the minute-window warn line. Default createLogger({ level: 'silent' }). */
+  readonly logger?: Logger | undefined;
 }
 
 function readRecordId(value: unknown): string | null {
@@ -141,6 +162,11 @@ export function createOpenStatesClient(options: OpenStatesClientOptions): OpenSt
     throw new OpenStatesApiKeyMissingError();
   }
   const requestOptions = { headers: { [OPENSTATES_API_KEY_HEADER]: apiKey.reveal() }, signal };
+  const waitDependencies = {
+    clock: options.clock ?? systemClock,
+    logger: options.logger ?? createLogger({ level: 'silent' }),
+    signal,
+  };
 
   async function* listPages<T>(
     buildUrl: (page: number) => URL,
@@ -148,8 +174,12 @@ export function createOpenStatesClient(options: OpenStatesClientOptions): OpenSt
   ): AsyncGenerator<OpenStatesPage<T>, void, undefined> {
     let maxPage = 1;
     for (let page = 1; page <= maxPage; page += 1) {
+      const url = buildUrl(page);
       const response = requireHttpSuccess(
-        await http.getJson(buildUrl(page), openStatesPageEnvelopeSchema, requestOptions),
+        await sendWithMinuteWindowWait(
+          () => http.getJson(url, openStatesPageEnvelopeSchema, requestOptions),
+          waitDependencies,
+        ),
       );
       const { results, pagination } = response.value;
       maxPage = pagination.max_page;
@@ -166,7 +196,10 @@ export function createOpenStatesClient(options: OpenStatesClientOptions): OpenSt
   return Object.freeze({
     getJurisdiction: async (): Promise<HttpSuccess<OpenStatesJurisdictionDto>> =>
       requireHttpSuccess(
-        await http.getJson(buildJurisdictionUrl(), openStatesJurisdictionSchema, requestOptions),
+        await sendWithMinuteWindowWait(
+          () => http.getJson(buildJurisdictionUrl(), openStatesJurisdictionSchema, requestOptions),
+          waitDependencies,
+        ),
       ),
     listPeople: (query: OpenStatesPeopleQuery) =>
       listPages((page) => buildPeopleUrl(query, page), openStatesPersonSchema),
