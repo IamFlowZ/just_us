@@ -5,7 +5,6 @@
  * record inside a page is parsed on its own, so one malformed bill never fails the other 19.
  */
 
-import type { Logger } from '@just-us/shared';
 import {
   type Clock,
   createLogger,
@@ -13,6 +12,7 @@ import {
   type HttpClient,
   type HttpResponseMeta,
   type HttpSuccess,
+  type Logger,
   ok,
   type Result,
   requireHttpSuccess,

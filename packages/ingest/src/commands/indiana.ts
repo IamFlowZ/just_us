@@ -8,9 +8,9 @@
  *   just ingest indiana --bill "HB 1065" --bill SB164
  *   just ingest indiana --dry-run
  *
- * Exit codes: 0 success, 1 failure (or another `ingest indiana` holds the run lock), 75 clean stop on the Open States daily quota (run again after
- * the reset at 00:00 UTC). A 429 first waits 61 s for a new minute window; only a 429 that outlasts
- * the wait is the daily-quota stop.
+ * Exit codes: 0 success, 1 failure (or another `ingest indiana` holds the run lock), 75 clean stop
+ * on the Open States daily quota (run again after the reset at 00:00 UTC). A 429 first waits 61 s
+ * for a new minute window; only a 429 that outlasts the wait is the daily-quota stop.
  */
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '@just-us/db';
