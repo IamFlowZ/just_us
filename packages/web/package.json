@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "typecheck:templates": "astro check && vue-tsc --noEmit -p tsconfig.json"
+    "typecheck:templates": "astro check && node scripts/run-vue-tsc.cjs --noEmit -p tsconfig.vue.json"
   },
   "dependencies": {
     "@astrojs/node": "11.1.15",
@@ -37,6 +37,7 @@
     "jsdom": "31.0.1",
     "playwright": "1.65.2",
     "typescript": "6.0.3",
-    "vue-tsc": "3.3.14"
+    "vue-tsc": "3.3.14",
+    "@types/pg": "^8.23.1"
   }
 }
