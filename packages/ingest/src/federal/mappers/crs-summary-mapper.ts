@@ -3,6 +3,7 @@
  * summary attached to the bill version nearest its action date. Pure.
  */
 import { sha256Hex } from '@just-us/shared';
+import { escapeMarkdownText } from '../../common/markdown-text.js';
 import type { BillSummaryItem } from '../congress-gov/schemas/bills.js';
 import { utcMidnight } from '../eastern-time.js';
 import type { BillVersionDraft } from './records.js';
@@ -145,8 +146,6 @@ const MAX_CODE_POINT = 0x10ffff;
 const HEXADECIMAL_RADIX = 16;
 const DECIMAL_RADIX = 10;
 const WHITESPACE_RUN = /\s+/g;
-/** Characters that would start Markdown formatting or HTML if left in text. */
-const MARKDOWN_SPECIAL = /[\\*_`[\]]/g;
 
 function decodeEntities(text: string): string {
   return text.replace(ENTITY, (whole, name: string) => {
@@ -162,15 +161,6 @@ function decodeEntities(text: string): string {
     }
     return Object.hasOwn(NAMED_ENTITIES, name) ? (NAMED_ENTITIES[name] ?? whole) : whole;
   });
-}
-
-/** Escapes text so it renders literally: HTML-significant characters as entities, Markdown ones with '\'. */
-function escapeText(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replace(MARKDOWN_SPECIAL, (character) => `\\${character}`);
 }
 
 const BLOCK_TAGS = new Set([
@@ -240,7 +230,7 @@ export function crsHtmlToMarkdown(html: string): string {
   for (const match of html.matchAll(TAG_OR_TEXT)) {
     const [whole, tagName, text, strayLessThan] = match;
     if (text !== undefined) {
-      current += escapeText(decodeEntities(text));
+      current += escapeMarkdownText(decodeEntities(text));
       continue;
     }
     if (strayLessThan !== undefined) {
