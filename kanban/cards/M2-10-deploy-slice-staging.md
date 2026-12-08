@@ -9,7 +9,7 @@ approvals:
   design: null
   final: null
 created: 2026-11-07
-updated: 2026-11-07
+updated: 2026-12-08
 ---
 ## Goal
 From M2-02's runbook: provision the instance, Postgres in Docker restored from the latest production dump, the site built and served, the two routes behind the proxy with TLS, systemd timers for incremental ingests, `qa`, the dump to S3 and the static rebuild, and the M1-12 operational-event lines going somewhere a human reads.
@@ -33,3 +33,4 @@ Process: Full pipeline.
 
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
+- 2026-12-08 M2-02 closed with decisions for this card: containerize first (one image per process, systemd/compose on the box), CloudFront for static paths at first traction, on-demand then reserve; smaller choices default to the research doc; domain/DNS still Dakota's.
