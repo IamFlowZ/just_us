@@ -78,6 +78,17 @@ export interface IndianaBillsRunCounts extends IngestRunCounts {
   readonly sponsorshipsReresolved: number;
   /** Person ids several stored legislators claim: dropped from the voter directory, logged. */
   readonly personIdConflicts: number;
+  /** M2-11. Bills whose first LSA digest row was written. */
+  readonly digestsInserted: number;
+  /** M2-11. A new digest row replaced the current one, or an earlier row became current again. */
+  readonly digestsSuperseded: number;
+  readonly digestsUnchanged: number;
+  /** M2-11. The source no longer has a digest; the current row is now non-current. */
+  readonly digestsRetired: number;
+  /** M2-11. No digest upstream ('None', blank or no abstract) and nothing was current. */
+  readonly digestsAbsent: number;
+  /** M2-11. A digest not attached: no live version, a non-lsa row holds the slot, or ambiguous. */
+  readonly digestsUnattached: number;
   /** Votes restored under a different bill (P6); absent when 0. */
   readonly votesMoved?: number;
   /** `{ [BillFailureKind]: n }`, summing to `failed`; absent when nothing failed (S2). */
@@ -190,6 +201,12 @@ export const EMPTY_BILLS_COUNTS: IndianaBillsRunCounts = {
   positionsReresolved: 0,
   sponsorshipsReresolved: 0,
   personIdConflicts: 0,
+  digestsInserted: 0,
+  digestsSuperseded: 0,
+  digestsUnchanged: 0,
+  digestsRetired: 0,
+  digestsAbsent: 0,
+  digestsUnattached: 0,
 };
 
 /** A step that did not run. */
