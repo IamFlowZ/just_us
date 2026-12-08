@@ -46,6 +46,37 @@ describe('ingest indiana: the run-level lock (M1-09 R1, R2)', () => {
     });
   }
 
+  /**
+   * Granted holds of the run lock in this test database, from any session. Read from pg_locks, not by
+   * re-taking the lock: session advisory locks are re-entrant, and the pool may hand back the very
+   * connection that held it. A single bigint key is stored as classid (high 32 bits) and objid (low 32
+   * bits) with objsubid 1; advisory locks are per database, so other test databases do not count.
+   */
+  async function heldRunLocks(): Promise<number> {
+    const result = await database.pool.query<{ readonly holds: number }>(
+      `select count(*)::int as holds from pg_locks
+         where locktype = 'advisory' and granted and objsubid = 1
+           and classid = $1 and objid = $2
+           and database = (select oid from pg_database where datname = current_database())`,
+      [
+        Math.floor(INDIANA_INGEST_ADVISORY_LOCK_KEY / 2 ** 32),
+        INDIANA_INGEST_ADVISORY_LOCK_KEY % 2 ** 32,
+      ],
+    );
+    return result.rows[0]?.holds ?? 0;
+  }
+
+  it('the pg_locks probe sees the run lock while it is held', async () => {
+    expect(await heldRunLocks()).toBe(0);
+    const whileHeld = await withTryAdvisoryLock(
+      database.pool,
+      INDIANA_INGEST_ADVISORY_LOCK_KEY,
+      heldRunLocks,
+    );
+    expect(whileHeld).toBe(1);
+    expect(await heldRunLocks()).toBe(0);
+  });
+
   it('a second run fails fast while the lock is held, and writes no ingest_runs row', async () => {
     const failure = await withTryAdvisoryLock(database.pool, INDIANA_INGEST_ADVISORY_LOCK_KEY, () =>
       lockedRun({ full: true }).catch((error: unknown) => error),
@@ -85,8 +116,10 @@ describe('ingest indiana: the run-level lock (M1-09 R1, R2)', () => {
       expect(row.status).toBe('failed');
     }
     expect(rows.find((row) => row.scope === 'federal:bills:119')?.status).toBe('running');
-    // The run's own rows succeeded, and the lock was released: a second run proceeds.
+    // The run's own rows succeeded, and no session holds the lock any more (pg_locks).
     expect(rows.filter((row) => row.status === 'succeeded').length).toBeGreaterThan(0);
+    expect(await heldRunLocks()).toBe(0);
     expect((await lockedRun({})).report.exitCode).toBe(0);
+    expect(await heldRunLocks()).toBe(0);
   });
 });
