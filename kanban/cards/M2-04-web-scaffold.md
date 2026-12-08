@@ -2,7 +2,7 @@
 id: M2-04
 title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
-status: implementation
+status: testing
 depends_on: []
 branch: card/M2-04-web-scaffold
 approvals:
@@ -66,6 +66,34 @@ clsx, tailwind-merge, Atkinson Hyperlegible Next (fontsource), @vueuse/core only
 - Note: migration numbering — M2-11's design also proposes a migration 0003; whichever card merges second renumbers.
 
 ## Implementation log
+Implementer (2026-12-08): 12 commits, last 1f203dd: 58ae0a1 scaffold; c9efe1e shared; be20fed db + migration 0003
+(`0003_web_reader_role`); 42ab4de/1f203dd migration-test fixes; 6a4993d tokens; dab49be server; f24c4f8 shadcn; 00af39b
+templates and checks; e3918c5 recipes and integration tests (on-demand route checked by hand, recorded in the commit);
+d3bc015 `a11y-browser`. Deviations: Vite `development` condition set per environment by a small plugin (Astro 7's
+`prerender` environment is out of `vite.ssr.resolve`'s reach); vue-tsc hoisted to root and handed TypeScript 6 by
+`scripts/run-vue-tsc.cjs` with its own `tsconfig.vue.json`; Biome 2.6.8 Markdown formatting off, `useVueMultiWordComponentNames`
+off for `components/ui` only (~90 `useLiteralKeys` infos, non-failing); shadcn copies declare prop types in-file, tested
+colour pairs, solid focus ring, 44 px targets; the CLI's `cn`, `@vueuse/core`, `@lucide/vue` additions reverted;
+`session: false`, Astro telemetry off, new `WEB_DATABASE_UNAVAILABLE` error; page test at `src/pages.a11y.test.ts` (any
+`.ts` under `src/pages` becomes a route); integration builds in git-ignored `packages/web/.integration-builds/`; fonts via
+the Fontsource package (OFL-1.1) as the design says; four db/tools tests now read migration counts from the journal (same
+files M2-11 touched: expect a merge conflict). `data-freshness-loaded.json` fixture NOT recorded (the implementer was
+correctly denied `justus_production`; orchestrator records it from the dev database). The implementer created the
+`justus_web` login role on the shared local server. Dependencies (exact pins, all inside the design's ranges, no audit
+advisories): astro 7.4.14, @astrojs/node 11.1.15, @astrojs/vue 7.1.6, vue 3.5.47, tailwindcss + @tailwindcss/vite 4.3.5,
+reka-ui 2.12.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3,
+@fontsource-variable/atkinson-hyperlegible-next 5.3.1; dev: typescript 6.0.3, @astrojs/check 0.9.12, vue-tsc 3.3.14,
+axe-core 4.14.1, jsdom 31.0.1, @types/jsdom 30.0.0, html-validate 11.27.0, culori 4.0.2, @types/culori 4.0.1, playwright
+1.65.2, @axe-core/playwright 4.14.1; root @biomejs/biome 2.6.8. Timings: build ~2.5 s, `web-check` 13–23 s, build
+integration test ~15 s, `a11y-browser` ~6 s (home and 404 pass, light and dark). `just check` run 1 lost ~22 files to
+load (average ~71, M2-11 running) and showed two real migration-count failures, fixed; run 2 (9 m 32 s): **4 failed |
+6,830 passed | 3 skipped | 2 todo**, the four being the M1-11 timing budgets (pass alone, 543/543); `just web-check`
+passes on its own. At merge: renumber 0003→0004 if second (file, snapshot, journal, and the "4" in
+`migrations.integration.test.ts` and `migration-and-scripts.acceptance.integration.test.ts`); `just db-migrate` then
+`just web-role` on the dev database only after merge (the implementer deliberately did not migrate `justus`);
+`.env.example` gains `WEB_DATABASE_URL`; schema.md "Roles" paragraph is the orchestrator's. Attack list for the tester:
+`findReadOnlyViolations` and the build against an owner URL; plant a `<script>` to see the zero-JS audit and weight checks
+fail; plant an unclassified page; tokens.css drift; the role script's password handling.
 
 ## Test report
 
@@ -77,3 +105,4 @@ clsx, tailwind-merge, Atkinson Hyperlegible Next (fontsource), @vueuse/core only
 - 2026-11-15 research complete; moved to design (designer agent).
 - 2026-11-15 design handed back; moved to design-approval (gate 1).
 - 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 by the orchestrator at merge (expected: this card). Worktree `.claude/worktrees/M2-04-web-scaffold`, test db `justus_m2_04_test`; implementer (opus) started.
+- 2026-12-08 implementation handed back (12 commits); moved to testing (tester agent).
