@@ -2,7 +2,7 @@
 id: M2-11
 title: Indiana digests ingestion
 milestone: M2
-status: review
+status: final-approval
 depends_on: [M2-01]
 branch: card/M2-11-indiana-digests
 approvals:
@@ -72,6 +72,13 @@ QA SQL share `DIGEST_WHITESPACE_CLASS` (JavaScript `\s` spelled out so both engi
 test over every code point; 2d072d1 85% boundary test (850/1000 passes, 849 warns). Both `it.fails` flipped. `just check`
 run 1: 1 failed | 6,649 passed (redaction budget); run 2: 3 failed | 6,647 passed (create-logger, redaction ×2 budgets).
 
+Last fix pass (2026-12-08): d33bcc6 `abstract-not-digest` logged at warn (bill ids only, never digest text) and counted as
+`digestsUnattached` (no seventh count; a `retired` outcome still counts as retired, so a mass retirement shows in both);
+digest tally moved to a pure module `command/digest-tally.ts` with unit tests on recorded HB 1065 (note changed to
+`Synopsis`); 789b4f9 JSDoc nits and comment wrapping. Typecheck clean; lint only the two pre-existing main warnings;
+ingest unit 2,131 passed; run-indiana-ingest integration 5 passed. No full `just check` after this pass (M2-04's tester
+held the server); the orchestrator runs it before merging.
+
 ## Test report
 Tester (2026-12-08, 99ca09d): 21 cases in two adversarial integration files (`reconcile-indiana-digest.adversarial`,
 `indiana-digest-coverage.adversarial`); 19 pass, 2 `it.fails` pin minor defects. Verdict ready for review. Defects: (1)
@@ -106,3 +113,4 @@ schema.md §3.1 edits are the orchestrator's (the conformance test would not fla
 - 2026-12-08 tester: ready for review, two minor defects; orchestrator sent a fix pass to the implementer (both defects + an 85% boundary unit test) before review.
 - 2026-12-08 fix pass done (both defects, boundary test); moved to review (reviewer agent).
 - 2026-12-08 reviewer approve; finding 1 + nits sent to the implementer as a last fix pass; finding 2 to a follow-up card at merge; then final-approval.
+- 2026-12-08 last fix pass done; moved to final-approval (gate 2). At merge: full check, merge before M2-04, schema.md §3.1 edits, follow-up card for the `deferred` QA case, then backfill the dev database and the production stand-in.
