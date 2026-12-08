@@ -49,7 +49,14 @@ export const DIGEST_NONE_LITERAL = 'None' as const;
 /** The `note` Open States gives Indiana's digest abstract. */
 export const DIGEST_NOTE = 'Digest' as const;
 
-const WHITESPACE_RUN = /\s+/g;
+/**
+ * ECMAScript's `\s` set spelled out, in escapes that JavaScript regular expressions and Postgres
+ * AREs read the same way, so QA's SQL (`qa/sections/digests.ts`) collapses exactly what the mapper
+ * collapses. Postgres's own `\s` misses U+00A0 and the other Unicode spaces.
+ */
+export const DIGEST_WHITESPACE_CLASS =
+  '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
+const WHITESPACE_RUN = new RegExp(`${DIGEST_WHITESPACE_CLASS}+`, 'g');
 const SENTENCE_BOUNDARY = '. ';
 const NOT_PROVIDED: IndianaDigestDraft = { kind: 'not-provided' };
 

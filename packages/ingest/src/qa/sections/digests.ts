@@ -3,11 +3,12 @@
  * their latest live version, judged against what the stored source payload (`bills.raw`) says; and
  * the provenance of every stored summary. A digest in the payload follows the mapper's rules
  * (design §4.1): an abstract noted `Digest` whose whitespace-collapsed text is neither '' nor
- * `None`. Both adapters store `abstract` and `note` keys (API objects, bulk CSV rows).
+ * `None`, whitespace collapsed over the mapper's own set (DIGEST_WHITESPACE_CLASS). Both adapters store `abstract` and `note` keys (API objects, bulk CSV rows).
  */
 import type { DatabaseExecutor } from '@just-us/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { DIGEST_WHITESPACE_CLASS } from '../../indiana/map/map-digest.js';
 import type { QaDigestCoverage, QaSummaryProvenance } from '../qa-report.js';
 import { countSchema, selectRows } from './sql-rows.js';
 
@@ -53,7 +54,7 @@ export async function readIndianaDigestCoverage(
                             case when jsonb_typeof(b.raw -> 'payload' -> 'abstracts') = 'array'
                                  then b.raw -> 'payload' -> 'abstracts' else '[]'::jsonb end) a
                     where lower(btrim(coalesce(a ->> 'note', ''))) = 'digest'
-                      and btrim(regexp_replace(coalesce(a ->> 'abstract', ''), '\\s+', ' ', 'g'))
+                      and btrim(regexp_replace(coalesce(a ->> 'abstract', ''), ${sql.raw(`'${DIGEST_WHITESPACE_CLASS}+'`)}, ' ', 'g'))
                           not in ('', 'None')
                  ) as has_source_digest,
                  (select count(*) from summaries su

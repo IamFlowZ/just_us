@@ -9,6 +9,7 @@ import {
 } from '../test-support/recorded-fixtures.js';
 import {
   DIGEST_HASH_PREFIX,
+  DIGEST_WHITESPACE_CLASS,
   type IndianaDigestDraft,
   mapDigest,
   normalizeDigestText,
@@ -65,6 +66,32 @@ describe('normalizeDigestText', () => {
   it('leaves every other character untouched: curly quotes, dashes, section signs', () => {
     const text = 'Defines “qualified entity” – see IC 6-1.1 § 3 — and ‘other’ terms.';
     expect(normalizeDigestText(text)).toBe(text);
+  });
+});
+
+describe('DIGEST_WHITESPACE_CLASS', () => {
+  it('matches exactly the code points ECMAScript \\s matches (the set QA SQL must collapse too)', () => {
+    const ours = new RegExp(`^${DIGEST_WHITESPACE_CLASS}$`, 'u');
+    const disagreements: string[] = [];
+    for (let codePoint = 0; codePoint <= 0x10ffff; codePoint += 1) {
+      if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+        continue;
+      }
+      const character = String.fromCodePoint(codePoint);
+      if (ours.test(character) !== /^\s$/u.test(character)) {
+        disagreements.push(codePoint.toString(16));
+      }
+    }
+    expect(disagreements).toEqual([]);
+  });
+
+  it('treats "None" followed by a non-breaking space as the None literal', () => {
+    expect(mapDigest([{ abstract: 'None\u00a0', note: 'Digest' }], 'Vehicle Bill.').digest).toEqual(
+      {
+        kind: 'absent',
+        reason: 'none-literal',
+      },
+    );
   });
 });
 

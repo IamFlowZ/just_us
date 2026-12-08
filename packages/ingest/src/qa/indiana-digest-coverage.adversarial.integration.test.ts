@@ -90,8 +90,8 @@ describe('indiana-digest-coverage SQL versus mapDigest', () => {
     expect(await agrees(abstracts)).toBe(true);
   });
 
-  // KNOWN DEFECT: JS \s (mapper) collapses U+00A0, Postgres regexp \s does not.
-  it.fails('SQL and mapper agree: "None" with a non-breaking space', async () => {
+  // Fixed: the SQL collapses the mapper's whitespace set (DIGEST_WHITESPACE_CLASS), U+00A0 included.
+  it('SQL and mapper agree: "None" with a non-breaking space', async () => {
     expect(await agrees([{ abstract: 'None\u00a0', note: 'Digest' }])).toBe(true);
   });
 });
