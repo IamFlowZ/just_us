@@ -23,7 +23,6 @@ import { isUniqueViolation, loadBillBundle } from '../load/load-bill-bundle.js';
 import { loadPeople, readLegislatorSlugs } from '../load/load-people.js';
 import { type ExistingBillState, readExistingBillState } from '../load/read-existing-bill-state.js';
 import { readVoterDirectoryEntries } from '../load/read-voter-directory.js';
-import type { IndianaDigestOutcome } from '../load/reconcile-indiana-digest.js';
 import { reresolveUnresolved, type UnresolvedNameCount } from '../load/reresolve-unresolved.js';
 import { assignLegislatorSlugs } from '../map/assign-slugs.js';
 import { mapBillRecord } from '../map/map-bill.js';
@@ -40,6 +39,7 @@ import {
 } from '../resolve/voter-directory.js';
 import type { LoadedBulkArchive } from './bulk-archive-source.js';
 import { classifyIngestStop, type IngestStop, remainingRequestsToday } from './daily-budget.js';
+import { digestCountsOf, digestWarnings, dryRunDigestCounts } from './digest-tally.js';
 import {
   type BillSyncMode,
   type IndianaIngestFlags,
@@ -65,9 +65,6 @@ import { readObservationWindow } from './people-step.js';
 
 /** The warn line of a vote restored under a different bill (P6). */
 export const VOTE_MOVED_LOG_MESSAGE = 'Vote moved between bills';
-/** The warn line of a bill whose abstracts carry two different digests (M2-11). */
-export const DIGEST_AMBIGUOUS_LOG_MESSAGE =
-  'Indiana bill has several different digests; stored digest left as is';
 
 /** Bulk progress is recorded every this many bills. */
 export const BULK_PROGRESS_INTERVAL = 50;
@@ -203,27 +200,6 @@ function notePersonIdConflicts(
   }
 }
 
-/** The run-count increment of one bill's digest outcome (design §3.5). */
-function digestCountsOf(outcome: IndianaDigestOutcome): Partial<Record<BillsCountKey, number>> {
-  switch (outcome) {
-    case 'inserted':
-      return { digestsInserted: 1 };
-    case 'superseded':
-    case 'restored':
-      return { digestsSuperseded: 1 };
-    case 'unchanged':
-      return { digestsUnchanged: 1 };
-    case 'retired':
-      return { digestsRetired: 1 };
-    case 'absent':
-      return { digestsAbsent: 1 };
-    case 'deferred':
-    case 'ceded':
-    case 'not-provided':
-      return { digestsUnattached: 1 };
-  }
-}
-
 function issueCount(
   issues: readonly { readonly kind: MappingIssueKind }[],
   kind: MappingIssueKind,
@@ -317,11 +293,11 @@ async function processBillRecord(
       .length,
     voteCountMismatches: issueCount(bundle.issues, 'vote-count-mismatch'),
   });
-  if (issueCount(bundle.issues, 'digest-ambiguous') > 0) {
+  for (const message of digestWarnings(bundle.issues)) {
     // Ids only: never the digest text.
     logger.warn(
       { openstatesBillId: record.openstatesBillId, identifier: record.identifier },
-      DIGEST_AMBIGUOUS_LOG_MESSAGE,
+      message,
     );
   }
   if (context.dryRun) {
@@ -335,8 +311,7 @@ async function processBillRecord(
       updated: existing === null ? 0 : 1,
       positionsUnresolved: bundle.unresolvedVoterNames.length,
       sponsorshipsUnresolved: bundle.unresolvedSponsorships,
-      // Nothing is read in a dry run, so only an absence is known from the draft alone.
-      digestsAbsent: bundle.digest.kind === 'absent' ? 1 : 0,
+      ...dryRunDigestCounts(bundle.digest, bundle.issues),
     });
     return;
   }
@@ -391,7 +366,7 @@ async function processBillRecord(
     votesUnchanged: outcome.votesUnchanged,
     votesRestored: outcome.votesRestored,
     votesRemoved: outcome.votesRemoved,
-    ...digestCountsOf(outcome.digest),
+    ...digestCountsOf(outcome.digest, bundle.issues),
   });
 }
 
