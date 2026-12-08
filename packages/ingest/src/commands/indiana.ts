@@ -8,7 +8,7 @@
  *   just ingest indiana --bill "HB 1065" --bill SB164
  *   just ingest indiana --dry-run
  *
- * Exit codes: 0 success, 1 failure, 75 clean stop on the Open States daily quota (run again after
+ * Exit codes: 0 success, 1 failure (or another `ingest indiana` holds the run lock), 75 clean stop on the Open States daily quota (run again after
  * the reset at 00:00 UTC). A 429 first waits 61 s for a new minute window; only a 429 that outlasts
  * the wait is the daily-quota stop.
  */
@@ -25,6 +25,7 @@ import {
   utcDayKey,
 } from '@just-us/shared';
 import type { Command } from 'commander';
+import { IngestAlreadyRunningError } from '../common/errors.js';
 import {
   recordIngestRunApiRequests,
   sumApiRequestsOnUtcDay,
@@ -34,7 +35,7 @@ import { planDailyBudget } from '../indiana/command/daily-budget.js';
 import { validateIndianaIngestFlags } from '../indiana/command/indiana-options.js';
 import { renderIndianaIngestReport } from '../indiana/command/indiana-report.js';
 import { createRequestMeter } from '../indiana/command/request-meter.js';
-import { runIndianaIngest } from '../indiana/command/run-indiana-ingest.js';
+import { runLockedIndianaIngest } from '../indiana/command/run-indiana-ingest.js';
 import { EXIT_CODES, type IndianaExitCode } from '../indiana/constants.js';
 import { OpenStatesApiKeyMissingError } from '../indiana/errors.js';
 
@@ -113,7 +114,8 @@ export async function runIndianaCommand(
       clock: systemClock,
       logger,
     });
-    const report = await runIndianaIngest(
+    const report = await runLockedIndianaIngest(
+      handle.pool,
       {
         db: handle.db,
         http,
@@ -129,6 +131,11 @@ export async function runIndianaCommand(
     console.error(renderIndianaIngestReport(report));
     return report.exitCode;
   } catch (error) {
+    if (error instanceof IngestAlreadyRunningError) {
+      // Another `ingest indiana` holds the run lock: nothing was written (M1-09 R1).
+      console.error(describeError(error));
+      return EXIT_CODES.failure;
+    }
     logger.error({ err: error }, 'ingest indiana failed');
     console.error(`ingest indiana failed: ${describeError(error)}`);
     return EXIT_CODES.failure;

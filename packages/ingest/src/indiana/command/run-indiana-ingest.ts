@@ -5,8 +5,9 @@
  * row is finished on every exit path.
  */
 
-import { legislativeSessions } from '@just-us/db';
+import { type DatabaseHandle, legislativeSessions } from '@just-us/db';
 import { and, eq } from 'drizzle-orm';
+import { withTryAdvisoryLock } from '../../common/advisory-lock.js';
 import { DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
 import { describeErrorForRun } from '../../common/errors.js';
 import {
@@ -40,9 +41,24 @@ import {
   type StepReport,
   skippedStep,
 } from './indiana-report.js';
-import type { IndianaIngestDependencies, StepContext } from './ingest-context.js';
+import {
+  INDIANA_RUN_SOURCE,
+  type IndianaIngestDependencies,
+  runStoreOf,
+  type StepContext,
+} from './ingest-context.js';
 import { runPeopleStep } from './people-step.js';
 import { runSessionsStep } from './sessions-step.js';
+
+/**
+ * Held for the whole non-dry `ingest indiana` run (M1-09 R1): a single bigint key. Postgres keeps
+ * single-key and two-key advisory locks apart, so it never meets the per-bill transaction lock
+ * `(INDIANA_BILL_ADVISORY_LOCK_NAMESPACE, hashtext(source_id))`, which shares the number.
+ */
+export const INDIANA_INGEST_ADVISORY_LOCK_KEY = 0x4a55_0106;
+
+/** The family every Indiana scope belongs to: one sweep under the run lock closes them all. */
+export const INDIANA_SCOPE_FAMILY = 'indiana:' as const;
 
 function isBulkInputError(error: unknown): boolean {
   return (
@@ -197,4 +213,33 @@ export async function runIndianaIngest(
     upstreamLatestBillUpdate: sessions.upstreamLatestBillUpdate,
     exitCode: exitCodeOf(bills.stop, [sessions.report, people.report, bills.report]),
   };
+}
+
+/**
+ * Runs `ingest indiana` under the run-level advisory lock (M1-09 R1, M1-13 design §11), as
+ * `runFederalIngest` does: a second concurrent non-dry run throws `IngestAlreadyRunningError` before
+ * writing anything (exit 1). Once the lock is held, every `running` Indiana row is stale (no other
+ * Indiana run can hold it), so the whole `indiana:` family is marked abandoned before the steps start;
+ * that also closes a killed run's row for another session. A dry run takes no lock and writes nothing.
+ */
+export async function runLockedIndianaIngest(
+  pool: DatabaseHandle['pool'],
+  dependencies: IndianaIngestDependencies,
+  flags: IndianaIngestFlags,
+): Promise<IndianaIngestReport> {
+  if (flags.dryRun) {
+    return runIndianaIngest(dependencies, flags);
+  }
+  return withTryAdvisoryLock(pool, INDIANA_INGEST_ADVISORY_LOCK_KEY, async () => {
+    const abandoned = await runStoreOf(dependencies).abandonStaleRuns(INDIANA_RUN_SOURCE, {
+      scopePrefix: INDIANA_SCOPE_FAMILY,
+    });
+    if (abandoned > 0) {
+      dependencies.logger.warn(
+        { abandoned },
+        'marked runs left running by a killed process as failed',
+      );
+    }
+    return runIndianaIngest(dependencies, flags);
+  });
 }
