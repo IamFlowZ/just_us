@@ -5,6 +5,7 @@
 import { createDatabase } from './client.js';
 import { describeConnectionString } from './database-admin.js';
 import { readRequiredEnvironmentVariable } from './environment.js';
+import type { UpsertOutcomeCounts } from './loaders/upsert-outcome.js';
 import { runScript } from './run-script.js';
 import { seedAll } from './seed/index.js';
 
@@ -13,10 +14,17 @@ async function main(): Promise<void> {
   const handle = createDatabase({ connectionString, maxConnections: 2 });
   try {
     const report = await seedAll(handle.db);
-    const describe = (label: string, outcome: (typeof report)[keyof typeof report]): string =>
+    const describe = (label: string, outcome: UpsertOutcomeCounts): string =>
       `${label}: ${outcome.inserted} inserted, ${outcome.updated} updated, ${outcome.unchanged} unchanged`;
+    const activated = report.activatedSessions
+      .map((session) => `${session.level}:${session.identifier}`)
+      .join(', ');
+    const activation =
+      activated === ''
+        ? ''
+        : `; activated ${activated}, ${report.sessionActiveFlagsChanged} other session(s) deactivated`;
     console.error(
-      `Seeded ${describeConnectionString(connectionString)} (${describe('districts', report.districts)}; ${describe('sessions', report.sessions)})`,
+      `Seeded ${describeConnectionString(connectionString)} (${describe('districts', report.districts)}; ${describe('sessions', report.sessions)}${activation})`,
     );
   } finally {
     await handle.close();
