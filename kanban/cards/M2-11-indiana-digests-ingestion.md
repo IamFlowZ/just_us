@@ -2,7 +2,7 @@
 id: M2-11
 title: Indiana digests ingestion
 milestone: M2
-status: implementation
+status: review
 depends_on: [M2-01]
 branch: card/M2-11-indiana-digests
 approvals:
@@ -67,6 +67,11 @@ after merge): `just db-migrate`; `just qa --json | jq -r '.sessions[] | select(.
 `just ingest indiana --session 2026 --from-bulk <url>`; `just qa`. Expect digestsInserted 871, digestsAbsent 64; re-run
 digestsUnchanged 871; coverage 697/759 (91.831%), 62 vehicle bills, resolutions 174/176; fallback `--full` (~47 requests).
 
+Fix pass (2026-12-08): 7d9c513 ceded branch retires the bill's other current lsa rows (design §1.2 rule holds); f58bb3a mapper and
+QA SQL share `DIGEST_WHITESPACE_CLASS` (JavaScript `\s` spelled out so both engines agree, includes U+00A0) with a unit
+test over every code point; 2d072d1 85% boundary test (850/1000 passes, 849 warns). Both `it.fails` flipped. `just check`
+run 1: 1 failed | 6,649 passed (redaction budget); run 2: 3 failed | 6,647 passed (create-logger, redaction ×2 budgets).
+
 ## Test report
 Tester (2026-12-08, 99ca09d): 21 cases in two adversarial integration files (`reconcile-indiana-digest.adversarial`,
 `indiana-digest-coverage.adversarial`); 19 pass, 2 `it.fails` pin minor defects. Verdict ready for review. Defects: (1)
@@ -85,3 +90,4 @@ idempotency, unique index with chains, digests stored verbatim, no SDK, no logge
 - 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 at merge (expected: M2-04). Worktree `.claude/worktrees/M2-11-indiana-digests`, test db `justus_m2_11_test`; implementer (opus) started.
 - 2026-12-08 implementation handed back (9 commits, check green bar the M1-11 flakes); moved to testing (tester agent).
 - 2026-12-08 tester: ready for review, two minor defects; orchestrator sent a fix pass to the implementer (both defects + an 85% boundary unit test) before review.
+- 2026-12-08 fix pass done (both defects, boundary test); moved to review (reviewer agent).
