@@ -1,0 +1,2 @@
+ALTER TYPE "public"."summary_generator" ADD VALUE 'lsa' BEFORE 'human';--> statement-breakpoint
+CREATE UNIQUE INDEX "summaries_official_idx" ON "summaries" USING btree ("bill_version_id","generator","input_sha256") WHERE "summaries"."model" is null and "summaries"."bill_version_id" is not null;

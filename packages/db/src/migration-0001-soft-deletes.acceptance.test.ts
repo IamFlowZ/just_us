@@ -104,6 +104,7 @@ describe('the journal orders 0001 strictly after 0000 (design §1.2: "Journal or
       '0000_initial_schema',
       '0001_soft_deletes',
       '0002_ingest_runs_source_modified_at',
+      '0003_summary_generator_lsa',
     ]);
   });
 
