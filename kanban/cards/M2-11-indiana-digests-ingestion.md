@@ -114,3 +114,4 @@ schema.md §3.1 edits are the orchestrator's (the conformance test would not fla
 - 2026-12-08 fix pass done (both defects, boundary test); moved to review (reviewer agent).
 - 2026-12-08 reviewer approve; finding 1 + nits sent to the implementer as a last fix pass; finding 2 to a follow-up card at merge; then final-approval.
 - 2026-12-08 last fix pass done; moved to final-approval (gate 2). At merge: full check, merge before M2-04, schema.md §3.1 edits, follow-up card for the `deferred` QA case, then backfill the dev database and the production stand-in.
+- 2026-12-08 orchestrator full check on the final branch (M1-13 implementer and M2-04 reviewer sharing the machine): 3 failed | 6,653 passed | 3 skipped | 2 todo; all three redaction timing budgets (M1-11). Ready to merge on approval.
