@@ -1,7 +1,11 @@
 import { hasErrorCode } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import { WEB_ERROR_CODES } from '../src/server/errors.js';
-import { parseWebLoginRole } from './web-login-role.js';
+import {
+  type ExistingRoleState,
+  findExistingRoleRefusal,
+  parseWebLoginRole,
+} from './web-login-role.js';
 
 const OWNER = 'postgres://justus:justus@localhost:5433/justus';
 
@@ -35,5 +39,51 @@ describe('parseWebLoginRole', () => {
     const message = problemOf('postgres://Web%22Role:secret-value@localhost:5433/justus');
     expect(message).toContain('lower-case identifier');
     expect(message).not.toContain('secret-value');
+  });
+});
+
+describe('parseWebLoginRole refuses the reader group as the login user', () => {
+  it('names the group role and never the password', () => {
+    const message = problemOf('postgres://justus_web_reader:group-secret@localhost:5433/justus');
+    expect(message).toContain('NOLOGIN group role');
+    expect(message).not.toContain('group-secret');
+  });
+});
+
+describe('findExistingRoleRefusal', () => {
+  const plain: ExistingRoleState = {
+    roleName: 'justus_web',
+    isSuperuser: false,
+    canCreateRoles: false,
+    canCreateDatabases: false,
+    canReplicate: false,
+    bypassesRowSecurity: false,
+    ownsObjects: false,
+  };
+
+  it('allows an unprivileged role that owns nothing', () => {
+    expect(findExistingRoleRefusal(plain)).toBeUndefined();
+  });
+
+  it('refuses the reader group role', () => {
+    expect(findExistingRoleRefusal({ ...plain, roleName: 'justus_web_reader' })).toContain(
+      'NOLOGIN group role',
+    );
+  });
+
+  it.each([
+    ['isSuperuser', 'SUPERUSER'],
+    ['canCreateRoles', 'CREATEROLE'],
+    ['canCreateDatabases', 'CREATEDB'],
+    ['canReplicate', 'REPLICATION'],
+    ['bypassesRowSecurity', 'BYPASSRLS'],
+  ] as const)('refuses a role with %s, naming %s', (attribute, keyword) => {
+    expect(findExistingRoleRefusal({ ...plain, [attribute]: true })).toContain(keyword);
+  });
+
+  it('refuses a role that owns objects', () => {
+    expect(findExistingRoleRefusal({ ...plain, ownsObjects: true })).toContain(
+      'owns database objects',
+    );
   });
 });
