@@ -2,7 +2,7 @@
 id: M2-11
 title: Indiana digests ingestion
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-01]
 branch: card/M2-11-indiana-digests
 approvals:
@@ -47,6 +47,25 @@ quota; expected 871 inserted, 64 absent, coverage 697/759 (91.8%). Bulk zip case
   parallel.
 
 ## Implementation log
+Implementer (2026-12-08): 14ca87d migration 0003 (`lsa` generator, `summaries_official_idx`); ed5448a shared
+`escapeMarkdownText`; c78694e abstracts on the bill record + new live edge fixture
+`v3-openstates-org-bills.e06a55659cc8.json` (one Open States request, votes trimmed, recorded with a temporary script so
+no database was written); 0f1b052 `mapDigest`; 3d79ceb `reconcileIndianaDigest` in `loadBillBundle`; ac90678 six digest
+counts in the run; e70d1b3 QA checks `indiana-digest-coverage`, `summaries-official-only`; d0662ea, d56b66a test updates
+(migration-0002 acceptance hard-coded three journal entries; db-check-migrations test now derives the next number;
+`summaries` generator is now a key column in the unique-key/conflict-update tests). No new dependencies. Deviations:
+vanished digests set `is_current = false` and are restored in place (design §6; `summaries` has no `removed_at`, the
+orchestrator's brief was wrong); `mapDigest` keeps the designed signature so `mapBillRecord` adds the bill identifier to
+issue text; bulk-then-API digest test lives in `run-indiana-ingest.integration.test.ts`; 'identifiers' fixture matcher
+narrowed to the HB 1065 page; observed 2026 coverage 91.831% (design said 91.833%, arithmetic slip); schema.md §3.1 edits
+left to the orchestrator at merge. `just check` run 1: 19 failed (14 timeouts/lock waits under shared-Postgres load with
+M2-04's implementer running, 5 real from adding 0003, all fixed); run 2: **3 failed | 6,622 passed | 3 skipped | 2 todo**,
+the three being M1-11 timing budgets (redaction ×2, text-normalisation, 103–120 ms vs 100 ms). Implementer's attack list
+for the tester: `ceded` path does not retire current lsa rows on other versions; `restored` with several current lsa rows;
+QA SQL over `bills.raw.payload.abstracts` on real bulk rows; renumbering when M2-04's 0003 lands. Backfill (orchestrator,
+after merge): `just db-migrate`; `just qa --json | jq -r '.sessions[] | select(.identifier=="2026") | .bulkCsvUrl'`;
+`just ingest indiana --session 2026 --from-bulk <url>`; `just qa`. Expect digestsInserted 871, digestsAbsent 64; re-run
+digestsUnchanged 871; coverage 697/759 (91.831%), 62 vehicle bills, resolutions 174/176; fallback `--full` (~47 requests).
 
 ## Test report
 
@@ -57,3 +76,4 @@ quota; expected 871 inserted, 64 absent, coverage 697/759 (91.8%). Bulk zip case
 - 2026-11-15 M2-01 done; moved to design (designer agent) with the corrected premise: one digest per bill from Open States, no PDF step.
 - 2026-11-15 design handed back (after two sleep interruptions); moved to design-approval (gate 1).
 - 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 at merge (expected: M2-04). Worktree `.claude/worktrees/M2-11-indiana-digests`, test db `justus_m2_11_test`; implementer (opus) started.
+- 2026-12-08 implementation handed back (9 commits, check green bar the M1-11 flakes); moved to testing (tester agent).
