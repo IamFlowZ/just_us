@@ -52,6 +52,8 @@ export function createFederalHarness(
     readonly dryRun?: boolean;
     readonly pageSize?: number;
     readonly clock?: Clock;
+    /** Bills hydrated at once (default 1, sequential; production uses BILL_HYDRATION_CONCURRENCY). */
+    readonly hydrationConcurrency?: number;
   } = {},
 ): FederalHarness {
   const replay = createReplayHttpClient({ faults: options.faults, routes: options.routes });
@@ -64,6 +66,7 @@ export function createFederalHarness(
     logger: captured.logger,
     dryRun: options.dryRun ?? false,
     pageSize: options.pageSize,
+    hydrationConcurrency: options.hydrationConcurrency,
   });
   return { deps, replay, logs: captured.lines };
 }
