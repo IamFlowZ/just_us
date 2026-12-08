@@ -69,8 +69,8 @@ export function toFederalStepReport(
 /**
  * The production SenateVotesStep. Builds the Senate dependencies from the seam context
  * ({ db: database, http, logger: dependencies.logger, clock: dependencies.clock }, dryRun from
- * options), runs `runSenateVotesForCongress` with `explicitSince`, `maxVanishedVotes` and
- * `allowStaleMenu`, and returns [crosswalk, ...sessions] as federal reports. Runs inside
+ * options), runs `runSenateVotesForCongress` with `explicitSince`, `maxVanishedVotes`,
+ * `allowStaleMenu` and `refreshSenateSessions` (as `refresh`), and returns [crosswalk, ...sessions] as federal reports. Runs inside
  * `runFederalIngest`'s advisory lock (none in a dry run).
  */
 export const senateVotesStep: SenateVotesStep = async ({
@@ -88,6 +88,7 @@ export const senateVotesStep: SenateVotesStep = async ({
     since: options.explicitSince,
     maxVanishedVotesPerFullPass: options.maxVanishedVotes,
     allowStaleMenu: options.allowStaleMenu,
+    refresh: options.refreshSenateSessions,
   });
   return { reports: [outcome.crosswalk, ...outcome.sessions].map(toFederalStepReport) };
 };

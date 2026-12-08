@@ -4,7 +4,8 @@
  * M1-08 through `senateVotesStep`).
  *
  *   just ingest federal [--congress 119] [--since 2026-09-01] [--only members|bills|votes]
- *                       [--hydrate [n|all]] [--max-vanished <n>] [--allow-stale-menu] [--dry-run]
+ *                       [--hydrate [n|all]] [--max-vanished <n>] [--allow-stale-menu] [--refresh]
+ *                       [--rate <n>] [--dry-run]
  *
  * Exit codes: 0 ok · 1 a step failed or another run holds the lock · 2 invalid usage or
  * configuration · 3 every step succeeded but some items failed.
@@ -151,6 +152,10 @@ export function registerFederalCommand(
     .option(
       '--allow-stale-menu',
       'accept a Senate vote menu older than the last trusted one (one run)',
+    )
+    .option(
+      '--refresh',
+      'full pass of every Senate session of the congress, closed sessions included (votes the menu no longer lists are marked removed, within --max-vanished)',
     )
     .option('--dry-run', 'fetch, map and diff without writing anything')
     .action(async (rawOptions: unknown) => {
