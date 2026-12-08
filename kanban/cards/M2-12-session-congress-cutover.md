@@ -49,3 +49,4 @@ runs from the 17th date new terms from 2026-11-17.
 - 2026-11-15 unit 1 (2027 seed) green; moved to final-approval (gate 2) for the merge and the production seed command.
 - 2026-11-15 full check rerun green (5,395); awaiting Dakota's merge approval and the production seed command.
 - 2026-12-08 Dakota approved unit 1; merged to main (05b6303, --no-ff), branch deleted. Production seed command handed to Dakota. Remaining units: roster re-run (Organization Day passed 2026-11-17), final 119th pass and `--congress 120` prep before 2027-01-03, Census layer names in January.
+- 2026-12-08 main check after the three merges: 6,549 passed, 1 failed (text-normalisation timing budget, known M1-11 flake under load, two implementers running). Open States now lists Indiana session 2027 (2026-11-17..2027-04-29, one live request today), so `--session 2027` works and the roster re-run is unblocked.
