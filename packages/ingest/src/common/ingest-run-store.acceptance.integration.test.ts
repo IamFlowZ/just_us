@@ -45,7 +45,7 @@ function lazyStore(instants: { now: number }): IngestRunStore {
     start: (input) => current().start(input),
     recordProgress: (runId, counts) => current().recordProgress(runId, counts),
     finish: (runId, result) => current().finish(runId, result),
-    abandonStaleRuns: (source, prefix) => current().abandonStaleRuns(source, prefix),
+    abandonStaleRuns: (source, match) => current().abandonStaleRuns(source, match),
   };
 }
 
@@ -329,7 +329,7 @@ describe('abandonStaleRuns', () => {
     return store.start({ source, scope, since: undefined });
   }
 
-  it('closes the running rows of one source whose scope starts with the prefix, and nothing else', async () => {
+  it('closes the running rows of one source whose scope starts with the family prefix, and nothing else', async () => {
     await openRun('congress_gov', 'federal:members:119');
     await openRun('congress_gov', 'federal:bills:119');
     await openRun('congress_gov', 'federal:votes:119-2');
@@ -345,7 +345,7 @@ describe('abandonStaleRuns', () => {
     });
 
     clock.now = T0 + HOUR;
-    expect(await store.abandonStaleRuns('congress_gov', 'federal:')).toBe(3);
+    expect(await store.abandonStaleRuns('congress_gov', { scopePrefix: 'federal:' })).toBe(3);
     const rows = await database.db.select().from(ingestRuns).orderBy(asc(ingestRuns.startedAt));
     const byScope = new Map(rows.map((row) => [row.scope, row]));
     for (const scope of ['federal:members:119', 'federal:bills:119', 'federal:votes:119-2']) {
@@ -368,17 +368,19 @@ describe('abandonStaleRuns', () => {
   it('a full scope closes exactly that scope: senate:votes:119-1 never closes 119-2, and the prefix is exact', async () => {
     await openRun('senate_gov', 'senate:votes:119-1');
     await openRun('senate_gov', 'senate:votes:119-2');
-    expect(await store.abandonStaleRuns('senate_gov', 'senate:votes:119-2')).toBe(1);
+    expect(await store.abandonStaleRuns('senate_gov', { scope: 'senate:votes:119-2' })).toBe(1);
     const rows = await database.db.select().from(ingestRuns);
     expect(Object.fromEntries(rows.map((row) => [row.scope, row.status]))).toEqual({
       'senate:votes:119-1': 'running',
       'senate:votes:119-2': 'failed',
     });
-    expect(await store.abandonStaleRuns('senate_gov', 'senate:votes:119-2')).toBe(0);
-    // A prefix that is not at the start of the scope matches nothing (and `%` is not a wildcard).
-    expect(await store.abandonStaleRuns('senate_gov', 'votes:119-1')).toBe(0);
-    expect(await store.abandonStaleRuns('senate_gov', '%')).toBe(0);
-    expect(await store.abandonStaleRuns('senate_gov', 'senate:votes:119-_')).toBe(0);
+    expect(await store.abandonStaleRuns('senate_gov', { scope: 'senate:votes:119-2' })).toBe(0);
+    // M1-09 R2: an exact match never matches a part of a scope, and `%` and `_` are not wildcards.
+    expect(await store.abandonStaleRuns('senate_gov', { scope: 'votes:119-1' })).toBe(0);
+    expect(await store.abandonStaleRuns('senate_gov', { scope: '%' })).toBe(0);
+    expect(await store.abandonStaleRuns('senate_gov', { scope: 'senate:votes:119-_' })).toBe(0);
+    expect(await store.abandonStaleRuns('senate_gov', { scopePrefix: 'votes:' })).toBe(0);
+    expect(await store.abandonStaleRuns('senate_gov', { scopePrefix: '%:' })).toBe(0);
   });
 });
 
@@ -418,7 +420,7 @@ describe('the dry-run store', () => {
     expect(dryId).toBe(`${DRY_RUN_ID_PREFIX}senate:votes:119-2`);
     await dry.recordProgress(dryId, COUNTS);
     await dry.finish(dryId, { status: 'failed', counts: COUNTS, watermark: null, error: 'x' });
-    expect(await dry.abandonStaleRuns('senate_gov', 'senate:')).toBe(0);
+    expect(await dry.abandonStaleRuns('senate_gov', { scopePrefix: 'senate:' })).toBe(0);
     expect(await contentDigests(database.db)).toEqual(before);
   });
 });
