@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import {
+  classifyBuiltPage,
+  classifyBuiltPageAgainst,
+  PAGE_TYPE_NAMES,
+  PAGE_TYPES,
+  type PageTypeDefinition,
+} from './page-types.js';
+
+const BUDGETS = { javaScriptAllowed: false, documentBudgetKibibytes: 60, fontBudgetKibibytes: 40 };
+
+describe('classifyBuiltPage', () => {
+  it('classifies the home page and the not-found page', () => {
+    expect(classifyBuiltPage('index.html')).toEqual({ kind: 'classified', pageType: 'home' });
+    expect(classifyBuiltPage('404.html')).toEqual({ kind: 'classified', pageType: 'notFound' });
+  });
+
+  it('reports a page that matches no type, so no page escapes a budget', () => {
+    expect(classifyBuiltPage('legislators/jane-doe/index.html')).toEqual({
+      kind: 'unclassified',
+      relativePath: 'legislators/jane-doe/index.html',
+    });
+    // Anchored patterns: a nested index.html is not the home page.
+    expect(classifyBuiltPage('about/index.html').kind).toBe('unclassified');
+  });
+
+  it('reports a page that matches two types as ambiguous, naming both', () => {
+    const overlapping = {
+      everything: { ...BUDGETS, builtPathPattern: /\.html$/ },
+      home: { ...BUDGETS, builtPathPattern: /^index\.html$/ },
+    } as const satisfies Record<string, PageTypeDefinition>;
+    expect(classifyBuiltPageAgainst('index.html', overlapping)).toEqual({
+      kind: 'ambiguous',
+      relativePath: 'index.html',
+      matches: ['everything', 'home'],
+    });
+  });
+});
+
+describe('PAGE_TYPES', () => {
+  it('ships no JavaScript on the static page types of this card, within the design budgets', () => {
+    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound']);
+    for (const name of PAGE_TYPE_NAMES) {
+      expect(PAGE_TYPES[name]).toMatchObject({
+        javaScriptAllowed: false,
+        documentBudgetKibibytes: 60,
+        fontBudgetKibibytes: 40,
+      });
+    }
+  });
+});
