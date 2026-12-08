@@ -1,17 +1,14 @@
 /**
  * The Open States daily request budget across processes (design §3.11, §4.6): what earlier runs
  * spent today (UTC) seeds the HTTP client's per-host budget, and running out, or the server's own
- * 429 through every retry, is a clean stop rather than a failure.
+ * 429 persisting across a minute-window wait (M1-13 U1), is a clean stop rather than a failure.
  */
 import {
   HttpDailyBudgetExhaustedError,
-  HttpRetryExhaustedError,
-  KNOWN_HOSTS,
   nextUtcMidnight,
   OPENSTATES_REQUESTS_PER_DAY,
 } from '@just-us/shared';
-
-const HTTP_STATUS_TOO_MANY_REQUESTS = 429;
+import { OpenStatesRateLimitPersistedError } from '../errors.js';
 
 /** Today's budget as the run starts. */
 export interface DailyBudgetPlan {
@@ -66,39 +63,32 @@ export function remainingRequestsToday(
 export type IngestStop =
   /** Our counter is spent; no request was sent. */
   | { readonly kind: 'client-daily-budget'; readonly resetsAt: string }
-  /** The server answered 429 through every retry (it sends no Retry-After). */
-  | { readonly kind: 'server-rate-limited'; readonly endpoint: string };
-
-function endpointHost(endpoint: string): string | null {
-  const url = endpoint.split(' ').at(-1) ?? '';
-  try {
-    return new URL(url).hostname.toLowerCase();
-  } catch {
-    return null;
-  }
-}
+  /** Open States refused a request again after a minute-window wait (OpenStatesRateLimitPersistedError). */
+  | { readonly kind: 'server-daily-quota'; readonly endpoint: string };
 
 /**
- * A stop for our exhausted daily counter, or for retries exhausted on a 429 from
- * v3.openstates.org; null for every other error, which is then a failure.
+ * A stop for our exhausted daily counter (HttpDailyBudgetExhaustedError) or for Open States'
+ * persisting 429 (OpenStatesRateLimitPersistedError); null for every other error, which is then a
+ * failure. A raw HttpRetryExhaustedError on 429 is no longer a stop: the client converts every such
+ * exhaustion, so one reaching here bypassed the client and fails loudly (exit 1).
  */
 export function classifyIngestStop(error: unknown): IngestStop | null {
   if (error instanceof HttpDailyBudgetExhaustedError) {
     return { kind: 'client-daily-budget', resetsAt: error.resetsAt };
   }
-  if (error instanceof HttpRetryExhaustedError) {
-    const last = error.attempts.at(-1)?.outcome;
-    const isRateLimited = last?.kind === 'status' && last.status === HTTP_STATUS_TOO_MANY_REQUESTS;
-    if (isRateLimited && endpointHost(error.endpoint) === KNOWN_HOSTS.openStates) {
-      return { kind: 'server-rate-limited', endpoint: error.endpoint };
-    }
+  if (error instanceof OpenStatesRateLimitPersistedError) {
+    return { kind: 'server-daily-quota', endpoint: error.endpoint };
   }
   return null;
 }
 
-/** 'OPENSTATES_QUOTA_STOP: client-daily-budget; resets at 2026-09-28T00:00:00.000Z' for `ingest_runs.error`. */
+/**
+ * 'client-daily-budget; resets at 2026-09-28T00:00:00.000Z' or
+ * 'server-daily-quota on GET https://v3.openstates.org/bills?…; resets at 2026-09-28T00:00:00.000Z',
+ * for `ingest_runs.error`.
+ */
 export function describeIngestStop(stop: IngestStop, resetsAt: string): string {
   return stop.kind === 'client-daily-budget'
     ? `client-daily-budget; resets at ${stop.resetsAt}`
-    : `server-rate-limited on ${stop.endpoint}; resets at ${resetsAt}`;
+    : `server-daily-quota on ${stop.endpoint}; resets at ${resetsAt}`;
 }
