@@ -83,6 +83,10 @@ const RUNTIME_EXPORTS = [
   'createOperationalEventHook',
   'createLoggingOperationalEventSink',
   'createRecordingOperationalEventSink',
+  // M2-04
+  'loadEnvironment',
+  'postgresUrlSecret',
+  'blankToUndefined',
 ] as const;
 
 const EXPORTED_NAMES: ReadonlySet<string> = new Set(Object.keys(shared));

@@ -24,7 +24,7 @@ function formatEnvIssues(issues: readonly EnvIssue[]): string {
   return [header, ...issues.map((issue) => `  - ${issue.variable}: ${issue.problem}`)].join('\n');
 }
 
-/** Thrown by {@link loadEnv}. `issues` and the message name every bad variable, one line each. */
+/** Thrown by {@link loadEnv} and {@link loadEnvironment}. `issues` and the message name every bad variable, one line each. */
 export class EnvValidationError extends JustUsError<typeof SHARED_ERROR_CODES.ENV_INVALID> {
   readonly issues: readonly EnvIssue[];
 
@@ -38,11 +38,9 @@ export class EnvValidationError extends JustUsError<typeof SHARED_ERROR_CODES.EN
   }
 }
 
-const SCHEMA_VARIABLE_ORDER: readonly string[] = Object.keys(envSchema.shape);
-
-function schemaOrderOf(variable: string): number {
-  const index = SCHEMA_VARIABLE_ORDER.indexOf(variable);
-  return index === -1 ? SCHEMA_VARIABLE_ORDER.length : index;
+function schemaOrderOf(variableOrder: readonly string[], variable: string): number {
+  const index = variableOrder.indexOf(variable);
+  return index === -1 ? variableOrder.length : index;
 }
 
 function describeProblem(rawValue: string | undefined, zodMessage: string): string {
@@ -58,6 +56,7 @@ function describeProblem(rawValue: string | undefined, zodMessage: string): stri
 function toEnvIssues(
   issues: readonly z.core.$ZodIssue[],
   source: Readonly<Record<string, string | undefined>>,
+  variableOrder: readonly string[],
 ): readonly EnvIssue[] {
   const firstIssueByVariable = new Map<string, EnvIssue>();
   for (const issue of issues) {
@@ -71,7 +70,8 @@ function toEnvIssues(
     }
   }
   return [...firstIssueByVariable.values()].sort(
-    (left, right) => schemaOrderOf(left.variable) - schemaOrderOf(right.variable),
+    (left, right) =>
+      schemaOrderOf(variableOrder, left.variable) - schemaOrderOf(variableOrder, right.variable),
   );
 }
 
@@ -81,9 +81,22 @@ function toEnvIssues(
  * ignored. The result is frozen.
  */
 export function loadEnv(source: Readonly<Record<string, string | undefined>> = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  return loadEnvironment(envSchema, source);
+}
+
+/**
+ * Parses `source` (default `process.env`) with any object schema, for processes that read their
+ * own set of variables (the web build reads WEB_DATABASE_URL and never the owner's DATABASE_URL).
+ * Throws {@link EnvValidationError} naming every missing or invalid variable, ordered as in the
+ * schema; never includes a value. The result is frozen.
+ */
+export function loadEnvironment<Shape extends z.ZodRawShape>(
+  schema: z.ZodObject<Shape>,
+  source: Readonly<Record<string, string | undefined>> = process.env,
+): Readonly<z.output<z.ZodObject<Shape>>> {
+  const parsed = schema.safeParse(source);
   if (parsed.success) {
     return Object.freeze(parsed.data);
   }
-  throw new EnvValidationError(toEnvIssues(parsed.error.issues, source));
+  throw new EnvValidationError(toEnvIssues(parsed.error.issues, source, Object.keys(schema.shape)));
 }
