@@ -130,8 +130,16 @@ dump-production:
     docker exec just_us_postgres pg_dump --username=justus --format=custom --dbname="$database" >| "$partial"
     # Read the archive's table of contents back: an empty or garbled file fails here, not at restore time.
     docker exec -i just_us_postgres pg_restore --list < "$partial" > /dev/null
-    # A hard link never replaces an existing file, so the final name is claimed atomically.
-    ln "$partial" "$target"
+    # A hard link never replaces an existing file, so the final name is claimed atomically. A run that
+    # loses the race for the name says so in the recipe's own words; the EXIT trap removes its partial.
+    if ! link_error=$(ln "$partial" "$target" 2>&1); then
+        if [[ -e "$target" ]]; then
+            echo "dump-production: $target already exists; not overwriting it" >&2
+        else
+            echo "dump-production: could not create $target: $link_error" >&2
+        fi
+        exit 1
+    fi
     rm -f "$partial"
     trap - EXIT
     echo "Wrote $target ($(du -h "$target" | cut -f1))"

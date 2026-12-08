@@ -143,6 +143,31 @@ describe('just dump-production: adversarial', () => {
     expect(dumps.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('a run that loses the final name to another run says so in its own words, keeps the other dump and cleans its partial', async () => {
+    // After the real verification, the shim plays the other run: it claims the final name first.
+    const environment = await installDockerShim(`
+case "$*" in
+  *pg_restore*)
+    "$REAL" "$@" || exit $?
+    for partial in ${JSON.stringify(directory)}/*.partial; do
+      final="\${partial%.*.partial}"
+      printf 'the other run' > "$final"
+    done
+    exit 0 ;;
+esac
+exec "$REAL" "$@"`);
+    const result = await dump(database, directory, environment);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/dump-production: \S+\.dump already exists; not overwriting it/);
+    expect(result.stderr).not.toContain('File exists');
+    expect(result.stdout).not.toContain('REMINDER');
+    const files = await readdir(directory);
+    expect(files.filter((name) => name.endsWith('.partial'))).toEqual([]);
+    const [other = ''] = files;
+    expect(files).toHaveLength(1);
+    expect(await readFile(join(directory, other), 'utf8')).toBe('the other run');
+  });
+
   it('a dump that pg_restore --list cannot read fails the recipe and leaves no final file', async () => {
     const environment = await installDockerShim(`
 case "$*" in
