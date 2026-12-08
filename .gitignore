@@ -13,3 +13,6 @@ coverage/
 .claude/dumps/
 # db-check-migrations scratch copies (removed on exit)
 packages/db/.drizzle-check-*/
+# Astro generated types and the Zone N typecheck output of packages/web
+packages/web/.astro/
+packages/web/dist-types/
