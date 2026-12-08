@@ -548,6 +548,22 @@ describe('LSA digests (M2-11 §7.1)', () => {
     expect(result.observed).toContain('upstream has no digest yet');
   });
 
+  it.each([
+    [850, 'pass'],
+    [849, 'warn'],
+  ] as const)(
+    'the 85%% boundary: %i of 1,000 bills and joint resolutions → %s',
+    (withDigest, status) => {
+      const coverage = digestCoverage({
+        eligibleBills: 1_000,
+        eligibleWithCurrentDigest: withDigest,
+      });
+      expect(
+        checkOf({ ...healthySections(), digests: [coverage] }, 'indiana-digest-coverage').status,
+      ).toBe(status);
+    },
+  );
+
   it('passes at exactly 85%', () => {
     const edge = digestCoverage({ eligibleBills: 100, eligibleWithCurrentDigest: 85 });
     expect(
