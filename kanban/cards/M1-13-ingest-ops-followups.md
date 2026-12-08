@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: implementation
+status: final-approval
 depends_on: [M1-08, M1-12]
 branch: card/M1-13-ingest-ops
 approvals:
@@ -145,3 +145,4 @@ Follow-ups: live `--hydrate all --rate 15000` timing vs ≈52 min; two `ingest i
 - 2026-12-08 fix pass done; moved to review (reviewer agent).
 - 2026-12-08 reviewer approve; findings 1–3 and nits sent to the implementer as a last fix pass; then full check and final-approval.
 - 2026-12-08 last fix pass done (30 commits); orchestrator running the full check before final-approval.
+- 2026-12-08 full check: first run corrupted by laptop Maintenance Sleep at 17:47 (25 files, hook timeouts, 57P01; verified in `pmset -g log`); rerun under `caffeinate -dims`: **6,712 passed, 3 skipped, 2 todo, 0 failed**. Moved to final-approval (gate 2). At merge: schema.md lock sentence, CLAUDE.md `dump-production`, runbook lines, M1-09 A2/A21/A22 closed, follow-up card for the live rate timing and OS-process lock test.
