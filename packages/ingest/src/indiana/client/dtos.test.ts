@@ -71,7 +71,7 @@ function rawRecordedBill(identifier: string): Record<string, unknown> {
 }
 
 describe('Open States DTOs against the exchanges recorded on 2026-09-27', () => {
-  it('parse every recorded exchange: jurisdiction, 4 people pages, the id page, 5 bills pages', () => {
+  it('parse every recorded exchange: jurisdiction, 4 people pages, the id page, 6 bills pages', () => {
     const parsedCounts = RECORDED_BODIES.map((recorded) => {
       if (recorded.pathname.startsWith('/jurisdictions/')) {
         return openStatesJurisdictionSchema.parse(recorded.body).legislative_sessions.length;
@@ -84,7 +84,8 @@ describe('Open States DTOs against the exchanges recorded on 2026-09-27', () => 
       }
       return envelope.results.length;
     });
-    expect(RECORDED_BODIES).toHaveLength(11);
+    // 11 recorded on 2026-09-27, plus the M2-11 digest edge page recorded on 2026-12-08.
+    expect(RECORDED_BODIES).toHaveLength(12);
     expect(parsedCounts.reduce((sum, count) => sum + count, 0)).toBeGreaterThan(150);
   });
 

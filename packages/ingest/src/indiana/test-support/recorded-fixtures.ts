@@ -49,6 +49,20 @@ export const RECORDED_AT = '2026-09-27T23:17:00.000Z';
 export const TEST_API_KEY = createSecret('OPENSTATES_API_KEY', 'test-key-not-real');
 /** The identifiers of the recorded `identifier=` page, in request order. */
 export const RECORDED_BILL_IDENTIFIERS = ['HB 1065', 'HB 1032', 'SB 164'] as const;
+/**
+ * The identifiers of the `identifier=` page recorded live on 2026-12-08 for M2-11 (votes trimmed to
+ * the first per bill): HB 1001 (six versions, 2,919-character digest), HB 1273 (a mid-sentence line
+ * wrap), SB 40 (`"None"` on a vehicle bill), HR 1 (a one-line resolution digest), HR 15 (no abstract
+ * at all) and HCR 16 (a wrapped resolution digest).
+ */
+export const RECORDED_DIGEST_EDGE_IDENTIFIERS = [
+  'HB 1001',
+  'HB 1273',
+  'SB 40',
+  'HR 1',
+  'HR 15',
+  'HCR 16',
+] as const;
 /** The former member referenced by HB 1032's Senate roll call (hydrated by id). */
 export const RECORDED_FORMER_MEMBER_ID = 'ocd-person/85c3a6e4-8292-4e3f-a8f4-475aede6b9d6';
 
@@ -122,6 +136,7 @@ export function recordedReferencedPeople(): readonly OpenStatesPersonDto[] {
 /** Which recorded bills page. */
 export type RecordedBillsPage =
   | 'identifiers'
+  | 'digest-edges'
   | 'updated-since'
   | 'action-since'
   | 'session-1'
@@ -131,7 +146,9 @@ function matchesBillsPage(url: URL, page: RecordedBillsPage): boolean {
   const parameters = url.searchParams;
   switch (page) {
     case 'identifiers':
-      return parameters.has('identifier');
+      return parameters.getAll('identifier').includes(RECORDED_BILL_IDENTIFIERS[0]);
+    case 'digest-edges':
+      return parameters.getAll('identifier').includes(RECORDED_DIGEST_EDGE_IDENTIFIERS[0]);
     case 'updated-since':
       return parameters.has('updated_since');
     case 'action-since':
@@ -165,6 +182,19 @@ export function recordedBill(
   );
   if (bill === undefined) {
     throw new Error(`No recorded bill ${identifier}`);
+  }
+  return bill;
+}
+
+/** One bill of the M2-11 digest edge page by identifier. */
+export function recordedDigestEdgeBill(
+  identifier: (typeof RECORDED_DIGEST_EDGE_IDENTIFIERS)[number],
+): OpenStatesBillDto {
+  const bill = recordedBills('digest-edges').find(
+    (candidate) => candidate.identifier === identifier,
+  );
+  if (bill === undefined) {
+    throw new Error(`No recorded digest edge bill ${identifier}`);
   }
   return bill;
 }
