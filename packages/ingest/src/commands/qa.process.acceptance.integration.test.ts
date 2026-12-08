@@ -19,7 +19,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 const TIMEOUT_MS = 120_000;
 const database = useIsolatedTestDatabase();
 
-/** The 19 checks in the order the design lists them (§3.6). */
+/** The 19 checks in the order the design lists them (§3.6), plus M2-11's two (§7.1). */
 const DESIGN_CHECK_IDS = [
   'latest-runs-succeeded',
   'no-stale-running-runs',
@@ -30,6 +30,7 @@ const DESIGN_CHECK_IDS = [
   'indiana-voters-resolved',
   'indiana-voter-name-concentration',
   'indiana-sponsors-resolved',
+  'indiana-digest-coverage',
   'presiding-officer',
   'indiana-votes-moved',
   'votes-without-bills',
@@ -40,6 +41,7 @@ const DESIGN_CHECK_IDS = [
   'clerk-sourced-votes',
   'house-vote-tallies',
   'identifier-conflicts',
+  'summaries-official-only',
 ] as const;
 
 interface QaJson {
