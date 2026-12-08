@@ -4,7 +4,7 @@ title: Ingest operations follow-ups from the backfill
 milestone: M1
 status: implementation
 depends_on: [M1-08, M1-12]
-branch: null
+branch: card/M1-13-ingest-ops
 approvals:
   design:
     by: Dakota
@@ -77,3 +77,4 @@ changes. Four units plus the text fixes:
 - 2026-10-07 gate 1 approved with recommendations; M1-09 R1/R2 added as design addendum; waits for M1-12 to merge before implementation.
 - 2026-11-07 from the M1-12 review, for the rebase: `--refresh` must produce `mode.kind === 'full-pass'` with no refusal (row has `since` null, no `retriedKeys`) or it will not clear expired holds; the remedy text says holds clear by a full pass or a retry of the item, not `--since` alone; expect conflicts in `qa/evaluate-qa-checks.ts`, `senate-votes-session.ts`, `indiana/command/bills-step.ts`, `common/failure-kinds.ts`.
 - 2026-12-08 M1-12 and M1-09 merged; unblocked. Queued behind M2-11 under the one-database-suite-at-a-time rule; implementer starts when M2-11's suite is done. Rebase notes on the card still apply (`--refresh` → full-pass; conflicts expected in qa/evaluate-qa-checks.ts, senate-votes-session.ts, bills-step.ts, failure-kinds.ts).
+- 2026-12-08 server free (M2-04 tester done); worktree `.claude/worktrees/M1-13-ingest-ops`, test db `justus_m1_13_test`; implementer (opus) started on main 489ac46+ (M1-09, M1-12, M2-12 merged).

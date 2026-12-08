@@ -2,7 +2,7 @@
 id: M2-04
 title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
-status: testing
+status: review
 depends_on: []
 branch: card/M2-04-web-scaffold
 approvals:
@@ -96,6 +96,22 @@ passes on its own. At merge: renumber 0003→0004 if second (file, snapshot, jou
 fail; plant an unclassified page; tokens.css drift; the role script's password handling.
 
 ## Test report
+Tester (2026-12-08): verdict ready for review, no blocker or major. `just check` **green: 6,863 passed, 3 skipped, 2 todo, 0
+failed** (427 files; no M1-11 flake this time); web-check tail `astro check` 0 errors, html-validate clean, audit-dist 2
+pages pass; weights home/404 5.3/60 KiB document, 33.2/40 KiB fonts (90 KiB lookup budget has no page yet); `a11y-browser`
+passes light and dark. Added 29 tests in two commits: `packages/web/scripts/web-attacks.acceptance.integration.test.ts`
+(20; real commands as child processes against `justus_m2_04_test` with throwaway roles: build fails on owner URL / closed
+port / silent TCP server (~7 s timeout, not a hang) / missing or malformed WEB_DATABASE_URL, never prints a password; role
+denied 42501 on digest_issues, subscribers, subscriber_districts, magic_link_tokens, writes, truncate, DDL; `create-web-role`
+fails closed, refuses owner user, empty password, hostile names, handles quote/dollar/semicolon/percent passwords twice;
+planted inline/module/handler scripts, missing skip link/lang/stylesheet fail the audit; 150 KiB module and 45 KiB font
+fail budgets; unclassified page refused) and `packages/web/src/acceptance/tokens-css-contrast.acceptance.test.ts` (9;
+independent WCAG ratios via culori over all three token blocks, 4.5:1 text, 3:1 border/ring/fill, tokens.css equals
+design-tokens.ts). Manual drills: `--ring` edit, untested template, duplicate id all caught. Defects, none above minor: build
+log prints error class names not `WEB_DATABASE_*` codes (info); `check-page-weight` ignores inline scripts (audit-dist
+covers them, info); the Vue runtime `dist/client/_astro/client.*.js` is emitted unreferenced (minor); failed build leaves a
+partial `client/` dir (info). Gaps: freshness fixture (orchestrator), on-demand route (no page yet), screen reader and 400%
+zoom manual pass (reviewer, page cards).
 
 ## Review
 
@@ -106,3 +122,4 @@ fail; plant an unclassified page; tokens.css drift; the role script's password h
 - 2026-11-15 design handed back; moved to design-approval (gate 1).
 - 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 by the orchestrator at merge (expected: this card). Worktree `.claude/worktrees/M2-04-web-scaffold`, test db `justus_m2_04_test`; implementer (opus) started.
 - 2026-12-08 implementation handed back (12 commits); moved to testing (tester agent).
+- 2026-12-08 tester: ready for review, check green; moved to review (reviewer agent).
