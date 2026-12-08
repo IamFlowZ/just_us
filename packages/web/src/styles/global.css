@@ -8,9 +8,10 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 @import "./tokens.css";
 
-/* Dark utilities follow the operating system, or a future [data-theme] toggle (tokens.css). */
+/* Dark utilities follow the operating system on screens (never in print), or a future
+ * [data-theme] toggle (tokens.css). */
 @custom-variant dark {
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     &:where(:root:not([data-theme="light"]) *) {
       @slot;
     }
@@ -101,7 +102,10 @@
 }
 
 @media print {
-  :root {
+  /* :root[data-theme] matches the specificity of the [data-theme='dark'] hook in tokens.css and
+   * comes later, so paper is black on white whatever the screen theme. */
+  :root,
+  :root[data-theme] {
     color-scheme: light;
     --background: oklch(1 0 0);
     --foreground: oklch(0 0 0);

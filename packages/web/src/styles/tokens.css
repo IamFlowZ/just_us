@@ -24,7 +24,7 @@
   --link: oklch(0.48 0.17 260);
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);

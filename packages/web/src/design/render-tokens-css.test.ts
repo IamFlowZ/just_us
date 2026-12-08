@@ -1,7 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { DARK_TOKENS, LIGHT_TOKENS, TOKEN_NAMES } from './design-tokens.js';
-import { renderTokensCss, TOKENS_CSS_HEADER } from './render-tokens-css.js';
+import {
+  DARK_SCHEME_MEDIA_QUERY,
+  renderTokensCss,
+  TOKENS_CSS_HEADER,
+} from './render-tokens-css.js';
 import { TOKENS_CSS_PATH } from './tokens-css-path.js';
 
 describe('renderTokensCss', () => {
@@ -15,8 +19,14 @@ describe('renderTokensCss', () => {
   it('follows the operating system: light on :root, dark under prefers-color-scheme', () => {
     expect(css).toContain(':root {\n  color-scheme: light dark;');
     expect(css).toContain(
-      "@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {\n    --background: oklch(0.145 0 0);",
+      "@media screen and (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {\n    --background: oklch(0.145 0 0);",
     );
+  });
+
+  it('applies the OS dark scheme to screens only, so print keeps its own colours', () => {
+    expect(css).toContain(`${DARK_SCHEME_MEDIA_QUERY} {`);
+    expect(DARK_SCHEME_MEDIA_QUERY).toBe('@media screen and (prefers-color-scheme: dark)');
+    expect(css).not.toMatch(/@media \(prefers-color-scheme/);
   });
 
   it('has both [data-theme] hooks for a future toggle', () => {
