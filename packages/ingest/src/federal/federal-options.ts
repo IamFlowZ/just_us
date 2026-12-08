@@ -59,6 +59,13 @@ export interface FederalIngestOptions {
   readonly maxVanishedVotes?: number | undefined;
   /** `--allow-stale-menu`: accept a Senate menu older than the last trusted one. */
   readonly allowStaleMenu?: boolean | undefined;
+  /**
+   * `--rate <n>`: api.congress.gov requests per hour for this process. Absent:
+   * CONGRESS_GOV_REQUESTS_PER_HOUR (5,000).
+   */
+  readonly congressGovRequestsPerHour?: number | undefined;
+  /** `--refresh`: a full pass of every Senate session of the congress, closed sessions included. */
+  readonly refreshSenateSessions?: boolean | undefined;
 }
 
 /** commander's option bag for `ingest federal` (every value still a string or flag). */
@@ -71,6 +78,8 @@ const rawFederalOptionsSchema = z
     dryRun: z.boolean().optional(),
     maxVanished: z.string().optional(),
     allowStaleMenu: z.boolean().optional(),
+    rate: z.string().optional(),
+    refresh: z.boolean().optional(),
   })
   .loose();
 
@@ -214,26 +223,48 @@ function parseMaxVanished(
   return maxVanished;
 }
 
+/** `--rate <n>`: a positive safe integer (digits only); undefined when absent or invalid (an issue is pushed). */
+function parseRequestsPerHour(
+  value: string | undefined,
+  issues: IngestArgumentIssue[],
+): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  const requestsPerHour = INTEGER_TEXT.test(trimmed) ? Number(trimmed) : Number.NaN;
+  if (!Number.isSafeInteger(requestsPerHour) || requestsPerHour < 1) {
+    issues.push({
+      option: '--rate',
+      problem: `must be a positive integer (requests per hour), got "${value}"`,
+    });
+    return undefined;
+  }
+  return requestsPerHour;
+}
+
 /** The Senate flags need the votes step, as `--hydrate` needs the bills step. */
 function checkVotesStepFlags(
-  flags: { readonly maxVanished: boolean; readonly allowStaleMenu: boolean },
+  flags: {
+    readonly maxVanished: boolean;
+    readonly allowStaleMenu: boolean;
+    readonly refresh: boolean;
+  },
   only: FederalStep | undefined,
   issues: IngestArgumentIssue[],
 ): void {
   if (only === undefined || only === 'votes') {
     return;
   }
-  if (flags.maxVanished) {
-    issues.push({
-      option: '--max-vanished',
-      problem: `needs the votes step, but --only is ${only}`,
-    });
-  }
-  if (flags.allowStaleMenu) {
-    issues.push({
-      option: '--allow-stale-menu',
-      problem: `needs the votes step, but --only is ${only}`,
-    });
+  const given: readonly (readonly [string, boolean])[] = [
+    ['--max-vanished', flags.maxVanished],
+    ['--allow-stale-menu', flags.allowStaleMenu],
+    ['--refresh', flags.refresh],
+  ];
+  for (const [option, present] of given) {
+    if (present) {
+      issues.push({ option, problem: `needs the votes step, but --only is ${only}` });
+    }
   }
 }
 
@@ -264,8 +295,14 @@ export function parseFederalOptions(
   const hydrationBudget = parseHydrationBudget(parsed.data.hydrate, only, issues);
   const maxVanishedVotes = parseMaxVanished(parsed.data.maxVanished, issues);
   const allowStaleMenu = parsed.data.allowStaleMenu ?? false;
+  const congressGovRequestsPerHour = parseRequestsPerHour(parsed.data.rate, issues);
+  const refreshSenateSessions = parsed.data.refresh ?? false;
   checkVotesStepFlags(
-    { maxVanished: parsed.data.maxVanished !== undefined, allowStaleMenu },
+    {
+      maxVanished: parsed.data.maxVanished !== undefined,
+      allowStaleMenu,
+      refresh: refreshSenateSessions,
+    },
     only,
     issues,
   );
@@ -286,5 +323,7 @@ export function parseFederalOptions(
     dryRun: parsed.data.dryRun ?? false,
     ...(maxVanishedVotes === undefined ? {} : { maxVanishedVotes }),
     ...(allowStaleMenu ? { allowStaleMenu } : {}),
+    ...(congressGovRequestsPerHour === undefined ? {} : { congressGovRequestsPerHour }),
+    ...(refreshSenateSessions ? { refreshSenateSessions } : {}),
   });
 }
