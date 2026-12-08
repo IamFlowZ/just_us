@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: testing
+status: implementation
 depends_on: [M1-08, M1-12]
 branch: card/M1-13-ingest-ops
 approvals:
@@ -85,6 +85,23 @@ concurrent runs, a crash leaving `.partial`, credentials never in output; two `i
 must not reach `indiana:bills:2018ss1` for scope `indiana:bills:2018`.
 
 ## Test report
+Tester (2026-12-08, 3fdcce9, 8 files, ~60 cases): verdict back to implementation for one minor defect. Defect 1 (AC4): two
+`dump-production` runs in the same UTC second share the `.partial` name; the loser's EXIT trap deletes the winner's
+partial and the winner dies at `pg_restore --list`; no overwrite, no corruption, no credentials, operator reruns. Observation
+(not filed, pinned): `forEachConcurrently` rethrows only the first rejection, per design. Attack list all pass: four-wide
+pool (exactly-once under reversed completion, slot-2 fatal lets 1/3/4 settle, breaker trips on five transport failures);
+minute window with fake timers (≥61 s wait, second 429 → `OpenStatesRateLimitPersistedError` → `server-daily-quota`, no
+third round, 5xx/404 never wait, abort during wait sends nothing, key never in error or logs); dump recipe otherwise
+(garbage/empty/truncated output leaves no final file, SIGKILL leaves only `.partial`, sentinel credentials never in output);
+run lock (second concurrent `runIndianaCommand` exits 1 `INGEST_ALREADY_RUNNING`, no request, no `ingest_runs` row, lock
+free after failure); `abandonStaleRuns` exact and prefix matching, `%`/`_` literal, malformed matches `RangeError` before
+any write; `--rate` above the key limit sends exactly one request, exits 1, no watermark; ten malformed `--rate` values exit
+2; `--refresh` + `--since` → since null, no retriedKeys, unconditional menu; plain `--since` and 304 runs keep the hold,
+`--refresh` clears it, a failed `--refresh` deletes nothing; `--refresh` rejected with `--only members|bills`; AC5d
+rounding boundaries pinned. `just check`: 3 failed | 6,706 passed | 3 skipped | 2 todo; the dump defect plus two redaction
+budgets (M1-11, pass on rerun). Gaps: no live `--rate 15000` timing; concurrent Indiana runs in-process, not OS processes.
+Incident: the tester ran `biome --write --unsafe` repo-wide by accident and reverted with `git checkout`; the orchestrator
+verified the worktree is clean and 3fdcce9 touches only the eight new test files.
 
 ## Review
 
@@ -98,3 +115,4 @@ must not reach `indiana:bills:2018ss1` for scope `indiana:bills:2018`.
 - 2026-12-08 M1-12 and M1-09 merged; unblocked. Queued behind M2-11 under the one-database-suite-at-a-time rule; implementer starts when M2-11's suite is done. Rebase notes on the card still apply (`--refresh` → full-pass; conflicts expected in qa/evaluate-qa-checks.ts, senate-votes-session.ts, bills-step.ts, failure-kinds.ts).
 - 2026-12-08 server free (M2-04 tester done); worktree `.claude/worktrees/M1-13-ingest-ops`, test db `justus_m1_13_test`; implementer (opus) started on main 489ac46+ (M1-09, M1-12, M2-12 merged).
 - 2026-12-08 implementation handed back (24 commits); moved to testing (tester agent).
+- 2026-12-08 tester: one minor defect (dump recipe concurrency); fix pass sent to the implementer; then review.
