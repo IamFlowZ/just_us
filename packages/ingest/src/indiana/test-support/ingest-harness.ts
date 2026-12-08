@@ -3,7 +3,7 @@
  * Open States client, the request meter wired to the budget hook exactly as the CLI wires it.
  */
 import { readFile } from 'node:fs/promises';
-import type { Database } from '@just-us/db';
+import type { Database, DatabaseHandle } from '@just-us/db';
 import { createLogger, type DailyBudgetPersistence, type Logger } from '@just-us/shared';
 import { recordIngestRunApiRequests } from '../../common/ingest-run-requests.js';
 import type { OpenStatesClient } from '../client/open-states-client.js';
@@ -12,7 +12,7 @@ import { validateIndianaIngestFlags } from '../command/indiana-options.js';
 import type { IndianaIngestReport } from '../command/indiana-report.js';
 import type { IndianaIngestDependencies } from '../command/ingest-context.js';
 import { createRequestMeter, type RequestMeter } from '../command/request-meter.js';
-import { runIndianaIngest } from '../command/run-indiana-ingest.js';
+import { runIndianaIngest, runLockedIndianaIngest } from '../command/run-indiana-ingest.js';
 import type { FakeOpenStatesMeter } from './fake-open-states.js';
 import { createReplayingOpenStates, type ReplayingOpenStates } from './recorded-fixtures.js';
 
@@ -33,6 +33,8 @@ export interface HarnessRunOptions {
   readonly openStates?: (meter: FakeOpenStatesMeter) => OpenStatesClient;
   /** Default: silent. Tests that assert on log lines pass a capturing logger. */
   readonly logger?: Logger;
+  /** When given, runs as the CLI does: under the run-level advisory lock (M1-09 R1). */
+  readonly pool?: DatabaseHandle['pool'];
 }
 
 /** A finished run with what the test may inspect. */
@@ -80,6 +82,9 @@ export async function runHarnessedIngest(
     readLocalFile: async (path) => new Uint8Array(await readFile(path)),
     minimumRosterSize: options.minimumRosterSize,
   };
-  const report = await runIndianaIngest(dependencies, flags.value);
+  const report =
+    options.pool === undefined
+      ? await runIndianaIngest(dependencies, flags.value)
+      : await runLockedIndianaIngest(options.pool, dependencies, flags.value);
   return { report, replay, meter };
 }
