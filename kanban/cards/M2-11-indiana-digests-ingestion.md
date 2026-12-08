@@ -2,7 +2,7 @@
 id: M2-11
 title: Indiana digests ingestion
 milestone: M2
-status: testing
+status: implementation
 depends_on: [M2-01]
 branch: card/M2-11-indiana-digests
 approvals:
@@ -68,6 +68,13 @@ after merge): `just db-migrate`; `just qa --json | jq -r '.sessions[] | select(.
 digestsUnchanged 871; coverage 697/759 (91.831%), 62 vehicle bills, resolutions 174/176; fallback `--full` (~47 requests).
 
 ## Test report
+Tester (2026-12-08, 99ca09d): 21 cases in two adversarial integration files (`reconcile-indiana-digest.adversarial`,
+`indiana-digest-coverage.adversarial`); 19 pass, 2 `it.fails` pin minor defects. Verdict ready for review. Defects: (1)
+`ceded` branch leaves current lsa rows on older versions current (cannot occur at launch, no llm/human rows yet); (2) QA
+SQL collapses whitespace with `\s`, which misses U+00A0, so "None<NBSP>" is absent to the mapper but a digest to QA.
+Gap: the 85% boundary not independently probed. Verified: restored with several current rows, None→vanish→reappear
+idempotency, unique index with chains, digests stored verbatim, no SDK, no logger calls in the digest paths. `just check`:
+4 failed | 6,640 passed | 2 expected fail, all four M1-11 timing budgets. Hook timeouts seen while M2-04's agent used Postgres.
 
 ## Review
 
@@ -77,3 +84,4 @@ digestsUnchanged 871; coverage 697/759 (91.831%), 62 vehicle bills, resolutions 
 - 2026-11-15 design handed back (after two sleep interruptions); moved to design-approval (gate 1).
 - 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 at merge (expected: M2-04). Worktree `.claude/worktrees/M2-11-indiana-digests`, test db `justus_m2_11_test`; implementer (opus) started.
 - 2026-12-08 implementation handed back (9 commits, check green bar the M1-11 flakes); moved to testing (tester agent).
+- 2026-12-08 tester: ready for review, two minor defects; orchestrator sent a fix pass to the implementer (both defects + an 85% boundary unit test) before review.
