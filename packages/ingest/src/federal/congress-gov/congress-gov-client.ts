@@ -4,18 +4,25 @@
  * parsed with the zod DTOs.
  */
 import {
+  createLogger,
   type HttpClient,
   type HttpResponseMeta,
   type HttpResult,
   type HttpSuccess,
+  type Logger,
   ok,
   requireHttpSuccess,
   type Secret,
 } from '@just-us/shared';
 import type { ZodType } from 'zod';
-import { SourceDataError } from '../../common/errors.js';
+import { RateAboveKeyLimitError, SourceDataError } from '../../common/errors.js';
 import { type BillKey, billSourceId } from '../bill-types.js';
 import type { CongressSession } from '../calendar.js';
+import {
+  type CongressGovPacing,
+  congressGovPacing,
+  judgeCongressGovPacing,
+} from './congress-gov-pacing.js';
 import {
   type BillSubresource,
   billSubresourceUrl,
@@ -75,7 +82,18 @@ export interface CongressGovClientOptions {
   readonly apiKey: Secret<'CONGRESS_API_KEY'>;
   /** Default `CONGRESS_GOV_PAGE_SIZE`; tests use 2 to exercise paging. */
   readonly pageSize?: number | undefined;
+  /** The pacing the HttpClient was built with. Default congressGovPacing(undefined). */
+  readonly pacing?: CongressGovPacing | undefined;
+  /** Receives the pacing hint or warning. Default createLogger({ level: 'silent' }). */
+  readonly logger?: Logger | undefined;
 }
+
+/** The info line when the key allows more than the default pacing. */
+export const KEY_ALLOWS_MORE_LOG_MESSAGE =
+  'Congress.gov key allows more requests per hour than this run paces';
+/** The warn line when the key allows less than the default pacing. */
+export const KEY_BELOW_DEFAULT_PACING_LOG_MESSAGE =
+  'x-ratelimit-limit is below the default pacing; long runs will be refused';
 
 /** Every item of a list, how many pages it took, and the last page's metadata. */
 export interface PagedList<T> {
@@ -138,25 +156,86 @@ function parseHeaderNumber(value: string | undefined): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-/** Creates the client. The only state is the last response's quota headers, for run reports. */
+/**
+ * Creates the client. Its state is the last response's quota headers (for run reports) and the
+ * pacing verdict: the first successful response whose `x-ratelimit-limit` parses is judged once
+ * against `pacing` (M1-13 U2). A default pacing below the key's limit logs an info hint naming
+ * `--rate`; a default pacing above it logs a warning; a `--rate` above it throws
+ * RateAboveKeyLimitError on that call and, before sending anything, on every later call.
+ */
 export function createCongressGovClient(options: CongressGovClientOptions): CongressGovClient {
   const { http } = options;
   const pageSize = options.pageSize ?? CONGRESS_GOV_PAGE_SIZE;
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > CONGRESS_GOV_PAGE_SIZE) {
     throw new RangeError(`pageSize must be 1..${CONGRESS_GOV_PAGE_SIZE}, got ${pageSize}`);
   }
+  const pacing = options.pacing ?? congressGovPacing(undefined);
+  const logger = options.logger ?? createLogger({ level: 'silent' });
   let lastRateLimit: RateLimitStatus | null = null;
+  let pacingJudged = false;
+  let pacingRefusal: RateAboveKeyLimitError | null = null;
   const requestOptions = (): { readonly headers: Readonly<Record<string, string>> } => ({
     headers: { [API_KEY_HEADER]: options.apiKey.reveal() },
   });
+
+  /** Judges the pacing on the first parsable limit; throws the refusal for a --rate above it. */
+  const judgePacing = (keyLimitPerHour: number | null): void => {
+    if (pacingJudged) {
+      return;
+    }
+    const verdict = judgeCongressGovPacing(pacing, keyLimitPerHour);
+    switch (verdict.kind) {
+      case 'key-limit-unknown':
+        // Judged on the next response that carries the header.
+        return;
+      case 'within-key-limit':
+        break;
+      case 'key-allows-more':
+        logger.info(
+          {
+            keyLimitPerHour: verdict.keyLimitPerHour,
+            requestsPerHour: pacing.requestsPerHour,
+            advice: `pass --rate (at most ${verdict.keyLimitPerHour}, leaving headroom for any other process using the key) to hydrate faster`,
+          },
+          KEY_ALLOWS_MORE_LOG_MESSAGE,
+        );
+        break;
+      case 'above-key-limit':
+        if (pacing.source === 'flag') {
+          pacingRefusal = new RateAboveKeyLimitError({
+            requestsPerHour: pacing.requestsPerHour,
+            keyLimitPerHour: verdict.keyLimitPerHour,
+          });
+        } else {
+          logger.warn(
+            {
+              keyLimitPerHour: verdict.keyLimitPerHour,
+              requestsPerHour: pacing.requestsPerHour,
+              advice: `pass --rate ${verdict.keyLimitPerHour}`,
+            },
+            KEY_BELOW_DEFAULT_PACING_LOG_MESSAGE,
+          );
+        }
+        break;
+    }
+    pacingJudged = true;
+    if (pacingRefusal !== null) {
+      throw pacingRefusal;
+    }
+  };
+
   const remember = (meta: HttpResponseMeta): void => {
     lastRateLimit = {
       limit: parseHeaderNumber(meta.headers['x-ratelimit-limit']),
       remaining: parseHeaderNumber(meta.headers['x-ratelimit-remaining']),
     };
+    judgePacing(lastRateLimit.limit);
   };
 
   const getJsonResult = async <T>(url: URL, schema: ZodType<T>): Promise<HttpResult<T>> => {
+    if (pacingRefusal !== null) {
+      throw pacingRefusal;
+    }
     const result = await http.getJson(url, schema, requestOptions());
     if (result.ok) {
       remember(result.value.meta);
