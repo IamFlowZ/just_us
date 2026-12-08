@@ -115,15 +115,19 @@ dump-production:
     database={{quote(production_database)}}
     directory={{quote(dumps_directory)}}
     target="$directory/$database-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
-    partial="$target.partial"
+    # The process id makes the partial name unique per run: two runs in the same second never share it.
+    partial="$target.$$.partial"
     if [[ -e "$target" ]]; then echo "dump-production: $target already exists; not overwriting it" >&2; exit 1; fi
     mkdir -p "$directory"
-    # noclobber: a concurrent run in the same second cannot share the partial file.
+    # Claim the partial file exclusively (noclobber) before registering the cleanup trap, so the trap
+    # can only ever remove a file this process created.
     set -o noclobber
+    : > "$partial"
     trap 'rm -f "$partial"' EXIT
     # The container's pg_dump is the server's own version (Postgres 17); the host needs none. It
     # connects over the container's local socket, so no connection string or password is involved.
-    docker exec just_us_postgres pg_dump --username=justus --format=custom --dbname="$database" > "$partial"
+    # `>|` writes into the partial file this process just claimed.
+    docker exec just_us_postgres pg_dump --username=justus --format=custom --dbname="$database" >| "$partial"
     # Read the archive's table of contents back: an empty or garbled file fails here, not at restore time.
     docker exec -i just_us_postgres pg_restore --list < "$partial" > /dev/null
     # A hard link never replaces an existing file, so the final name is claimed atomically.
