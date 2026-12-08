@@ -46,25 +46,31 @@ function harness(
   const results: ItemResult[] = [];
   const started: string[] = [];
   const settled: string[] = [];
-  const run = forEachConcurrently(items, WIDTH, async (item) => {
-    started.push(item);
-    const result = await processItem({
-      key: item,
-      previous: results,
-      holdWatermarkAt: null,
-      logger,
-      run: async () => {
-        const verdict = await behaviour(item);
-        settled.push(item);
-        if (verdict === 'ok') {
-          return loadedOutcome({ outcome: 'inserted', removed: 0, restored: 0 });
-        }
-        throw verdict === 'transport' ? transportError() : verdict;
-      },
-    });
-    results.push(result);
-  });
-  return { run, results, started, settled };
+  const dropped: { readonly error: unknown; readonly item: string }[] = [];
+  const run = forEachConcurrently(
+    items,
+    WIDTH,
+    async (item) => {
+      started.push(item);
+      const result = await processItem({
+        key: item,
+        previous: results,
+        holdWatermarkAt: null,
+        logger,
+        run: async () => {
+          const verdict = await behaviour(item);
+          settled.push(item);
+          if (verdict === 'ok') {
+            return loadedOutcome({ outcome: 'inserted', removed: 0, restored: 0 });
+          }
+          throw verdict === 'transport' ? transportError() : verdict;
+        },
+      });
+      results.push(result);
+    },
+    (error, item) => dropped.push({ error, item }),
+  );
+  return { run, results, started, settled, dropped };
 }
 
 describe('four-wide hydration through processItem (adversarial)', () => {

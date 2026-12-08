@@ -52,15 +52,22 @@ async function hydrate(concurrency: number): Promise<{
   const bills = Array.from({ length: BILLS }, (_, index) => index);
   const startedAt = Date.now();
   let finishedAt = startedAt;
-  const done = forEachConcurrently(bills, concurrency, async (bill) => {
-    for (let request = 0; request < REQUESTS_PER_BILL; request += 1) {
-      await http.getJson(
-        new URL(`https://${KNOWN_HOSTS.congressGov}/v3/bill/119/hr/${bill}/part/${request}`),
-        anySchema,
-      );
-    }
-    finishedAt = Date.now();
-  });
+  const done = forEachConcurrently(
+    bills,
+    concurrency,
+    async (bill) => {
+      for (let request = 0; request < REQUESTS_PER_BILL; request += 1) {
+        await http.getJson(
+          new URL(`https://${KNOWN_HOSTS.congressGov}/v3/bill/119/hr/${bill}/part/${request}`),
+          anySchema,
+        );
+      }
+      finishedAt = Date.now();
+    },
+    (error) => {
+      throw new Error(`unexpected dropped rejection: ${String(error)}`);
+    },
+  );
   await vi.runAllTimersAsync();
   await done;
   return { elapsedMs: finishedAt - startedAt, starts };
