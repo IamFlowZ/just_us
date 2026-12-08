@@ -1,15 +1,17 @@
 /**
- * The pages through the Container API with both freshness states. Pages query in their frontmatter,
- * so the database edge is replaced: getBuildDatabase hands out a placeholder and readDataFreshness
- * returns the state under test. The real read path is covered by build.integration.test.ts.
+ * The pages (src/pages) through the Container API, with both freshness states. This file lives
+ * outside src/pages because Astro routes every .ts file there as an endpoint. Pages query in their
+ * frontmatter, so the database edge is replaced: getBuildDatabase hands out a placeholder and
+ * readDataFreshness returns the state under test. The real read path is covered by
+ * build.integration.test.ts.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataFreshness } from '@/server/data-freshness';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import { renderAstroComponent } from '@/testing/render-astro';
 import { FRESHNESS_STATES, NEVER_LOADED } from '@/testing/representative-data';
-import NotFoundPage from './404.astro';
-import HomePage from './index.astro';
+import NotFoundPage from './pages/404.astro';
+import HomePage from './pages/index.astro';
 
 const freshnessUnderTest = vi.hoisted(() => ({ current: undefined as DataFreshness | undefined }));
 

@@ -5,9 +5,9 @@
   "description": "Astro site: static legislator, bill and vote pages, and the address lookup route.",
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "typecheck:templates": "astro check && node scripts/run-vue-tsc.cjs --noEmit -p tsconfig.vue.json"
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "typecheck:templates": "ASTRO_TELEMETRY_DISABLED=1 astro check && node scripts/run-vue-tsc.cjs --noEmit -p tsconfig.vue.json"
   },
   "dependencies": {
     "@astrojs/node": "11.1.15",

@@ -16,3 +16,5 @@ packages/db/.drizzle-check-*/
 # Astro generated types and the Zone N typecheck output of packages/web
 packages/web/.astro/
 packages/web/dist-types/
+# build.integration.test.ts output (removed after each run)
+packages/web/.integration-builds/

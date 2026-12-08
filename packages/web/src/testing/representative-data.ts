@@ -1,6 +1,6 @@
 /**
- * Representative view models for template tests: both freshness states. The loaded instant is the
- * shape readDataFreshness returns (see src/server/fixtures/data-freshness-loaded.json).
+ * Representative view models for template tests: both freshness states, in the shape
+ * readDataFreshness returns (data-freshness.integration.test.ts reads them from Postgres).
  */
 import type { DataFreshness } from '../server/data-freshness.js';
 
