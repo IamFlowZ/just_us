@@ -3,6 +3,7 @@ import { evaluateQaChecks, hasFailingCheck, type QaReportSections } from './eval
 import { QA_CHECK_IDS, type QaCheck, type QaCheckId, type QaUnresolvedRate } from './qa-report.js';
 import { QA_THRESHOLDS } from './qa-thresholds.js';
 import {
+  digestCoverage,
   fullDelegation,
   healthySections,
   scopeRuns,
@@ -37,10 +38,11 @@ function withRate(
 }
 
 describe('evaluateQaChecks', () => {
-  it('returns the 19 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
+  it('returns the 21 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
     const checks = evaluateQaChecks(healthySections());
     expect(checks.map((qaCheck) => qaCheck.id)).toEqual([...QA_CHECK_IDS]);
-    expect(QA_CHECK_IDS).toHaveLength(19);
+    // M1-08's 19, plus indiana-digest-coverage and summaries-official-only (M2-11).
+    expect(QA_CHECK_IDS).toHaveLength(21);
     expect(checks.filter((qaCheck) => qaCheck.status !== 'pass')).toEqual([]);
     expect(hasFailingCheck(checks)).toBe(false);
   });
@@ -56,6 +58,7 @@ describe('evaluateQaChecks', () => {
       clerkSourcedVotesPerSessionMax: 25,
       houseVoteTallyMin: 400,
       staleRunningRunAgeMs: 21_600_000,
+      indianaDigestCoverageMin: 0.85,
     });
   });
 });
@@ -509,5 +512,135 @@ describe('hasFailingCheck', () => {
         evaluateQaChecks({ ...healthySections(), runs: [scopeRuns({ staleRunning: 1 })] }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('LSA digests (M2-11 §7.1)', () => {
+  const coverageExpectation =
+    'every bill with a digest upstream has one current digest on its latest version; ≥ 85.000% of bills and joint resolutions have one; only vehicle bills lack one upstream';
+
+  it('indiana-digest-coverage passes on the observed 2026 coverage', () => {
+    expect(checkOf(healthySections(), 'indiana-digest-coverage')).toEqual({
+      id: 'indiana-digest-coverage',
+      status: 'pass',
+      observed:
+        '2026: 697 of 759 bills and joint resolutions have a current digest (91.831%); 62 without one upstream (62 vehicle bills, 0 others); resolutions 174 of 176',
+      expectation: coverageExpectation,
+    });
+  });
+
+  it('passes with no Indiana bills at all', () => {
+    expect(checkOf({ ...healthySections(), digests: [] }, 'indiana-digest-coverage')).toMatchObject(
+      {
+        status: 'pass',
+        observed: 'no Indiana bills',
+      },
+    );
+  });
+
+  it('warns below 85% of bills and joint resolutions, with the upstream remedy', () => {
+    const low = digestCoverage({ eligibleWithCurrentDigest: 645 });
+    const result = checkOf({ ...healthySections(), digests: [low] }, 'indiana-digest-coverage');
+    expect(result.status).toBe('warn');
+    expect(result.observed).toContain(
+      '645 of 759 bills and joint resolutions have a current digest (84.980%)',
+    );
+    expect(result.observed).toContain('upstream has no digest yet');
+  });
+
+  it('passes at exactly 85%', () => {
+    const edge = digestCoverage({ eligibleBills: 100, eligibleWithCurrentDigest: 85 });
+    expect(
+      checkOf({ ...healthySections(), digests: [edge] }, 'indiana-digest-coverage').status,
+    ).toBe('pass');
+  });
+
+  it('warns when a bill other than a vehicle bill has no digest upstream, and lists it', () => {
+    const coverage = digestCoverage({
+      eligibleWithoutSourceDigest: 63,
+      examples: {
+        sourceDigestNotCurrent: [],
+        multipleCurrentDigests: [],
+        nonVehicleWithoutSourceDigest: ['HB 1500'],
+      },
+    });
+    const result = checkOf(
+      { ...healthySections(), digests: [coverage] },
+      'indiana-digest-coverage',
+    );
+    expect(result.status).toBe('warn');
+    expect(result.observed).toContain('63 without one upstream (62 vehicle bills, 1 others)');
+    expect(result.observed).toContain('2026 without a digest upstream: HB 1500');
+  });
+
+  it('never judges simple and concurrent resolutions', () => {
+    const coverage = digestCoverage({ resolutions: 176, resolutionsWithCurrentDigest: 0 });
+    expect(
+      checkOf({ ...healthySections(), digests: [coverage] }, 'indiana-digest-coverage').status,
+    ).toBe('pass');
+  });
+
+  it('fails when a bill with a digest upstream has none current, naming it and the loader remedy', () => {
+    const coverage = digestCoverage({
+      sourceDigestNotCurrent: 2,
+      examples: {
+        sourceDigestNotCurrent: ['HB 1001', 'SR 4'],
+        multipleCurrentDigests: [],
+        nonVehicleWithoutSourceDigest: [],
+      },
+    });
+    const result = checkOf(
+      { ...healthySections(), digests: [coverage] },
+      'indiana-digest-coverage',
+    );
+    expect(result.status).toBe('fail');
+    expect(result.observed).toMatch(
+      /^2026: 2 with a digest upstream but none current \(HB 1001, SR 4\); re-run `just ingest indiana --session <s> --bill <ids>` \(or `--full`\); if it persists, the digest loader is wrong: open a defect\. 2026: 697 of 759/,
+    );
+    expect(hasFailingCheck(evaluateQaChecks({ ...healthySections(), digests: [coverage] }))).toBe(
+      true,
+    );
+  });
+
+  it('fails when a bill has several current digests, even if coverage is also low', () => {
+    const coverage = digestCoverage({
+      eligibleWithCurrentDigest: 10,
+      multipleCurrentDigests: 1,
+      examples: {
+        sourceDigestNotCurrent: [],
+        multipleCurrentDigests: ['SB 2'],
+        nonVehicleWithoutSourceDigest: [],
+      },
+    });
+    const result = checkOf(
+      { ...healthySections(), digests: [coverage] },
+      'indiana-digest-coverage',
+    );
+    expect(result.status).toBe('fail');
+    expect(result.observed).toContain('2026: 1 with several current digests (SB 2)');
+  });
+
+  it('summaries-official-only passes on CRS and LSA rows', () => {
+    expect(checkOf(healthySections(), 'summaries-official-only')).toEqual({
+      id: 'summaries-official-only',
+      status: 'pass',
+      observed: '2,257 summaries, all official text (crs 1,386, lsa 871)',
+      expectation:
+        'every summary is official text (CRS or LSA); no generated text at launch (CLAUDE.md)',
+    });
+  });
+
+  it('summaries-official-only fails on any generated row', () => {
+    const result = checkOf(
+      {
+        ...healthySections(),
+        summaryProvenance: { generatedRows: 2, byGenerator: { crs: 10, llm: 1, lsa: 5 } },
+      },
+      'summaries-official-only',
+    );
+    expect(result.status).toBe('fail');
+    expect(result.observed).toBe(
+      '2 of 16 summaries are not official text (crs 10, llm 1, lsa 5); find the writer; generated summaries need their own card',
+    );
   });
 });
