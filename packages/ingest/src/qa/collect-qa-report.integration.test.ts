@@ -841,6 +841,54 @@ describe('collectQaReport', () => {
   });
 });
 
+describe('collectQaReport: expired watermark holds stay on record (M1-12 AC10)', () => {
+  const SCOPE = 'house:votes:119-2';
+  const at = (iso: string): Date => new Date(iso);
+
+  async function insertRun(
+    startedAt: string,
+    since: string | null,
+    counts: Readonly<Record<string, unknown>> = {},
+  ): Promise<void> {
+    await database.db.insert(ingestRuns).values({
+      source: 'congress_gov',
+      scope: SCOPE,
+      status: 'succeeded',
+      startedAt: at(startedAt),
+      since: since === null ? null : at(since),
+      watermark: at(startedAt),
+      counts: storedCounts(counts),
+    });
+  }
+
+  it('an expiry, a clean incremental run, then a covering full pass: warn, warn, pass', async () => {
+    await insertRun('2026-09-27T12:00:00Z', '2026-09-25T00:00:00Z', {
+      failed: 1,
+      holdsExpired: 1,
+      holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z',
+    });
+    const afterExpiry = await collect();
+    expect(statusOf(afterExpiry, 'expired-watermark-holds')).toBe('warn');
+
+    // Before M1-12 the clean run hid the failure: QA read only the latest run.
+    await insertRun('2026-09-28T12:00:00Z', '2026-09-26T00:00:00Z');
+    const afterClean = await collect();
+    const scope = afterClean.runs.find((entry) => entry.scope === SCOPE);
+    expect(scope?.latest.counts.holdsExpired).toBe(0);
+    expect(scope?.unresolvedExpiredHolds).toEqual({
+      count: 1,
+      oldestAt: '2026-09-20T04:00:00.000Z',
+    });
+    const check = afterClean.checks.find((entry) => entry.id === 'expired-watermark-holds');
+    expect(check).toMatchObject({ status: 'warn' });
+    expect(check?.observed).toContain(`${SCOPE}: 1 since 2026-09-20`);
+
+    await insertRun('2026-09-30T12:00:00Z', null);
+    const afterFullPass = await collect();
+    expect(statusOf(afterFullPass, 'expired-watermark-holds')).toBe('pass');
+  });
+});
+
 describe('collectQaReport on an empty database', () => {
   it('reports zero counts and the seeded sessions without failing on missing rows', async () => {
     const report = await collectQaReport({ db: database.db, clock: CLOCK });

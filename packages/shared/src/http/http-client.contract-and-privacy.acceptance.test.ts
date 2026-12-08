@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '../logging/create-logger.js';
-import { createHttpClient, DEFAULT_USER_AGENT, describeEndpoint } from './http-client.js';
+import {
+  createHttpClient,
+  DEFAULT_USER_AGENT,
+  describeEndpoint,
+  requireHttpSuccess,
+} from './http-client.js';
 import type { HttpStatusError } from './http-errors.js';
-import type { FetchFunction } from './http-types.js';
-import { BODY_PREVIEW_WITHHELD } from './response-body.js';
+import type { FetchFunction, HttpMiss, HttpResult } from './http-types.js';
+import { BODY_PREVIEW_WITHHELD, sha256Hex } from './response-body.js';
+import { GEOCODER_STATEHOUSE_JSON, STATEHOUSE_ADDRESS } from './testing/research-samples.js';
 
 interface FetchCall {
   readonly url: URL;
@@ -235,6 +241,114 @@ describe('Census Geocoder privacy paths (M1-07 addendum: the query string and bo
     } else {
       expect.unreachable('expected a redirect miss');
     }
+  });
+});
+
+describe('M1-12 AC6: misses from a captureBodyPreview:false host carry no body digest', () => {
+  const SHA256_HEX = /[0-9a-f]{64}/;
+  /** The Census request a resident's lookup makes: the address is the query string. */
+  function censusLookupUrl(): URL {
+    const url = new URL('https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress');
+    url.searchParams.set('address', STATEHOUSE_ADDRESS);
+    url.searchParams.set('benchmark', 'Public_AR_Current');
+    url.searchParams.set('format', 'json');
+    return url;
+  }
+  /** An HTML page that echoes the address, as a Census redirect target or error page may. */
+  const ECHOING_HTML = `<html><body>No match for ${STATEHOUSE_ADDRESS}</body></html>`;
+
+  function missOf<T>(result: HttpResult<T>): HttpMiss {
+    if (result.ok) {
+      throw new Error('expected a miss');
+    }
+    return result.error;
+  }
+
+  it('a 302 with an HTML body: a not-found miss whose meta has bodySha256 null, and nothing 64-hex reaches an error or a log line', async () => {
+    const { fetch } = createQueuedFetch([
+      new Response(ECHOING_HTML, {
+        status: 302,
+        headers: {
+          location: `https://geocoding.geo.census.gov/redirected?address=${encodeURIComponent(STATEHOUSE_ADDRESS)}`,
+          'content-type': 'text/html',
+        },
+      }),
+    ]);
+    const client = createHttpClient({ fetch });
+    const result = await client.getJson(censusLookupUrl(), okSchema);
+    const miss = missOf(result);
+    expect(miss).toMatchObject({ kind: 'not-found', reason: 'redirect' });
+    expect(miss.meta.bodySha256).toBeNull();
+    expect(miss.meta.bodyBytes).toBe(new TextEncoder().encode(ECHOING_HTML).byteLength);
+
+    let thrown: unknown;
+    try {
+      requireHttpSuccess(result);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({ code: 'HTTP_UNEXPECTED_MISS' });
+    const context = (thrown as { readonly context?: unknown }).context;
+    expect(JSON.stringify(context)).not.toMatch(SHA256_HEX);
+    const lines: string[] = [];
+    const logger = createLogger({
+      level: 'error',
+      destination: { write: (line: string): boolean => lines.push(line) > 0 },
+    });
+    logger.error({ err: thrown }, 'geocoder lookup failed');
+    expect(lines).toHaveLength(1);
+    expect(lines.join('')).not.toMatch(SHA256_HEX);
+  });
+
+  it('a 404 with a body: bodySha256 null', async () => {
+    const { fetch } = createQueuedFetch([new Response(ECHOING_HTML, { status: 404 })]);
+    const client = createHttpClient({ fetch });
+    const miss = missOf(await client.getJson(censusLookupUrl(), okSchema));
+    expect(miss).toMatchObject({ kind: 'not-found', reason: 'status' });
+    expect(miss.meta.bodySha256).toBeNull();
+  });
+
+  it('a 200 text/html (unexpected content): bodySha256 null', async () => {
+    const { fetch } = createQueuedFetch([
+      new Response(ECHOING_HTML, { status: 200, headers: { 'content-type': 'text/html' } }),
+    ]);
+    const client = createHttpClient({ fetch });
+    const miss = missOf(await client.getJson(censusLookupUrl(), okSchema));
+    expect(miss).toMatchObject({ kind: 'unexpected-content', bodyPreview: BODY_PREVIEW_WITHHELD });
+    expect(miss.meta.bodySha256).toBeNull();
+  });
+
+  it('a Census success keeps its digest', async () => {
+    const { fetch } = createQueuedFetch([
+      new Response(GEOCODER_STATEHOUSE_JSON, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ]);
+    const client = createHttpClient({ fetch });
+    const result = await client.getJson(censusLookupUrl(), z.unknown());
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.meta.bodySha256).toBe(
+        sha256Hex(new TextEncoder().encode(GEOCODER_STATEHOUSE_JSON)),
+      );
+    }
+  });
+
+  it('the same 302 on a captureBodyPreview:true host (www.senate.gov) keeps its digest', async () => {
+    const { fetch } = createQueuedFetch([
+      new Response(ECHOING_HTML, {
+        status: 302,
+        headers: { location: '/pagelayout/general/one_item_and_teasers/file_not_found.htm' },
+      }),
+    ]);
+    const client = createHttpClient({ fetch });
+    const miss = missOf(
+      await client.getText(
+        new URL('https://www.senate.gov/legislative/LIS/roll_call_lists/vote_menu_120_1.xml'),
+      ),
+    );
+    expect(miss.meta.bodySha256).toBe(sha256Hex(new TextEncoder().encode(ECHOING_HTML)));
   });
 });
 

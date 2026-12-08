@@ -69,3 +69,44 @@ describe('optionalRunCounts', () => {
     });
   });
 });
+
+describe('optionalRunCounts: holdsExpiredOldestAt (M1-12)', () => {
+  const oldest = new Date('2026-09-20T04:00:00.000Z');
+
+  it('is written as ISO exactly beside holdsExpired', () => {
+    expect(optionalRunCounts({ holdsExpired: 2, holdsExpiredOldestAt: oldest })).toEqual({
+      holdsExpired: 2,
+      holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z',
+    });
+  });
+
+  it('is omitted without expired holds, and when the instant is unknown', () => {
+    expect(optionalRunCounts({ holdsExpired: 0, holdsExpiredOldestAt: oldest })).toEqual({});
+    expect(optionalRunCounts({ holdsExpiredOldestAt: oldest })).toEqual({});
+    expect(optionalRunCounts({ holdsExpired: 1, holdsExpiredOldestAt: null })).toEqual({
+      holdsExpired: 1,
+    });
+  });
+});
+
+describe('optionalRunCounts: the §12 record keys (M1-12 fix)', () => {
+  const at = new Date('2026-09-20T04:00:00.000Z');
+
+  it('writes the expired holds by key beside holdsExpired, and only then', () => {
+    expect(
+      optionalRunCounts({ holdsExpired: 1, expiredHolds: [{ key: '119-2-00244', at }] }),
+    ).toEqual({
+      holdsExpired: 1,
+      expiredHolds: [{ key: '119-2-00244', at: '2026-09-20T04:00:00.000Z' }],
+    });
+    expect(optionalRunCounts({ expiredHolds: [{ key: 'k', at }] })).toEqual({});
+  });
+
+  it('writes retriedKeys sorted and unique whenever given, even empty; omits them on a full pass', () => {
+    expect(optionalRunCounts({ retriedKeys: ['b', 'a', 'b'] })).toEqual({
+      retriedKeys: ['a', 'b'],
+    });
+    expect(optionalRunCounts({ retriedKeys: [] })).toEqual({ retriedKeys: [] });
+    expect(optionalRunCounts({})).toEqual({});
+  });
+});

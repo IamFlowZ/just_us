@@ -4,7 +4,10 @@ import {
   classifyFetchFailure,
   classifyStatus,
   computeBackoffDelayMs,
+  computeStatusBackoffDelayMs,
   parseRetryAfterMs,
+  SERVER_PUSHBACK_STATUSES,
+  THROTTLE_STATUSES,
 } from './retry.js';
 
 const NOW = Date.parse('2026-09-27T12:00:00.000Z');
@@ -92,6 +95,49 @@ describe('computeBackoffDelayMs (full jitter)', () => {
   it('rejects a non-positive or fractional attempt', () => {
     expect(() => computeBackoffDelayMs(0, DEFAULT_RETRY_POLICY, () => 1)).toThrow(RangeError);
     expect(() => computeBackoffDelayMs(1.5, DEFAULT_RETRY_POLICY, () => 1)).toThrow(RangeError);
+  });
+});
+
+describe('computeStatusBackoffDelayMs (the 429 floor, M1-12)', () => {
+  it.each([
+    [429, 1, 0, 1_000],
+    [429, 1, 1, 1_000],
+    [429, 2, 0.25, 1_000],
+    // Jitter above the floor is kept.
+    [429, 3, 1, 4_000],
+    // Other retryable statuses keep plain full jitter, from 0.
+    [503, 1, 0, 0],
+    [500, 2, 1, 2_000],
+    [408, 1, 0.5, 500],
+  ] as const)(
+    'status %i, attempt %i, random() = %s → %i ms',
+    (status, attempt, random, expected) => {
+      expect(computeStatusBackoffDelayMs(status, attempt, DEFAULT_RETRY_POLICY, () => random)).toBe(
+        expected,
+      );
+    },
+  );
+
+  it('follows the policy floor: 60 s lifts every 429 delay, 0 leaves plain jitter', () => {
+    const sixtySeconds = { ...DEFAULT_RETRY_POLICY, throttleRetryFloorMs: 60_000 };
+    expect(computeStatusBackoffDelayMs(429, 1, sixtySeconds, () => 1)).toBe(60_000);
+    expect(computeStatusBackoffDelayMs(429, 10, sixtySeconds, () => 1)).toBe(60_000);
+    const noFloor = { ...DEFAULT_RETRY_POLICY, throttleRetryFloorMs: 0 };
+    expect(computeStatusBackoffDelayMs(429, 1, noFloor, () => 0)).toBe(0);
+    expect(computeStatusBackoffDelayMs(429, 2, noFloor, () => 0.5)).toBe(1_000);
+  });
+
+  it('still rejects an invalid attempt, like computeBackoffDelayMs', () => {
+    expect(() => computeStatusBackoffDelayMs(429, 0, DEFAULT_RETRY_POLICY, () => 1)).toThrow(
+      RangeError,
+    );
+  });
+
+  it('floors only throttling, a subset of the pushback statuses', () => {
+    expect([...THROTTLE_STATUSES]).toEqual([429]);
+    for (const status of THROTTLE_STATUSES) {
+      expect(SERVER_PUSHBACK_STATUSES.has(status)).toBe(true);
+    }
   });
 });
 

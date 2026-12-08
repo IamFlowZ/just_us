@@ -1,32 +1,27 @@
 /**
- * Counts Open States requests for the daily budget (design §4.6). The HTTP client calls
- * `onConsumed` for every counted attempt, retries included, before it goes out; the meter
- * attributes it to the running step and persists that step's total to its `ingest_runs` row at
+ * Counts Open States requests for the daily budget (design M1-06 §4.6, M1-12 §4.7). The HTTP client
+ * calls `onConsumed` for every counted attempt, retries included, before it goes out; the meter
+ * attributes it to the running step and persists that step's counts to its `ingest_runs` row at
  * once, so a killed run still leaves its request count behind for the next run's budget.
  *
- * Open States resets its daily bucket at 00:00 UTC, and the next run's budget sums the runs started
- * that day. So the meter notices the UTC day change: its count for today restarts at zero, and a
- * step's requests after the UTC day it started on are persisted apart
- * (`apiRequestsAfterStartDay`), for the next day's budget to count although the run row started the
- * day before.
+ * Open States resets its daily bucket at 00:00 UTC. Each request counts on the UTC day its
+ * DailyBudgetUsage names (`usage.utcDay`, the tracker's own reading), so the tracker and the meter
+ * never disagree about which side of midnight it fell on. The step persists the day of its latest
+ * request and its count on that day; the next run's budget sums those for today
+ * (`sumApiRequestsOnUtcDay`), however many midnights the step spanned.
  */
-import { type Clock, utcDayKey } from '@just-us/shared';
+import { type Clock, type DailyBudgetUsage, utcDayKey } from '@just-us/shared';
+import type { StepRequestCounts } from '../../common/ingest-run-requests.js';
 
-/** What the meter persists for the running step. */
-export interface StepRequestCounts {
-  /** Every request of the step. */
-  readonly apiRequests: number;
-  /** Those sent after the UTC day the step started on had ended (a step that crossed midnight). */
-  readonly apiRequestsAfterStartDay: number;
-}
+export type { StepRequestCounts } from '../../common/ingest-run-requests.js';
 
 /** What the meter needs to persist a step's request counts. */
 export type PersistStepRequests = (runId: string, requests: StepRequestCounts) => Promise<void>;
 
 /** The per-process request meter. */
 export interface RequestMeter {
-  /** The daily-budget hook: counts one request and persists the running step's counts. */
-  readonly onConsumed: () => Promise<void>;
+  /** The daily-budget hook: counts one request on `usage.utcDay` and persists the running step's counts. */
+  readonly onConsumed: (usage: DailyBudgetUsage) => Promise<void>;
   /**
    * Attributes the following requests to a step that started at `startedAt` (its run row's
    * `started_at`); `runId` null in a dry run (nothing persisted).
@@ -46,38 +41,41 @@ export function createRequestMeter(
   clock: Pick<Clock, 'now'>,
 ): RequestMeter {
   let runId: string | null = null;
-  let stepStartDay = utcDayKey(clock.now());
   let stepCount = 0;
-  let stepCountAfterStartDay = 0;
+  let stepLastUtcDay = utcDayKey(clock.now());
+  let stepOnLastUtcDay = 0;
   let totalCount = 0;
   let countedDay = utcDayKey(clock.now());
   let countOnCountedDay = 0;
   return Object.freeze({
-    onConsumed: async (): Promise<void> => {
-      const today = utcDayKey(clock.now());
-      if (today !== countedDay) {
-        // The UTC day changed under a long run: today's count starts again.
-        countedDay = today;
+    onConsumed: async (usage: DailyBudgetUsage): Promise<void> => {
+      const day = usage.utcDay;
+      if (day !== countedDay) {
+        // The UTC day changed under a long run: the process's count for the day starts again.
+        countedDay = day;
         countOnCountedDay = 0;
       }
+      if (day !== stepLastUtcDay) {
+        stepLastUtcDay = day;
+        stepOnLastUtcDay = 0;
+      }
       countOnCountedDay += 1;
+      stepOnLastUtcDay += 1;
       stepCount += 1;
       totalCount += 1;
-      if (today !== stepStartDay) {
-        stepCountAfterStartDay += 1;
-      }
       if (runId !== null) {
         await persist(runId, {
           apiRequests: stepCount,
-          apiRequestsAfterStartDay: stepCountAfterStartDay,
+          lastUtcDay: stepLastUtcDay,
+          onLastUtcDay: stepOnLastUtcDay,
         });
       }
     },
     beginStep: (nextRunId: string | null, startedAt: Date): void => {
       runId = nextRunId;
-      stepStartDay = utcDayKey(startedAt.getTime());
       stepCount = 0;
-      stepCountAfterStartDay = 0;
+      stepLastUtcDay = utcDayKey(startedAt.getTime());
+      stepOnLastUtcDay = 0;
     },
     stepRequests: (): number => stepCount,
     totalRequests: (): number => totalCount,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import type { DailyBudgetUsage } from './daily-budget.js';
 import { perSecond } from './host-policy.js';
 import { createHttpClient } from './http-client.js';
 import { HttpAbortedError, HttpDailyBudgetExhaustedError } from './http-errors.js';
@@ -222,13 +223,125 @@ describe('daily budget accounting integration (gate-1 decision 3)', () => {
       // Whatever the exact typed error, it must be the abort, not a stray success or a hang.
       expect(error).toBeInstanceOf(HttpAbortedError);
     });
-    // COVERAGE NOTE (not a defect): the rate limiter's fast path (a token already available, no
-    // pause in effect) never re-checks the signal, so fetch can still be reached once even though
-    // the abort fired during onConsumed. The end-to-end guarantee still holds because
-    // readBodyUnderSignal discards that response and the request still surfaces as HttpAbortedError
-    // (asserted above) rather than a silent success — so at most one wasted call is possible, never
-    // an unbounded number and never a successful result.
-    expect(fetchCalls).toBeLessThanOrEqual(1);
+    // M1-12: consume(signal) races onConsumed against the signal, so an abort during the callback
+    // ends the request before the rate limiter and fetch are reached (before M1-12, at most one).
+    expect(fetchCalls).toBe(0);
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(1);
+  });
+
+  it('M1-12 AC3: an onConsumed that hangs cannot outlive an abort; the slot stays counted', async () => {
+    let fetchCalls = 0;
+    const fetch: FetchFunction = async () => {
+      fetchCalls += 1;
+      return jsonResponse({ ok: true });
+    };
+    const client = createHttpClient({
+      fetch,
+      dailyBudgets: {
+        'v3.openstates.org': {
+          consumedToday: 240,
+          // A stalled database write: never settles.
+          onConsumed: () => new Promise<void>(() => undefined),
+        },
+      },
+    });
+    const controller = new AbortController();
+    const url = new URL('https://v3.openstates.org/bills?per_page=20');
+    let endedAt: number | null = null;
+    const outcome = client.getJson(url, okSchema, { signal: controller.signal }).then(
+      () => 'resolved',
+      (error: unknown) => {
+        endedAt = Date.now();
+        return error;
+      },
+    );
+    setTimeout(() => controller.abort(new DOMException('cancelled', 'AbortError')), 3_000);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await outcome).toBeInstanceOf(HttpAbortedError);
+    expect(endedAt).toBe(3_000);
+    expect(fetchCalls).toBe(0);
+    // No refund (gate-1 Q1): the slot taken before the abort stays counted.
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(241);
+  });
+
+  it('M1-12 AC3/AC5: a request aborted while queued keeps its slot, and the next request is not delayed by it', async () => {
+    const sentAt: number[] = [];
+    const fetch: FetchFunction = async () => {
+      sentAt.push(Date.now());
+      return jsonResponse({ ok: true });
+    };
+    // Open States defaults: 10/min, burst 1 (M1-13 R1), 250/day.
+    const client = createHttpClient({ fetch });
+    const url = new URL('https://v3.openstates.org/bills?per_page=20');
+    const first = client.getJson(url, okSchema);
+    const controller = new AbortController();
+    const queued = client.getJson(url, okSchema, { signal: controller.signal }).then(
+      () => 'resolved',
+      (error: unknown) => error,
+    );
+    const third = client.getJson(url, okSchema);
+    await vi.advanceTimersByTimeAsync(2_000);
+    controller.abort(new DOMException('cancelled', 'AbortError'));
+    await vi.runAllTimersAsync();
+    expect(await queued).toBeInstanceOf(HttpAbortedError);
+    expect((await first).ok).toBe(true);
+    expect((await third).ok).toBe(true);
+    // The third request takes the abandoned 6 s slot instead of waiting until 12 s.
+    expect(sentAt).toEqual([0, 6_000]);
+    // No refund (gate-1 Q1): the queued request's slot stays counted.
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(3);
+  });
+
+  it('M1-12 AC4: budget before limiter — every slot is taken at once, each fetch waits for its rate-limit slot', async () => {
+    const sentAt: number[] = [];
+    const consumedAt: number[] = [];
+    const fetch: FetchFunction = async () => {
+      sentAt.push(Date.now());
+      return jsonResponse({ ok: true });
+    };
+    const client = createHttpClient({
+      fetch,
+      dailyBudgets: {
+        'v3.openstates.org': { onConsumed: () => void consumedAt.push(Date.now()) },
+      },
+    });
+    const url = new URL('https://v3.openstates.org/bills?per_page=20');
+    const requests = Array.from({ length: 3 }, () => client.getJson(url, okSchema));
+    await vi.runAllTimersAsync();
+    await Promise.all(requests);
+    expect(consumedAt).toEqual([0, 0, 0]);
+    expect(sentAt).toEqual([0, 6_000, 12_000]);
+  });
+
+  it('M1-12 AC7: requests either side of two UTC midnights report their own day, each restarting the count', async () => {
+    vi.setSystemTime(Date.parse('2026-10-03T23:59:59.000Z'));
+    const fetch: FetchFunction = async () => jsonResponse({ ok: true });
+    const usages: DailyBudgetUsage[] = [];
+    const client = createHttpClient({
+      fetch,
+      dailyBudgets: {
+        'v3.openstates.org': {
+          consumedToday: 249,
+          onConsumed: (usage) => void usages.push(usage),
+        },
+      },
+    });
+    const url = new URL('https://v3.openstates.org/bills?per_page=20');
+    for (const at of [
+      '2026-10-03T23:59:59.000Z',
+      '2026-10-04T00:00:01.000Z',
+      '2026-10-05T00:00:01.000Z',
+    ]) {
+      vi.setSystemTime(Date.parse(at));
+      const result = client.getJson(url, okSchema);
+      await vi.runAllTimersAsync();
+      expect((await result).ok).toBe(true);
+    }
+    expect(usages.map((usage) => [usage.utcDay, usage.used, usage.resetsAt])).toEqual([
+      ['2026-10-03', 250, '2026-10-04T00:00:00.000Z'],
+      ['2026-10-04', 1, '2026-10-05T00:00:00.000Z'],
+      ['2026-10-05', 1, '2026-10-06T00:00:00.000Z'],
+    ]);
   });
 
   it('a rejecting onConsumed fails the request with that rejection (a lost persistence write is never silent)', async () => {

@@ -9,6 +9,7 @@ import {
   type TestDatabaseAccess,
   useTestDatabase,
 } from '@just-us/db/testing';
+import type { OperationalEventHook } from '@just-us/shared';
 import { asc, eq, sql } from 'drizzle-orm';
 import { beforeEach } from 'vitest';
 import { formatPaddedVoteNumber, rollCallVoteUrl, voteMenuUrl } from '../senate-gov-urls.js';
@@ -113,10 +114,14 @@ export function emptyMenuServedAt(lastModified: Date): () => Promise<Response> {
 export interface StepHarness {
   readonly database: TestDatabaseAccess;
   readonly clock: () => ManualClock;
-  /** Runs the step for 119-2 unless `options` say otherwise; `routes` override single URLs. */
+  /**
+   * Runs the step for 119-2 unless `options` say otherwise; `routes` override single URLs.
+   * `operationalEvents` replaces the default logging hook (M1-12).
+   */
   readonly run: (
     options?: Partial<SenateVotesStepOptions>,
     routes?: ReadonlyMap<string, () => Promise<Response>>,
+    operationalEvents?: OperationalEventHook,
   ) => Promise<StepRun>;
   readonly sessionRuns: (scope?: string) => Promise<(typeof ingestRuns.$inferSelect)[]>;
   readonly storedVotes: () => Promise<(typeof votes.$inferSelect)[]>;
@@ -135,7 +140,7 @@ export function useStepHarness(): StepHarness {
   return {
     database,
     clock: () => clock,
-    run: async (options = {}, routes = new Map()) => {
+    run: async (options = {}, routes = new Map(), operationalEvents = undefined) => {
       const observed = observeRequests(conditionalFetch(routeFetch(routes, replayFixtures())));
       const capturing = createCapturingLogger();
       const outcome = await runSenateVotesStep(
@@ -144,6 +149,7 @@ export function useStepHarness(): StepHarness {
           http: createTestHttpClient(observed.fetch),
           logger: capturing.logger,
           clock,
+          operationalEvents,
         },
         { congress: 119, session: 2, ...options },
       );

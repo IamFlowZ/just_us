@@ -85,6 +85,8 @@ describe('runSenateVotesStep: failures', () => {
     const [row] = await step.sessionRuns();
     expect(row?.counts).toMatchObject({
       holdsExpired: 1,
+      // M1-12: QA keeps the expiry on record from this instant until a run re-covers it.
+      holdsExpiredOldestAt: '2026-03-10T04:00:00.000Z',
       failedByKind: { HTTP_RETRY_EXHAUSTED: 1 },
     });
 

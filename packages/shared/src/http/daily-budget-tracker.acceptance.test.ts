@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createLogger } from '../logging/create-logger.js';
 import type { Clock } from './clock.js';
 import { createDailyBudgetTracker } from './daily-budget-tracker.js';
 import { HttpDailyBudgetExhaustedError } from './http-errors.js';
+
+const SILENT_LOGGER = createLogger({ level: 'silent', destination: { write: () => undefined } });
 
 function fixedClock(now: number): Clock {
   return { now: () => now, sleep: () => Promise.resolve() };
@@ -20,6 +23,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
       persistence: { consumedToday: 248 },
     });
     expect(tracker.usage().used).toBe(248);
@@ -31,6 +35,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
     });
     expect(tracker.usage().used).toBe(0);
   });
@@ -41,6 +46,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
         host: 'v3.openstates.org',
         limit: 250,
         clock: fixedClock(DAY_ONE),
+        logger: SILENT_LOGGER,
         persistence: { consumedToday: -1 },
       }),
     ).toThrow(RangeError);
@@ -49,6 +55,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
         host: 'v3.openstates.org',
         limit: 250,
         clock: fixedClock(DAY_ONE),
+        logger: SILENT_LOGGER,
         persistence: { consumedToday: 1.5 },
       }),
     ).toThrow(RangeError);
@@ -59,6 +66,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
       persistence: { consumedToday: 250 },
     });
     await expect(tracker.consume()).rejects.toBeInstanceOf(HttpDailyBudgetExhaustedError);
@@ -70,6 +78,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
       persistence: {
         consumedToday: 0,
         onConsumed: (usage) => {
@@ -88,6 +97,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
       persistence: {
         consumedToday: 0,
         onConsumed: () => Promise.reject(writeFailure),
@@ -102,6 +112,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
       persistence: {
         onConsumed: () => {
           calls += 1;
@@ -117,6 +128,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 5, // an override far below OPENSTATES_REQUESTS_PER_DAY
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
     });
     for (let i = 0; i < 5; i += 1) {
       await tracker.consume();
@@ -129,6 +141,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 1,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
     });
     await tracker.consume();
     try {
@@ -147,7 +160,12 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
   it('rolls over at UTC midnight even mid-process (a long-running ingest run spanning two days)', async () => {
     let now = DAY_ONE;
     const clock: Clock = { now: () => now, sleep: () => Promise.resolve() };
-    const tracker = createDailyBudgetTracker({ host: 'v3.openstates.org', limit: 1, clock });
+    const tracker = createDailyBudgetTracker({
+      host: 'v3.openstates.org',
+      limit: 1,
+      clock,
+      logger: SILENT_LOGGER,
+    });
     await tracker.consume();
     await expect(tracker.consume()).rejects.toBeInstanceOf(HttpDailyBudgetExhaustedError);
     now = Date.UTC(2026, 8, 27, 0, 0, 1); // just past the next UTC midnight
@@ -160,6 +178,7 @@ describe('createDailyBudgetTracker — persistence hooks (gate-1 decision 3)', (
       host: 'v3.openstates.org',
       limit: 250,
       clock: fixedClock(DAY_ONE),
+      logger: SILENT_LOGGER,
       persistence: { consumedToday: 200, onConsumed },
     });
     // usage() at the same instant reflects the seed as-is; onConsumed is a consume()-only hook.

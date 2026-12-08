@@ -13,7 +13,7 @@ import {
 import type { Clock } from '@just-us/shared';
 import { and, desc, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
 import { DRY_RUN_ID_PREFIX } from './dry-run.js';
-import { REQUESTS_AFTER_START_DAY_KEY } from './ingest-run-requests.js';
+import { METER_ONLY_COUNT_KEYS } from './ingest-run-requests.js';
 
 /** `ingest_runs.error` of a run a killed process left `running`. */
 export const ABANDONED_RUN_ERROR = 'abandoned';
@@ -50,9 +50,9 @@ export interface IngestRunStore {
     readonly scope: string;
     readonly since: Date | undefined;
   }) => Promise<string>;
-  /** Replaces the counts between items, never inside an item's transaction; keeps apiRequestsAfterStartDay. */
+  /** Replaces the counts between items, never inside an item's transaction; keeps the meter-only keys. */
   readonly recordProgress: (runId: string, counts: IngestRunCounts) => Promise<void>;
-  /** Keeps apiRequestsAfterStartDay. @throws Error when the row is missing. */
+  /** Keeps the meter-only keys (METER_ONLY_COUNT_KEYS). @throws Error when the row is missing. */
   readonly finish: (runId: string, result: IngestRunFinish) => Promise<void>;
   /**
    * `running` rows of `source` whose scope starts with `scopePrefix` become failed / 'abandoned'. Call
@@ -125,12 +125,16 @@ function readersFor(db: DatabaseExecutor): IngestRunReaders {
 }
 
 /**
- * The new `counts` for an update, keeping the count only the request meter writes
- * (`apiRequestsAfterStartDay`, see ingest-run-requests.ts) from the row. A no-op merge where nothing
- * meters: the key is absent and `jsonb_strip_nulls` drops the null it would read.
+ * The new `counts` for an update, keeping the counts only the request meter writes
+ * (METER_ONLY_COUNT_KEYS, see ingest-run-requests.ts) from the row. A no-op merge where nothing
+ * meters: the keys are absent and `jsonb_strip_nulls` drops the nulls they would read.
  */
 function countsKeepingMeterOnlyCount(counts: IngestRunCounts): SQL {
-  return sql`${JSON.stringify(counts)}::jsonb || jsonb_strip_nulls(jsonb_build_object(${REQUESTS_AFTER_START_DAY_KEY}::text, ${ingestRuns.counts} -> ${REQUESTS_AFTER_START_DAY_KEY}::text))`;
+  const kept = sql.join(
+    METER_ONLY_COUNT_KEYS.map((key) => sql`${key}::text, ${ingestRuns.counts} -> ${key}::text`),
+    sql`, `,
+  );
+  return sql`${JSON.stringify(counts)}::jsonb || jsonb_strip_nulls(jsonb_build_object(${kept}))`;
 }
 
 /** The database store; timestamps come from `clock`. */

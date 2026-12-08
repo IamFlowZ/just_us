@@ -1,7 +1,8 @@
 import { billActions, bills, billVersions, ingestRuns, sponsorships, summaries } from '@just-us/db';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { findLegislativeSessionId } from '../../common/legislative-sessions.js';
+import { collectQaReport } from '../../qa/collect-qa-report.js';
 import type { BillKey } from '../bill-types.js';
 import {
   billSubresourceUrl,
@@ -432,6 +433,41 @@ describe('runBillsStep: incremental (AC3)', () => {
     );
     expect(retried.counts).toMatchObject({ refreshed: 1, failed: 0 });
     expect(healthy.replay.requestedUrls).toContain(billUrl(hr5103).href);
+  });
+
+  it('M1-12 §12: an expired hold is not cleared by a later incremental run that only lists the bill (QA still warns)', async () => {
+    const { hr5103, withFeed } = await arrangeHr5103Refresh();
+    const faults = new Map([[billUrl(hr5103).href, 500]]);
+    const expired = await runBillsStep(
+      withFeed(createFederalHarness(database.db, { faults })),
+      federalOptions({ only: 'bills' }),
+    );
+    expect(expired.counts).toMatchObject({ holdsExpired: 1 });
+    // The next run's window starts the day before the 30 Jul watermark, past the 24 Jun update:
+    // the feed no longer lists H.R. 5103, and discovery only lists it (hydrated, nothing new).
+    const healthy = createFederalHarness(database.db);
+    const next = await runBillsStep(withFeed(healthy), federalOptions({ only: 'bills' }));
+    expect(next.status).toBe('succeeded');
+    expect(next.since).toEqual(new Date('2026-07-29T00:00:00Z'));
+    expect(healthy.replay.requestedUrls).not.toContain(billUrl(hr5103).href);
+    expect(next.counts.retriedKeys ?? []).not.toContain('119-hr-5103');
+    const rows = await database.db
+      .select({ counts: ingestRuns.counts })
+      .from(ingestRuns)
+      .where(eq(ingestRuns.scope, 'federal:bills:119'))
+      .orderBy(desc(ingestRuns.startedAt));
+    expect(rows[0]?.counts).toHaveProperty('retriedKeys');
+    expect(rows[0]?.counts).not.toMatchObject({
+      retriedKeys: expect.arrayContaining(['119-hr-5103']),
+    });
+    const qa = await collectQaReport({
+      db: database.db,
+      clock: frozenClockAt(new Date(FIXED_NOW).toISOString()),
+    });
+    expect(
+      qa.runs.find((run) => run.scope === 'federal:bills:119')?.unresolvedExpiredHolds,
+    ).toEqual({ count: 1, oldestAt: '2026-06-24T00:00:00.000Z' });
+    expect(qa.checks.find((check) => check.id === 'expired-watermark-holds')?.status).toBe('warn');
   });
 
   it('forces a refresh when a tracked member newly cosponsors a hydrated bill', async () => {

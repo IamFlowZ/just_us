@@ -4,12 +4,15 @@ import {
   DEFAULT_HOST_POLICIES,
   DEFAULT_HOST_POLICY,
   DEFAULT_RETRY_POLICY,
+  type HostPolicy,
   isKnownHost,
   isRegisteredHost,
   KNOWN_HOSTS,
+  MAX_TIMER_DELAY_MS,
   perHour,
   perMinute,
   perSecond,
+  type RetryPolicy,
   resolveHostPolicy,
 } from './host-policy.js';
 
@@ -24,7 +27,9 @@ describe('rate helpers', () => {
 describe('DEFAULT_HOST_POLICIES', () => {
   it('encodes the per-host limits from the design', () => {
     const openStates = DEFAULT_HOST_POLICIES[KNOWN_HOSTS.openStates];
-    expect(openStates.rateLimit.burst).toBe(2);
+    // Burst 1 since M1-12 (M1-13 R1): 10/min in Open States' fixed server minutes.
+    expect(openStates.rateLimit).toEqual(perMinute(10, 1));
+    expect(openStates.rateLimit.burst).toBe(1);
     expect(openStates.rateLimit.tokensPerSecond * 60).toBeCloseTo(10, 10);
     expect(openStates.dailyBudget).toBe(250);
     expect(openStates.timeoutMs).toBe(60_000);
@@ -65,6 +70,22 @@ describe('DEFAULT_HOST_POLICIES', () => {
       baseDelayMs: 1_000,
       maxDelayMs: 30_000,
       maxRetryAfterMs: 120_000,
+      throttleRetryFloorMs: 1_000,
+      maxHostPauseMs: 3_600_000,
+    });
+  });
+
+  it('gives every host the 1 s 429 floor and the 1 h host-pause cap; none overrides them (M1-12)', () => {
+    for (const policy of Object.values(DEFAULT_HOST_POLICIES)) {
+      expect(policy.retry).toMatchObject({
+        throttleRetryFloorMs: 1_000,
+        maxHostPauseMs: 3_600_000,
+      });
+    }
+    // The Census policy changes only its attempts, so it inherits both new fields.
+    expect(DEFAULT_HOST_POLICIES[KNOWN_HOSTS.censusGeocoder].retry).toEqual({
+      ...DEFAULT_RETRY_POLICY,
+      maxAttempts: 2,
     });
   });
 
@@ -124,7 +145,14 @@ describe('assertValidHostPolicy', () => {
       rateLimit: { tokensPerSecond: 0, burst: 0.5 },
       dailyBudget: -1,
       timeoutMs: 0,
-      retry: { maxAttempts: 0, baseDelayMs: -1, maxDelayMs: Number.NaN, maxRetryAfterMs: 3e9 },
+      retry: {
+        maxAttempts: 0,
+        baseDelayMs: -1,
+        maxDelayMs: Number.NaN,
+        maxRetryAfterMs: 3e9,
+        throttleRetryFloorMs: -1,
+        maxHostPauseMs: Number.NaN,
+      },
     };
     expect(() => assertValidHostPolicy('example.org', invalid)).toThrow(RangeError);
     try {
@@ -140,9 +168,48 @@ describe('assertValidHostPolicy', () => {
         'baseDelayMs',
         'maxDelayMs',
         'maxRetryAfterMs',
+        'throttleRetryFloorMs',
+        'maxHostPauseMs',
       ]) {
         expect(message).toContain(field);
       }
+    }
+  });
+});
+
+describe('assertValidHostPolicy: the M1-12 retry fields', () => {
+  function withRetry(overrides: Partial<RetryPolicy>): HostPolicy {
+    return { ...DEFAULT_HOST_POLICY, retry: { ...DEFAULT_RETRY_POLICY, ...overrides } };
+  }
+
+  it.each([
+    ['above maxRetryAfterMs', { throttleRetryFloorMs: 120_001 }],
+    ['negative', { throttleRetryFloorMs: -1 }],
+    ['not finite', { throttleRetryFloorMs: Number.POSITIVE_INFINITY }],
+  ] as const)('rejects a throttleRetryFloorMs %s, naming it', (_label, overrides) => {
+    expect(() => assertValidHostPolicy('example.org', withRetry(overrides))).toThrow(
+      /retry\.throttleRetryFloorMs must be in 0\.\.retry\.maxRetryAfterMs/,
+    );
+  });
+
+  it.each([
+    ['below maxRetryAfterMs', { maxHostPauseMs: 119_999 }],
+    ['above the largest timer delay', { maxHostPauseMs: MAX_TIMER_DELAY_MS + 1 }],
+    ['not a number', { maxHostPauseMs: Number.NaN }],
+  ] as const)('rejects a maxHostPauseMs %s, naming it', (_label, overrides) => {
+    expect(() => assertValidHostPolicy('example.org', withRetry(overrides))).toThrow(
+      /retry\.maxHostPauseMs must be in retry\.maxRetryAfterMs\.\.2147483647/,
+    );
+  });
+
+  it('accepts the boundaries: a 0 floor, a floor equal to the cap, a pause cap equal to the retry cap', () => {
+    for (const overrides of [
+      { throttleRetryFloorMs: 0 },
+      { throttleRetryFloorMs: 120_000 },
+      { maxHostPauseMs: 120_000 },
+      { maxHostPauseMs: MAX_TIMER_DELAY_MS },
+    ]) {
+      expect(() => assertValidHostPolicy('example.org', withRetry(overrides))).not.toThrow();
     }
   });
 });

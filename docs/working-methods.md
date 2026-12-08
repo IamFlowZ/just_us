@@ -30,6 +30,12 @@ changes. Nothing is implemented against an unapproved design.
 **Gate 2 (after review).** The card sits in `final-approval` until you approve the branch for
 merge (or send it back to implementation). You merge, or tell the orchestrator to merge.
 
+**Page-card variant (agreed 2026-11-07, for Milestone 2 page templates and copy).** Research and design are one
+combined note written by the designer (`docs/design/<card>.md`, with a short "verified facts" section in place of a
+separate research document); gate 1 applies to that note; implementation, testing, review and gate 2 are unchanged.
+Cards marked "P" in `docs/plan/milestone-2.md` use it. Wrong guesses on a template are cheap to fix and a real page
+beats a document about one.
+
 Loop-backs are normal: `testing → implementation` on defects, `review → implementation` on
 findings, `design-approval → design` on requested changes. Each loop-back is logged on the card.
 
@@ -43,6 +49,9 @@ The main Claude Code session is the orchestrator. It never does stage work itsel
    **The orchestrator is the only writer of `kanban/`**; agents report in their hand-back. This
    keeps card files out of branch merges.
 4. Stops at gates and reports to you with a short summary and what to look at.
+   Runs at most one database-backed test suite (`just check`, `just test`) against the shared Postgres server at a
+   time, across all worktrees and agents: two concurrent suites deadlocked the per-database test lock on 2026-10-07
+   and 2026-11-07 (M1-09 incident log). The orchestrator serialises agents' full runs explicitly.
 5. Runs independent cards in parallel (one worktree per card), never two agents on one card.
 6. Creates the worktree and branch (`card/<id>-<slug>`) before spawning the implementer, and when the card
    changes migrations, points the worktree's `.env` at its own test database (`justus_<id>_test`) so

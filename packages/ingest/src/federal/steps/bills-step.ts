@@ -154,8 +154,12 @@ async function executeBillsStep(
           if (missingPair) {
             refresh.set(sourceId, { key: bill.key, force: true, hold: null });
           } else {
+            // Listed only, not fetched: never a retry of a held bill (M1-12 §12).
             results.push({
-              ...loadedOutcome({ outcome: 'unchanged', removed: 0, restored: 0 }),
+              ...loadedOutcome(
+                { outcome: 'unchanged', removed: 0, restored: 0 },
+                { fetched: false },
+              ),
               key: sourceId,
             });
           }

@@ -46,6 +46,7 @@ export {
   createDailyBudgetTracker,
   type DailyBudgetPersistence,
   type DailyBudgetTracker,
+  LATE_BUDGET_PERSISTENCE_FAILURE_LOG_MESSAGE,
 } from './http/daily-budget-tracker.js';
 export {
   FIXTURE_BODY_ENCODINGS,
@@ -99,6 +100,7 @@ export {
   HttpDailyBudgetExhaustedError,
   HttpFixtureInvalidError,
   HttpFixtureMissingError,
+  HttpHostPausedError,
   HttpMissError,
   HttpRetryExhaustedError,
   HttpSchemaMismatchError,
@@ -129,6 +131,7 @@ export {
   classifyFetchFailure,
   classifyStatus,
   computeBackoffDelayMs,
+  computeStatusBackoffDelayMs,
   FETCH_FAILURE_KINDS,
   type FetchFailureKind,
   NOT_FOUND_STATUSES,
@@ -137,11 +140,13 @@ export {
   SERVER_PUSHBACK_STATUSES,
   STATUS_CLASSES,
   type StatusClass,
+  THROTTLE_STATUSES,
 } from './http/retry.js';
 export {
   createTokenBucketState,
   pauseTokenBucket,
   returnReservedTokens,
+  TOKENS_AT_PAUSE_END,
   type TokenBucketState,
   takeToken,
 } from './http/token-bucket.js';
@@ -175,4 +180,23 @@ export {
   STREET_ADDRESS_PATTERN,
   scrubStreetAddresses,
 } from './logging/redaction.js';
+export {
+  createOperationalEvent,
+  OPERATIONAL_EVENT_KIND_PATTERN,
+  OPERATIONAL_EVENT_SEVERITIES,
+  type OperationalEvent,
+  type OperationalEventInput,
+  type OperationalEventSeverity,
+} from './operations/operational-event.js';
+export {
+  createOperationalEventHook,
+  type OperationalEventHook,
+  type OperationalEventSink,
+} from './operations/operational-event-hook.js';
+export {
+  createLoggingOperationalEventSink,
+  createRecordingOperationalEventSink,
+  OPERATIONAL_EVENT_LOG_MESSAGE,
+  type RecordingOperationalEventSink,
+} from './operations/operational-event-sinks.js';
 export { type Err, err, isErr, isOk, type Ok, ok, type Result, unwrapOrThrow } from './result.js';

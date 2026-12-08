@@ -9,6 +9,12 @@ export const NOT_FOUND_STATUSES: ReadonlySet<number> = new Set([404, 410]);
 /** Server pushback: the whole host bucket pauses so concurrent callers back off too. */
 export const SERVER_PUSHBACK_STATUSES: ReadonlySet<number> = new Set([429, 503]);
 
+/**
+ * "Too many requests": retrying at once is certain to be refused again (M1-12). A subset of
+ * {@link SERVER_PUSHBACK_STATUSES}.
+ */
+export const THROTTLE_STATUSES: ReadonlySet<number> = new Set([429]);
+
 /** How the client treats a response status. */
 export const STATUS_CLASSES = [
   'success',
@@ -81,6 +87,24 @@ export function computeBackoffDelayMs(
   }
   const ceilingMs = Math.min(policy.maxDelayMs, policy.baseDelayMs * 2 ** (attempt - 1));
   return Math.min(ceilingMs, Math.max(0, Math.floor(random() * ceilingMs)));
+}
+
+/**
+ * The delay before retrying a retryable status that carried no usable `Retry-After`: full jitter
+ * ({@link computeBackoffDelayMs}), raised to `policy.throttleRetryFloorMs` for a
+ * {@link THROTTLE_STATUSES} status (M1-12). A `Retry-After` that is present and parses (even `0`)
+ * is the server's answer and is used as is; this function is not consulted for it.
+ */
+export function computeStatusBackoffDelayMs(
+  status: number,
+  attempt: number,
+  policy: RetryPolicy,
+  random: () => number,
+): number {
+  const jitteredMs = computeBackoffDelayMs(attempt, policy, random);
+  return THROTTLE_STATUSES.has(status)
+    ? Math.max(policy.throttleRetryFloorMs, jitteredMs)
+    : jitteredMs;
 }
 
 /** How a rejected fetch (or body read) is treated. */

@@ -84,6 +84,12 @@ export interface IndianaBillsRunCounts extends IngestRunCounts {
   readonly failedByKind?: Readonly<Record<string, number>>;
   /** Failed bills whose watermark hold passed the 7-day cap (P1); absent when 0. */
   readonly holdsExpired?: number;
+  /** M1-12. ISO instant of the oldest of those holds; present exactly with holdsExpired. */
+  readonly holdsExpiredOldestAt?: string;
+  /** M1-12 §12. The expired holds by Open States bill id, for QA's record. */
+  readonly expiredHolds?: readonly { readonly key: string; readonly at: string }[];
+  /** M1-12 §12. On an incremental or `--bill` run: the bills it loaded. */
+  readonly retriedKeys?: readonly string[];
 }
 
 /** Status of one step. */

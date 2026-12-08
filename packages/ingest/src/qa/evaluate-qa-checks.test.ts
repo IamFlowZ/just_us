@@ -104,8 +104,10 @@ describe('run health', () => {
           failed: 2,
           failedByKind: { 'menu-lost-votes': 1, 'tally-mismatch': 1 },
           holdsExpired: 1,
+          holdsExpiredOldestAt: '2026-09-20T04:00:00.000Z',
         },
       },
+      unresolvedExpiredHolds: { count: 1, oldestAt: '2026-09-20T04:00:00.000Z' },
     });
     const sections = { ...healthySections(), runs: [failing] };
     expect(checkOf(sections, 'failed-items')).toMatchObject({
@@ -114,8 +116,37 @@ describe('run health', () => {
     });
     expect(checkOf(sections, 'expired-watermark-holds')).toMatchObject({ status: 'warn' });
     expect(checkOf(sections, 'expired-watermark-holds').observed).toContain(
-      'senate:votes:119-2: 1',
+      'senate:votes:119-2: 1 since 2026-09-20',
     );
+  });
+
+  it('expired-watermark-holds reads the record, not the latest run (M1-12 AC10)', () => {
+    // The latest run is clean, yet an earlier expiry was never re-covered: still a warning.
+    const cleanLatest = scopeRuns({
+      scope: 'senate:votes:119-2',
+      unresolvedExpiredHolds: { count: 2, oldestAt: '2026-09-20T04:00:00.000Z' },
+    });
+    const onRecord = checkOf(
+      { ...healthySections(), runs: [cleanLatest] },
+      'expired-watermark-holds',
+    );
+    expect(onRecord).toMatchObject({
+      status: 'warn',
+      expectation: 'no expired watermark hold is still on record',
+    });
+    expect(onRecord.observed).toContain('senate:votes:119-2: 2 since 2026-09-20');
+    // A legacy row's expiry has no instant.
+    const legacy = scopeRuns({ unresolvedExpiredHolds: { count: 1, oldestAt: null } });
+    expect(
+      checkOf({ ...healthySections(), runs: [legacy] }, 'expired-watermark-holds').observed,
+    ).toContain('indiana:bills:2026: 1;');
+    // The latest run expired a hold, but a covering run cleared the record: pass.
+    const covered = scopeRuns({
+      latest: { ...scopeRuns().latest, counts: { ...ZERO_RUN_COUNTS, holdsExpired: 1 } },
+    });
+    expect(
+      checkOf({ ...healthySections(), runs: [covered] }, 'expired-watermark-holds'),
+    ).toMatchObject({ status: 'pass', observed: 'none' });
   });
 });
 

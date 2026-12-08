@@ -22,6 +22,7 @@ import {
   HttpAbortedError,
   type HttpAttempt,
   type HttpAttemptOutcome,
+  HttpHostPausedError,
   HttpMissError,
   HttpRetryExhaustedError,
   HttpSchemaMismatchError,
@@ -51,6 +52,7 @@ import {
   classifyFetchFailure,
   classifyStatus,
   computeBackoffDelayMs,
+  computeStatusBackoffDelayMs,
   parseRetryAfterMs,
   SERVER_PUSHBACK_STATUSES,
   type StatusClass,
@@ -70,9 +72,10 @@ export interface RequestOptions {
   /** Overrides the host policy's `retry.maxAttempts` for this call. */
   readonly maxAttempts?: number | undefined;
   /**
-   * Caller cancellation (Ctrl-C); aborts requests, rate-limit waits and backoff sleeps. A pending
-   * daily-budget `onConsumed` callback is not interrupted (the request ends as aborted once it
-   * settles), and a budget slot already taken for the attempt is not refunded.
+   * Caller cancellation (Ctrl-C). Aborts the daily-budget `onConsumed` wait, the rate-limit wait
+   * (returning its token), the request, and backoff sleeps, ending the call with HttpAbortedError.
+   * A daily-budget slot already taken for the attempt is not refunded. See createHttpClient,
+   * "attempt lifecycle".
    */
   readonly signal?: AbortSignal | undefined;
 }
@@ -135,11 +138,11 @@ export interface HttpClientOptions {
   /** Policy for hosts that are neither known nor in `hosts`. Default DEFAULT_HOST_POLICY. */
   readonly unknownHostPolicy?: HostPolicy | undefined;
   /**
-   * Per-host daily-budget persistence: a consumed-today seed and a consumption callback. Every
-   * attempt to a budgeted host (retries included) takes its slot before its rate-limit wait and
-   * keeps it, even if the caller aborts while it is queued or in flight. `onConsumed` is awaited at
-   * that point: a callback that never settles holds the request, and one that throws fails only
-   * that request.
+   * Per-host daily-budget persistence: a consumed-today seed and a consumption callback. Each
+   * attempt to a budgeted host (retries included) takes its slot before its rate-limit wait (budget
+   * before limiter) and keeps it whatever happens next. `onConsumed` is awaited at that point, but
+   * never past the caller's AbortSignal. One that throws or rejects before an abort fails only
+   * that request. See createHttpClient, "attempt lifecycle".
    */
   readonly dailyBudgets?: Readonly<Record<string, DailyBudgetPersistence>> | undefined;
 }
@@ -148,6 +151,43 @@ const HTTP_METHOD_GET = 'GET';
 const HTTP_URL_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
 const TIMEOUT_ERROR_NAME = 'TimeoutError';
 const QUERY_OR_FRAGMENT_PATTERN = /[?#]/;
+/** The warn line of a host paused for longer than one request may wait (M1-12). */
+const HOST_PAUSED_LOG_MESSAGE = 'HTTP host paused by server pushback beyond the retry cap';
+
+/**
+ * The abort reason a long host pause gives the callers it releases from the rate limiter (M1-12).
+ * Module-private: it never escapes the client, which turns it into HttpHostPausedError.
+ */
+class HostPauseRelease {
+  /** Epoch ms the pause ends. */
+  readonly pausedUntil: number;
+
+  constructor(pausedUntil: number) {
+    this.pausedUntil = pausedUntil;
+    Object.freeze(this);
+  }
+}
+
+/**
+ * One host's release signal. Every rate-limit wait of the host also listens to it. `release`
+ * aborts it with a HostPauseRelease and swaps in a fresh one, so later waits are unaffected.
+ */
+interface PauseReleases {
+  readonly signal: () => AbortSignal;
+  readonly release: (pausedUntil: number) => void;
+}
+
+function createPauseReleases(): PauseReleases {
+  let controller = new AbortController();
+  return Object.freeze({
+    signal: (): AbortSignal => controller.signal,
+    release: (pausedUntil: number): void => {
+      const released = controller;
+      controller = new AbortController();
+      released.abort(new HostPauseRelease(pausedUntil));
+    },
+  });
+}
 
 /** 'GET https://host/path' or with '?query' when includeQuery. Used for every log line, error and meta.endpoint. */
 export function describeEndpoint(method: string, url: URL, includeQuery: boolean): string {
@@ -168,6 +208,8 @@ interface HostState {
   readonly registered: boolean;
   readonly limiter: RateLimiter;
   readonly dailyBudget: DailyBudgetTracker | null;
+  /** Ends the host's queued rate-limit waits when a pause beyond the retry cap starts. */
+  readonly pauseReleases: PauseReleases;
 }
 
 /** A 2xx exchange whose body the helper still has to decode and parse. */
@@ -196,7 +238,12 @@ type AttemptDecision =
       readonly cause: unknown;
     }
   /** Retry-After beyond the policy cap: stop now rather than hang the CLI. */
-  | { readonly kind: 'give-up'; readonly outcome: HttpAttemptOutcome };
+  | {
+      readonly kind: 'give-up';
+      readonly outcome: HttpAttemptOutcome;
+      /** ISO end of the host pause this outcome set (a 429/503); null for other statuses. */
+      readonly hostPausedUntil: string | null;
+    };
 
 function createSilentLogger(): Logger {
   return pino({ level: 'silent' }, { write: (): void => undefined });
@@ -304,6 +351,14 @@ function describeNetworkFailure(error: unknown): HttpAttemptOutcome {
   });
 }
 
+/**
+ * The meta of a miss from a host whose bodies may echo the resident's address
+ * (`captureBodyPreview: false`): no body digest, which would be address-derived (M1-12).
+ */
+function withholdBodyDigest(meta: HttpResponseMeta): HttpResponseMeta {
+  return Object.freeze({ ...meta, bodySha256: null });
+}
+
 /** Reads the whole body, but gives up with `signal.reason` as soon as the signal aborts. */
 function readBodyUnderSignal(response: Response, signal: AbortSignal): Promise<Uint8Array> {
   return new Promise<Uint8Array>((resolve, reject) => {
@@ -330,6 +385,23 @@ function readBodyUnderSignal(response: Response, signal: AbortSignal): Promise<U
  * Creates the process's HTTP client. One instance per process (two clients to one host would each
  * hold a full bucket); source clients receive it by injection. URLs only, never strings, so encoding
  * is never ambiguous. Invalid host overrides or budget hooks throw here, at startup.
+ *
+ * Attempt lifecycle. Every attempt of every request runs these steps, in this order:
+ * 1. Host pause. If a server pause on the host ends more than `retry.maxRetryAfterMs` from now,
+ *    the request fails with HttpHostPausedError: this attempt is neither counted nor sent.
+ * 2. Daily budget (budgeted hosts only), BEFORE the rate limiter. One slot is taken and
+ *    `onConsumed` awaited before the rate-limit wait. An exhausted budget therefore fails at once
+ *    (HttpDailyBudgetExhaustedError) instead of after a wait, and the persisted count is never
+ *    behind what went out. Slots are never refunded: an attempt aborted while queued, released by
+ *    a host pause, or failed still counts (a conservative count).
+ * 3. Rate limit. The caller waits for its token-bucket slot. A wait abandoned through an abort or a
+ *    host pause returns its token, so nobody behind it is delayed.
+ * 4. One fetch, under the per-attempt timeout.
+ * 5. Decide. The attempt is done (success or miss), or it is retried after `Retry-After` or backoff,
+ *    or it gives up. A 429/503 also pauses the host for every caller, and a 429 without
+ *    `Retry-After` waits at least `retry.throttleRetryFloorMs`. A `Retry-After` beyond
+ *    `retry.maxRetryAfterMs` pauses the host for up to `retry.maxHostPauseMs` and ends this request.
+ * The caller's AbortSignal interrupts steps 2 to 5 and the sleeps between attempts (HttpAbortedError).
  */
 export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
   const fetchFunction: FetchFunction =
@@ -343,7 +415,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
   const budgetPersistence = normalizeHostKeys(options.dailyBudgets ?? {}, 'dailyBudgets');
   assertValidHostPolicy('unregistered hosts', unknownHostPolicy);
 
-  // The one piece of mutable state: per-host limiters and budgets, created on first use.
+  // The one piece of mutable state: per-host limiters, budgets and pause releases, created on first use.
   const hostStates = new Map<string, HostState>();
   const warnedUnregisteredHosts = new Set<string>();
 
@@ -367,7 +439,14 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       dailyBudget:
         policy.dailyBudget === null
           ? null
-          : createDailyBudgetTracker({ host, limit: policy.dailyBudget, clock, persistence }),
+          : createDailyBudgetTracker({
+              host,
+              limit: policy.dailyBudget,
+              clock,
+              logger,
+              persistence,
+            }),
+      pauseReleases: createPauseReleases(),
     });
     hostStates.set(host, state);
     return state;
@@ -457,6 +536,95 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     }
   };
 
+  /**
+   * Step 1 of the attempt lifecycle: a pause that ends more than `retry.maxRetryAfterMs` from now
+   * closes the host. Nothing is counted or sent; `attempts` are the request's earlier ones.
+   */
+  const assertHostNotPaused = (
+    hostState: HostState,
+    endpoint: string,
+    attempts: readonly HttpAttempt[],
+  ): void => {
+    const pausedUntil = hostState.limiter.pausedUntil();
+    if (pausedUntil - clock.now() > hostState.policy.retry.maxRetryAfterMs) {
+      throw new HttpHostPausedError({
+        host: hostState.host,
+        endpoint,
+        pausedUntil: new Date(pausedUntil).toISOString(),
+        attempts,
+      });
+    }
+  };
+
+  /**
+   * Step 3 of the attempt lifecycle: the rate-limit wait, which the caller's signal and a long host
+   * pause both end (the wait's token goes back to the bucket either way). A long pause that started
+   * while this attempt awaited its budget slot ends it here too; that slot stays counted.
+   */
+  const acquireSlot = async (
+    hostState: HostState,
+    signal: AbortSignal | undefined,
+    endpoint: string,
+    attempts: readonly HttpAttempt[],
+  ): Promise<number> => {
+    assertHostNotPaused(hostState, endpoint, attempts);
+    const release = hostState.pauseReleases.signal();
+    try {
+      return await hostState.limiter.acquire(
+        signal === undefined ? release : AbortSignal.any([release, signal]),
+      );
+    } catch (error) {
+      if (signal?.aborted === true) {
+        throw new HttpAbortedError({ endpoint, cause: error });
+      }
+      if (error instanceof HostPauseRelease) {
+        throw new HttpHostPausedError({
+          host: hostState.host,
+          endpoint,
+          pausedUntil: new Date(error.pausedUntil).toISOString(),
+          attempts,
+        });
+      }
+      throw error;
+    }
+  };
+
+  /**
+   * A 429/503 whose `Retry-After` exceeds `retry.maxRetryAfterMs`: pauses the host for it, clamped
+   * to `retry.maxHostPauseMs`, and, when more than `maxRetryAfterMs` of the pause remains, releases
+   * the callers queued in the limiter (they fail with HttpHostPausedError instead of waiting it
+   * out). Warns once and returns the ISO pause end (never earlier than a pause already set).
+   */
+  const pauseHostBeyondCap = (input: {
+    readonly hostState: HostState;
+    readonly endpoint: string;
+    readonly status: number;
+    readonly attemptEndedAt: number;
+    readonly retryAfterMs: number;
+  }): string => {
+    const { hostState, endpoint, status, attemptEndedAt, retryAfterMs } = input;
+    const { limiter, policy } = hostState;
+    const pauseMs = Math.min(retryAfterMs, policy.retry.maxHostPauseMs);
+    limiter.pauseUntil(attemptEndedAt + pauseMs);
+    const pausedUntil = Math.max(attemptEndedAt + pauseMs, limiter.pausedUntil());
+    if (pausedUntil - clock.now() > policy.retry.maxRetryAfterMs) {
+      hostState.pauseReleases.release(pausedUntil);
+    }
+    const pausedUntilIso = new Date(pausedUntil).toISOString();
+    logger.warn(
+      {
+        host: hostState.host,
+        endpoint,
+        status,
+        retryAfterMs,
+        pauseMs,
+        pausedUntil: pausedUntilIso,
+      },
+      HOST_PAUSED_LOG_MESSAGE,
+    );
+    return pausedUntilIso;
+  };
+
   const finishExchange = (input: {
     readonly hostState: HostState;
     readonly statusClass: Exclude<StatusClass, 'retryable'>;
@@ -530,12 +698,14 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     const { response, bytes } = result;
     const statusClass = classifyStatus(response.status);
     if (statusClass !== 'retryable') {
+      // A miss from a private host may echo the address in its body: no digest of it (M1-12).
+      const withholdDigest = !policy.captureBodyPreview && statusClass !== 'success';
       const meta: HttpResponseMeta = Object.freeze({
         endpoint,
         status: response.status,
         headers: captureHeaders(response.headers, policy.logQueryString),
         fetchedAt: new Date(attemptEndedAt).toISOString(),
-        bodySha256: response.body === null ? null : sha256Hex(bytes),
+        bodySha256: response.body === null || withholdDigest ? null : sha256Hex(bytes),
         bodyBytes: bytes.byteLength,
         attempts: attempt,
         totalDurationMs: attemptEndedAt - requestStartedAt,
@@ -562,11 +732,26 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       status: response.status,
       retryAfterMs,
     });
+    const isPushback = SERVER_PUSHBACK_STATUSES.has(response.status);
     if (retryAfterMs !== null && retryAfterMs > policy.retry.maxRetryAfterMs) {
-      return { kind: 'give-up', outcome };
+      return {
+        kind: 'give-up',
+        outcome,
+        hostPausedUntil: isPushback
+          ? pauseHostBeyondCap({
+              hostState,
+              endpoint,
+              status: response.status,
+              attemptEndedAt,
+              retryAfterMs,
+            })
+          : null,
+      };
     }
-    const delayMs = retryAfterMs ?? computeBackoffDelayMs(attempt, policy.retry, random);
-    if (SERVER_PUSHBACK_STATUSES.has(response.status)) {
+    // A Retry-After that parses (even 0) is the server's answer; otherwise backoff, floored for a 429.
+    const delayMs =
+      retryAfterMs ?? computeStatusBackoffDelayMs(response.status, attempt, policy.retry, random);
+    if (isPushback) {
       // Every caller to this host waits out the pushback, not just the one that saw it.
       hostState.limiter.pauseUntil(attemptEndedAt + delayMs);
     }
@@ -574,8 +759,9 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
   };
 
   /**
-   * The retry loop (design §5.1): daily budget → rate limit → one timed attempt → decide. Returns a
-   * 2xx exchange or a miss; throws the typed errors of design §6.
+   * The retry loop: the attempt lifecycle of createHttpClient (host pause → daily budget → rate limit
+   * → one timed attempt → decide), once per attempt. Returns a 2xx exchange or a miss; throws the
+   * typed errors of design M1-03 §6 and M1-12 §5.
    */
   const executeRequest = async (
     url: URL,
@@ -600,10 +786,14 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       if (signal?.aborted === true) {
         throw new HttpAbortedError({ endpoint, cause: signal.reason });
       }
-      // Budget before rate limit: the slot is taken, and onConsumed awaited, before the limiter
-      // wait, and is not refunded if the caller aborts while queued (abort and refund: M1-12).
-      await hostState.dailyBudget?.consume();
-      waitedMs += await abortable(() => hostState.limiter.acquire(signal), signal, endpoint);
+      // Steps 1 to 3 of the attempt lifecycle (createHttpClient JSDoc): pause check, budget before
+      // limiter, limiter.
+      assertHostNotPaused(hostState, endpoint, attempts);
+      const { dailyBudget } = hostState;
+      if (dailyBudget !== null) {
+        await abortable(() => dailyBudget.consume(signal), signal, endpoint);
+      }
+      waitedMs += await acquireSlot(hostState, signal, endpoint, attempts);
 
       const attemptStartedAt = clock.now();
       const result = await performAttempt(url, headers, timeoutMs, signal, endpoint);
@@ -633,6 +823,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
           endpoint,
           reason: 'retry-after-exceeds-cap',
           attempts: [...attempts, recordAttempt(null)],
+          hostPausedUntil: decision.hostPausedUntil,
         });
       }
       const isFinalAttempt = attempt >= maxAttempts;
@@ -665,7 +856,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
         bodyPreview: exchange.captureBodyPreview
           ? createBodyPreview(exchange.bytes)
           : BODY_PREVIEW_WITHHELD,
-        meta: exchange.meta,
+        meta: exchange.captureBodyPreview ? exchange.meta : withholdBodyDigest(exchange.meta),
       }),
     );
 

@@ -57,6 +57,7 @@ describe('describeDailyBudgetUsage', () => {
     const state: DailyBudgetState = { dayKey: '2026-09-27', used: 40 };
     expect(describeDailyBudgetUsage('v3.openstates.org', state, 250, NOON)).toEqual({
       host: 'v3.openstates.org',
+      utcDay: '2026-09-27',
       limit: 250,
       used: 40,
       remaining: 210,
@@ -69,5 +70,19 @@ describe('describeDailyBudgetUsage', () => {
     expect(
       describeDailyBudgetUsage('h', { dayKey: '2026-09-27', used: 300 }, 250, NOON).remaining,
     ).toBe(0);
+  });
+
+  it('dates the usage by the UTC day of `now`, on either side of midnight (M1-12)', () => {
+    const state: DailyBudgetState = { dayKey: '2026-09-27', used: 40 };
+    expect(describeDailyBudgetUsage('h', state, 250, NEXT_MIDNIGHT - 1)).toMatchObject({
+      utcDay: '2026-09-27',
+      used: 40,
+      resetsAt: '2026-09-28T00:00:00.000Z',
+    });
+    expect(describeDailyBudgetUsage('h', state, 250, NEXT_MIDNIGHT)).toMatchObject({
+      utcDay: '2026-09-28',
+      used: 0,
+      resetsAt: '2026-09-29T00:00:00.000Z',
+    });
   });
 });

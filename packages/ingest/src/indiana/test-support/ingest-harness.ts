@@ -13,6 +13,7 @@ import type { IndianaIngestReport } from '../command/indiana-report.js';
 import type { IndianaIngestDependencies } from '../command/ingest-context.js';
 import { createRequestMeter, type RequestMeter } from '../command/request-meter.js';
 import { runIndianaIngest } from '../command/run-indiana-ingest.js';
+import type { FakeOpenStatesMeter } from './fake-open-states.js';
 import { createReplayingOpenStates, type ReplayingOpenStates } from './recorded-fixtures.js';
 
 /** A silent logger for tests. */
@@ -29,7 +30,7 @@ export interface HarnessRunOptions {
   readonly dailyBudget?: number;
   readonly minimumRosterSize?: number;
   /** Replaces the replaying client (e.g. a fake serving chosen pages). */
-  readonly openStates?: (meter: RequestMeter) => OpenStatesClient;
+  readonly openStates?: (meter: FakeOpenStatesMeter) => OpenStatesClient;
   /** Default: silent. Tests that assert on log lines pass a capturing logger. */
   readonly logger?: Logger;
 }
@@ -53,13 +54,7 @@ export async function runHarnessedIngest(
   const now = Date.parse(options.now);
   const clock = { now: () => now };
   const meter = createRequestMeter(
-    (runId, requests) =>
-      recordIngestRunApiRequests(
-        db,
-        runId,
-        requests.apiRequests,
-        requests.apiRequestsAfterStartDay,
-      ),
+    (runId, requests) => recordIngestRunApiRequests(db, runId, requests),
     clock,
   );
   const persistence: DailyBudgetPersistence = {
@@ -74,7 +69,10 @@ export async function runHarnessedIngest(
   const dependencies: IndianaIngestDependencies = {
     db,
     http: replay.http,
-    openStates: options.openStates === undefined ? replay.openStates : options.openStates(meter),
+    openStates:
+      options.openStates === undefined
+        ? replay.openStates
+        : options.openStates({ onConsumed: meter.onConsumed, clock }),
     budget: planDailyBudget(options.usedBeforeRun ?? 0, new Date(now), options.dailyBudget),
     requestMeter: meter,
     clock,

@@ -509,3 +509,19 @@ Recommendations (one line each for Dakota's decision at Gate 2):
   - Restore: `docker exec just_us_postgres createdb -U justus <db> && gzip -dc <file> | docker exec -i just_us_postgres psql -U justus -d <db>`.
 - **Next (design §4.6.5):** after M1-08 merges, re-run P-3 (`--from-bulk` with the then-current archive, then
   `ingest indiana --session 2026`) and `just qa` against production, and take a new dump.
+
+## Addendum — production re-sync of 2026-11-07 (run by Dakota)
+
+Incremental Indiana run against `justus_production` (`DATABASE_URL=…/justus_production just ingest indiana --session 2026`),
+2026-11-07 18:46 UTC: three `ingest_runs` rows, `indiana:sessions`, `indiana:people`, `indiana:bills:2026`, all
+`succeeded`, about a minute end to end. No `--full` rescan appears in `ingest_runs`, so step 2 of the runbook was not
+run (or produced no row); `just qa` leaves no row, so whether it ran is not recorded here.
+
+Roster: no term was closed or opened in November (`terms` with `end_on` or `start_on` ≥ 2026-11-01: 0 and 0; 161 open
+terms across 162 legislators, unchanged since October). Open States' current-members list therefore still showed the
+outgoing General Assembly three days after the new members took office (2026-11-04). Repeat the incremental run after
+Organization Day (2026-11-17) and check the same two counts; the outgoing members should then be marked inactive
+with their terms closed, and the new members inserted with open terms.
+
+Dump: `.claude/dumps/justus_production-2026-11-07.sql.gz` (12.8 MB, 18:48 UTC, plain SQL gzip, same format as
+October's). Still only on the laptop until copied off.

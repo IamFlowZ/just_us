@@ -22,7 +22,7 @@ describe('seedAll: acceptance (M1-02)', () => {
     const report = await seedAll(db);
 
     expect(report.districts).toEqual({ inserted: 160, updated: 0, unchanged: 0, restored: 0 });
-    expect(report.sessions).toEqual({ inserted: 2, updated: 0, unchanged: 0, restored: 0 });
+    expect(report.sessions).toEqual({ inserted: 3, updated: 0, unchanged: 0, restored: 0 });
 
     const allDistricts = await db.select().from(districts);
     expect(allDistricts).toHaveLength(160);
@@ -34,7 +34,8 @@ describe('seedAll: acceptance (M1-02)', () => {
     expect(byCode.get('IN-HD-100')).toMatchObject({ censusGeoid: '18100', number: 100 });
 
     const sessions = await db.select().from(legislativeSessions);
-    expect(sessions).toHaveLength(2);
+    // M2-12 added state:2027, which took over is_active from 2026.
+    expect(sessions).toHaveLength(3);
     const federal = sessions.find((row) => row.level === 'federal' && row.identifier === '119');
     const state = sessions.find((row) => row.level === 'state' && row.identifier === '2026');
     expect(federal).toMatchObject({
@@ -47,8 +48,11 @@ describe('seedAll: acceptance (M1-02)', () => {
       name: '2026 Regular Session',
       startOn: '2025-11-18',
       endOn: '2026-02-27',
-      isActive: true,
+      isActive: false,
     });
+    expect(
+      sessions.find((row) => row.level === 'state' && row.identifier === '2027'),
+    ).toMatchObject({ startOn: '2026-11-17', endOn: '2027-04-29', isActive: true });
   });
 
   it('a second run is a no-op: every district and session keeps its id', async () => {
@@ -67,7 +71,7 @@ describe('seedAll: acceptance (M1-02)', () => {
     const report = await seedAll(db);
 
     expect(report.districts).toEqual({ inserted: 0, updated: 0, unchanged: 160, restored: 0 });
-    expect(report.sessions).toEqual({ inserted: 0, updated: 0, unchanged: 2, restored: 0 });
+    expect(report.sessions).toEqual({ inserted: 0, updated: 0, unchanged: 3, restored: 0 });
     const districtIdsAfter = new Map(
       (await db.select().from(districts)).map((row) => [row.code, row.id]),
     );

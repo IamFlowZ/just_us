@@ -21,11 +21,15 @@ import {
   loadEnv,
   recordingFetch,
   systemClock,
+  utcDayKey,
 } from '@just-us/shared';
 import type { Command } from 'commander';
-import { recordIngestRunApiRequests, sumApiRequestsSince } from '../common/ingest-run-requests.js';
+import {
+  recordIngestRunApiRequests,
+  sumApiRequestsOnUtcDay,
+} from '../common/ingest-run-requests.js';
 import { createOpenStatesClient } from '../indiana/client/open-states-client.js';
-import { planDailyBudget, startOfUtcDay } from '../indiana/command/daily-budget.js';
+import { planDailyBudget } from '../indiana/command/daily-budget.js';
 import { validateIndianaIngestFlags } from '../indiana/command/indiana-options.js';
 import { renderIndianaIngestReport } from '../indiana/command/indiana-report.js';
 import { createRequestMeter } from '../indiana/command/request-meter.js';
@@ -81,16 +85,14 @@ export async function runIndianaCommand(
   );
   try {
     const now = new Date(systemClock.now());
-    const usedToday = await sumApiRequestsSince(handle.db, 'openstates', startOfUtcDay(now));
+    const usedToday = await sumApiRequestsOnUtcDay(
+      handle.db,
+      'openstates',
+      utcDayKey(now.getTime()),
+    );
     const budget = planDailyBudget(usedToday, now);
     const requestMeter = createRequestMeter(
-      (runId, requests) =>
-        recordIngestRunApiRequests(
-          handle.db,
-          runId,
-          requests.apiRequests,
-          requests.apiRequestsAfterStartDay,
-        ),
+      (runId, requests) => recordIngestRunApiRequests(handle.db, runId, requests),
       systemClock,
     );
     const http = createHttpClient({

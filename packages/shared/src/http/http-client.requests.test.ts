@@ -262,14 +262,27 @@ describe('unregistered hosts', () => {
 });
 
 describe('per-host rate limiting through the client', () => {
-  it('spaces Open States requests at 10/min with a burst of 2', async () => {
+  it('spaces Open States requests at 10/min with a burst of 1 (M1-13 R1, adopted by M1-12)', async () => {
     const { client, calls } = clientFor(Array.from({ length: 4 }, () => respondJson('{}')));
     const requests = Array.from({ length: 4 }, () =>
       settle(client.getJson(OPENSTATES_BILLS_URL, z.unknown())),
     );
     await vi.runAllTimersAsync();
     await Promise.all(requests);
-    expect(calls.map((call) => call.at - START)).toEqual([0, 0, 6_000, 12_000]);
+    expect(calls.map((call) => call.at - START)).toEqual([0, 6_000, 12_000, 18_000]);
+  });
+
+  it('never puts more than 10 Open States requests into any 60 s window over 20 sequential requests', async () => {
+    const { client, calls } = clientFor(Array.from({ length: 20 }, () => respondJson('{}')));
+    for (let request = 0; request < 20; request += 1) {
+      successOf(fulfilledValue(await run(client.getJson(OPENSTATES_BILLS_URL, z.unknown()))));
+    }
+    const sentAt = calls.map((call) => call.at);
+    expect(sentAt).toHaveLength(20);
+    for (const windowStart of sentAt) {
+      const inWindow = sentAt.filter((at) => at >= windowStart && at < windowStart + 60_000);
+      expect(inWindow.length).toBeLessThanOrEqual(10);
+    }
   });
 });
 
@@ -281,6 +294,7 @@ describe('daily budget (Open States 250/day)', () => {
     successOf(fulfilledValue(await run(client.getJson(OPENSTATES_BILLS_URL, z.unknown()))));
     expect(client.budgetUsage('v3.openstates.org')).toEqual({
       host: 'v3.openstates.org',
+      utcDay: '2026-09-27',
       limit: 2,
       used: 2,
       remaining: 0,
