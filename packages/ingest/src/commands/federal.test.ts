@@ -14,6 +14,8 @@ describe('registerFederalCommand', () => {
       '--hydrate',
       '--max-vanished',
       '--allow-stale-menu',
+      '--rate',
+      '--refresh',
       '--dry-run',
     ]);
   });
