@@ -150,7 +150,7 @@ async function insertDigestRow(
  * 1. `not-provided` → nothing touched. 2. Read the bill's lsa rows. 3. `absent` → the current
  * row(s) become non-current (`retired`), else `absent`. 4. A digest with no live version →
  * `deferred`. 5. A non-lsa row current on the latest version keeps its slot: the lsa row is stored
- * non-current if new (`ceded`). 6. A row with (latest version, hash) exists → `unchanged` when it
+ * non-current if new, and current lsa rows on older versions become non-current (`ceded`). 6. A row with (latest version, hash) exists → `unchanged` when it
  * is the only current lsa row, else it becomes the only current one (`restored`). 7. Otherwise
  * insert non-current with `supersedes_id` → the previous current row, clear the current rows, set
  * the new one current (the order `summaries_current_bv_idx` requires) → `inserted`/`superseded`.
@@ -188,6 +188,9 @@ export async function reconcileIndianaDigest(
     if (existing === undefined) {
       await insertDigestRow(transaction, targetVersionId, digest, null);
     }
+    // Invariant (design §1.2): a current lsa row may only sit on the latest live version, and that
+    // slot is held by another generator, so no lsa row of this bill stays current.
+    await clearCurrent(transaction, currentIds);
     return 'ceded';
   }
   if (existing !== undefined) {

@@ -133,7 +133,7 @@ describe('reconcileIndianaDigest adversarial', () => {
       expect(currentKeys(after)).toEqual([SB_2_LATEST_KEY]);
     }));
 
-  it.fails('KNOWN DEFECT (ceded): a current lsa row left on an older version is not retired when the latest slot is ceded', () =>
+  it('ceded (fixed): a current lsa row left on an older version is retired when the latest slot is ceded', () =>
     guarded(async () => {
       await load(sb2BeforeEnrolment());
       expect(currentKeys(await rows(sb2().id))).toEqual([SB_2_PREVIOUS_KEY]);
@@ -149,7 +149,7 @@ describe('reconcileIndianaDigest adversarial', () => {
         isCurrent: true,
       });
       expect((await load(sb2())).digest).toBe('ceded');
-      // Design 1.2: a current lsa row, if any, is on the latest version. Today the stale one stays current.
+      // Design 1.2: a current lsa row, if any, is on the latest version.
       const lsaCurrent = (await rows(sb2().id)).filter(
         (row) => row.generator === 'lsa' && row.isCurrent,
       );
