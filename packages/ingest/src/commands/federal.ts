@@ -24,6 +24,10 @@ import {
 } from '@just-us/shared';
 import type { Command } from 'commander';
 import { IngestAlreadyRunningError, MissingApiKeyError } from '../common/errors.js';
+import {
+  congressGovHostOverrides,
+  congressGovPacing,
+} from '../federal/congress-gov/congress-gov-pacing.js';
 import { createFederalDependencies } from '../federal/create-federal-dependencies.js';
 import {
   DEFAULT_HYDRATION_BUDGET,
@@ -35,6 +39,7 @@ import { EXIT_CODES, type ExitCode, runFederalIngest } from '../federal/run-fede
 import { MAX_VANISHED_VOTES_PER_FULL_PASS } from '../federal/senate/menu-loss-guard.js';
 import { senateVotesStep as productionSenateVotesStep } from '../federal/senate/senate-votes-federal-step.js';
 import type { SenateVotesStep } from '../federal/senate-step.js';
+import { BILL_HYDRATION_CONCURRENCY } from '../federal/steps/bills-step.js';
 
 /** Test and wiring seams; production uses the defaults. */
 export interface FederalCommandOverrides {
@@ -91,7 +96,14 @@ export async function runFederalCommand(
       stream: 'stderr',
       bindings: { component: 'ingest', command: 'federal' },
     });
-  const http = createHttpClient({ logger, fetch: overrides.fetch, clock });
+  // One HttpClient per process (M1-03 §4); --rate replaces api.congress.gov's pacing only.
+  const pacing = congressGovPacing(options.congressGovRequestsPerHour);
+  const http = createHttpClient({
+    logger,
+    fetch: overrides.fetch,
+    clock,
+    hosts: congressGovHostOverrides(pacing),
+  });
   const handle = createDatabase({ connectionString: env.DATABASE_URL.reveal() });
   try {
     const dependencies = createFederalDependencies({
@@ -102,6 +114,8 @@ export async function runFederalCommand(
       logger,
       dryRun: options.dryRun,
       pageSize: overrides.pageSize,
+      pacing,
+      hydrationConcurrency: BILL_HYDRATION_CONCURRENCY,
     });
     const report = await runFederalIngest(
       {
@@ -152,6 +166,10 @@ export function registerFederalCommand(
     .option(
       '--allow-stale-menu',
       'accept a Senate vote menu older than the last trusted one (one run)',
+    )
+    .option(
+      '--rate <n>',
+      "api.congress.gov requests per hour for this run (default 5000; at most the key's x-ratelimit-limit; leave headroom for other processes on the same key)",
     )
     .option(
       '--refresh',

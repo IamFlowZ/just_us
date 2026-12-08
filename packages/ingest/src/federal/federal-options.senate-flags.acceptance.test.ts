@@ -155,8 +155,9 @@ describe('the command line', () => {
     const help = federal?.helpInformation() ?? '';
     expect(help).toContain('--max-vanished <n>');
     expect(help).toContain('--allow-stale-menu');
-    // M1-13: the forced Senate full pass.
+    // M1-13: the forced Senate full pass and the Congress.gov pacing.
     expect(help).toContain('--refresh');
+    expect(help).toContain('--rate <n>');
   });
 
   it('exits 2 on an invalid flag before reading the environment or touching a source', async () => {
