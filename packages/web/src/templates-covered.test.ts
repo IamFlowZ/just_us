@@ -4,9 +4,10 @@
  * copies under components/ui are covered together by components/ui/form-field.a11y.test.ts.
  */
 import { readdir, readFile } from 'node:fs/promises';
-import { basename, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { listImportedTemplates } from './testing/imported-templates.js';
 
 const SOURCE_ROOT = fileURLToPath(new URL('.', import.meta.url));
 const TEMPLATE_DIRECTORIES = ['pages', 'layouts', 'components'] as const;
@@ -21,6 +22,11 @@ async function listFiles(directory: string): Promise<readonly string[]> {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
+/** Source-root-relative, posix separators: the form listImportedTemplates returns. */
+function toSourcePath(absolutePath: string): string {
+  return relative(SOURCE_ROOT, absolutePath).split('\\').join('/');
+}
+
 describe('every template has an axe test (M2-04)', async () => {
   const sourceFiles = await listFiles(SOURCE_ROOT);
   const templates = (
@@ -29,13 +35,19 @@ describe('every template has an axe test (M2-04)', async () => {
     )
   )
     .flat()
-    .map((path) => relative(SOURCE_ROOT, path).split('\\').join('/'))
+    .map(toSourcePath)
     .filter((path) => TEMPLATE_EXTENSION.test(path) && !SHADCN_COPIES.test(path))
     .sort();
-  const a11yTestSources = await Promise.all(
-    sourceFiles
-      .filter((path) => path.endsWith(A11Y_TEST_SUFFIX))
-      .map((path) => readFile(path, 'utf8')),
+  const importedByA11yTests = new Set(
+    (
+      await Promise.all(
+        sourceFiles
+          .filter((path) => path.endsWith(A11Y_TEST_SUFFIX))
+          .map(async (path) => [
+            ...listImportedTemplates(toSourcePath(path), await readFile(path, 'utf8')),
+          ]),
+      )
+    ).flat(),
   );
 
   it('finds the templates of this card', () => {
@@ -45,7 +57,6 @@ describe('every template has an axe test (M2-04)', async () => {
   });
 
   it.each(templates)('%s is imported by an a11y test', (template) => {
-    const importedAs = new RegExp(`from '[^']*/${basename(template).replace('.', '\\.')}'`);
-    expect(a11yTestSources.some((source) => importedAs.test(source))).toBe(true);
+    expect(importedByA11yTests.has(template)).toBe(true);
   });
 });
