@@ -94,7 +94,9 @@ async function runSteps(
   options: FederalIngestOptions,
 ): Promise<FederalIngestReport> {
   const { dependencies } = environment;
-  const abandoned = await dependencies.runs.abandonStaleRuns(FEDERAL_SOURCE, FEDERAL_SCOPE_PREFIX);
+  const abandoned = await dependencies.runs.abandonStaleRuns(FEDERAL_SOURCE, {
+    scopePrefix: FEDERAL_SCOPE_PREFIX,
+  });
   if (abandoned > 0) {
     dependencies.logger.warn(
       { abandoned },

@@ -31,6 +31,32 @@ export interface IngestRunFinish {
   readonly sourceModifiedAt?: Date | null | undefined;
 }
 
+/**
+ * Which `running` rows `abandonStaleRuns` closes (M1-09 R2): exactly one scope, or a family whose
+ * prefix ends at a ':' boundary. The template literal makes a prefix without its trailing ':' a
+ * compile error; {@link assertStaleRunMatch} catches casts at runtime.
+ */
+export type StaleRunMatch = { readonly scope: string } | { readonly scopePrefix: `${string}:` };
+
+/**
+ * Throws a RangeError for an empty scope, or a prefix that is empty before its ':' or does not end
+ * in ':' (a plain prefix would close 'indiana:bills:2018ss1' with 'indiana:bills:2018').
+ */
+export function assertStaleRunMatch(match: StaleRunMatch): void {
+  if ('scope' in match) {
+    if (match.scope.length === 0) {
+      throw new RangeError('abandonStaleRuns: the scope must not be empty');
+    }
+    return;
+  }
+  const prefix: string = match.scopePrefix;
+  if (prefix.length < 2 || !prefix.endsWith(':')) {
+    throw new RangeError(
+      `abandonStaleRuns: a scopePrefix must name a family and end in ':', got "${prefix}"`,
+    );
+  }
+}
+
 /** Reads and writes `ingest_runs`; one implementation for every command. */
 export interface IngestRunStore {
   /** Watermark of the latest succeeded run of (source, scope) that has one. */
@@ -55,14 +81,12 @@ export interface IngestRunStore {
   /** Keeps the meter-only keys (METER_ONLY_COUNT_KEYS). @throws Error when the row is missing. */
   readonly finish: (runId: string, result: IngestRunFinish) => Promise<void>;
   /**
-   * `running` rows of `source` whose scope starts with `scopePrefix` become failed / 'abandoned'. Call
-   * only while holding the family's advisory lock. The match is a plain prefix with no `:` boundary.
-   * A family prefix ends in ':' ('federal:'). A full scope closes exactly that scope only where no
-   * other scope of the source extends it: true of 'federal:identifiers' and of `senate:votes:{c}-{s}`
-   * (the session is one digit), not of Indiana's `indiana:bills:{session}` ('indiana:bills:2018'
-   * prefixes 'indiana:bills:2018ss1'), so an Indiana caller needs exact matching first (M1-09).
+   * `running` rows of `source` that `match` names become failed / 'abandoned'; returns how many.
+   * `{ scope }` closes exactly that scope; `{ scopePrefix }` closes a family and must end in ':'.
+   * Call only while holding the advisory lock that covers every scope matched.
+   * @throws RangeError for a match {@link assertStaleRunMatch} rejects, before any statement.
    */
-  readonly abandonStaleRuns: (source: SourceSystem, scopePrefix: string) => Promise<number>;
+  readonly abandonStaleRuns: (source: SourceSystem, match: StaleRunMatch) => Promise<number>;
 }
 
 /** The read half, shared by the database and dry-run stores. */
@@ -184,17 +208,16 @@ export function createIngestRunStore(
         throw new Error(`ingest_runs row ${runId} not found when finishing it`);
       }
     },
-    abandonStaleRuns: async (source, scopePrefix) => {
+    abandonStaleRuns: async (source, match) => {
+      assertStaleRunMatch(match);
+      const scopeCondition =
+        'scope' in match
+          ? eq(ingestRuns.scope, match.scope)
+          : sql`starts_with(${ingestRuns.scope}, ${match.scopePrefix})`;
       const abandoned = await db
         .update(ingestRuns)
         .set({ status: 'failed', error: ABANDONED_RUN_ERROR, finishedAt: new Date(clock.now()) })
-        .where(
-          and(
-            eq(ingestRuns.source, source),
-            eq(ingestRuns.status, 'running'),
-            sql`starts_with(${ingestRuns.scope}, ${scopePrefix})`,
-          ),
-        )
+        .where(and(eq(ingestRuns.source, source), eq(ingestRuns.status, 'running'), scopeCondition))
         .returning({ id: ingestRuns.id });
       return abandoned.length;
     },
@@ -212,7 +235,10 @@ export function createDryRunIngestRunStore(db: DatabaseExecutor): IngestRunStore
     start: ({ scope }) => Promise.resolve(`${DRY_RUN_ID_PREFIX}${scope}`),
     recordProgress: () => Promise.resolve(),
     finish: () => Promise.resolve(),
-    abandonStaleRuns: () => Promise.resolve(0),
+    abandonStaleRuns: async (_source, match) => {
+      assertStaleRunMatch(match);
+      return 0;
+    },
   };
   return Object.freeze(store);
 }

@@ -355,7 +355,7 @@ export async function runSenateVotesSession(
   const logger = deps.logger.child({ scope });
   const now = new Date(deps.clock.now());
 
-  await deps.runs.abandonStaleRuns(SENATE_VOTES_SOURCE, scope);
+  await deps.runs.abandonStaleRuns(SENATE_VOTES_SOURCE, { scope });
   const sessionId = await deps.federalWriter.ensureCongressSession(congress);
   // Known votes, removals and the relink all cover exactly this scope.
   const voteScope: SenateVoteScope = { sessionId, congressSession: session };
