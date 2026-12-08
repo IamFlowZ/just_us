@@ -2,7 +2,7 @@
 id: M2-04
 title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
-status: implementation
+status: final-approval
 depends_on: []
 branch: card/M2-04-web-scaffold
 approvals:
@@ -95,6 +95,16 @@ passes on its own. At merge: renumber 0003→0004 if second (file, snapshot, jou
 `findReadOnlyViolations` and the build against an owner URL; plant a `<script>` to see the zero-JS audit and weight checks
 fail; plant an unclassified page; tokens.css drift; the role script's password handling.
 
+Fix pass (2026-12-08): c6b8459 `web-login-role.ts` refuses the reader group role, SUPERUSER/CREATEROLE/CREATEDB/REPLICATION/
+BYPASSRLS and object-owning roles (`pg_shdepend`, pure `findExistingRoleRefusal`), lookup + CREATE-or-ALTER + GRANT in one
+transaction with a savepoint for the concurrent-create path, rows parsed with zod, 7 new integration cases; 0570f48
+`read-only-role.ts` scans every non-system schema, `has_any_column_privilege`, new `writableSequences`, grant-planting
+tests; 85f5ea2 dark block `@media screen and …` in both the renderer and global.css, print block also targets
+`:root[data-theme]`, `print-colours.test.ts`; 46bad48 coverage matches resolved import paths (`testing/imported-templates.ts`,
+handles `./`, `../`, `@/`, dynamic imports). Web unit 191 passed; integration 36 passed incl. the tester's web-attacks;
+`web-check` exit 0; tsc clean. Three of the four commits carry an Opus co-author trailer (model notice changed
+mid-pass); left as is. Full `just check` deferred to the orchestrator before merge (M1-13 implementer on the server).
+
 ## Test report
 Tester (2026-12-08): verdict ready for review, no blocker or major. `just check` **green: 6,863 passed, 3 skipped, 2 todo, 0
 failed** (427 files; no M1-11 flake this time); web-check tail `astro check` 0 errors, html-validate clean, audit-dist 2
@@ -147,3 +157,4 @@ WEB_DATABASE_URL); record `data-freshness-loaded.json`.
 - 2026-12-08 implementation handed back (12 commits); moved to testing (tester agent).
 - 2026-12-08 tester: ready for review, check green; moved to review (reviewer agent).
 - 2026-12-08 reviewer approve with fixes; findings 1, 2, 4, 5 sent to the implementer as a fix pass; 3 → M2-10, 6 → M2-09, 8 → follow-up; then final-approval.
+- 2026-12-08 fix pass done; moved to final-approval (gate 2). Merge after M2-11: renumber to 0004, re-migrate databases that applied this branch's 0003, schema.md Roles paragraph, dev db migrate + web-role, freshness fixture, full check.
