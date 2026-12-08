@@ -13,7 +13,11 @@ import type { IndianaDigestDraft } from '../map/map-digest.js';
 
 /** What reconciling one bill's digest did. */
 export const INDIANA_DIGEST_OUTCOMES = [
-  /** First lsa row for the bill, now current. */
+  /**
+   * A new row, now current, with no current lsa row before it: the bill's first digest, and also
+   * new text after a retirement or after a ceded run, in which case `supersedes_id` is null
+   * (design §4.2 step 7).
+   */
   'inserted',
   /** New row (text or latest version changed); the previous current row now non-current. */
   'superseded',

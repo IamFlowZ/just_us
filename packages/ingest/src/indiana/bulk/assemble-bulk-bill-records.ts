@@ -388,8 +388,8 @@ function assembleBill(
  * is `True`/`False`, `order` and `value` are non-negative integers; a bad cell fails its bill with
  * `record-schema`, as does a bill id that bills.csv repeats. `updatedAt` and `fetchedAt` are the
  * README's Generated At; `openstatesUrl` is null; `abstracts` is null on every record when the
- * archive has no bill_abstracts.csv (stored digests stay untouched), else the bill's rows. Positions, counts and sources keep their CSV
- * order; actions are sorted by `order`.
+ * archive has no bill_abstracts.csv (stored digests stay untouched), else the bill's rows.
+ * Positions, counts and sources keep their CSV order; actions are sorted by `order`.
  */
 export function assembleBulkBillRecords(bulk: BulkCsvTables): BulkAssembly {
   const indexes = buildIndexes(bulk);

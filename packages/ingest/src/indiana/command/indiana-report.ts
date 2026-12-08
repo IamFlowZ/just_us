@@ -82,12 +82,16 @@ export interface IndianaBillsRunCounts extends IngestRunCounts {
   readonly digestsInserted: number;
   /** M2-11. A new digest row replaced the current one, or an earlier row became current again. */
   readonly digestsSuperseded: number;
+  /** M2-11. The current lsa row already matched the source digest; nothing written. */
   readonly digestsUnchanged: number;
   /** M2-11. The source no longer has a digest; the current row is now non-current. */
   readonly digestsRetired: number;
   /** M2-11. No digest upstream ('None', blank or no abstract) and nothing was current. */
   readonly digestsAbsent: number;
-  /** M2-11. A digest not attached: no live version, a non-lsa row holds the slot, or ambiguous. */
+  /**
+   * M2-11. A digest not attached: no live version, a non-lsa row holds the slot, ambiguous, or no
+   * Digest abstract while the source had an abstract under another note (logged at warn).
+   */
   readonly digestsUnattached: number;
   /** Votes restored under a different bill (P6); absent when 0. */
   readonly votesMoved?: number;

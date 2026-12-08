@@ -3,7 +3,8 @@
  * their latest live version, judged against what the stored source payload (`bills.raw`) says; and
  * the provenance of every stored summary. A digest in the payload follows the mapper's rules
  * (design §4.1): an abstract noted `Digest` whose whitespace-collapsed text is neither '' nor
- * `None`, whitespace collapsed over the mapper's own set (DIGEST_WHITESPACE_CLASS). Both adapters store `abstract` and `note` keys (API objects, bulk CSV rows).
+ * `None`, whitespace collapsed over the mapper's own set (DIGEST_WHITESPACE_CLASS). Both
+ * adapters store `abstract` and `note` keys (API objects, bulk CSV rows).
  */
 import type { DatabaseExecutor } from '@just-us/db';
 import { sql } from 'drizzle-orm';
