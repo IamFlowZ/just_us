@@ -5,6 +5,7 @@ const CLEAN_REPORT: RolePrivilegeReport = {
   roleName: 'justus_web',
   isSuperuser: false,
   writableTables: [],
+  writableSequences: [],
   readablePrivateTables: [],
 };
 
@@ -25,6 +26,12 @@ describe('findReadOnlyViolations', () => {
     ).toEqual(['can write bills', 'can write ingest_runs']);
   });
 
+  it('names every sequence the role can advance or set', () => {
+    expect(
+      findReadOnlyViolations({ ...CLEAN_REPORT, writableSequences: ['web_probe.counter_seq'] }),
+    ).toEqual(['can advance or set the sequence web_probe.counter_seq']);
+  });
+
   it('names every readable private table', () => {
     expect(
       findReadOnlyViolations({ ...CLEAN_REPORT, readablePrivateTables: ['subscribers'] }),
@@ -37,6 +44,7 @@ describe('findReadOnlyViolations', () => {
         roleName: 'justus',
         isSuperuser: true,
         writableTables: ['bills'],
+        writableSequences: [],
         readablePrivateTables: ['sends'],
       }),
     ).toEqual(['justus is a superuser', 'can write bills', 'can read the private table sends']);
