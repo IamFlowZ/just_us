@@ -218,7 +218,7 @@ describe('an expired hold stays on record until a later run re-covers it', () =>
       since: '2000-01-01T00:00:00.000Z',
     });
     expect(recordOf([legacy, incremental])).toEqual({ count: 1, oldestAt: null });
-    expect(checkFor([legacy, incremental]).observed).toContain(`${SCOPE}: 1;`);
+    expect(checkFor([legacy, incremental]).observed).toContain(`${SCOPE}: 1 — `);
     const full = row({ startedAt: '2026-10-02T00:00:00.000Z', since: null });
     expect(recordOf([legacy, incremental, full]).count).toBe(0);
   });
