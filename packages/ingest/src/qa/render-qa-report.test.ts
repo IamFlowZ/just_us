@@ -6,7 +6,7 @@ import {
   REMOVED_INCLUDES_REKEYS_NOTE,
   renderQaReport,
 } from './render-qa-report.js';
-import { healthySections } from './testing/qa-report-builders.js';
+import { healthySections, scopeRuns } from './testing/qa-report-builders.js';
 
 function report(overrides: Partial<QaReport> = {}): QaReport {
   const sections = healthySections();
@@ -133,6 +133,23 @@ describe('renderQaReport', () => {
     });
     expect(text).toContain('senate_gov senate 119-2 without a bill: nomination 1');
     expect(text).toContain('senate_gov senate 119-2 positionCountMismatches: 119-2-00241');
+  });
+
+  it('shows the expired holds still on record on the runs line (M1-12)', () => {
+    const none = renderQaReport(report());
+    expect(none).toContain('holds expired 0; expired holds on record 0; votes moved');
+    const onRecord = renderQaReport(
+      report({
+        runs: [
+          scopeRuns({
+            unresolvedExpiredHolds: { count: 2, oldestAt: '2026-09-20T04:00:00.000Z' },
+          }),
+        ],
+      }),
+    );
+    expect(onRecord).toContain(
+      'holds expired 0; expired holds on record 2 since 2026-09-20T04:00:00.000Z; votes moved',
+    );
   });
 
   it('prints (none) for an empty section and never an address-shaped field', () => {

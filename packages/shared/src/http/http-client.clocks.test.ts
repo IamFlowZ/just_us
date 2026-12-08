@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { instantClock } from './clock.js';
+import { type Clock, instantClock } from './clock.js';
 import { createHttpClient } from './http-client.js';
+import { HttpHostPausedError } from './http-errors.js';
 import {
   type FetchStep,
   fixedNowReplayClock,
+  rejectionOf,
   respond,
   scriptedFetch,
+  settle,
   successOf,
 } from './testing/fake-http.js';
 
@@ -53,5 +56,35 @@ describe('HttpClient on clocks that never wait (fixture replays)', () => {
     expect(fake.calls).toHaveLength(2);
     expect(success.meta.totalDurationMs).toBe(RETRY_AFTER_MS);
     expect(success.meta.fetchedAt).toBe(new Date(FIXED_NOW + RETRY_AFTER_MS).toISOString());
+  });
+});
+
+describe('a Retry-After beyond the cap on clocks that never wait (M1-12)', () => {
+  const PAUSE_END = new Date(FIXED_NOW + 3_600_000).toISOString();
+
+  /** Asks twice: a 429 Retry-After: 3600, then a request that must fail at once, not wait an hour. */
+  async function askTwice(clock: Clock) {
+    const fake = scriptedFetch([respond(429, 'Too Many Requests', { 'retry-after': '3600' })]);
+    const client = createHttpClient({ fetch: fake.fetch, clock });
+    const first = rejectionOf(await settle(client.getText(GOVINFO_HTM_URL)));
+    const second = rejectionOf(await settle(client.getText(GOVINFO_HTM_URL)));
+    return { first, second, calls: fake.calls };
+  }
+
+  it('fails the second request at once on the fixed-now replay clock, whose pause never ends', async () => {
+    const replay = fixedNowReplayClock(FIXED_NOW);
+    const { first, second, calls } = await askTwice(replay.clock);
+    expect(first).toMatchObject({ reason: 'retry-after-exceeds-cap', hostPausedUntil: PAUSE_END });
+    expect(second).toBeInstanceOf(HttpHostPausedError);
+    expect(second).toMatchObject({ pausedUntil: PAUSE_END, attempts: [] });
+    expect(calls).toHaveLength(1);
+    expect(replay.sleeps).toEqual([]);
+  });
+
+  it('fails the second request at once on instantClock()', async () => {
+    const { first, second, calls } = await askTwice(instantClock(FIXED_NOW));
+    expect(first).toMatchObject({ hostPausedUntil: PAUSE_END });
+    expect(second).toBeInstanceOf(HttpHostPausedError);
+    expect(calls).toHaveLength(1);
   });
 });

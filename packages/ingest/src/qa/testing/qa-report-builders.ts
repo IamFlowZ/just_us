@@ -18,6 +18,7 @@ export const ZERO_RUN_COUNTS: QaRunCounts = {
   failed: 0,
   failedByKind: {},
   holdsExpired: 0,
+  holdsExpiredOldestAt: null,
 };
 
 /** A succeeded scope summary; override what the test is about. */
@@ -40,6 +41,7 @@ export function scopeRuns(overrides: Partial<QaScopeRuns> = {}): QaScopeRuns {
     latestSourceUpdateSeen: '2026-10-01T08:14:16.284Z',
     votesMovedTotal: 0,
     staleRunning: 0,
+    unresolvedExpiredHolds: { count: 0, oldestAt: null },
     ...overrides,
   };
 }

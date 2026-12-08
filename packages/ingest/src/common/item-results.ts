@@ -5,6 +5,7 @@
 import type { IngestRunCounts, UpsertOutcome } from '@just-us/db';
 import type { SerializedError } from '@just-us/shared';
 import { failureKindOf, optionalRunCounts } from './failure-kinds.js';
+import type { WatermarkHold } from './watermark.js';
 
 /** Extra facts about a loaded item, counted separately. */
 export const ITEM_TAGS = ['hydrated', 'refreshed', 'fallback', 'bill-created'] as const;
@@ -42,6 +43,12 @@ export type ItemResult =
       readonly removed: number;
       /** Child rows (and terms) this item's load restored; a restored root counts via `outcome`. */
       readonly restored: number;
+      /**
+       * M1-12 §12. false when the item was not fetched this run (a discovery listing short-circuited
+       * to `unchanged`); such an item never counts as retried, so it cannot clear an expired hold.
+       * Absent: fetched.
+       */
+      readonly fetched?: false | undefined;
     }
   | { readonly kind: 'skipped'; readonly key: string; readonly reason: SkipReason }
   | {
@@ -80,6 +87,12 @@ export interface FederalRunCounts extends IngestRunCounts {
   readonly failedByKind?: Readonly<Record<string, number>>;
   /** Failed items whose watermark hold passed the 7-day cap (P1); absent when 0. */
   readonly holdsExpired?: number;
+  /** M1-12. ISO instant of the oldest of those holds; present exactly with holdsExpired. */
+  readonly holdsExpiredOldestAt?: string;
+  /** M1-12 §12. The expired holds by item key (see OptionalRunCounts). */
+  readonly expiredHolds?: readonly { readonly key: string; readonly at: string }[];
+  /** M1-12 §12. Keys of the items a non-full-pass run loaded (see OptionalRunCounts). */
+  readonly retriedKeys?: readonly string[];
 }
 
 /** Every counter at zero. */
@@ -129,6 +142,12 @@ export function tallyCounts(
     readonly fetched: number;
     readonly deactivated?: number | undefined;
     readonly holdsExpired?: number | undefined;
+    /** M1-12. The oldest expired hold's instant (QA keeps it on record). */
+    readonly holdsExpiredOldestAt?: Date | null | undefined;
+    /** M1-12 §12. The expired holds themselves. */
+    readonly expiredHolds?: readonly WatermarkHold[] | undefined;
+    /** M1-12 §12. True on a full pass: no retriedKeys. Otherwise the loaded results' keys are written. */
+    readonly fullPass?: boolean | undefined;
   },
 ): FederalRunCounts {
   const loaded = results.filter(isLoaded);
@@ -151,7 +170,17 @@ export function tallyCounts(
     billsCreated: countTag(loaded, 'bill-created'),
     deactivated: extra.deactivated ?? 0,
     summariesDeferred: sumOf(loaded, (result) => result.deferredSummaries),
-    ...optionalRunCounts({ failureKinds, holdsExpired: extra.holdsExpired }),
+    ...optionalRunCounts({
+      failureKinds,
+      holdsExpired: extra.holdsExpired,
+      holdsExpiredOldestAt: extra.holdsExpiredOldestAt,
+      expiredHolds: extra.expiredHolds,
+      // Only items that went out count as retried: a listing short-circuited to `unchanged` proves nothing.
+      retriedKeys:
+        extra.fullPass === false
+          ? loaded.filter((result) => result.fetched !== false).map((result) => result.key)
+          : undefined,
+    }),
   };
 }
 

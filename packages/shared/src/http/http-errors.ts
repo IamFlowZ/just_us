@@ -63,24 +63,72 @@ export class HttpRetryExhaustedError extends JustUsError<
   readonly endpoint: string;
   readonly reason: RetryExhaustionReason;
   readonly attempts: readonly HttpAttempt[];
+  /**
+   * M1-12. ISO end of the host pause set by the outcome that gave up ('retry-after-exceeds-cap' on
+   * a 429/503), so the caller can say when to run again; null otherwise.
+   */
+  readonly hostPausedUntil: string | null;
 
   constructor(input: {
     readonly endpoint: string;
     readonly reason: RetryExhaustionReason;
     readonly attempts: readonly HttpAttempt[];
+    /** Default null. */
+    readonly hostPausedUntil?: string | null | undefined;
     readonly cause?: unknown;
   }) {
     const attempts = Object.freeze([...input.attempts]);
+    const hostPausedUntil = input.hostPausedUntil ?? null;
     const lastAttempt = attempts.at(-1);
     const last = lastAttempt === undefined ? 'none' : describeAttemptOutcome(lastAttempt.outcome);
+    const paused = hostPausedUntil === null ? '' : `; host paused until ${hostPausedUntil}`;
     super({
       code: SHARED_ERROR_CODES.HTTP_RETRY_EXHAUSTED,
-      message: `${input.endpoint} failed after ${pluralize(attempts.length, 'attempt')} (${input.reason}); last: ${last}`,
+      message: `${input.endpoint} failed after ${pluralize(attempts.length, 'attempt')} (${input.reason}); last: ${last}${paused}`,
       cause: input.cause,
-      context: { endpoint: input.endpoint, reason: input.reason, attempts },
+      context: { endpoint: input.endpoint, reason: input.reason, attempts, hostPausedUntil },
     });
     this.endpoint = input.endpoint;
     this.reason = input.reason;
+    this.attempts = attempts;
+    this.hostPausedUntil = hostPausedUntil;
+  }
+}
+
+/**
+ * M1-12. The request was not sent: a server pause on its host ends more than
+ * `retry.maxRetryAfterMs` from now. Thrown before the attempt's daily-budget slot is taken and
+ * before anything is sent. Also thrown to a caller queued in the rate limiter when such a pause
+ * releases it; that caller's slot was already counted. Run again after `pausedUntil`.
+ */
+export class HttpHostPausedError extends JustUsError<typeof SHARED_ERROR_CODES.HTTP_HOST_PAUSED> {
+  readonly host: string;
+  readonly endpoint: string;
+  /** ISO-8601 instant the pause ends. */
+  readonly pausedUntil: string;
+  /** Attempts this request made before it met the pause (it was retrying); [] if nothing went out. */
+  readonly attempts: readonly HttpAttempt[];
+
+  constructor(input: {
+    readonly host: string;
+    readonly endpoint: string;
+    readonly pausedUntil: string;
+    readonly attempts: readonly HttpAttempt[];
+  }) {
+    const attempts = Object.freeze([...input.attempts]);
+    super({
+      code: SHARED_ERROR_CODES.HTTP_HOST_PAUSED,
+      message: `${input.endpoint} was not sent: ${input.host} is paused by server pushback until ${input.pausedUntil}`,
+      context: {
+        host: input.host,
+        endpoint: input.endpoint,
+        pausedUntil: input.pausedUntil,
+        attempts,
+      },
+    });
+    this.host = input.host;
+    this.endpoint = input.endpoint;
+    this.pausedUntil = input.pausedUntil;
     this.attempts = attempts;
   }
 }

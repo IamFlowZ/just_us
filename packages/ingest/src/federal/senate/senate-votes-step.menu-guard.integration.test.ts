@@ -1,4 +1,9 @@
 import { withDeletesForbidden } from '@just-us/db/testing';
+import {
+  createOperationalEventHook,
+  createRecordingOperationalEventSink,
+  OPERATIONAL_EVENT_LOG_MESSAGE,
+} from '@just-us/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { voteMenuUrl } from './senate-gov-urls.js';
 import { ZERO_SENATE_VOTES_COUNTS } from './senate-votes-session.js';
@@ -32,6 +37,12 @@ const SIX_VOTES = [...FIVE_VOTES, 241] as const;
 
 function sourceIdOf(voteNumber: number): string {
   return `119-2-${String(voteNumber).padStart(5, '0')}`;
+}
+
+/** A hook that records every event, stamped by `clock`. */
+function recordingHook(clock: { readonly now: () => number }) {
+  const recorder = createRecordingOperationalEventSink();
+  return { recorder, hook: createOperationalEventHook({ clock, sinks: [recorder.sink] }) };
 }
 
 /** The session run refused its menu (P5): it succeeded on the fallback plan, with one failed item. */
@@ -341,5 +352,94 @@ describe('runSenateVotesStep: a menu that redirects', () => {
       expect.objectContaining({ status: 'succeeded', since: null, watermark: null, error: null }),
     ]);
     expect(await step.storedVotes()).toEqual([]);
+  });
+});
+
+describe('runSenateVotesStep: refusals and outages reach the operational-event hook (M1-12 AC8)', () => {
+  const step = useStepHarness();
+
+  beforeEach(async () => {
+    await insertFederalLegislators(step.database.db);
+  });
+
+  it('an empty weekly menu emits exactly one menu-lost-votes warning; counts and exit stay as before', async () => {
+    await step.run();
+    step.clock().advanceBy(7 * DAY_MS);
+    const { recorder, hook } = recordingHook(step.clock());
+    const refused = await step.run(
+      {},
+      new Map([[MENU_119_2, emptyMenuServedAt(LATER_MENU)]]),
+      hook,
+    );
+    expectFallback(refused, 'empty-menu');
+    expect(recorder.events()).toEqual([
+      expect.objectContaining({
+        kind: 'menu-lost-votes',
+        severity: 'warning',
+        source: 'senate.gov',
+        subject: 'menu 119-2',
+        context: expect.objectContaining({
+          scope: 'senate:votes:119-2',
+          reason: 'empty-menu',
+          storedLiveVotes: 8,
+          override: null,
+          fallbackSince: new Date(MENU_LAST_MODIFIED.getTime() - DAY_MS).toISOString(),
+        }),
+      }),
+    ]);
+    // With a hook supplied, nothing goes to the default logging sink.
+    expect(refused.logs.filter((line) => line.msg === OPERATIONAL_EVENT_LOG_MESSAGE)).toEqual([]);
+  });
+
+  it('a redirecting menu with stored live votes emits one menu-unavailable critical event; the run still fails', async () => {
+    await step.run();
+    step.clock().advanceBy(HOUR_MS);
+    const { recorder, hook } = recordingHook(step.clock());
+    const redirected = await step.run({}, MENU_REDIRECT, hook);
+    expect(redirected.outcome.votes).toMatchObject({ status: 'failed', watermark: null });
+    expect(recorder.events()).toEqual([
+      expect.objectContaining({
+        kind: 'menu-unavailable',
+        severity: 'critical',
+        source: 'senate.gov',
+        subject: 'menu 119-2',
+        summary: expect.stringContaining('menu-unavailable'),
+        context: expect.objectContaining({
+          scope: 'senate:votes:119-2',
+          reason: 'redirect',
+          location: FILE_NOT_FOUND,
+          storedLiveVotes: 8,
+        }),
+      }),
+    ]);
+    const [, failedRow] = await step.sessionRuns();
+    expect(failedRow).toMatchObject({ status: 'failed' });
+  });
+
+  it('a clean run and a session before its first vote emit nothing', async () => {
+    const { recorder, hook } = recordingHook(step.clock());
+    await step.run({}, MENU_REDIRECT, hook);
+    await step.run({}, new Map(), hook);
+    step.clock().advanceBy(HOUR_MS);
+    await step.run({}, new Map(), hook);
+    expect(recorder.events()).toEqual([]);
+  });
+
+  it('without a hook, the default logs one operational event line at error through the step logger', async () => {
+    await step.run();
+    step.clock().advanceBy(HOUR_MS);
+    const redirected = await step.run({}, MENU_REDIRECT);
+    const lines = redirected.logs.filter((line) => line.msg === OPERATIONAL_EVENT_LOG_MESSAGE);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        level: 50,
+        scope: 'senate:votes:119-2',
+        operationalEvent: expect.objectContaining({
+          kind: 'menu-unavailable',
+          severity: 'critical',
+          occurredAt: new Date(step.clock().now()).toISOString(),
+        }),
+      }),
+    ]);
   });
 });

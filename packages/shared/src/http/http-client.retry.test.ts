@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '../logging/create-logger.js';
-import { KNOWN_HOSTS, perSecond } from './host-policy.js';
+import { DEFAULT_RETRY_POLICY, KNOWN_HOSTS, perSecond } from './host-policy.js';
 import { createHttpClient, type HttpClientOptions } from './http-client.js';
-import { HttpAbortedError, HttpRetryExhaustedError, HttpStatusError } from './http-errors.js';
+import {
+  HttpAbortedError,
+  HttpHostPausedError,
+  HttpRetryExhaustedError,
+  HttpStatusError,
+} from './http-errors.js';
+import type { FetchFunction } from './http-types.js';
 import {
   type FetchStep,
   fulfilledValue,
@@ -151,7 +157,8 @@ describe('429 with Retry-After (AC)', () => {
     successOf(fulfilledValue(await first));
     successOf(fulfilledValue(await second));
     // Without the pause the second request would have gone out at 100 ms, straight into the 429.
-    expect(calls.map((call) => call.at - START)).toEqual([0, 10_000, 10_000]);
+    // One probe when the pause ends (M1-12): the queued request at 10 s, the retry one refill later.
+    expect(calls.map((call) => call.at - START)).toEqual([0, 10_000, 10_720]);
   });
 
   it('releases the callers held by the pushback at the host spacing, not all at once', async () => {
@@ -177,6 +184,360 @@ describe('429 with Retry-After (AC)', () => {
     // Burst 1 at 10/s: one request when the 10 s pause ends, then one every 100 ms (the retry of
     // the 429 queues behind the two that were already waiting).
     expect(calls.map((call) => call.at - START)).toEqual([0, 10_000, 10_100, 10_200]);
+  });
+});
+
+describe('429 without a usable Retry-After waits at least the floor (M1-12 AC2)', () => {
+  const tooManyRequests = (headers: Readonly<Record<string, string>> = {}): FetchStep =>
+    respond(429, CONGRESS_OVER_RATE_LIMIT_JSON, { 'content-type': 'application/json', ...headers });
+
+  it('retries a bare 429 after the 1 s floor, not straight back into the throttle', async () => {
+    const { client, calls, sleeps } = createTestClient(
+      [tooManyRequests(), respondJson(CONGRESS_MEMBER_LIST_JSON)],
+      { random: () => 0 },
+    );
+    const settled = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    expect(successOf(fulfilledValue(await settled)).meta.attempts).toBe(2);
+    expect(sleeps).toEqual([1_000]);
+    // Before M1-12, random() = 0 retried at +0.
+    expect(calls.map((call) => call.at - START)).toEqual([0, 1_000]);
+  });
+
+  it('holds the host for the floored delay: a concurrent request is the probe, the retry follows', async () => {
+    const { client, calls } = createTestClient(
+      [
+        tooManyRequests(),
+        respondJson(CONGRESS_MEMBER_LIST_JSON),
+        respondJson(CONGRESS_MEMBER_LIST_JSON),
+      ],
+      { random: () => 0 },
+    );
+    const first = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.advanceTimersByTimeAsync(100);
+    const second = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    successOf(fulfilledValue(await first));
+    successOf(fulfilledValue(await second));
+    // The second request goes out when the floored pause ends; the retry one refill (720 ms) later.
+    expect(calls.map((call) => call.at - START)).toEqual([0, 1_000, 1_720]);
+  });
+
+  it('floors a malformed Retry-After, which parses to nothing', async () => {
+    const { client, sleeps } = createTestClient(
+      [
+        tooManyRequests({ 'retry-after': 'soon-ish, please try again' }),
+        respondJson(CONGRESS_MEMBER_LIST_JSON),
+      ],
+      { random: () => 0 },
+    );
+    const settled = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    successOf(fulfilledValue(await settled));
+    expect(sleeps).toEqual([1_000]);
+  });
+
+  it.each([
+    ['Retry-After: 0', '0'],
+    ['a Retry-After date in the past', 'Sun, 27 Sep 2026 11:00:00 GMT'],
+  ])('takes %s as the server’s answer: no floor', async (_label, retryAfter) => {
+    const { client, calls, sleeps } = createTestClient(
+      [tooManyRequests({ 'retry-after': retryAfter }), respondJson(CONGRESS_MEMBER_LIST_JSON)],
+      { random: () => 0 },
+    );
+    const settled = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    successOf(fulfilledValue(await settled));
+    expect(sleeps).toEqual([0]);
+    expect(calls.map((call) => call.at - START)).toEqual([0, 0]);
+  });
+
+  it('keeps plain full jitter from 0 for a 503 without Retry-After', async () => {
+    const { client, sleeps } = createTestClient(
+      [serviceUnavailable(), respondJson(CONGRESS_MEMBER_LIST_JSON)],
+      { random: () => 0 },
+    );
+    const settled = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    successOf(fulfilledValue(await settled));
+    expect(sleeps).toEqual([0]);
+  });
+});
+
+describe('Retry-After beyond the cap pauses the host (M1-12 AC1)', () => {
+  const PAUSE_END = '2026-09-27T13:00:00.000Z';
+  const HOST_PAUSED_MESSAGE = 'HTTP host paused by server pushback beyond the retry cap';
+  const OPENSTATES_BILLS_URL = new URL(
+    'https://v3.openstates.org/bills?jurisdiction=Indiana&session=2026&per_page=20',
+  );
+
+  /** Settles `promise` after running every timer it schedules. */
+  async function run<T>(promise: Promise<T>): Promise<Awaited<ReturnType<typeof settle<T>>>> {
+    const settled = settle(promise);
+    await vi.runAllTimersAsync();
+    return settled;
+  }
+
+  function warnLogger() {
+    const logs = logCapture();
+    return { logs, logger: createLogger({ destination: logs.destination, level: 'warn' }) };
+  }
+
+  it('ends the request with the pause end, pauses the host and warns once', async () => {
+    const { logs, logger } = warnLogger();
+    const { client, calls, sleeps } = createTestClient(
+      [respond(429, CONGRESS_OVER_RATE_LIMIT_JSON, { 'retry-after': '3600' })],
+      { logger },
+    );
+    const error = rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema)));
+    expect(error).toBeInstanceOf(HttpRetryExhaustedError);
+    expect(error).toMatchObject({
+      reason: 'retry-after-exceeds-cap',
+      hostPausedUntil: PAUSE_END,
+      attempts: [{ outcome: { kind: 'status', status: 429, retryAfterMs: 3_600_000 } }],
+    });
+    expect(error instanceof Error ? error.message : '').toBe(
+      `${CONGRESS_ENDPOINT} failed after 1 attempt (retry-after-exceeds-cap); last: HTTP 429, Retry-After 3600000 ms; host paused until ${PAUSE_END}`,
+    );
+    expect(logs.records()).toEqual([
+      expect.objectContaining({
+        level: 40,
+        msg: HOST_PAUSED_MESSAGE,
+        host: 'api.congress.gov',
+        endpoint: CONGRESS_ENDPOINT,
+        status: 429,
+        retryAfterMs: 3_600_000,
+        pauseMs: 3_600_000,
+        pausedUntil: PAUSE_END,
+      }),
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it('fails the next request at once, before anything is sent or slept', async () => {
+    const { client, calls, sleeps } = createTestClient([
+      respond(429, CONGRESS_OVER_RATE_LIMIT_JSON, { 'retry-after': '3600' }),
+    ]);
+    rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema)));
+    await vi.advanceTimersByTimeAsync(5_000);
+    const error = rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema)));
+    expect(error).toBeInstanceOf(HttpHostPausedError);
+    expect(error).toMatchObject({
+      code: 'HTTP_HOST_PAUSED',
+      host: 'api.congress.gov',
+      endpoint: CONGRESS_ENDPOINT,
+      pausedUntil: PAUSE_END,
+      attempts: [],
+    });
+    expect(calls).toHaveLength(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it('checks the pause before the daily budget: a refused request takes no slot and calls no onConsumed', async () => {
+    const consumed: number[] = [];
+    const { client, calls } = createTestClient(
+      [respond(429, '{"detail":"exceeded limit of 10/min"}', { 'retry-after': '3600' })],
+      {
+        dailyBudgets: {
+          'v3.openstates.org': {
+            consumedToday: 40,
+            onConsumed: (usage) => void consumed.push(usage.used),
+          },
+        },
+      },
+    );
+    rejectionOf(await run(client.getJson(OPENSTATES_BILLS_URL, z.unknown())));
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(41);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(
+      rejectionOf(await run(client.getJson(OPENSTATES_BILLS_URL, z.unknown()))),
+    ).toBeInstanceOf(HttpHostPausedError);
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(41);
+    expect(consumed).toEqual([41]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('lets requests wait out the last 120 s, and one probe goes out when the pause ends', async () => {
+    const { client, calls } = createTestClient([
+      respond(429, CONGRESS_OVER_RATE_LIMIT_JSON, { 'retry-after': '3600' }),
+      respondJson(CONGRESS_MEMBER_LIST_JSON),
+      respondJson(CONGRESS_MEMBER_LIST_JSON),
+    ]);
+    rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema)));
+    await vi.advanceTimersByTimeAsync(3_480_000);
+    const probe = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.advanceTimersByTimeAsync(20_000);
+    const next = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    successOf(fulfilledValue(await probe));
+    successOf(fulfilledValue(await next));
+    expect(calls.map((call) => call.at - START)).toEqual([0, 3_600_000, 3_600_720]);
+  });
+
+  it.each([
+    ['429 Retry-After: 7200', 429, '7200'],
+    ['an HTTP-date two hours out', 429, 'Sun, 27 Sep 2026 14:00:00 GMT'],
+  ])(
+    'clamps %s to maxHostPauseMs (1 h), naming both in the warn line',
+    async (_label, status, retryAfter) => {
+      const { logs, logger } = warnLogger();
+      const { client } = createTestClient([respond(status, '', { 'retry-after': retryAfter })], {
+        logger,
+      });
+      const error = rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema)));
+      expect(error).toMatchObject({ hostPausedUntil: PAUSE_END });
+      expect(logs.records()).toEqual([
+        expect.objectContaining({
+          msg: HOST_PAUSED_MESSAGE,
+          retryAfterMs: 7_200_000,
+          pauseMs: 3_600_000,
+          pausedUntil: PAUSE_END,
+        }),
+      ]);
+    },
+  );
+
+  it('pauses the host for a 503 beyond the cap as for a 429', async () => {
+    const { client, calls } = createTestClient([
+      respond(503, 'Service Unavailable', { 'retry-after': '3600' }),
+    ]);
+    expect(
+      rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema))),
+    ).toMatchObject({ reason: 'retry-after-exceeds-cap', hostPausedUntil: PAUSE_END });
+    expect(
+      rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema))),
+    ).toBeInstanceOf(HttpHostPausedError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('gives up without pausing on a non-pushback status (502) with a long Retry-After', async () => {
+    const { logs, logger } = warnLogger();
+    const { client, calls } = createTestClient(
+      [
+        respond(502, 'Bad Gateway', { 'retry-after': '600' }),
+        respondJson(CONGRESS_MEMBER_LIST_JSON),
+      ],
+      { logger },
+    );
+    expect(
+      rejectionOf(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema))),
+    ).toMatchObject({ reason: 'retry-after-exceeds-cap', hostPausedUntil: null });
+    successOf(fulfilledValue(await run(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema))));
+    expect(calls.map((call) => call.at - START)).toEqual([0, 0]);
+    expect(logs.records().filter((record) => record.msg === HOST_PAUSED_MESSAGE)).toEqual([]);
+  });
+
+  it('releases a caller queued in the limiter at once, with one fetch in total', async () => {
+    const fetchedAt: number[] = [];
+    const answerAfterFiftyMs: FetchFunction = () => {
+      fetchedAt.push(Date.now());
+      return new Promise<Response>((resolve) => {
+        setTimeout(
+          () =>
+            resolve(
+              new Response(CONGRESS_OVER_RATE_LIMIT_JSON, {
+                status: 429,
+                headers: { 'retry-after': '3600' },
+              }),
+            ),
+          50,
+        );
+      });
+    };
+    const client = createHttpClient({
+      fetch: answerAfterFiftyMs,
+      random: () => 1,
+      hosts: { [KNOWN_HOSTS.congressGov]: { rateLimit: perSecond(10, 1) } },
+    });
+    const first = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    const queued = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema)).then(
+      (outcome) => ({ outcome, at: Date.now() - START }),
+    );
+    await vi.runAllTimersAsync();
+    expect(rejectionOf(await first)).toMatchObject({ hostPausedUntil: '2026-09-27T13:00:00.050Z' });
+    const released = await queued;
+    // Due at +100 ms; released when the 429 landed at +50 ms instead of waiting an hour.
+    expect(released.at).toBe(50);
+    expect(rejectionOf(released.outcome)).toBeInstanceOf(HttpHostPausedError);
+    expect(rejectionOf(released.outcome)).toMatchObject({
+      pausedUntil: '2026-09-27T13:00:00.050Z',
+      attempts: [],
+    });
+    expect(fetchedAt).toEqual([START]);
+  });
+
+  it('also ends a request whose budget write was pending when the long pause began (its slot counted)', async () => {
+    const fetchedAt: number[] = [];
+    const answerAfterFiftyMs: FetchFunction = () => {
+      fetchedAt.push(Date.now());
+      return new Promise<Response>((resolve) => {
+        setTimeout(
+          () => resolve(new Response('', { status: 429, headers: { 'retry-after': '3600' } })),
+          50,
+        );
+      });
+    };
+    let budgetWrites = 0;
+    const client = createHttpClient({
+      fetch: answerAfterFiftyMs,
+      dailyBudgets: {
+        'v3.openstates.org': {
+          consumedToday: 10,
+          // The second request's write takes 100 ms: the pause lands while it is pending.
+          onConsumed: (): Promise<void> | undefined => {
+            budgetWrites += 1;
+            return budgetWrites === 1
+              ? undefined
+              : new Promise<void>((resolve) => {
+                  setTimeout(resolve, 100);
+                });
+          },
+        },
+      },
+    });
+    const first = settle(client.getJson(OPENSTATES_BILLS_URL, z.unknown()));
+    const second = settle(client.getJson(OPENSTATES_BILLS_URL, z.unknown())).then((outcome) => ({
+      outcome,
+      at: Date.now() - START,
+    }));
+    await vi.runAllTimersAsync();
+    expect(rejectionOf(await first)).toMatchObject({ reason: 'retry-after-exceeds-cap' });
+    const ended = await second;
+    expect(ended.at).toBe(100);
+    expect(rejectionOf(ended.outcome)).toBeInstanceOf(HttpHostPausedError);
+    expect(client.budgetUsage('v3.openstates.org')?.used).toBe(12);
+    expect(fetchedAt).toEqual([START]);
+  });
+
+  it('ends a retry that meets a long pause with HttpHostPausedError carrying its attempts', async () => {
+    const { client, calls } = createTestClient(
+      [
+        serviceUnavailable(),
+        respond(429, CONGRESS_OVER_RATE_LIMIT_JSON, { 'retry-after': '3600' }),
+      ],
+      { random: () => 0.5 },
+    );
+    const retrying = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    const pausing = settle(client.getJson(CONGRESS_MEMBERS_URL, memberListSchema));
+    await vi.runAllTimersAsync();
+    expect(rejectionOf(await pausing)).toMatchObject({
+      reason: 'retry-after-exceeds-cap',
+      hostPausedUntil: PAUSE_END,
+    });
+    const error = rejectionOf(await retrying);
+    expect(error).toBeInstanceOf(HttpHostPausedError);
+    expect(error).toMatchObject({
+      pausedUntil: PAUSE_END,
+      attempts: [
+        {
+          attempt: 1,
+          outcome: { kind: 'status', status: 503, retryAfterMs: null },
+          delayBeforeNextMs: 500,
+        },
+      ],
+    });
+    expect(calls).toHaveLength(2);
   });
 });
 
@@ -301,12 +662,7 @@ describe('network error retry (AC)', () => {
       {
         hosts: {
           'api.congress.gov': {
-            retry: {
-              maxAttempts: 2,
-              baseDelayMs: 1_000,
-              maxDelayMs: 30_000,
-              maxRetryAfterMs: 120_000,
-            },
+            retry: { ...DEFAULT_RETRY_POLICY, maxAttempts: 2 },
           },
         },
       },
@@ -334,12 +690,7 @@ describe('network error retry (AC)', () => {
       {
         hosts: {
           'geocoding.geo.census.gov': {
-            retry: {
-              maxAttempts: 1,
-              baseDelayMs: 1_000,
-              maxDelayMs: 30_000,
-              maxRetryAfterMs: 120_000,
-            },
+            retry: { ...DEFAULT_RETRY_POLICY, maxAttempts: 1 },
           },
         },
       },
@@ -570,6 +921,7 @@ describe('max-attempts exhaustion carries the attempt history (AC)', () => {
       endpoint: CONGRESS_ENDPOINT,
       reason: 'max-attempts',
       attempts: error.attempts,
+      hostPausedUntil: null,
     });
     expect(error.message).toBe(
       `${CONGRESS_ENDPOINT} failed after 4 attempts (max-attempts); last: HTTP 503`,

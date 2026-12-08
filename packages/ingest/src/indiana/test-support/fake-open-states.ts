@@ -3,7 +3,17 @@
  * DTOs, counts each page as one request through the request meter (as the HttpClient's budget hook
  * does), records the queries it was asked, and can fail a chosen request.
  */
-import { err, type HttpResponseMeta, type HttpSuccess, ok } from '@just-us/shared';
+import {
+  type Clock,
+  describeDailyBudgetUsage,
+  err,
+  type HttpResponseMeta,
+  type HttpSuccess,
+  KNOWN_HOSTS,
+  OPENSTATES_REQUESTS_PER_DAY,
+  ok,
+  utcDayKey,
+} from '@just-us/shared';
 import type {
   OpenStatesBillDto,
   OpenStatesJurisdictionDto,
@@ -74,9 +84,21 @@ function toPages<T>(items: readonly T[], size: number): readonly (readonly T[])[
   return pages;
 }
 
-/** Creates the fake; `meter` receives one `onConsumed` per served page. */
+/**
+ * What the fake reports each served page to: the run's request-meter hook, and the run's clock, which
+ * dates each page's DailyBudgetUsage (its utcDay) as the HttpClient's tracker would (M1-12).
+ */
+export interface FakeOpenStatesMeter {
+  readonly onConsumed: RequestMeter['onConsumed'];
+  readonly clock: Pick<Clock, 'now'>;
+}
+
+/**
+ * Creates the fake; `meter` receives one `onConsumed` per served page. Its usage counts the fake's
+ * own pages only (the fake enforces no budget).
+ */
 export function createFakeOpenStates(
-  meter: RequestMeter,
+  meter: FakeOpenStatesMeter,
   options: FakeOpenStatesOptions = {},
 ): FakeOpenStates {
   const billQueries: OpenStatesBillsQuery[] = [];
@@ -93,7 +115,15 @@ export function createFakeOpenStates(
     if (options.failAtRequest !== undefined && requests === options.failAtRequest.number) {
       throw options.failAtRequest.error;
     }
-    await meter.onConsumed();
+    const now = meter.clock.now();
+    await meter.onConsumed(
+      describeDailyBudgetUsage(
+        KNOWN_HOSTS.openStates,
+        { dayKey: utcDayKey(now), used: requests },
+        OPENSTATES_REQUESTS_PER_DAY,
+        now,
+      ),
+    );
   };
 
   async function* serve<T>(

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { perMinute, perSecond, type RateLimitPolicy } from './host-policy.js';
+import { perHour, perMinute, perSecond, type RateLimitPolicy } from './host-policy.js';
 import {
   createTokenBucketState,
   pauseTokenBucket,
   returnReservedTokens,
+  TOKENS_AT_PAUSE_END,
   type TokenBucketState,
   takeToken,
 } from './token-bucket.js';
@@ -106,11 +107,53 @@ describe('token bucket (pure): pauses', () => {
     expect(queued.waitsMs).toEqual([1_000, 1_100, 1_200, 1_300]);
   });
 
-  it('keeps refilling through a pause, capped at burst', () => {
+  it('holds at most one token when a pause ends (M1-12: one probe)', () => {
+    expect(TOKENS_AT_PAUSE_END).toBe(1);
     const policy = perSecond(10, 3);
     const drained = takeInOrder(createTokenBucketState(policy, START), policy, START, 3).state;
     const queued = takeInOrder(pauseTokenBucket(drained, START + 1_000), policy, START, 4);
-    expect(queued.waitsMs).toEqual([1_000, 1_000, 1_000, 1_100]);
+    // Before M1-12 the bucket refilled to burst through the pause: 1 000, 1 000, 1 000, 1 100.
+    expect(queued.waitsMs).toEqual([1_000, 1_100, 1_200, 1_300]);
+  });
+
+  it('cuts a full burst-10 Congress.gov bucket to one probe at the pause end, then spaces the rest', () => {
+    const policy = perHour(5_000, 10);
+    const paused = pauseTokenBucket(createTokenBucketState(policy, START), START + 10_000);
+    const probe = takeToken(paused, policy, START);
+    expect(probe.waitMs).toBe(10_000);
+    const next = takeToken(probe.state, policy, START);
+    expect(next.waitMs).toBe(10_720);
+  });
+
+  it('sees a full bucket again on a take long after the pause ended (the cut is at its end only)', () => {
+    const policy = perHour(5_000, 10);
+    const paused = pauseTokenBucket(createTokenBucketState(policy, START), START + 10_000);
+    const anHourLater = takeInOrder(paused, policy, START + 3_610_000, 10);
+    expect(anHourLater.waitsMs).toEqual(Array.from({ length: 10 }, () => 0));
+    expect(takeToken(anHourLater.state, policy, START + 3_610_000).waitMs).toBe(720);
+  });
+
+  it('cuts once per pause: a second, longer pause cuts again at its own end', () => {
+    const policy = perSecond(10, 3);
+    const first = takeInOrder(
+      pauseTokenBucket(createTokenBucketState(policy, START), START + 1_000),
+      policy,
+      START,
+      2,
+    );
+    expect(first.waitsMs).toEqual([1_000, 1_100]);
+    const second = takeInOrder(pauseTokenBucket(first.state, START + 5_000), policy, START, 2);
+    // Refilled to burst between the pauses, then cut to one at 5 s.
+    expect(second.waitsMs).toEqual([5_000, 5_100]);
+  });
+
+  it('carries reservation debt across a pause end: takes stay spaced from it', () => {
+    const policy = perSecond(1, 1);
+    const indebted = takeInOrder(createTokenBucketState(policy, START), policy, START, 4);
+    expect(indebted.state.tokens).toBe(-3);
+    const queued = takeInOrder(pauseTokenBucket(indebted.state, START + 2_000), policy, START, 2);
+    // −3 tokens + 2 s of refill is −1 at the pause end, not one: the debt is never forgiven.
+    expect(queued.waitsMs).toEqual([4_000, 5_000]);
   });
 
   it('returnReservedTokens lets reservations a pause voided re-enter the bucket in order', () => {

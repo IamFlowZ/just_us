@@ -249,6 +249,8 @@ export interface QaRunCounts {
   readonly failed: number;
   readonly failedByKind: Readonly<Record<string, number>>;
   readonly holdsExpired: number;
+  /** M1-12. ISO instant of the run's oldest expired hold; null when none, or for a row written before M1-12. */
+  readonly holdsExpiredOldestAt: string | null;
 }
 
 /** One (source, scope). */
@@ -276,6 +278,11 @@ export interface QaScopeRuns {
   readonly votesMovedTotal: number;
   /** `running` rows of the scope older than the stale threshold. */
   readonly staleRunning: number;
+  /**
+   * M1-12. Expired holds still on record: Σ holdsExpired over the scope's runs whose expiry no
+   * later succeeded run has re-covered, and the oldest such instant (unresolved-expired-holds.ts).
+   */
+  readonly unresolvedExpiredHolds: { readonly count: number; readonly oldestAt: string | null };
 }
 
 /** The whole report. */

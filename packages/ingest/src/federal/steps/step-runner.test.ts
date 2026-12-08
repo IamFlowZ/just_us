@@ -380,7 +380,12 @@ describe('runStep: the 7-day watermark hold cap (M1-08 P1)', () => {
         scope: 's',
         logger: captured.logger,
       }),
-    ).toEqual({ active: [new Date('2026-09-25T00:00:00Z')], expired: 0 });
+    ).toEqual({
+      active: [new Date('2026-09-25T00:00:00Z')],
+      expired: 0,
+      oldestExpiredAt: null,
+      expiredHolds: [],
+    });
     expect(captured.lines()).toEqual([]);
   });
 });

@@ -42,7 +42,8 @@ describe('KNOWN_HOSTS — the documented registry', () => {
   it.each([
     ['congress.gov', KNOWN_HOSTS.congressGov, perHour(CONGRESS_GOV_REQUESTS_PER_HOUR, 10)],
     ['govinfo', KNOWN_HOSTS.govInfo, perHour(GOVINFO_REQUESTS_PER_HOUR, 10)],
-    ['openstates', KNOWN_HOSTS.openStates, perMinute(OPENSTATES_REQUESTS_PER_MINUTE, 2)],
+    // Burst 1 since M1-12 (M1-13 R1): a burst of 2 let 11 requests into one server minute.
+    ['openstates', KNOWN_HOSTS.openStates, perMinute(OPENSTATES_REQUESTS_PER_MINUTE, 1)],
     ['senate.gov', KNOWN_HOSTS.senateGov, perSecond(POLITE_REQUESTS_PER_SECOND, 2)],
     ['census', KNOWN_HOSTS.censusGeocoder, perSecond(POLITE_REQUESTS_PER_SECOND, 2)],
     [

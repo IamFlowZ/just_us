@@ -131,15 +131,27 @@ function failedItems(report: QaReportSections): QaCheck {
   );
 }
 
+/** '2026-09-20' from an ISO instant: the hold date an operator reruns from. */
+function dateOf(instant: string): string {
+  return instant.slice(0, 10);
+}
+
 function expiredWatermarkHolds(report: QaReportSections): QaCheck {
-  const expired = report.runs.filter((run) => run.latest.counts.holdsExpired > 0);
+  // M1-12: the record of every expiry no later succeeded run re-covered, not the latest run alone.
+  const onRecord = report.runs.filter((run) => run.unresolvedExpiredHolds.count > 0);
   return check(
     'expired-watermark-holds',
-    expired.length > 0 ? 'warn' : 'pass',
-    expired.length > 0
-      ? `${listed(expired.map((run) => `${run.scope}: ${run.latest.counts.holdsExpired}`))}; after the fix, rerun the scope with --since the hold date (or --full)`
+    onRecord.length > 0 ? 'warn' : 'pass',
+    onRecord.length > 0
+      ? `${listed(
+          onRecord.map(({ scope, unresolvedExpiredHolds: { count, oldestAt } }) =>
+            oldestAt === null
+              ? `${scope}: ${count}`
+              : `${scope}: ${count} since ${dateOf(oldestAt)}`,
+          ),
+        )}; after the fix, rerun the scope with --since the hold date (or --full)`
       : 'none',
-    'the latest run of every scope has holdsExpired = 0',
+    'no expired watermark hold is still on record',
   );
 }
 

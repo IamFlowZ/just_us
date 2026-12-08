@@ -112,3 +112,9 @@ export function partitionWatermarkHolds(
   }
   return { active, expired };
 }
+
+/** The earliest instant among `holds` (M1-12: what QA keeps on record for expired ones); null for none. Pure. */
+export function earliestHoldAt(holds: readonly WatermarkHold[]): Date | null {
+  const earliest = earliestOf(holds.map((hold) => hold.at.getTime()));
+  return earliest === null ? null : new Date(earliest);
+}

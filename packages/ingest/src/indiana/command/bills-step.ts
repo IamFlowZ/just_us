@@ -7,6 +7,7 @@
 import { describeErrorForRun } from '../../common/errors.js';
 import { optionalRunCounts } from '../../common/failure-kinds.js';
 import {
+  earliestHoldAt,
   foldWatermark,
   partitionWatermarkHolds,
   type WatermarkHold,
@@ -105,6 +106,8 @@ interface BillsTally {
   readonly failureKinds: string[];
   /** Votes restored under this run's bills after being removed under another bill (P6). */
   votesMoved: number;
+  /** M1-12 §12. Bills this run loaded (stored or unchanged): the keys a held bill is retried by. */
+  readonly loadedBillIds: string[];
 }
 
 function createTally(): BillsTally {
@@ -120,13 +123,19 @@ function createTally(): BillsTally {
     holds: [],
     failureKinds: [],
     votesMoved: 0,
+    loadedBillIds: [],
   };
 }
 
 /** The numeric count fields of the bills run (the optional S2 keys are merged at the end). */
 type BillsCountKey = Exclude<
   keyof IndianaBillsRunCounts,
-  'votesMoved' | 'failedByKind' | 'holdsExpired'
+  | 'votesMoved'
+  | 'failedByKind'
+  | 'holdsExpired'
+  | 'holdsExpiredOldestAt'
+  | 'expiredHolds'
+  | 'retriedKeys'
 >;
 
 function add(tally: BillsTally, increments: Partial<Record<BillsCountKey, number>>): void {
@@ -334,6 +343,7 @@ async function processBillRecord(
     );
   }
   tally.votesMoved += outcome.movedVotes.length;
+  tally.loadedBillIds.push(record.openstatesBillId);
   const unchanged = existing !== null && existing.storedSourceUpdatedAt === record.updatedAt;
   const children = [outcome.sponsorships, outcome.actions, outcome.versions, outcome.positions];
   add(tally, {
@@ -586,6 +596,23 @@ function watermarkFor(
   }
 }
 
+/** The bills step's holds at the cap: active instants, the expired count and the oldest expired instant. */
+interface PartitionedBillHolds {
+  readonly active: readonly Date[];
+  readonly expired: number;
+  /** M1-12. Kept on the run row so QA can keep the expiry on record. */
+  readonly oldestExpiredAt: Date | null;
+  /** M1-12 §12. The expired holds themselves. */
+  readonly expiredHolds: readonly WatermarkHold[];
+}
+
+const NO_BILL_HOLDS: PartitionedBillHolds = Object.freeze({
+  active: [],
+  expired: 0,
+  oldestExpiredAt: null,
+  expiredHolds: [],
+});
+
 /**
  * Splits the failed bills' holds at the cap (P1) and logs the expired ones; `--bill` runs never move
  * the watermark, so their holds neither hold nor expire. On a first bulk or full run of a closed
@@ -596,9 +623,9 @@ function partitionBillHolds(
   mode: BillSyncMode,
   tally: BillsTally,
   scope: string,
-): { readonly active: readonly Date[]; readonly expired: number } {
+): PartitionedBillHolds {
   if (mode.kind === 'identifiers') {
-    return { active: [], expired: 0 };
+    return NO_BILL_HOLDS;
   }
   const { active, expired } = partitionWatermarkHolds(tally.holds, nowOf(context));
   if (expired.length > 0) {
@@ -607,20 +634,34 @@ function partitionBillHolds(
       'watermark hold expired',
     );
   }
-  return { active: active.map((hold) => hold.at), expired: expired.length };
+  return {
+    active: active.map((hold) => hold.at),
+    expired: expired.length,
+    oldestExpiredAt: earliestHoldAt(expired),
+    expiredHolds: expired,
+  };
+}
+
+/** A full or bulk run rescans the whole session (§12 (a)); other runs record the bills they retried. */
+function coversWholeSession(mode: BillSyncMode): boolean {
+  return mode.kind === 'full' || mode.kind === 'bulk';
 }
 
 /** The S2 keys of the tally: present only when non-zero. */
 function withOptionalCounts(
   tally: BillsTally,
   counts: IndianaBillsRunCounts,
-  holdsExpired: number,
+  holds: Pick<PartitionedBillHolds, 'expired' | 'oldestExpiredAt' | 'expiredHolds'>,
+  fullPass: boolean,
 ): IndianaBillsRunCounts {
   return {
     ...counts,
     ...optionalRunCounts({
       failureKinds: tally.failureKinds,
-      holdsExpired,
+      holdsExpired: holds.expired,
+      holdsExpiredOldestAt: holds.oldestExpiredAt,
+      expiredHolds: holds.expiredHolds,
+      retriedKeys: fullPass ? undefined : tally.loadedBillIds,
       votesMoved: tally.votesMoved,
     }),
   };
@@ -721,13 +762,12 @@ export async function runBillsStep(
       };
     }
     const holds =
-      stop === null
-        ? partitionBillHolds(context, mode.value, tally, scope)
-        : { active: [], expired: 0 };
+      stop === null ? partitionBillHolds(context, mode.value, tally, scope) : NO_BILL_HOLDS;
     tally.counts = withOptionalCounts(
       tally,
       { ...tally.counts, apiRequests: requestMeter.stepRequests() },
-      holds.expired,
+      holds,
+      coversWholeSession(mode.value),
     );
     const watermark =
       stop === null
@@ -763,7 +803,8 @@ export async function runBillsStep(
     const failedCounts = withOptionalCounts(
       tally,
       { ...tally.counts, apiRequests: requestMeter.stepRequests() },
-      0,
+      NO_BILL_HOLDS,
+      coversWholeSession(mode.value),
     );
     await finishStepRun(context, runId, {
       status: 'failed',

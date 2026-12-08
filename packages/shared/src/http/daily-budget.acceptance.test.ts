@@ -76,6 +76,7 @@ describe('describeDailyBudgetUsage', () => {
     );
     expect(usage).toEqual({
       host: 'v3.openstates.org',
+      utcDay: '2026-09-26',
       limit: 250,
       used: 37,
       remaining: 213,

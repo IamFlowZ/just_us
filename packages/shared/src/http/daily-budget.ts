@@ -9,9 +9,11 @@ export interface DailyBudgetState {
   readonly used: number;
 }
 
-/** Live view of a host's daily budget, for run reports. */
+/** Live view of a host's daily budget, for run reports and persistence hooks. */
 export interface DailyBudgetUsage {
   readonly host: string;
+  /** M1-12. The UTC day ('YYYY-MM-DD') this count belongs to: the day the consumption was counted on. */
+  readonly utcDay: string;
   readonly limit: number;
   readonly used: number;
   readonly remaining: number;
@@ -56,7 +58,10 @@ export function takeFromDailyBudget(
   return ok(Object.freeze({ dayKey: utcDayKey(now), used: used + 1 }));
 }
 
-/** The usage view of `state` as of `now` (a counter from an earlier day reads as 0 used). */
+/**
+ * The usage view of `state` as of `now` (a counter from an earlier day reads as 0 used), on the UTC
+ * day of `now`.
+ */
 export function describeDailyBudgetUsage(
   host: string,
   state: DailyBudgetState,
@@ -66,6 +71,7 @@ export function describeDailyBudgetUsage(
   const used = usedToday(state, now);
   return Object.freeze({
     host,
+    utcDay: utcDayKey(now),
     limit,
     used,
     remaining: Math.max(0, limit - used),

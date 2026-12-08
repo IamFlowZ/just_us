@@ -113,7 +113,13 @@ describe('the 7-day hold cap on the Indiana bills scope, to the millisecond', ()
       }),
     );
     const rows = await billsRuns();
-    expect(rows.at(-1)?.counts).toMatchObject({ holdsExpired: 1 });
+    expect(rows.at(-1)?.counts).toMatchObject({
+      holdsExpired: 1,
+      holdsExpiredOldestAt: new Date(failedAt).toISOString(),
+      expiredHolds: [{ key: sb67.id, at: new Date(failedAt).toISOString() }],
+    });
+    // A --full run covers the whole session (§12 (a)): no retried-key list.
+    expect(rows.at(-1)?.counts).not.toHaveProperty('retriedKeys');
     expect(rows.at(-1)?.watermark?.toISOString()).toBe(new Date(newest.updated_at).toISOString());
   }, 120_000);
 

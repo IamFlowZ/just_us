@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { parseIngestScope } from '../parse-ingest-scope.js';
 import type { QaRunCounts, QaScopeRuns, QaVoteGroup } from '../qa-report.js';
 import { QA_THRESHOLDS } from '../qa-thresholds.js';
+import { unresolvedExpiredHolds } from '../unresolved-expired-holds.js';
 import { isoInstant, nullableInstantSchema, selectRows } from './sql-rows.js';
 
 /** One `ingest_runs` row as QA reads it. */
@@ -32,6 +33,20 @@ export interface QaRunRow {
 }
 
 const counter = z.number().int().nonnegative().catch(0);
+/** An ISO instant, else null (missing, malformed, or a row written before M1-12). */
+const nullableInstant = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)))
+  .nullable()
+  .catch(null);
+/** §12 lists, read leniently: anything malformed reads as absent (null). */
+const expiredHoldsSchema = z
+  .array(
+    z.object({ key: z.string(), at: z.string().refine((at) => !Number.isNaN(Date.parse(at))) }),
+  )
+  .nullable()
+  .catch(null);
+const retriedKeysSchema = z.array(z.string()).nullable().catch(null);
 /** `counts` read back leniently: a missing or malformed key is 0 (or no kinds). */
 const runCountsSchema = z
   .object({
@@ -45,6 +60,9 @@ const runCountsSchema = z
     failed: counter.default(0),
     failedByKind: z.record(z.string(), counter).catch({}).default({}),
     holdsExpired: counter.default(0),
+    holdsExpiredOldestAt: nullableInstant,
+    expiredHolds: expiredHoldsSchema,
+    retriedKeys: retriedKeysSchema,
     votesMoved: counter.default(0),
   })
   .loose()
@@ -59,11 +77,21 @@ const runCountsSchema = z
     failed: 0,
     failedByKind: {},
     holdsExpired: 0,
+    holdsExpiredOldestAt: null,
+    expiredHolds: null,
+    retriedKeys: null,
     votesMoved: 0,
   });
 
-/** Pure: a stored counts object → QaRunCounts plus votesMoved. */
-export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMoved: number } {
+/** What the expired-hold record reads from a run's counts besides QaRunCounts (design §12). */
+interface HoldRecordCounts {
+  readonly votesMoved: number;
+  readonly expiredHolds: readonly { readonly key: string; readonly at: string }[] | null;
+  readonly retriedKeys: readonly string[] | null;
+}
+
+/** Pure: one stored counts object → QaRunCounts plus what the expired-hold record reads, parsed once. */
+function readRunRecordCounts(counts: unknown): QaRunCounts & HoldRecordCounts {
   const parsed = runCountsSchema.parse(counts ?? {});
   return {
     fetched: parsed.fetched,
@@ -76,8 +104,20 @@ export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMo
     failed: parsed.failed,
     failedByKind: parsed.failedByKind,
     holdsExpired: parsed.holdsExpired,
+    holdsExpiredOldestAt: parsed.holdsExpiredOldestAt ?? null,
     votesMoved: parsed.votesMoved,
+    // Known cost: a House-votes run lists every vote it walked (fetched or confirmed unchanged
+    // against the listed date), up to the session's roll calls; the federal-bills list holds only
+    // what went out. Bounded per run row, read once per QA report.
+    expiredHolds: parsed.expiredHolds ?? null,
+    retriedKeys: parsed.retriedKeys ?? null,
   };
+}
+
+/** Pure: a stored counts object → QaRunCounts plus votesMoved. */
+export function readRunCounts(counts: unknown): QaRunCounts & { readonly votesMoved: number } {
+  const { expiredHolds: _holds, retriedKeys: _keys, ...counted } = readRunRecordCounts(counts);
+  return counted;
 }
 
 /** The latest source updates the data holds, for the "latest update seen" column. */
@@ -189,6 +229,20 @@ export function summarizeScopeRuns(
         staleRunning: runs.filter(
           (run) => run.status === 'running' && Date.parse(run.startedAt) < staleBefore,
         ).length,
+        unresolvedExpiredHolds: unresolvedExpiredHolds(
+          runs.map((run) => {
+            const counts = readRunRecordCounts(run.counts);
+            return {
+              status: run.status,
+              startedAt: run.startedAt,
+              since: run.since,
+              holdsExpired: counts.holdsExpired,
+              holdsExpiredOldestAt: counts.holdsExpiredOldestAt,
+              expiredHolds: counts.expiredHolds,
+              retriedKeys: counts.retriedKeys,
+            };
+          }),
+        ),
       };
     })
     .toSorted(
