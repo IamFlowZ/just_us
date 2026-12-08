@@ -89,6 +89,14 @@ before the EXIT trap is registered, `pg_dump` writes with `>|` into the claimed 
 check, `ln` claim and no-credentials output unchanged. Recipe tests 12/12 (concurrent case passed 4 times); typecheck
 clean; lint the two pre-existing warnings; no throwaway `justus_dump%` databases left.
 
+Last fix pass (2026-12-08): 5373382 `forEachConcurrently` takes a required `reportDroppedRejection(error, item)`; bills-step
+logs each later rejection at error level (`{phase, key, err}`, `DROPPED_CONCURRENT_REJECTION_LOG_MESSAGE`) before the first
+is rethrown unchanged; unit test with two concurrent failures; 3403508 run-lock test counts granted holds of 0x4a55_0106 in
+`pg_locks` (current database only) and proves the query sees its own hold; 3c8ea0c `dump-production` checks the `ln` result
+and prints its own "already exists; not overwriting" message, new collision test via a docker shim; 0483b55 nits.
+Targeted: pool/bills-step 44/44, run-lock 4/4, dump recipe 13/13, nit files 75/75; typecheck clean; lint the two
+pre-existing warnings. Full `just check` by the orchestrator next.
+
 ## Test report
 Tester (2026-12-08, 3fdcce9, 8 files, ~60 cases): verdict back to implementation for one minor defect. Defect 1 (AC4): two
 `dump-production` runs in the same UTC second share the `.partial` name; the loser's EXIT trap deletes the winner's
@@ -136,3 +144,4 @@ Follow-ups: live `--hydrate all --rate 15000` timing vs ≈52 min; two `ingest i
 - 2026-12-08 tester: one minor defect (dump recipe concurrency); fix pass sent to the implementer; then review.
 - 2026-12-08 fix pass done; moved to review (reviewer agent).
 - 2026-12-08 reviewer approve; findings 1–3 and nits sent to the implementer as a last fix pass; then full check and final-approval.
+- 2026-12-08 last fix pass done (30 commits); orchestrator running the full check before final-approval.
