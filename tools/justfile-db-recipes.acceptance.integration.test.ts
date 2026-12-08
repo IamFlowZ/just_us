@@ -58,6 +58,43 @@ async function scratchCopiesLeft(): Promise<ReadonlyArray<string>> {
   return left;
 }
 
+const snapshotFileName = (idx: number): string => `${String(idx).padStart(4, '0')}_snapshot.json`;
+
+/** A snapshot without its own identity (`id`, `prevId`), with object keys in a stable order. */
+async function readSnapshotShape(migrationsFolder: string, idx: number): Promise<string> {
+  const snapshot = JSON.parse(
+    await readFile(join(migrationsFolder, 'meta', snapshotFileName(idx)), 'utf8'),
+  ) as Record<string, unknown>;
+  const { id: _id, prevId: _previousId, ...shape } = snapshot;
+  return JSON.stringify(shape, (_key, value: unknown) =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => (left < right ? -1 : 1)))
+      : value,
+  );
+}
+
+/** Index in `entries` of the latest migration whose snapshot differs from its predecessor's. */
+async function latestSchemaChangingEntryIndex(
+  migrationsFolder: string,
+  entries: ReadonlyArray<{ readonly idx: number }>,
+): Promise<number> {
+  for (let position = entries.length - 1; position > 0; position -= 1) {
+    const current = entries[position];
+    const previous = entries[position - 1];
+    if (current === undefined || previous === undefined) {
+      break;
+    }
+    const [currentShape, previousShape] = await Promise.all([
+      readSnapshotShape(migrationsFolder, current.idx),
+      readSnapshotShape(migrationsFolder, previous.idx),
+    ]);
+    if (currentShape !== previousShape) {
+      return position;
+    }
+  }
+  throw new Error('the committed journal has no schema-changing migration after the first');
+}
+
 describe('just check includes the migration zero-diff step (A13)', () => {
   it('lists db-check-migrations among check’s dependencies', async () => {
     const { stdout } = await just(['--show', 'check']);
@@ -84,15 +121,16 @@ describe('just check includes the migration zero-diff step (A13)', () => {
       const journal = JSON.parse(await readFile(journalPath, 'utf8')) as {
         entries: Array<{ idx: number; tag: string }>;
       };
-      const latest = journal.entries.at(-1);
-      if (latest === undefined) {
-        throw new Error('the committed journal has no entries');
+      // A custom migration (roles and grants, M2-04's 0003) leaves the schema as it was, so dropping
+      // it alone changes nothing drizzle-kit can see: drop from the latest schema-changing one on.
+      const firstDropped = await latestSchemaChangingEntryIndex(copy, journal.entries);
+      for (const entry of journal.entries.slice(firstDropped)) {
+        await rm(join(copy, `${entry.tag}.sql`));
+        await rm(join(copy, 'meta', snapshotFileName(entry.idx)));
       }
-      await rm(join(copy, `${latest.tag}.sql`));
-      await rm(join(copy, 'meta', `${String(latest.idx).padStart(4, '0')}_snapshot.json`));
       await writeFile(
         journalPath,
-        JSON.stringify({ ...journal, entries: journal.entries.slice(0, -1) }, null, 2),
+        JSON.stringify({ ...journal, entries: journal.entries.slice(0, firstDropped) }, null, 2),
       );
     });
 

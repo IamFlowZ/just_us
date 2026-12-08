@@ -1,0 +1,66 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { MIGRATIONS_FOLDER } from '../migrations.js';
+import { listSchemaTableNames } from '../testing/test-database.js';
+import {
+  listTablesWithAccess,
+  TABLE_ACCESS,
+  TABLE_ACCESS_LEVEL,
+  WEB_READER_ROLE,
+} from './table-access.js';
+
+/** `REVOKE ALL ON a, b, c FROM justus_web_reader;` in any committed migration. */
+const REVOKE_FROM_READER = new RegExp(
+  `REVOKE\\s+ALL\\s+ON\\s+([a-z_,\\s]+?)\\s+FROM\\s+${WEB_READER_ROLE}\\s*;`,
+  'gi',
+);
+
+async function readMigrationSql(): Promise<string> {
+  const files = (await readdir(MIGRATIONS_FOLDER)).filter((name) => name.endsWith('.sql')).sort();
+  const contents = await Promise.all(
+    files.map((name) => readFile(join(MIGRATIONS_FOLDER, name), 'utf8')),
+  );
+  return contents.join('\n');
+}
+
+function revokedTableNames(migrationSql: string): readonly string[] {
+  return [...migrationSql.matchAll(REVOKE_FROM_READER)].flatMap((match) =>
+    (match[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => name.length > 0),
+  );
+}
+
+const sorted = (names: readonly string[]): readonly string[] => [...names].sort();
+
+describe('TABLE_ACCESS classifies every table (M2-04)', () => {
+  it('has exactly the schema’s tables, so a new table cannot merge unclassified', () => {
+    expect(sorted(Object.keys(TABLE_ACCESS))).toEqual(sorted(listSchemaTableNames()));
+  });
+
+  it('keeps subscriber data private and ingest output public', () => {
+    expect(sorted(listTablesWithAccess(TABLE_ACCESS_LEVEL.private))).toEqual([
+      'digest_issues',
+      'magic_link_tokens',
+      'sends',
+      'subscriber_districts',
+      'subscribers',
+    ]);
+    expect(listTablesWithAccess(TABLE_ACCESS_LEVEL.public)).toContain('ingest_runs');
+  });
+
+  it('matches the migrations: every private table, and only those, is revoked from the reader', async () => {
+    const revoked = revokedTableNames(await readMigrationSql());
+    expect(sorted(revoked)).toEqual(sorted(listTablesWithAccess(TABLE_ACCESS_LEVEL.private)));
+  });
+
+  it('grants the reader default SELECT on future tables in a migration', async () => {
+    expect(await readMigrationSql()).toMatch(
+      new RegExp(
+        `ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${WEB_READER_ROLE}`,
+      ),
+    );
+  });
+});

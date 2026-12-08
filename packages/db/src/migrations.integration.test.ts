@@ -222,8 +222,9 @@ describe('migrations', () => {
         'UNIQUE (issue_id, subscriber_id)',
       );
 
-      // 0000_initial_schema, 0001_soft_deletes and 0002_ingest_runs_source_modified_at.
-      expect(COMMITTED_MIGRATIONS).toHaveLength(3);
+      // 0000_initial_schema, 0001_soft_deletes, 0002_ingest_runs_source_modified_at and
+      // 0003_web_reader_role.
+      expect(COMMITTED_MIGRATIONS).toHaveLength(4);
       const appliedBefore = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
