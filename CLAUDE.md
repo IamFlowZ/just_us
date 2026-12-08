@@ -53,9 +53,11 @@ through project references. Run sources with `node --conditions=development --im
 
 ```
 just up / down / nuke      Postgres on localhost:5433 (dev db `justus`, test db `justus_test`)
-just check                 typecheck + lint + test; main must always pass
+                           db-reset refuses non-local hosts (--i-know-this-is-remote) and any *_production name, no override
+just check                 typecheck + lint + db-check-migrations + test; main must always pass
 just typecheck | lint | fix | test
-just db-generate | db-migrate | db-reset
+just db-generate | db-migrate | db-reset | db-seed
+just db-clean-test         drop idle throwaway test databases left by killed runs (--dry-run lists)
 just ingest <args>         e.g. just ingest federal --congress 119 --since 2026-09-01
 just lookup "<address>"
 just qa                    data-quality report
