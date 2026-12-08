@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import type { PageTypeDefinition } from '../src/server/page-types.js';
+import { builtSiteFromText } from './built-site.js';
+import { checkPageWeights, latinFontFiles, unicodeRangeCovers } from './check-page-weight.js';
+
+const pageType = (documentKib: number, fontKib: number): PageTypeDefinition => ({
+  builtPathPattern: /^index\.html$/,
+  javaScriptAllowed: false,
+  documentBudgetKibibytes: documentKib,
+  fontBudgetKibibytes: fontKib,
+});
+
+const FONT_CSS = [
+  "@font-face{font-family:A;src:url(/_astro/latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA}",
+  "@font-face{font-family:A;src:url(./latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131}",
+].join('');
+
+const HTML =
+  '<!DOCTYPE html><html lang="en"><head><link rel="stylesheet" href="/_astro/site.css"></head><body><main><h1>x</h1></main></body></html>';
+
+/** Deterministic pseudo-random printable text (an LCG), so gzip cannot shrink it much. */
+function noise(length: number): string {
+  let state = 20_261_208;
+  return Array.from({ length }, () => {
+    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return String.fromCharCode(48 + (state % 74));
+  }).join('');
+}
+
+function site(extra: Readonly<Record<string, string>> = {}) {
+  return builtSiteFromText({
+    'index.html': HTML,
+    '_astro/site.css': FONT_CSS,
+    '_astro/latin.woff2': 'L'.repeat(3_000),
+    '_astro/latin-ext.woff2': 'E'.repeat(9_000),
+    ...extra,
+  });
+}
+
+describe('unicodeRangeCovers', () => {
+  it('reads ranges, single points and wildcards; absent means everything', () => {
+    expect(unicodeRangeCovers('U+0000-00FF,U+0131', 0x41)).toBe(true);
+    expect(unicodeRangeCovers('U+0100-02BA', 0x41)).toBe(false);
+    expect(unicodeRangeCovers('U+00??', 0x41)).toBe(true);
+    expect(unicodeRangeCovers('U+0041', 0x41)).toBe(true);
+    expect(unicodeRangeCovers(undefined, 0x41)).toBe(true);
+  });
+});
+
+describe('latinFontFiles', () => {
+  it('keeps only the files serving latin, resolved against the stylesheet', () => {
+    expect(latinFontFiles(FONT_CSS, '_astro/site.css')).toEqual(['_astro/latin.woff2']);
+  });
+});
+
+describe('checkPageWeights', () => {
+  it('passes within budget and counts only the latin font file', () => {
+    const report = checkPageWeights(site(), { home: pageType(60, 40) });
+    expect(report.failures).toEqual([]);
+    expect(report.weights[0]?.fontBytes).toBe(3_000);
+    expect(report.weights[0]?.documentBytes).toBeGreaterThan(0);
+  });
+
+  it('fails a page whose HTML plus CSS exceeds the document budget', () => {
+    const heavyCss = `${FONT_CSS}/*${noise(4_000)}*/`;
+    const report = checkPageWeights(site({ '_astro/site.css': heavyCss }), {
+      home: pageType(2, 40),
+    });
+    expect(report.failures).toHaveLength(1);
+    expect(report.failures[0]?.detail).toMatch(/^document \d+ B gzip > 2048 B budget \(home\)$/);
+  });
+
+  it('counts module scripts and their static imports one level deep', () => {
+    const withScript = HTML.replace(
+      '</head>',
+      '<script type="module" src="/_astro/island.js"></script></head>',
+    );
+    const report = checkPageWeights(
+      site({
+        'index.html': withScript,
+        '_astro/island.js': `import "./chunk.js";//${noise(100)}`,
+        '_astro/chunk.js': `//${noise(6_000)}`,
+      }),
+      { home: pageType(3, 40) },
+    );
+    expect(report.failures.map((failure) => failure.detail)).toEqual([
+      expect.stringMatching(/^document \d+ B gzip > 3072 B budget/),
+    ]);
+  });
+
+  it('fails fonts over budget', () => {
+    const report = checkPageWeights(site({ '_astro/latin.woff2': 'L'.repeat(2_000) }), {
+      home: pageType(60, 1),
+    });
+    expect(report.failures).toEqual([
+      { relativePath: 'index.html', detail: 'fonts 2000 B > 1024 B budget (home)' },
+    ]);
+  });
+
+  it('fails an unclassified page instead of skipping it', () => {
+    const report = checkPageWeights(site({ 'other.html': HTML }), { home: pageType(60, 40) });
+    expect(report.failures).toEqual([
+      { relativePath: 'other.html', detail: 'unclassified page: no budget applies' },
+    ]);
+  });
+});

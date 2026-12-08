@@ -1,0 +1,19 @@
+---
+/** The banner landmark: the site name (a link home) and the primary navigation. */
+export interface Props {
+  readonly siteName: string;
+}
+
+const { siteName } = Astro.props;
+---
+
+<header class="border-b border-border">
+  <div class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+    <a href="/" class="text-xl font-bold text-foreground">{siteName}</a>
+    <nav aria-label="Primary">
+      <ul class="flex flex-wrap gap-4">
+        <li><a href="/">Home</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
