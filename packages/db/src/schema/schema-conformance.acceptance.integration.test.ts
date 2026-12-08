@@ -10,10 +10,22 @@
  * Card M1-10 (docs/design/M1-10-soft-deletes.md §1.1) adds a nullable `removed_at timestamptz`
  * with no default to exactly seven tables; the "column exists but is not in the design" check
  * below proves no other table (legislator_identifiers included) has it.
+ *
+ * Card M1-09 (A14): the suite reads the catalog once. `beforeAll` connects, takes the
+ * test-database lock, migrates, reads six result sets (tables, columns, enum labels, foreign keys,
+ * indexes, check constraints), then releases the lock at once. Every case asserts against that
+ * in-memory snapshot: no truncation between cases and no query inside a case, so the file no
+ * longer holds the shared lock for the length of 74 cases.
  */
 import type pg from 'pg';
-import { describe, expect, it } from 'vitest';
-import { useTestDatabase } from '../testing/use-test-database.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describeConnectionString } from '../database-admin.js';
+import { applyMigrations } from '../migrations.js';
+import {
+  acquireTestDatabaseLock,
+  connectTestDatabase,
+  TEST_MIGRATION_LOCK_TIMEOUT_MILLIS,
+} from '../testing/test-database.js';
 
 interface ColumnInfo {
   readonly dataType: string;
@@ -39,33 +51,38 @@ interface TableSpec {
   readonly columns: ReadonlyArray<ExpectedColumn>;
 }
 
-async function fetchTableColumns(
-  pool: pg.Pool,
-  tableName: string,
-): Promise<Map<string, ColumnInfo>> {
-  const result = await pool.query<{
-    column_name: string;
-    data_type: string;
-    udt_name: string;
-    is_nullable: string;
-    column_default: string | null;
-    character_maximum_length: number | null;
-  }>(
-    `select column_name, data_type, udt_name, is_nullable, column_default, character_maximum_length
-     from information_schema.columns
-     where table_schema = 'public' and table_name = $1`,
-    [tableName],
-  );
+interface ColumnRow {
+  readonly table_name: string;
+  readonly column_name: string;
+  readonly data_type: string;
+  readonly udt_name: string;
+  readonly is_nullable: string;
+  readonly column_default: string | null;
+  readonly character_maximum_length: number | null;
+}
+
+/** information_schema.columns rows of every public table, grouped by table then column. */
+function groupColumnsByTable(
+  rows: ReadonlyArray<ColumnRow>,
+): ReadonlyMap<string, ReadonlyMap<string, ColumnInfo>> {
+  const tableNames = [...new Set(rows.map((row) => row.table_name))];
   return new Map(
-    result.rows.map((row) => [
-      row.column_name,
-      {
-        dataType: row.data_type,
-        udtName: row.udt_name,
-        nullable: row.is_nullable === 'YES',
-        columnDefault: row.column_default,
-        maxLength: row.character_maximum_length,
-      },
+    tableNames.map((tableName) => [
+      tableName,
+      new Map(
+        rows
+          .filter((row) => row.table_name === tableName)
+          .map((row) => [
+            row.column_name,
+            {
+              dataType: row.data_type,
+              udtName: row.udt_name,
+              nullable: row.is_nullable === 'YES',
+              columnDefault: row.column_default,
+              maxLength: row.character_maximum_length,
+            },
+          ]),
+      ),
     ]),
   );
 }
@@ -762,8 +779,7 @@ interface ForeignKeyRow {
   readonly on_delete: string;
 }
 
-async function fetchForeignKeys(pool: pg.Pool): Promise<ReadonlyArray<ForeignKeyRow>> {
-  const result = await pool.query<ForeignKeyRow>(`
+const FOREIGN_KEYS_QUERY = `
     select
       conrelid::regclass::text as table_name,
       (select attname from pg_attribute
@@ -778,21 +794,87 @@ async function fetchForeignKeys(pool: pg.Pool): Promise<ReadonlyArray<ForeignKey
       end as on_delete
     from pg_constraint
     where contype = 'f' and connamespace = 'public'::regnamespace
-  `);
-  return result.rows;
-}
+  `;
 
 interface IndexRow {
   readonly indexname: string;
   readonly indexdef: string;
 }
 
-async function fetchIndexes(pool: pg.Pool, tableName: string): Promise<ReadonlyArray<IndexRow>> {
-  const result = await pool.query<IndexRow>(
-    `select indexname, indexdef from pg_indexes where schemaname = 'public' and tablename = $1`,
-    [tableName],
+/** Everything the cases assert on, read once in `beforeAll`. */
+interface CatalogSnapshot {
+  readonly tableNames: ReadonlyArray<string>;
+  readonly columnsByTable: ReadonlyMap<string, ReadonlyMap<string, ColumnInfo>>;
+  readonly enumTypeNames: ReadonlyArray<string>;
+  readonly enumLabelsByType: ReadonlyMap<string, ReadonlyArray<string>>;
+  readonly foreignKeys: ReadonlyArray<ForeignKeyRow>;
+  readonly indexesByTable: ReadonlyMap<string, ReadonlyArray<IndexRow>>;
+  readonly checkConstraintsByTable: ReadonlyMap<string, ReadonlyArray<string>>;
+}
+
+/** Groups rows by a key, keeping each group in result order. */
+function groupBy<TRow, TValue>(
+  rows: ReadonlyArray<TRow>,
+  keyOf: (row: TRow) => string,
+  projectRow: (row: TRow) => TValue,
+): ReadonlyMap<string, ReadonlyArray<TValue>> {
+  const keys = [...new Set(rows.map(keyOf))];
+  return new Map(
+    keys.map((key) => [key, rows.filter((row) => keyOf(row) === key).map(projectRow)] as const),
   );
-  return result.rows;
+}
+
+/** The six catalog result sets the suite asserts on. */
+async function takeCatalogSnapshot(pool: pg.Pool): Promise<CatalogSnapshot> {
+  const tables = await pool.query<{ readonly table_name: string }>(
+    `select table_name from information_schema.tables
+     where table_schema = 'public' and table_type = 'BASE TABLE' order by 1`,
+  );
+  const columns = await pool.query<ColumnRow>(
+    `select table_name, column_name, data_type, udt_name, is_nullable, column_default,
+            character_maximum_length
+     from information_schema.columns
+     where table_schema = 'public'`,
+  );
+  // A left join, so an enum type without labels would still be listed (with a null label).
+  const enumLabels = await pool.query<{
+    readonly typname: string;
+    readonly enumlabel: string | null;
+  }>(
+    `select t.typname, e.enumlabel from pg_type t
+     left join pg_enum e on e.enumtypid = t.oid
+     where t.typtype = 'e' and t.typnamespace = 'public'::regnamespace
+     order by t.typname, e.enumsortorder`,
+  );
+  const foreignKeys = await pool.query<ForeignKeyRow>(FOREIGN_KEYS_QUERY);
+  const indexes = await pool.query<IndexRow & { readonly tablename: string }>(
+    `select tablename, indexname, indexdef from pg_indexes where schemaname = 'public'`,
+  );
+  const checks = await pool.query<{ readonly table_name: string; readonly definition: string }>(
+    `select conrelid::regclass::text as table_name, pg_get_constraintdef(oid) as definition
+     from pg_constraint where contype = 'c' and connamespace = 'public'::regnamespace`,
+  );
+  return {
+    tableNames: tables.rows.map((row) => row.table_name),
+    columnsByTable: groupColumnsByTable(columns.rows),
+    enumTypeNames: [...new Set(enumLabels.rows.map((row) => row.typname))],
+    enumLabelsByType: groupBy(
+      enumLabels.rows.filter((row) => row.enumlabel !== null),
+      (row) => row.typname,
+      (row) => row.enumlabel ?? '',
+    ),
+    foreignKeys: foreignKeys.rows,
+    indexesByTable: groupBy(
+      indexes.rows,
+      (row) => row.tablename,
+      ({ indexname, indexdef }) => ({ indexname, indexdef }),
+    ),
+    checkConstraintsByTable: groupBy(
+      checks.rows,
+      (row) => row.table_name,
+      (row) => row.definition,
+    ),
+  };
 }
 
 function findIndex(
@@ -803,56 +885,68 @@ function findIndex(
 }
 
 describe('schema conformance (docs/design/schema.md)', () => {
-  const testDatabase = useTestDatabase();
+  let catalog: CatalogSnapshot | undefined;
 
-  it('declares exactly the documented tables', async () => {
-    const result = await testDatabase.pool.query<{ table_name: string }>(
-      `select table_name from information_schema.tables
-       where table_schema = 'public' and table_type = 'BASE TABLE' order by 1`,
-    );
-    expect(result.rows.map((row) => row.table_name).sort()).toEqual(
-      TABLE_SPECS.map((spec) => spec.table).sort(),
-    );
+  beforeAll(async () => {
+    const testDatabase = await connectTestDatabase();
+    try {
+      const releaseLock = await acquireTestDatabaseLock(testDatabase.pool, {
+        databaseDescription: describeConnectionString(testDatabase.connectionString),
+      });
+      try {
+        await applyMigrations(testDatabase, {
+          lockTimeoutMillis: TEST_MIGRATION_LOCK_TIMEOUT_MILLIS,
+        });
+        catalog = await takeCatalogSnapshot(testDatabase.pool);
+      } finally {
+        await releaseLock();
+      }
+    } finally {
+      await testDatabase.close();
+    }
+  });
+
+  afterAll(() => {
+    catalog = undefined;
+  });
+
+  function snapshot(): CatalogSnapshot {
+    if (catalog === undefined) {
+      throw new Error('the catalog snapshot is taken in beforeAll');
+    }
+    return catalog;
+  }
+
+  function fetchIndexes(tableName: string): ReadonlyArray<IndexRow> {
+    return snapshot().indexesByTable.get(tableName) ?? [];
+  }
+
+  it('declares exactly the documented tables', () => {
+    expect([...snapshot().tableNames].sort()).toEqual(TABLE_SPECS.map((spec) => spec.table).sort());
   });
 
   describe('columns', () => {
-    it.each(TABLE_SPECS)(
-      '$table matches the design column-for-column',
-      async ({ table, columns }) => {
-        const actual = await fetchTableColumns(testDatabase.pool, table);
-        expect(diffTableColumns(table, actual, columns)).toEqual([]);
-      },
-    );
+    it.each(TABLE_SPECS)('$table matches the design column-for-column', ({ table, columns }) => {
+      const actual = snapshot().columnsByTable.get(table) ?? new Map<string, ColumnInfo>();
+      expect(diffTableColumns(table, actual, columns)).toEqual([]);
+    });
   });
 
   describe('enums', () => {
-    it('declares exactly the documented enum types', async () => {
-      const result = await testDatabase.pool.query<{ typname: string }>(
-        `select typname from pg_type where typtype = 'e' and typnamespace = 'public'::regnamespace order by 1`,
-      );
-      expect(result.rows.map((row) => row.typname).sort()).toEqual(
+    it('declares exactly the documented enum types', () => {
+      expect([...snapshot().enumTypeNames].sort()).toEqual(
         ENUM_SPECS.map((spec) => spec.name).sort(),
       );
     });
 
-    it.each(ENUM_SPECS)(
-      '$name has exactly the documented values, in order',
-      async ({ name, values }) => {
-        const result = await testDatabase.pool.query<{ enumlabel: string }>(
-          `select e.enumlabel from pg_type t
-         join pg_enum e on e.enumtypid = t.oid
-         where t.typnamespace = 'public'::regnamespace and t.typname = $1
-         order by e.enumsortorder`,
-          [name],
-        );
-        expect(result.rows.map((row) => row.enumlabel)).toEqual(values);
-      },
-    );
+    it.each(ENUM_SPECS)('$name has exactly the documented values, in order', ({ name, values }) => {
+      expect(snapshot().enumLabelsByType.get(name) ?? []).toEqual(values);
+    });
   });
 
   describe('foreign keys', () => {
-    it('declares exactly the documented foreign keys', async () => {
-      const foreignKeys = await fetchForeignKeys(testDatabase.pool);
+    it('declares exactly the documented foreign keys', () => {
+      const foreignKeys = snapshot().foreignKeys;
       const actual = foreignKeys.map((fk) => `${fk.table_name}.${fk.column_name}`).sort();
       const expected = FOREIGN_KEY_SPECS.map((fk) => `${fk.table}.${fk.column}`).sort();
       expect(actual).toEqual(expected);
@@ -860,8 +954,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
 
     it.each(FOREIGN_KEY_SPECS)(
       '$table column $column references $referencedTable on delete $onDelete',
-      async ({ table, column, referencedTable, onDelete }) => {
-        const foreignKeys = await fetchForeignKeys(testDatabase.pool);
+      ({ table, column, referencedTable, onDelete }) => {
+        const foreignKeys = snapshot().foreignKeys;
         const match = foreignKeys.find(
           (fk) => fk.table_name === table && fk.column_name === column,
         );
@@ -873,8 +967,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
   });
 
   describe('unique constraints and indexes', () => {
-    it('legislators: unique (source, source_id) and unique (slug)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'legislators');
+    it('legislators: unique (source, source_id) and unique (slug)', () => {
+      const indexes = fetchIndexes('legislators');
       expect(
         findIndex(
           indexes,
@@ -886,8 +980,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('legislator_identifiers: pk (legislator_id, scheme) and unique (scheme, value)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'legislator_identifiers');
+    it('legislator_identifiers: pk (legislator_id, scheme) and unique (scheme, value)', () => {
+      const indexes = fetchIndexes('legislator_identifiers');
       expect(
         findIndex(
           indexes,
@@ -899,8 +993,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('districts: unique (code, cycle) and unique nulls not distinct (level, chamber, state, number, cycle)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'districts');
+    it('districts: unique (code, cycle) and unique nulls not distinct (level, chamber, state, number, cycle)', () => {
+      const indexes = fetchIndexes('districts');
       expect(
         findIndex(
           indexes,
@@ -921,8 +1015,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('terms: unique (legislator_id, district_id, start_on) and a partial index on (district_id) where end_on is null', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'terms');
+    it('terms: unique (legislator_id, district_id, start_on) and a partial index on (district_id) where end_on is null', () => {
+      const indexes = fetchIndexes('terms');
       expect(
         findIndex(
           indexes,
@@ -939,8 +1033,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(currentIndex?.indexdef).toMatch(/end_on.*is null/i);
     });
 
-    it('legislative_sessions: unique (level, identifier)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'legislative_sessions');
+    it('legislative_sessions: unique (level, identifier)', () => {
+      const indexes = fetchIndexes('legislative_sessions');
       expect(
         findIndex(
           indexes,
@@ -949,8 +1043,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('bills: unique (source, source_id), unique (slug), and two plain indexes', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'bills');
+    it('bills: unique (source, source_id), unique (slug), and two plain indexes', () => {
+      const indexes = fetchIndexes('bills');
       expect(
         findIndex(
           indexes,
@@ -966,8 +1060,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(findIndex(indexes, (def) => def.includes('(source_updated_at)'))).toBeDefined();
     });
 
-    it('bill_actions: unique (bill_id, source_key) and an index on (acted_on)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'bill_actions');
+    it('bill_actions: unique (bill_id, source_key) and an index on (acted_on)', () => {
+      const indexes = fetchIndexes('bill_actions');
       expect(
         findIndex(
           indexes,
@@ -977,8 +1071,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(findIndex(indexes, (def) => def.includes('(acted_on)'))).toBeDefined();
     });
 
-    it('bill_versions: unique (bill_id, source_key)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'bill_versions');
+    it('bill_versions: unique (bill_id, source_key)', () => {
+      const indexes = fetchIndexes('bill_versions');
       expect(
         findIndex(
           indexes,
@@ -987,8 +1081,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('sponsorships: unique (bill_id, source_key) and an index on (legislator_id, sponsored_on desc)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'sponsorships');
+    it('sponsorships: unique (bill_id, source_key) and an index on (legislator_id, sponsored_on desc)', () => {
+      const indexes = fetchIndexes('sponsorships');
       expect(
         findIndex(
           indexes,
@@ -1000,8 +1094,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('votes: unique (source, source_id), an index on (bill_id), and an index on (voted_on desc)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'votes');
+    it('votes: unique (source, source_id), an index on (bill_id), and an index on (voted_on desc)', () => {
+      const indexes = fetchIndexes('votes');
       expect(
         findIndex(
           indexes,
@@ -1012,8 +1106,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(findIndex(indexes, (def) => /\(voted_on desc/i.test(def))).toBeDefined();
     });
 
-    it('vote_positions: unique (vote_id, voter_key) and an index on (legislator_id, vote_id)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'vote_positions');
+    it('vote_positions: unique (vote_id, voter_key) and an index on (legislator_id, vote_id)', () => {
+      const indexes = fetchIndexes('vote_positions');
       expect(
         findIndex(
           indexes,
@@ -1023,20 +1117,17 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(findIndex(indexes, (def) => def.includes('(legislator_id, vote_id)'))).toBeDefined();
     });
 
-    it('summaries: the exactly-one-target check constraint exists', async () => {
-      const result = await testDatabase.pool.query<{ definition: string }>(
-        `select pg_get_constraintdef(oid) as definition from pg_constraint
-         where conrelid = 'summaries'::regclass and contype = 'c'`,
-      );
+    it('summaries: the exactly-one-target check constraint exists', () => {
+      const definitions = snapshot().checkConstraintsByTable.get('summaries') ?? [];
       expect(
-        result.rows.some((row) =>
-          /num_nonnulls\(bill_version_id, vote_id\) = 1/.test(row.definition),
+        definitions.some((definition) =>
+          /num_nonnulls\(bill_version_id, vote_id\) = 1/.test(definition),
         ),
       ).toBe(true);
     });
 
-    it('summaries: partial unique cache index scoped to bill versions', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'summaries');
+    it('summaries: partial unique cache index scoped to bill versions', () => {
+      const indexes = fetchIndexes('summaries');
       const match = findIndex(
         indexes,
         (def) =>
@@ -1047,8 +1138,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(match).toBeDefined();
     });
 
-    it('summaries: partial unique "current" index per bill version and per vote', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'summaries');
+    it('summaries: partial unique "current" index per bill version and per vote', () => {
+      const indexes = fetchIndexes('summaries');
       expect(
         findIndex(
           indexes,
@@ -1071,8 +1162,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('summaries: non-unique partial review-queue index', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'summaries');
+    it('summaries: non-unique partial review-queue index', () => {
+      const indexes = fetchIndexes('summaries');
       const match = findIndex(
         indexes,
         (def) => def.includes('(review_status, generated_at)') && /pending_review/i.test(def),
@@ -1081,8 +1172,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       expect(match?.indexdef).not.toMatch(/unique index/i);
     });
 
-    it('subscribers: unique functional index on lower(email) and unique unsubscribe_token', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'subscribers');
+    it('subscribers: unique functional index on lower(email) and unique unsubscribe_token', () => {
+      const indexes = fetchIndexes('subscribers');
       expect(
         findIndex(indexes, (def) => /unique index/i.test(def) && def.includes('(lower(email))')),
       ).toBeDefined();
@@ -1094,8 +1185,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('subscriber_districts: primary key (subscriber_id, district_id)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'subscriber_districts');
+    it('subscriber_districts: primary key (subscriber_id, district_id)', () => {
+      const indexes = fetchIndexes('subscriber_districts');
       expect(
         findIndex(
           indexes,
@@ -1104,15 +1195,15 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('magic_link_tokens: unique (token_hash)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'magic_link_tokens');
+    it('magic_link_tokens: unique (token_hash)', () => {
+      const indexes = fetchIndexes('magic_link_tokens');
       expect(
         findIndex(indexes, (def) => /unique index/i.test(def) && def.includes('(token_hash)')),
       ).toBeDefined();
     });
 
-    it('digest_issues: unique (cadence, period_start)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'digest_issues');
+    it('digest_issues: unique (cadence, period_start)', () => {
+      const indexes = fetchIndexes('digest_issues');
       expect(
         findIndex(
           indexes,
@@ -1121,8 +1212,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('sends: unique (issue_id, subscriber_id) — the never-double-send guarantee', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'sends');
+    it('sends: unique (issue_id, subscriber_id) — the never-double-send guarantee', () => {
+      const indexes = fetchIndexes('sends');
       expect(
         findIndex(
           indexes,
@@ -1131,8 +1222,8 @@ describe('schema conformance (docs/design/schema.md)', () => {
       ).toBeDefined();
     });
 
-    it('ingest_runs: an index on (scope, started_at desc)', async () => {
-      const indexes = await fetchIndexes(testDatabase.pool, 'ingest_runs');
+    it('ingest_runs: an index on (scope, started_at desc)', () => {
+      const indexes = fetchIndexes('ingest_runs');
       expect(findIndex(indexes, (def) => /\(scope, started_at desc/i.test(def))).toBeDefined();
     });
   });

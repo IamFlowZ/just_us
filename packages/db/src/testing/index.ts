@@ -1,8 +1,18 @@
 /**
  * `@just-us/db/testing`: helpers for `*.integration.test.ts` files in any package.
  */
-export { withDeletesForbidden } from './forbid-deletes.js';
-export { type FreshDatabase, withFreshDatabase } from './fresh-database.js';
+export {
+  dropLeftoverDeleteGuards,
+  FORBID_DELETES_FUNCTION_NAME_PATTERN,
+  FORBID_DELETES_FUNCTION_PREFIX,
+  FORBIDDEN_DELETE_MESSAGE,
+  withDeletesForbidden,
+} from './forbid-deletes.js';
+export {
+  buildFreshDatabaseConnectionString,
+  type FreshDatabase,
+  withFreshDatabase,
+} from './fresh-database.js';
 export {
   DEFAULT_LOCK_WAIT_TIMEOUT_MILLIS,
   type RunWritersBehindLocksOptions,
@@ -18,13 +28,18 @@ export {
 export { singleRow } from './rows.js';
 export {
   acquireTestDatabaseLock,
+  assertTestDatabaseName,
+  type ConnectTestDatabaseOptions,
   connectTestDatabase,
   listSchemaTableNames,
   resolveTestDatabaseConnectionString,
   TEST_DATABASE_ADVISORY_LOCK_KEY,
+  TEST_DATABASE_LOCK_TIMEOUT_MILLIS,
   TEST_DATABASE_NAME_SUFFIX,
   TEST_DATABASE_URL_VARIABLE,
+  TEST_MIGRATION_LOCK_TIMEOUT_MILLIS,
   type TestDatabase,
+  type TestDatabaseLockOptions,
   truncateAllTables,
 } from './test-database.js';
 export { type TestDatabaseAccess, useTestDatabase } from './use-test-database.js';

@@ -10,6 +10,17 @@ import { INDIANA_US_SENATE_DISTRICT_CODE } from './indiana-districts.js';
 describe('seedAll', () => {
   const testDatabase = useTestDatabase();
 
+  /** The row's xmin: it changes whenever Postgres writes a new row version. */
+  async function districtRowVersion(id: string): Promise<string> {
+    return singleRow(
+      await testDatabase.db
+        .select({ xmin: sql<string>`xmin::text` })
+        .from(districts)
+        .where(eq(districts.id, id)),
+      'district version',
+    ).xmin;
+  }
+
   async function activeStateIdentifiers(): Promise<ReadonlyArray<string>> {
     const rows = await testDatabase.db
       .select({ identifier: legislativeSessions.identifier })
@@ -117,6 +128,7 @@ describe('seedAll', () => {
       .update(districts)
       .set({ name: 'Renamed by accident' })
       .where(eq(districts.id, original.id));
+    const driftedVersion = await districtRowVersion(original.id);
 
     const report = await seedAll(testDatabase.db);
 
@@ -127,7 +139,9 @@ describe('seedAll', () => {
     );
     expect(repaired.id).toBe(original.id);
     expect(repaired.name).toBe('Indiana Senate District 46');
-    expect(repaired.updatedAt.getTime()).toBeGreaterThanOrEqual(original.updatedAt.getTime());
+    // The repair wrote a new row version (stamped by the loader); updated_at ordering would flake
+    // when the server's clock steps backwards.
+    expect(await districtRowVersion(original.id)).not.toBe(driftedVersion);
   });
 
   it('leaves is_active to ingest: a flipped flag is not reverted', async () => {
@@ -253,5 +267,27 @@ describe('seedAll', () => {
       });
       expect(await testDatabase.db.select().from(legislativeSessions)).toEqual(sessionsBefore);
     });
+  });
+
+  it('a re-seed restores the seeded 2026 dates after they were overwritten (M1-09 A16: seeded dates win)', async () => {
+    await seedAll(testDatabase.db);
+    const stateSession = and(
+      eq(legislativeSessions.level, 'state'),
+      eq(legislativeSessions.identifier, '2026'),
+    );
+    // What an ingest that copied Open States' constitutional-deadline dates would leave behind.
+    await testDatabase.db
+      .update(legislativeSessions)
+      .set({ startOn: '2026-01-09', endOn: '2026-04-29' })
+      .where(stateSession);
+
+    const report = await seedAll(testDatabase.db);
+
+    expect(report.sessions).toEqual({ inserted: 0, updated: 1, unchanged: 2, restored: 0 });
+    const restored = singleRow(
+      await testDatabase.db.select().from(legislativeSessions).where(stateSession),
+      'state session',
+    );
+    expect(restored).toMatchObject({ startOn: '2025-11-18', endOn: '2026-02-27' });
   });
 });

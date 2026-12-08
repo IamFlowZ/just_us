@@ -66,11 +66,15 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     const [inserted] = await upsertVotes([vote(sessionId, 'V-100')]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
-    expect((await storedVote('V-100')).removedAt).not.toBeNull();
+    const removedRow = await storedVote('V-100');
+    expect(removedRow.removedAt).not.toBeNull();
 
     const [restored] = await upsertVotes([vote(sessionId, 'V-100')]);
 
@@ -82,7 +86,9 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     });
     const after = await storedVote('V-100');
     expect(after.removedAt).toBeNull();
-    expect(after.updatedAt.getTime()).toBeGreaterThan(after.createdAt.getTime());
+    // Restoring writes a new row version even with unchanged columns; not an updated_at ordering,
+    // which flakes when the server's clock steps backwards or repeats within a millisecond.
+    expect(after.xmin).not.toBe(removedRow.xmin);
   });
 
   it('reports "unchanged" on a second identical run after the restore (idempotent)', async () => {
@@ -90,7 +96,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     await upsertVotes([vote(sessionId, 'V-101')]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -111,7 +120,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     await upsertVotes([vote(sessionId, 'V-102', 'On Passage')]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -138,7 +150,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     ]);
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: ['V-202'], // V-200 and V-201 are now removed
     });
@@ -189,7 +204,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
 
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -216,7 +234,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
     for (let cycle = 0; cycle < 2; cycle += 1) {
       await markRowsRemoved(testDatabase.db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'house_clerk' }],
+        scope: [
+          { column: votes.source, value: 'house_clerk' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: [],
       });
@@ -238,7 +259,10 @@ describe('upsertBySourceKey: soft-delete contract on votes (design §3.8, §4.3)
       await upsertVotes([vote(sessionId, 'V-500')]);
       await markRowsRemoved(testDatabase.db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'house_clerk' }],
+        scope: [
+          { column: votes.source, value: 'house_clerk' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: [],
       });

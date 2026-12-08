@@ -25,12 +25,6 @@ const SOFT_DELETED_TABLES = ['votes', 'vote_positions'];
 /** The vote columns `voteRow` rows carry, owned on conflict. */
 const VOTE_MANAGED_COLUMNS = ['question', 'result', 'votedOn'] as const;
 const LEGISLATOR_MANAGED_COLUMNS = ['level', 'slug', 'displayName'] as const;
-/** Long enough for `now()` to move between two transactions. */
-const CLOCK_TICK_MILLIS = 5;
-
-function tick(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, CLOCK_TICK_MILLIS));
-}
 
 describe('upsertBySourceKey: soft deletes (design rule 6)', () => {
   const testDatabase = useTestDatabase();
@@ -176,7 +170,6 @@ describe('upsertBySourceKey: soft deletes (design rule 6)', () => {
       .orderBy(votePositions.voterKey);
     expect(removed.removedAt).toBeInstanceOf(Date);
     expect(await livePositionVoterKeys('V2')).toEqual([]);
-    await tick();
 
     // The vote is back, with corrected motion text: restored takes precedence over updated.
     const [restored] = await forbidDeletes(() =>
@@ -197,7 +190,9 @@ describe('upsertBySourceKey: soft deletes (design rule 6)', () => {
     const after = await storedVote('V2');
     expect(after.removedAt).toBeNull();
     expect(after.question).toBe('HB 1001 - V2 - 3rd Reading (corrected)');
-    expect(after.updatedAt.getTime()).toBeGreaterThan(removed.updatedAt.getTime());
+    // Rewritten (a new row version, stamped by the loader); not an updated_at ordering, which
+    // flakes when the server's clock steps backwards.
+    expect(after.xmin).not.toBe(removed.xmin);
     // The positions were never touched, and readers see them again through the vote.
     const positionsAfter = await testDatabase.db
       .select({ ...getTableColumns(votePositions), xmin: sql<string>`xmin::text` })
@@ -266,7 +261,10 @@ describe('upsertBySourceKey: soft deletes (design rule 6)', () => {
       await markVanishedVotes(db, billId, ['V1']);
       await markRowsRemoved(db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'senate_gov' }],
+        scope: [
+          { column: votes.source, value: 'senate_gov' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: ['S1'],
       });

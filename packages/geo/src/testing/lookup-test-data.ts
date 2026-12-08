@@ -127,11 +127,22 @@ export async function insertTestTerm(db: DatabaseExecutor, input: TestTermInput)
   return singleRow(inserted, `term of ${input.legislatorId}`).id;
 }
 
-/** Marks one term removed, the way a source correction does (`markRowsRemoved`). */
+/**
+ * Marks one term removed, the way a source correction does (`markRowsRemoved`). The scope names the
+ * term's legislator, because `markRowsRemoved` requires a parent (foreign-key) column in every scope.
+ */
 export async function removeTestTerm(db: DatabaseExecutor, termId: string): Promise<void> {
+  // Reads the term whether or not it is already removed: a test helper, like the loaders.
+  const { legislatorId } = singleRow(
+    await db.select({ legislatorId: terms.legislatorId }).from(terms).where(eq(terms.id, termId)),
+    `term ${termId}`,
+  );
   await markRowsRemoved(db, {
     table: terms,
-    scope: [{ column: terms.id, value: termId }],
+    scope: [
+      { column: terms.legislatorId, value: legislatorId },
+      { column: terms.id, value: termId },
+    ],
     keyColumn: terms.id,
     keepKeys: [],
   });
@@ -395,11 +406,23 @@ export async function insertTestVote(db: DatabaseExecutor, input: TestVoteInput)
   return singleRow(inserted, `vote ${input.sourceId}`).id;
 }
 
-/** Marks a vote removed, the way a vanished Indiana vote event is (`markRowsRemoved`). */
+/**
+ * Marks a vote removed, the way a vanished Indiana vote event is (`markRowsRemoved`). The scope
+ * names the vote's session, because `markRowsRemoved` requires a parent (foreign-key) column in
+ * every scope.
+ */
 export async function removeTestVote(db: DatabaseExecutor, voteId: string): Promise<void> {
+  // Reads the vote whether or not it is already removed: a test helper, like the loaders.
+  const { sessionId } = singleRow(
+    await db.select({ sessionId: votes.sessionId }).from(votes).where(eq(votes.id, voteId)),
+    `vote ${voteId}`,
+  );
   await markRowsRemoved(db, {
     table: votes,
-    scope: [{ column: votes.id, value: voteId }],
+    scope: [
+      { column: votes.sessionId, value: sessionId },
+      { column: votes.id, value: voteId },
+    ],
     keyColumn: votes.id,
     keepKeys: [],
   });

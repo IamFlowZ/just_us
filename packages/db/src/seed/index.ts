@@ -36,6 +36,11 @@ export interface SeedReport {
  * session cutover (M2-12): when this run inserts a seeded session marked active, every other
  * session of that level is set inactive in the same transaction, so a level never ends with two
  * active sessions. It fires once, on the run that inserts the row.
+ *
+ * Session dates are seed-owned where the seed has the row (M1-09 A16): `start_on`/`end_on` are
+ * managed, so a re-seed restores the researched, git-tracked dates; correct a date by editing the
+ * seed and re-seeding. Indiana ingest fills a date only while it is null and keeps Open States' own
+ * dates in `raw`; federal ingest re-asserts the computed 20th-Amendment dates, which equal the seed.
  */
 export async function seedAll(executor: DatabaseExecutor): Promise<SeedReport> {
   return executor.transaction(async (transaction) => {
@@ -91,6 +96,7 @@ export async function seedAll(executor: DatabaseExecutor): Promise<SeedReport> {
 export {
   buildIndianaDistrictSeedRows,
   INDIANA_DISTRICT_CYCLE,
+  INDIANA_STATE_FIPS,
   INDIANA_US_SENATE_DISTRICT_CODE,
 } from './indiana-districts.js';
 export { SEEDED_LEGISLATIVE_SESSIONS } from './legislative-sessions.js';

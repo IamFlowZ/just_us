@@ -28,7 +28,9 @@ export function isRemovableTable(table: PgTable): table is RemovableTable {
 /**
  * `<table>.removed_at is null`. Every query over a removable table applies this to that table and
  * to every removable table on its join path, so a row under a removed parent is hidden too (a
- * position on a removed vote, a summary of a removed version). Existence checks follow the same
+ * position on a removed vote, a summary of a removed version). The foreign keys whose parent is
+ * removable are pinned in `REMOVABLE_PARENT_EDGES` (removable-table.test.ts): a new one fails that
+ * test until every reader joining through it filters the parent. Existence checks follow the same
  * rule. Only the loaders, the QA report and tests read removed rows, and each place that does
  * says so in a comment. Works on `alias()`ed tables too.
  *

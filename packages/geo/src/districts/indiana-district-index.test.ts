@@ -1,8 +1,6 @@
-import { buildIndianaDistrictSeedRows } from '@just-us/db';
 import { describe, expect, it } from 'vitest';
 import {
   findIndianaDistrictByGeoid,
-  INDIANA_STATE_FIPS,
   listIndianaDistrictReferences,
 } from './indiana-district-index.js';
 
@@ -35,15 +33,6 @@ describe('the Indiana district index', () => {
     ['stateHouse', '18ZZZ'],
   ] as const)('has no district for (%s, %s)', (seat, geoid) => {
     expect(findIndianaDistrictByGeoid(seat, geoid)).toBeUndefined();
-  });
-
-  it('keeps INDIANA_STATE_FIPS in step with the seed: every seeded GEOID starts with it', () => {
-    const geoids = buildIndianaDistrictSeedRows().flatMap((row) =>
-      typeof row.censusGeoid === 'string' ? [row.censusGeoid] : [],
-    );
-    expect(geoids).toHaveLength(159);
-    expect(geoids.every((geoid) => geoid.startsWith(INDIANA_STATE_FIPS))).toBe(true);
-    expect(INDIANA_STATE_FIPS).toBe('18');
   });
 
   it('returns frozen references', () => {

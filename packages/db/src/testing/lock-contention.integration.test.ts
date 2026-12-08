@@ -9,6 +9,8 @@ import { useTestDatabase } from './use-test-database.js';
 
 /** A short wait for the failure cases, so they fail in well under the test timeout. */
 const SHORT_LOCK_WAIT_TIMEOUT_MILLIS = 500;
+/** A failing stage must surface in moments, not after the test timeout (it used to hang). */
+const STAGE_FAILURE_UPPER_BOUND_MILLIS = 5_000;
 
 describe('runWritersBehindLocks', () => {
   const testDatabase = useTestDatabase();
@@ -118,5 +120,36 @@ describe('runWritersBehindLocks', () => {
         lockWaitTimeoutMillis: SHORT_LOCK_WAIT_TIMEOUT_MILLIS,
       }),
     ).rejects.toThrow('writer failed before contending');
+  });
+
+  it('a failing later stage surfaces at once and frees earlier holders (M1-09 A3)', async () => {
+    const sessionId = await createSession('2026');
+    const stageFailure = new Error('stage 2 could not take its locks');
+    const startedAt = Date.now();
+
+    const failure: unknown = await runWritersBehindLocks({
+      connectionString: resolveTestDatabaseConnectionString(),
+      lockStages: [
+        lockSession(sessionId),
+        async () => {
+          throw stageFailure;
+        },
+      ],
+      writers: [renameSession(sessionId, 'never written')],
+      lockWaitTimeoutMillis: SHORT_LOCK_WAIT_TIMEOUT_MILLIS,
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBe(stageFailure);
+    expect(Date.now() - startedAt).toBeLessThan(STAGE_FAILURE_UPPER_BOUND_MILLIS);
+    // Stage 1's holder committed: its row lock is gone, so NOWAIT gets it at once.
+    const locked = await testDatabase.db.transaction((transaction) =>
+      transaction
+        .select({ name: legislativeSessions.name })
+        .from(legislativeSessions)
+        .where(eq(legislativeSessions.id, sessionId))
+        .for('update', { noWait: true }),
+    );
+    // The writer never started.
+    expect(locked).toEqual([{ name: '2026 Regular Session' }]);
   });
 });

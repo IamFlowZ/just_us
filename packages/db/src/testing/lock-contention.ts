@@ -145,6 +145,99 @@ async function waitForWritersToBlock(
   );
 }
 
+type Settled<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: unknown };
+
+async function settle<T>(run: () => Promise<T>): Promise<Settled<T>> {
+  try {
+    return { ok: true, value: await run() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+/** The rejection reasons among `results`, each error once. */
+function distinctFailures(results: ReadonlyArray<PromiseSettledResult<unknown>>): unknown[] {
+  return [
+    ...new Set(results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))),
+  ];
+}
+
+/** What the choreography needs from `runWritersBehindLocks`: where to connect and register. */
+interface ChoreographyResources {
+  /** Opens a one-connection handle that the caller closes on every exit path. */
+  readonly connect: () => DatabaseHandle;
+  /** Every holder taken so far; the caller releases them all on every exit path. */
+  readonly holders: HeldLocks[];
+}
+
+/** Steps 1 to 3 of `runWritersBehindLocks`; the caller owns releasing holders and closing handles. */
+async function runChoreography<TResult>(
+  options: RunWritersBehindLocksOptions<TResult>,
+  timeoutMillis: number,
+  resources: ChoreographyResources,
+): Promise<ReadonlyArray<TResult>> {
+  const { connect, holders } = resources;
+  const observer = connect().db;
+  for (const takeLocks of options.lockStages) {
+    holders.push(await holdLocksUntilReleased(connect().db, takeLocks));
+  }
+  const writers: Array<{
+    readonly write: (database: Database) => Promise<TResult>;
+    readonly handle: DatabaseHandle;
+    readonly backendPid: number;
+  }> = [];
+  for (const write of options.writers) {
+    const handle = connect();
+    writers.push({ write, handle, backendPid: await readBackendPid(handle) });
+  }
+  const writerPids = writers.map(({ backendPid }) => backendPid);
+  const finishedPids = new Set<number>();
+  const running = Promise.allSettled(
+    writers.map(({ write, handle, backendPid }) =>
+      write(handle.db).finally(() => {
+        finishedPids.add(backendPid);
+      }),
+    ),
+  );
+
+  let choreographyFailure: { readonly error: unknown } | undefined;
+  try {
+    await waitForWritersToBlock(observer, writerPids, {
+      finishedPids,
+      finishedCounts: false,
+      timeoutMillis,
+    });
+    for (const [stageIndex, holder] of holders.entries()) {
+      await holder.release();
+      if (stageIndex < holders.length - 1) {
+        await waitForWritersToBlock(observer, writerPids, {
+          finishedPids,
+          finishedCounts: true,
+          timeoutMillis,
+        });
+      }
+    }
+  } catch (error) {
+    choreographyFailure = { error };
+  } finally {
+    // No-ops for stages already released; after a failure, lets the writers run to the end. A
+    // release that fails is reported once, by runWritersBehindLocks.
+    await Promise.allSettled(holders.map((holder) => holder.release()));
+  }
+
+  const settled = await running;
+  const writerFailure = settled.find((result) => result.status === 'rejected');
+  if (writerFailure !== undefined) {
+    throw writerFailure.reason;
+  }
+  if (choreographyFailure !== undefined) {
+    throw choreographyFailure.error;
+  }
+  return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+}
+
 /**
  * Runs `writers` lined up behind held locks and releases the locks stage by stage:
  *
@@ -157,12 +250,19 @@ async function waitForWritersToBlock(
  * Resolves with each writer's result, in `writers` order, once all have finished. If a writer
  * failed (e.g. a deadlock, SQLSTATE 40P01), rejects with the first failure; that takes precedence
  * over a failure of the choreography itself. Connections are closed only after every writer settled.
+ *
+ * Every holder transaction already open is committed (released) before the helper closes its
+ * connections, on every exit path: a later lock stage that throws, a writer connection or
+ * `pg_backend_pid()` read that fails, or a choreography failure. The first error is rethrown at
+ * once. If releasing a holder (or closing a connection) also fails, both are thrown as an
+ * `AggregateError`, the original first, as `withSessionAdvisoryLock` does.
  */
 export async function runWritersBehindLocks<TResult>(
   options: RunWritersBehindLocksOptions<TResult>,
 ): Promise<ReadonlyArray<TResult>> {
   const timeoutMillis = options.lockWaitTimeoutMillis ?? DEFAULT_LOCK_WAIT_TIMEOUT_MILLIS;
   const handles: DatabaseHandle[] = [];
+  const holders: HeldLocks[] = [];
   const connect = (): DatabaseHandle => {
     const handle = createDatabase({
       connectionString: options.connectionString,
@@ -171,65 +271,30 @@ export async function runWritersBehindLocks<TResult>(
     handles.push(handle);
     return handle;
   };
-  try {
-    const observer = connect().db;
-    const holders: HeldLocks[] = [];
-    for (const takeLocks of options.lockStages) {
-      holders.push(await holdLocksUntilReleased(connect().db, takeLocks));
-    }
-    const writers: Array<{
-      readonly write: (database: Database) => Promise<TResult>;
-      readonly handle: DatabaseHandle;
-      readonly backendPid: number;
-    }> = [];
-    for (const write of options.writers) {
-      const handle = connect();
-      writers.push({ write, handle, backendPid: await readBackendPid(handle) });
-    }
-    const writerPids = writers.map(({ backendPid }) => backendPid);
-    const finishedPids = new Set<number>();
-    const running = Promise.allSettled(
-      writers.map(({ write, handle, backendPid }) =>
-        write(handle.db).finally(() => {
-          finishedPids.add(backendPid);
-        }),
-      ),
-    );
 
-    let choreographyFailure: { readonly error: unknown } | undefined;
-    try {
-      await waitForWritersToBlock(observer, writerPids, {
-        finishedPids,
-        finishedCounts: false,
-        timeoutMillis,
-      });
-      for (const [stageIndex, holder] of holders.entries()) {
-        await holder.release();
-        if (stageIndex < holders.length - 1) {
-          await waitForWritersToBlock(observer, writerPids, {
-            finishedPids,
-            finishedCounts: true,
-            timeoutMillis,
-          });
-        }
-      }
-    } catch (error) {
-      choreographyFailure = { error };
-    } finally {
-      // No-ops for stages already released; after a failure, lets the writers run to the end.
-      await Promise.all(holders.map((holder) => holder.release()));
-    }
+  const outcome = await settle(() => runChoreography(options, timeoutMillis, { connect, holders }));
+  // A holder still open keeps its client checked out, and pool.end() would wait for it forever:
+  // commit every holder first (no-ops for those already released), then close the connections.
+  const released = await Promise.allSettled(holders.map((holder) => holder.release()));
+  const closed = await Promise.allSettled(handles.map((handle) => handle.close()));
+  const cleanupFailures = distinctFailures([...released, ...closed]).filter(
+    (error) => outcome.ok || error !== outcome.error,
+  );
 
-    const settled = await running;
-    const writerFailure = settled.find((result) => result.status === 'rejected');
-    if (writerFailure !== undefined) {
-      throw writerFailure.reason;
+  if (!outcome.ok) {
+    if (cleanupFailures.length > 0) {
+      throw new AggregateError(
+        [outcome.error, ...cleanupFailures],
+        'runWritersBehindLocks failed, and releasing its locks or connections failed too',
+      );
     }
-    if (choreographyFailure !== undefined) {
-      throw choreographyFailure.error;
-    }
-    return settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-  } finally {
-    await Promise.all(handles.map((handle) => handle.close()));
+    throw outcome.error;
   }
+  const [onlyCleanupFailure, ...moreCleanupFailures] = cleanupFailures;
+  if (onlyCleanupFailure !== undefined) {
+    throw moreCleanupFailures.length === 0
+      ? onlyCleanupFailure
+      : new AggregateError(cleanupFailures, 'Releasing the locks or connections failed');
+  }
+  return outcome.value;
 }

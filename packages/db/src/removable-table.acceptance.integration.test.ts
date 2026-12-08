@@ -85,7 +85,10 @@ describe('notRemoved against real rows (design §4.6 item 1, §4.7 "shape of M1-
     // The position itself is never touched; only its parent vote is removed.
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -106,7 +109,10 @@ describe('notRemoved against real rows (design §4.6 item 1, §4.7 "shape of M1-
       .values({ voteId, voterKey: 'P4', voterName: 'Untouched', option: 'yes', rawOption: 'Yea' });
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });
@@ -123,7 +129,10 @@ describe('notRemoved against real rows (design §4.6 item 1, §4.7 "shape of M1-
     const aliasedVotes = alias(votes, 'v');
     await markRowsRemoved(testDatabase.db, {
       table: votes,
-      scope: [{ column: votes.source, value: 'house_clerk' }],
+      scope: [
+        { column: votes.source, value: 'house_clerk' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: [],
     });

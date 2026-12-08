@@ -42,6 +42,17 @@ describe('upsertBySourceKey', () => {
     );
   }
 
+  /** The row's xmin: it changes whenever Postgres writes a new row version. */
+  async function legislatorRowVersion(sourceId: string): Promise<string> {
+    return singleRow(
+      await testDatabase.db
+        .select({ xmin: sql<string>`xmin::text` })
+        .from(legislators)
+        .where(eq(legislators.sourceId, sourceId)),
+      `legislator ${sourceId}`,
+    ).xmin;
+  }
+
   async function createSession(): Promise<string> {
     return singleRow(
       await testDatabase.db
@@ -80,8 +91,7 @@ describe('upsertBySourceKey', () => {
       { managedColumns: [...LEGISLATOR_MANAGED_COLUMNS, 'party'] },
     );
     const before = await storedLegislator('B001');
-    // Make sure the clock moves so updated_at is observably later.
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    const versionBefore = await legislatorRowVersion('B001');
 
     const [updated] = await upsertBySourceKey(
       testDatabase.db,
@@ -97,7 +107,9 @@ describe('upsertBySourceKey', () => {
     expect(after.party).toBe('Independent');
     expect(after.isActive).toBe(true);
     expect(after.createdAt.getTime()).toBe(before.createdAt.getTime());
-    expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
+    // The row version, not updated_at ordering: the server's now() can step backwards on a VM
+    // clock (88 ms observed) or repeat within a millisecond.
+    expect(await legislatorRowVersion('B001')).not.toBe(versionBefore);
   });
 
   it('rejects a batch that repeats a source key before writing anything', async () => {
@@ -309,7 +321,6 @@ describe('upsertBySourceKey', () => {
     it('bumps updated_at when a managed column changes', async () => {
       await upsertBySourceKey(testDatabase.db, legislators, [legislatorRow('A001')], managed);
       const before = await rowVersion('A001');
-      await new Promise((resolve) => setTimeout(resolve, 5));
 
       await upsertBySourceKey(
         testDatabase.db,
@@ -319,8 +330,9 @@ describe('upsertBySourceKey', () => {
       );
 
       const after = await rowVersion('A001');
+      // A new row version, which the loader always stamps with updated_at = now(); ordering the
+      // timestamps would flake when the server's clock steps backwards.
       expect(after.xmin).not.toBe(before.xmin);
-      expect(after.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
     });
 
     it('resolves unchanged rows chunk by chunk', async () => {

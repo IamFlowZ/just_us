@@ -79,7 +79,8 @@ describe('upsertByNaturalKey', () => {
       sourceUpdatedAt,
       raw: { downloads: ['2026.zip'] },
     });
-    expect(active.updatedAt.getTime()).toBeGreaterThanOrEqual(activeBefore.updatedAt.getTime());
+    // A new row version proves the rewrite; updated_at ordering would flake when the server's
+    // clock steps backwards.
     expect(active.xmin).not.toBe(activeBefore.xmin);
   });
 

@@ -55,7 +55,8 @@ export interface UpsertBySourceKeyOptions<TTable extends SourceKeyedTable> {
    * carry a value for each (`null` clears the column). `source` and `sourceId` may be listed and are
    * ignored; an empty list makes the call insert-only. Required, so each call decides what its
    * source owns; `managedColumnsFromPayload` derives the list when the payload's shape is the
-   * ownership.
+   * ownership. Row locks: managing a column of a unique constraint, such as `slug`, locks every
+   * conflicting row FOR UPDATE; see `buildConflictUpdate`.
    */
   readonly managedColumns: ReadonlyArray<ManagedColumnKey<TTable>>;
   /** Rows per INSERT statement; defaults to what fits Postgres's bind-parameter limit. */
@@ -100,7 +101,8 @@ function matchesAnySourceKey(table: SourceKeyedTable, keys: ReadonlyArray<Source
 
 /**
  * The formatted source keys among `keys` whose rows exist but are removed: the rows the upsert is
- * about to restore. Read before the write, in the same transaction.
+ * about to restore. Read before the write, in the same transaction. See TODO(PG18) in
+ * upsert-outcome.ts.
  */
 async function selectRemovedSourceKeys(
   transaction: DatabaseExecutor,
@@ -166,9 +168,9 @@ async function selectUnchangedRows(
  * - How `restored` is known: in the same transaction, before the write, one SELECT per call finds
  *   which incoming keys are removed; a row the upsert writes that the read saw as removed is
  *   `restored`. This is exact when no other transaction removes or restores the same keys at the
- *   same time, which ingest's per-scope locks guarantee. Otherwise a row can be reported `updated`
- *   instead of `restored`, or the reverse, but the stored data is right either way. PG 18's
- *   `RETURNING old.removed_at` would make the read unnecessary (M1-09).
+ *   same time, which holds when the caller serializes writers of those keys. Otherwise a row can be
+ *   reported `updated` instead of `restored`, or the reverse, but the stored data is right either
+ *   way. PostgreSQL 18 makes the read unnecessary: see TODO(PG18) in upsert-outcome.ts.
  * - Results are returned in input order, one per input row, although rows are written in key
  *   order (see Concurrency).
  * - Fails fast with `InvalidLoaderArgumentError` before any statement when `managedColumns` names
@@ -186,9 +188,9 @@ async function selectUnchangedRows(
  *   rows through other statements, in another order, can still deadlock, and under REPEATABLE READ
  *   or SERIALIZABLE a row a concurrent transaction changed fails the call with SQLSTATE 40001.
  *   Callers that run loaders concurrently for overlapping keys must be prepared to retry the whole
- *   enclosing transaction on 40P01 or 40001. Ingest commands avoid the situation entirely: each
- *   holds a per-scope advisory lock for its whole run (M1-04's design), so two runs never write
- *   the same rows at once.
+ *   enclosing transaction on 40P01 or 40001. Serializing the writers instead (for example with an
+ *   advisory lock held for the whole run) avoids the situation; the loaders take no such lock
+ *   themselves.
  *
  * How outcomes are known: RETURNING reports `xmax = 0` for inserted rows and a transaction id for
  * updated ones, and it returns nothing for rows the guard skipped. Their ids come from one

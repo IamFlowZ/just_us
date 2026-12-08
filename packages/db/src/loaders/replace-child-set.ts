@@ -56,7 +56,8 @@ export interface ReplaceChildSetInput<TTable extends ChildTable> {
    * untouched), e.g. `bill_versions.text_content` fetched by a later stage. Every row must carry a
    * value for each (`null` clears the column). The parent and key columns may be listed and are
    * ignored; an empty list leaves surviving children exactly as stored (a removed one is still
-   * restored). Required, so each call decides what its source owns.
+   * restored). Required, so each call decides what its source owns. Row locks: managing a column of
+   * a unique constraint locks every conflicting row FOR UPDATE; see `buildConflictUpdate`.
    */
   readonly managedColumns: ReadonlyArray<ManagedColumnKey<TTable>>;
   /** Rows per INSERT statement; defaults to what fits Postgres's bind-parameter limit. */
@@ -89,7 +90,7 @@ export interface ChildSetReplacement {
 
 /**
  * The keys among `childKeys` whose rows exist under `parentId` but are removed: the rows the
- * write is about to restore.
+ * write is about to restore. See TODO(PG18) in upsert-outcome.ts.
  */
 async function selectRemovedChildKeys(
   transaction: DatabaseExecutor,
@@ -157,7 +158,13 @@ async function selectRemovedChildKeys(
  *   other writers of the same children lock them in the same order (lock order must match across
  *   concurrent writers; see `upsertBySourceKey`). As there, callers that run loaders concurrently
  *   for overlapping keys must be prepared to retry the enclosing transaction on SQLSTATE 40P01 or
- *   40001; ingest commands avoid that with their per-scope advisory lock (M1-04).
+ *   40001, or serialize them (for example with an advisory lock held for the whole run).
+ * - Isolation: these guarantees assume READ COMMITTED, Postgres's default. There each statement
+ *   sees every row committed before it starts, including rows a concurrent replacement committed
+ *   while this call waited for the child-set lock. Under REPEATABLE READ or SERIALIZABLE the
+ *   transaction's snapshot can predate that wait. The stale-row UPDATE then cannot see the other
+ *   call's new children, so they stay live beside this call's set (a union, not exactly one set),
+ *   or a write fails with SQLSTATE 40001. Call it under READ COMMITTED.
  */
 export async function replaceChildSet<TTable extends ChildTable>(
   executor: DatabaseExecutor,

@@ -357,7 +357,6 @@ describe('replaceChildSet: soft deletes (design rule 6)', () => {
       await replaceVersions(db, billId, [version(billId, 'ih')]);
     });
     const removed = await storedVersion(billId, 'eh');
-    await tick();
 
     const reappearance = await forbidDeletes(() =>
       replaceVersions(
@@ -375,7 +374,7 @@ describe('replaceChildSet: soft deletes (design rule 6)', () => {
     const restored = await storedVersion(billId, 'eh');
     expect(restored.name).toBe('Engrossed');
     expect(restored.removedAt).toBeNull();
-    expect(restored.updatedAt.getTime()).toBeGreaterThan(removed.updatedAt.getTime());
+    expect(restored.xmin).not.toBe(removed.xmin);
     expect((await storedVersion(billId, 'ih')).name).toBe('Version ih');
   });
 
@@ -387,19 +386,21 @@ describe('replaceChildSet: soft deletes (design rule 6)', () => {
     );
     const inserted = await storedVersion(billId, 'eh');
     const untouched = await storedVersion(billId, 'ih');
-    await tick();
 
     await forbidDeletes(() => replaceVersions(db, billId, [version(billId, 'ih')]));
     const removed = await storedVersion(billId, 'eh');
-    await tick();
     await forbidDeletes(() =>
       replaceVersions(db, billId, [version(billId, 'ih'), version(billId, 'eh')]),
     );
     const restored = await storedVersion(billId, 'eh');
 
-    expect(removed.updatedAt.getTime()).toBeGreaterThan(inserted.updatedAt.getTime());
+    // The row version, not updated_at ordering: the server's now() can step backwards on a VM
+    // clock (88 ms observed) or repeat within a millisecond.
+    // Removal stamps updated_at with the same instant as removed_at.
+    expect(removed.xmin).not.toBe(inserted.xmin);
     expect(removed.removedAt).toEqual(removed.updatedAt);
-    expect(restored.updatedAt.getTime()).toBeGreaterThan(removed.updatedAt.getTime());
+    expect(restored.xmin).not.toBe(removed.xmin);
+    expect(restored.removedAt).toBeNull();
     expect(await storedVersion(billId, 'ih')).toEqual(untouched);
 
     // sponsorships has no updated_at: removal and restoration work the same without it.

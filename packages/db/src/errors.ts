@@ -1,8 +1,10 @@
 /**
  * Typed errors for the db package. Each carries a stable `code` so callers can branch without
- * string-matching messages. These will be re-based on the shared error base once
- * `@just-us/shared` ships one (card M1-03).
+ * string-matching messages. Every one is a `JustUsError` (the shared error base, M1-03), so
+ * `isJustUsError`, `hasErrorCode`, `serializeError` and every CLI's formatter treat them like any
+ * other project error.
  */
+import { JustUsError } from '@just-us/shared';
 
 export const DB_ERROR_CODES = {
   configuration: 'DB_CONFIGURATION',
@@ -12,6 +14,9 @@ export const DB_ERROR_CODES = {
   upsertRowMissing: 'DB_UPSERT_ROW_MISSING',
   testDatabaseUnavailable: 'DB_TEST_DATABASE_UNAVAILABLE',
   unsafeTestDatabase: 'DB_UNSAFE_TEST_DATABASE',
+  advisoryLockTimeout: 'DB_ADVISORY_LOCK_TIMEOUT',
+  resetRefused: 'DB_RESET_REFUSED',
+  scriptUsage: 'DB_SCRIPT_USAGE',
 } as const;
 /** Stable machine-readable codes carried by every `DbError`. */
 export type DbErrorCode = (typeof DB_ERROR_CODES)[keyof typeof DB_ERROR_CODES];
@@ -35,14 +40,21 @@ function escapeControlCharacters(text: string): string {
   }).join('');
 }
 
-/** Base class of every error thrown by this package. */
-export class DbError extends Error {
-  readonly code: DbErrorCode;
+/** Options every `DbError` accepts: the underlying cause and log-safe context. */
+export interface DbErrorOptions {
+  readonly cause?: unknown;
+  /** Log-safe detail only: never credentials, connection strings, or addresses. */
+  readonly context?: Readonly<Record<string, unknown>>;
+}
 
-  constructor(code: DbErrorCode, message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = new.target.name;
-    this.code = code;
+/**
+ * Base class of every error thrown by this package. A `JustUsError`, so `isJustUsError`,
+ * `hasErrorCode`, `serializeError` and every CLI's formatter treat db errors like any other project
+ * error. Codes keep their `DB_` prefix; `name` is the concrete class; `context` defaults to `{}`.
+ */
+export class DbError extends JustUsError<DbErrorCode> {
+  constructor(code: DbErrorCode, message: string, options?: DbErrorOptions) {
+    super({ code, message, cause: options?.cause, context: options?.context });
   }
 }
 
@@ -133,5 +145,91 @@ export class UnsafeTestDatabaseError extends DbError {
       `Refusing to use "${databaseName}" as the test database: its name must end with "${requiredSuffix}" because integration tests truncate every table`,
     );
     this.databaseName = databaseName;
+  }
+}
+
+const MILLISECONDS_PER_SECOND = 1_000;
+
+/**
+ * A lock wait ran past its timeout (SQLSTATE 55P03, `lock_timeout`): another session holds the
+ * lock. Thrown instead of letting the wait run into a test hook's timeout, so the failure names the
+ * lock and what to do. Lock timeouts are not retried: a wait this long means the lock is held for
+ * longer than a whole hook budget, and a retry would hide that.
+ */
+export class AdvisoryLockTimeoutError extends DbError {
+  readonly lockKey: number;
+  readonly timeoutMillis: number;
+
+  /**
+   * `wait` is the `AdvisoryLockWait` that ran out; `cause` is the 55P03 error or the abandonment
+   * reason. `abortedAfterMillis` is set when the caller gave the wait up before its limit, so the
+   * message says so instead of claiming a timeout.
+   */
+  constructor(
+    lockKey: number,
+    wait: { readonly timeoutMillis: number; readonly lockName: string; readonly remedy: string },
+    cause: unknown,
+    abortedAfterMillis?: number,
+  ) {
+    const limitSeconds = wait.timeoutMillis / MILLISECONDS_PER_SECOND;
+    const headline =
+      abortedAfterMillis === undefined
+        ? `Timed out after ${limitSeconds} s waiting for ${wait.lockName}`
+        : `Gave up waiting for ${wait.lockName} after ${(abortedAfterMillis / MILLISECONDS_PER_SECOND).toFixed(1)} s, before its ${limitSeconds} s limit`;
+    super(
+      DB_ERROR_CODES.advisoryLockTimeout,
+      `${headline} (advisory lock ${lockKey}): ${wait.remedy}`,
+      {
+        cause,
+        context: {
+          lockKey,
+          timeoutMillis: wait.timeoutMillis,
+          ...(abortedAfterMillis === undefined ? {} : { abortedAfterMillis }),
+        },
+      },
+    );
+    this.lockKey = lockKey;
+    this.timeoutMillis = wait.timeoutMillis;
+  }
+}
+
+/** Why `db-reset` refused a database. */
+export const DATABASE_RESET_REFUSAL_REASONS = ['remote-host', 'protected-name'] as const;
+/** One of `DATABASE_RESET_REFUSAL_REASONS`. */
+export type DatabaseResetRefusalReason = (typeof DATABASE_RESET_REFUSAL_REASONS)[number];
+
+/**
+ * What each refusal says after `Refusing to reset <variable> (<description>): `. The flag and the
+ * suffix are spelled out here because `reset-guard.ts` (which owns them) imports this module;
+ * `reset-guard.test.ts` pins that the two stay in step.
+ */
+const DATABASE_RESET_REFUSAL_EXPLANATIONS: Readonly<Record<DatabaseResetRefusalReason, string>> = {
+  'remote-host':
+    'it is not on this machine. db-reset only resets local databases (localhost, 127.0.0.1, ::1, or a Unix socket); pass --i-know-this-is-remote to reset a remote one.',
+  'protected-name':
+    'databases named *_production are never reset. Drop it by hand if you really mean to.',
+};
+
+/** `db-reset` refused a database before running any statement (see `assertDatabaseResettable`). */
+export class DatabaseResetRefusedError extends DbError {
+  readonly reason: DatabaseResetRefusalReason;
+  /** `host:port/database`, never credentials. */
+  readonly databaseDescription: string;
+
+  constructor(reason: DatabaseResetRefusalReason, variable: string, databaseDescription: string) {
+    super(
+      DB_ERROR_CODES.resetRefused,
+      `Refusing to reset ${variable} (${databaseDescription}): ${DATABASE_RESET_REFUSAL_EXPLANATIONS[reason]}`,
+      { context: { reason, variable, databaseDescription } },
+    );
+    this.reason = reason;
+    this.databaseDescription = databaseDescription;
+  }
+}
+
+/** A script was called with arguments it does not accept. The message ends with the usage line. */
+export class ScriptUsageError extends DbError {
+  constructor(problem: string, usage: string) {
+    super(DB_ERROR_CODES.scriptUsage, `${problem}\n${usage}`);
   }
 }

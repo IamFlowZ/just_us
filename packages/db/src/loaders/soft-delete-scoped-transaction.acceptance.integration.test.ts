@@ -54,7 +54,10 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
   ) {
     const { removedKeys } = await markRowsRemoved(executor, {
       table: votes,
-      scope: [{ column: votes.source, value: 'openstates' }],
+      scope: [
+        { column: votes.source, value: 'openstates' },
+        { column: votes.sessionId, value: sessionId },
+      ],
       keyColumn: votes.sourceId,
       keepKeys: incomingSourceIds,
     });
@@ -133,7 +136,10 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
       // V21 is removed ahead of time, outside the transaction under test.
       await markRowsRemoved(testDatabase.db, {
         table: votes,
-        scope: [{ column: votes.source, value: 'openstates' }],
+        scope: [
+          { column: votes.source, value: 'openstates' },
+          { column: votes.sessionId, value: sessionId },
+        ],
         keyColumn: votes.sourceId,
         keepKeys: ['V20'],
       });
@@ -172,7 +178,10 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
           // the mark back too, since the two steps share one transaction (design §4.5).
           await markRowsRemoved(transaction, {
             table: votes,
-            scope: [{ column: votes.source, value: 'openstates' }],
+            scope: [
+              { column: votes.source, value: 'openstates' },
+              { column: votes.sessionId, value: sessionId },
+            ],
             keyColumn: votes.sourceId,
             keepKeys: [],
           });
