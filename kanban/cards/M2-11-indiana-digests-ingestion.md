@@ -82,6 +82,20 @@ idempotency, unique index with chains, digests stored verbatim, no SDK, no logge
 4 failed | 6,640 passed | 2 expected fail, all four M1-11 timing budgets. Hook timeouts seen while M2-04's agent used Postgres.
 
 ## Review
+Reviewer (2026-12-08): **approve**, no blocker or major. Checked: idempotency of all nine reconcile outcomes incl. None→vanish→
+reappear and ceded re-runs; inserts cannot hit `summaries_official_idx` (lookup spans removed versions); bulk without
+`bill_abstracts.csv` leaves digests alone; API `abstracts` is a required DTO field, so a missing include is a schema failure,
+not a mass retirement; whitespace class verified over every BMP code point in both JS and Postgres, zero mismatches; six
+counts cover every outcome; 85% bar strict `<`; neutrality (body is escaped normalised source, headline the official title).
+118 targeted tests passed. Findings: (1) minor, `abstract-not-digest` produced but never counted or logged, so a `note`
+rename upstream would retire all 871 digests with only a QA warn as signal → fix pass now; (2) minor, a `deferred` bill
+(digest, no live version) is reported `sourceDigestNotCurrent` and fails QA until the next run → follow-up card; (3)–(5)
+nits (JSDoc for `inserted`, `sql.raw` of a safe constant, missing JSDoc on `digestsUnchanged`, long comment lines). Merge
+notes: **merge M2-11 before M2-04**; if M2-04 lands first, renaming is not enough: drizzle applies only migrations whose
+journal `when` is later than the newest applied (M2-11's 1796753128587 < M2-04's 1796755008408), so bump `when`, re-point
+the snapshot `prevId`, and update the tag in `migration-0003-summary-generator-lsa.test.ts`, the tag list in
+`migration-0001-soft-deletes.acceptance.test.ts`, and the hard-coded `toHaveLength(4)` in `migrations.integration.test.ts:230`.
+schema.md §3.1 edits are the orchestrator's (the conformance test would not flag their absence).
 
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
@@ -91,3 +105,4 @@ idempotency, unique index with chains, digests stored verbatim, no SDK, no logge
 - 2026-12-08 implementation handed back (9 commits, check green bar the M1-11 flakes); moved to testing (tester agent).
 - 2026-12-08 tester: ready for review, two minor defects; orchestrator sent a fix pass to the implementer (both defects + an 85% boundary unit test) before review.
 - 2026-12-08 fix pass done (both defects, boundary test); moved to review (reviewer agent).
+- 2026-12-08 reviewer approve; finding 1 + nits sent to the implementer as a last fix pass; finding 2 to a follow-up card at merge; then final-approval.
