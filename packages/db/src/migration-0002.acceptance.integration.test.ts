@@ -292,10 +292,12 @@ describe('migration 0002 on a database', () => {
             'select count(*)::int as count from drizzle.__drizzle_migrations',
           )
         ).rows[0]?.count ?? -1;
-      expect(await applied()).toBe(3);
+      // Every committed migration (0003_web_reader_role and later ones included), once each.
+      const committed = (await readJournal()).length;
+      expect(await applied()).toBe(committed);
       await applyMigrations(handle);
       await applyMigrations(handle);
-      expect(await applied()).toBe(3);
+      expect(await applied()).toBe(committed);
     });
   }, 60_000);
 
