@@ -2,14 +2,17 @@
 id: M2-11
 title: Indiana digests ingestion
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: [M2-01]
-branch: null
+branch: card/M2-11-indiana-digests
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-08
+    note: "'m2-04 and m2-11 lgtm': all four recommendations. Q1 `lsa` generator; Q2 retire vanished digests; Q3 85% bar over hb/sb/hjr/sjr; Q4 latest-version digest only, IGA token requested in parallel."
   final: null
 created: 2026-11-07
-updated: 2026-11-15
+updated: 2026-12-08
 ---
 ## Goal
 Fetch the LSA digest per bill version per M2-01 and store it in `summaries` as official text (generator decision at design: extend `summary_generator` with `lsa` via migration, or reuse `human`), `input_sha256` as the dedupe key, auto-approved review status, idempotent and set-replaced like every other child.
@@ -53,3 +56,4 @@ quota; expected 871 inserted, 64 absent, coverage 697/759 (91.8%). Bulk zip case
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-11-15 M2-01 done; moved to design (designer agent) with the corrected premise: one digest per bill from Open States, no PDF step.
 - 2026-11-15 design handed back (after two sleep interruptions); moved to design-approval (gate 1).
+- 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 at merge (expected: M2-04). Worktree `.claude/worktrees/M2-11-indiana-digests`, test db `justus_m2_11_test`; implementer (opus) started.

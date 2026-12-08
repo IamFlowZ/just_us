@@ -2,14 +2,17 @@
 id: M2-12
 title: Session and Congress cutover (dated)
 milestone: M2
-status: final-approval
+status: implementation
 depends_on: []
-branch: card/M2-12-session-congress-cutover
+branch: null
 approvals:
   design: null
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-08
+    note: "'approve M2-12, merge it'. Unit 1 (2027 session seed) only; later units get their own gate."
 created: 2026-11-07
-updated: 2026-11-15
+updated: 2026-12-08
 ---
 ## Goal
 Launch-critical calendar work: seed the 2027 Indiana session before Organization Day (2026-11-17) with `end_on` at the constitutional deadline until sine die is known; re-run the Indiana roster after the 17th and verify departures and arrivals; before 2027-01-03 run the final 119th pass and prepare `--congress 120`; verify the Census layer names after the new year.
@@ -45,3 +48,4 @@ runs from the 17th date new terms from 2026-11-17.
 - 2026-11-15 Dakota: start Milestone 2; worktree `card/M2-12-session-congress-cutover` created; 2027 session seed to the implementer (Organization Day is 2026-11-17).
 - 2026-11-15 unit 1 (2027 seed) green; moved to final-approval (gate 2) for the merge and the production seed command.
 - 2026-11-15 full check rerun green (5,395); awaiting Dakota's merge approval and the production seed command.
+- 2026-12-08 Dakota approved unit 1; merged to main (05b6303, --no-ff), branch deleted. Production seed command handed to Dakota. Remaining units: roster re-run (Organization Day passed 2026-11-17), final 119th pass and `--congress 120` prep before 2027-01-03, Census layer names in January.

@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: design-approval
+status: implementation
 depends_on: [M1-08, M1-12]
 branch: null
 approvals:
@@ -12,7 +12,7 @@ approvals:
     note: "'approve 14 and 09, 12, 13 with recommendations'. Q1 four-wide hydration; M1-09 R1/R2 adopted (design §11); sequenced after M1-12."
   final: null
 created: 2026-10-02
-updated: 2026-10-07
+updated: 2026-12-08
 ---
 ## Goal
 Operational rough edges observed during the first real backfill (M1-08), none blocking the data.
@@ -76,3 +76,4 @@ changes. Four units plus the text fixes:
 - 2026-10-03 M1-09 design requests R1 (Indiana run lock) and R2 (exact-scope stale-run abandonment) recorded for gate 1.
 - 2026-10-07 gate 1 approved with recommendations; M1-09 R1/R2 added as design addendum; waits for M1-12 to merge before implementation.
 - 2026-11-07 from the M1-12 review, for the rebase: `--refresh` must produce `mode.kind === 'full-pass'` with no refusal (row has `since` null, no `retriedKeys`) or it will not clear expired holds; the remedy text says holds clear by a full pass or a retry of the item, not `--since` alone; expect conflicts in `qa/evaluate-qa-checks.ts`, `senate-votes-session.ts`, `indiana/command/bills-step.ts`, `common/failure-kinds.ts`.
+- 2026-12-08 M1-12 and M1-09 merged; unblocked. Queued behind M2-11 under the one-database-suite-at-a-time rule; implementer starts when M2-11's suite is done. Rebase notes on the card still apply (`--refresh` → full-pass; conflicts expected in qa/evaluate-qa-checks.ts, senate-votes-session.ts, bills-step.ts, failure-kinds.ts).

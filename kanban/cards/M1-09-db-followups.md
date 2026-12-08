@@ -2,7 +2,7 @@
 id: M1-09
 title: Database follow-ups from the M1-02 review
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-02, M1-03]
 branch: card/M1-09-db-followups
 approvals:
@@ -10,9 +10,12 @@ approvals:
     by: Dakota
     date: 2026-10-07
     note: "'approve 14 and 09, 12, 13 with recommendations'. Q1–Q5 resolved per the recommendations (design §11)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-08
+    note: "'m1-12 and m1-09 lgtm'."
 created: 2026-09-27
-updated: 2026-11-07
+updated: 2026-12-08
 ---
 ## Goal
 Small `packages/db` items the M1-02 reviewer judged out of scope for that card, plus two design
@@ -245,3 +248,4 @@ pass (454 tests).
 - 2026-11-07 review: approve once two flaky tests are fixed, plus the host-less URL guard gap; fix pass 3 to the implementer.
 - 2026-11-07 fix pass 3 complete, 6,144 green; short read-only re-review requested before gate 2.
 - 2026-11-07 re-review approve; moved to final-approval (gate 2).
+- 2026-12-08 Dakota approved. Branch merged main (M2-12 + M1-12) first: four seed-file conflicts (seed-owned dates vs cutover demotion) resolved keeping both, A16 re-seed test now expects three seeded sessions (ec99f54). Merged to main (489ac46, --no-ff); design §1.2 docs applied on main; branch and worktree deleted; `justus_m1_09_test` dropped. A2/A21/A22 ingest half stays with M1-13.

@@ -2,14 +2,17 @@
 id: M2-04
 title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: []
-branch: null
+branch: card/M2-04-web-scaffold
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-08
+    note: "'m2-04 and m2-11 lgtm': all six recommendations. Q1 browser checks join `check` from M2-06; Q2 no toggle; Q3 Atkinson Hyperlegible Next; Q4 digest_issues private; Q5 build against dev db; Q6 second TypeScript accepted."
   final: null
 created: 2026-11-07
-updated: 2026-11-15
+updated: 2026-12-08
 ---
 ## Goal
 Create `packages/web`: Astro with static output and the Node adapter for two on-demand routes, `@astrojs/vue`, Tailwind, shadcn-vue initialised with a token set meeting AA contrast in light and dark, a base layout (landmarks, skip link, heading order, `lang`, self-hosted fonts, print styles, reduced motion), and the accessibility toolchain wired into `just check`.
@@ -73,3 +76,4 @@ clsx, tailwind-merge, Atkinson Hyperlegible Next (fontsource), @vueuse/core only
 - 2026-11-15 Dakota: start Milestone 2 in parallel; moved to research (researcher agent).
 - 2026-11-15 research complete; moved to design (designer agent).
 - 2026-11-15 design handed back; moved to design-approval (gate 1).
+- 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 by the orchestrator at merge (expected: this card). Worktree `.claude/worktrees/M2-04-web-scaffold`, test db `justus_m2_04_test`; implementer (opus) started.

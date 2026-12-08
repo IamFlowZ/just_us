@@ -2,7 +2,7 @@
 id: M1-12
 title: Shared HTTP client follow-ups from the M1-03 review
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-03]
 branch: card/M1-12-shared-followups
 approvals:
@@ -10,9 +10,12 @@ approvals:
     by: Dakota
     date: 2026-10-07
     note: "'approve 14 and 09, 12, 13 with recommendations'. Q1 no refund, Q2 log-only alerts (design §11)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-08
+    note: "'m1-12 and m1-09 lgtm'."
 created: 2026-09-27
-updated: 2026-11-07
+updated: 2026-12-08
 ---
 ## Goal
 Small `packages/shared` refinements the M1-03 reviewer judged out of scope for that card.
@@ -204,3 +207,4 @@ scenario. Full `just check`: two implementer runs green except the pre-existing 
 - 2026-11-07 fix pass 2 `just check`: 5,769 passed, 1 failed (pre-existing redaction timing budget, filed on M1-11), new federal-bills integration test passed; one quiet rerun requested.
 - 2026-11-07 quiet rerun: 5,766 passed, 4 failed — all pre-existing redaction/logger timing budgets (285/191/103 ms vs 100 ms; 219 vs 200 ms) under macOS post-upgrade indexing load (~30 on 8 cores); nothing else failed. Treated as a machine-state flake (M1-11); moved to review for the fix-pass-2 re-check.
 - 2026-11-07 re-review approve; moved to final-approval (gate 2).
+- 2026-12-08 Dakota approved; merged to main first (93bea3a, --no-ff); schema.md `counts` note applied by the orchestrator; branch and worktree deleted; `justus_m1_12_test` dropped. M1-13 and M1-15 unblocked.
