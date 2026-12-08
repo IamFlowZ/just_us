@@ -102,6 +102,38 @@ db-check-migrations:
 db-seed:
     npm run -w @just-us/db seed
 
+# Production stand-in (M1-08 gate 1, option a) and where its dumps go; `--set` overrides them for the recipe test
+production_database := "justus_production"
+dumps_directory := ".claude/dumps"
+
+# Dump justus_production (pg_dump -Fc, via the container) into .claude/dumps/, then copy it off this laptop
+dump-production:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Owner-only from the start: from M4 on a dump holds subscriber e-mail addresses.
+    umask 077
+    database={{quote(production_database)}}
+    directory={{quote(dumps_directory)}}
+    target="$directory/$database-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
+    partial="$target.partial"
+    if [[ -e "$target" ]]; then echo "dump-production: $target already exists; not overwriting it" >&2; exit 1; fi
+    mkdir -p "$directory"
+    # noclobber: a concurrent run in the same second cannot share the partial file.
+    set -o noclobber
+    trap 'rm -f "$partial"' EXIT
+    # The container's pg_dump is the server's own version (Postgres 17); the host needs none. It
+    # connects over the container's local socket, so no connection string or password is involved.
+    docker exec just_us_postgres pg_dump --username=justus --format=custom --dbname="$database" > "$partial"
+    # Read the archive's table of contents back: an empty or garbled file fails here, not at restore time.
+    docker exec -i just_us_postgres pg_restore --list < "$partial" > /dev/null
+    # A hard link never replaces an existing file, so the final name is claimed atomically.
+    ln "$partial" "$target"
+    rm -f "$partial"
+    trap - EXIT
+    echo "Wrote $target ($(du -h "$target" | cut -f1))"
+    echo "Restore: docker exec just_us_postgres createdb -U justus <name> && docker exec -i just_us_postgres pg_restore -U justus --no-owner -d <name> < $target"
+    echo "REMINDER: copy $target off this laptop now (the Docker volume and this dump share one disk)."
+
 # Ingest CLI, e.g. `just ingest federal --congress 119 --since 2026-09-01`
 ingest *ARGS:
     {{node_ts}} packages/ingest/src/cli.ts "$@"
