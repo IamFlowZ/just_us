@@ -105,6 +105,18 @@ async function leakedScratchCopies(before: ReadonlyArray<string>): Promise<Reado
   return leaked;
 }
 
+/** The number drizzle-kit gives the next migration: the committed journal's latest idx + 1. */
+async function nextMigrationPrefix(): Promise<string> {
+  const journal = JSON.parse(await readFile(join(COMMITTED, 'meta', '_journal.json'), 'utf8')) as {
+    entries: Array<{ idx: number }>;
+  };
+  const latest = journal.entries.at(-1);
+  if (latest === undefined) {
+    throw new Error('the committed journal has no entries');
+  }
+  return String(latest.idx + 1).padStart(4, '0');
+}
+
 async function alteredCopy(alter: (snapshot: Snapshot) => void): Promise<string> {
   const copy = await mkdtemp(join(tmpdir(), 'm1-09-drizzle-copy-'));
   await cp(COMMITTED, copy, { recursive: true });
@@ -255,7 +267,7 @@ describe('just db-check-migrations (A13)', () => {
         expect(run.stderr).toContain('just db-generate');
         // Failing for the right reason: drizzle-kit ran and would have written files.
         expect(run.stderr).not.toContain('drizzle-kit generate failed');
-        expect(run.stderr).toMatch(/Only in .*0003_/);
+        expect(run.stderr).toMatch(new RegExp(`Only in .*${await nextMigrationPrefix()}_`));
         expect(leftoverTempEntries).toEqual([]);
         expect(await leakedScratchCopies(before)).toEqual([]);
         expect(await digestDirectory(copy)).toBe(copyDigest);
