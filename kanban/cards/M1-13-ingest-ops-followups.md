@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-08, M1-12]
 branch: card/M1-13-ingest-ops
 approvals:
@@ -109,6 +109,19 @@ Incident: the tester ran `biome --write --unsafe` repo-wide by accident and reve
 verified the worktree is clean and 3fdcce9 touches only the eight new test files.
 
 ## Review
+Reviewer (2026-12-08): **approve**, no blocker or major; typecheck clean, 285 targeted tests passed (35 files). Verified U1
+(status-only rule, one wait, second 429 → exit 75, abort → `HttpAbortedError`, no stray HTTP paths), U2 (override scoped to
+api.congress.gov, refusal check before every send, exactly-once, fatal/breaker → `stepError` so no watermark), U3
+(`full-pass`, `retriedKeys` omitted, works with M1-12 §12), U4 (exclusive claim before trap, `ln` never replaces, mode 0600,
+`pg_restore` inside the container, no credentials), §11 R1 (dry run takes no lock, sweep under the lock, lock-held path
+exits 1 with no row), §11 R2 (`eq`/parameterised `starts_with`, `RangeError` before any statement). Findings: (1) minor,
+`for-each-concurrently.ts:42` drops rejections after the first unlogged → fix now (never swallow an error); (2) minor,
+`run-lock.integration.test.ts:88` release assertion cannot fail (re-entrant session locks, pooled connection) → fix now;
+(3) minor, `justfile` `ln` collision prints bare "File exists" → fix now; (4) nits (duplicate shared import, long JSDoc
+lines) → fix now. At merge: schema.md `ingest indiana` lock sentence (0x4a55_0106 single bigint key, dry runs take no lock,
+`indiana:` family swept under it) replacing the M1-09 §1.2 placeholder; CLAUDE.md `just dump-production` (+ optional 61 s
+note in the Open States row); runbook lines; M1-09 A2/A21/A22 met; operator dump-and-restore check (§8.5.1) after merge.
+Follow-ups: live `--hydrate all --rate 15000` timing vs ≈52 min; two `ingest indiana` runs as separate OS processes.
 
 ## Log
 - 2026-10-02 created from the M1-08 backfill and review.
@@ -122,3 +135,4 @@ verified the worktree is clean and 3fdcce9 touches only the eight new test files
 - 2026-12-08 implementation handed back (24 commits); moved to testing (tester agent).
 - 2026-12-08 tester: one minor defect (dump recipe concurrency); fix pass sent to the implementer; then review.
 - 2026-12-08 fix pass done; moved to review (reviewer agent).
+- 2026-12-08 reviewer approve; findings 1–3 and nits sent to the implementer as a last fix pass; then full check and final-approval.
