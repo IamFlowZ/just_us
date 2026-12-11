@@ -22,6 +22,8 @@ Process: Full pipeline.
 - [ ] The static build enumerates all 162 legislators, every tracked bill and every roll call from the production stand-in in under five minutes.
 
 ## Research
+`docs/research/read-models-for-pages.md` (2026-12-11): dev-db evidence, EXPLAIN as `justus_web`, Astro 7.4.14 build facts.
+
 
 ## Design
 
@@ -34,3 +36,4 @@ Process: Full pipeline.
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-12-11 moved to research (researcher agent); design follows once the three page notes name their view models.
+- 2026-12-11 research handed back: `docs/research/read-models-for-pages.md`. Key facts: federal vote positions cover only Indiana's delegation (9 House / 2 Senate rows vs chamber-wide totals) and Indiana `vote_positions.party` is null everywhere (party from terms); `votes` has no slug (`source_id` like `119-2-312`, `in:2026:house:rc:323`); `bills`/`legislators`/`summaries` have no `removed_at` (summaries hidden through versions); 74 federal bills have 2–4 current CRS rows (per version), one body 168 KB vs the 60 KiB gzip budget; every query has an index (0.04–12 ms), `votes.session_id` unindexed; page set 6,370 (162 + 3,928 + 2,280), build concurrency 1, ≈12 s query time but render/check time unmeasured. Design waits for the M2-06/07/08 notes' view models.
