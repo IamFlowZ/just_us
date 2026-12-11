@@ -40,7 +40,7 @@ create type chamber          as enum ('house', 'senate');
 create type source_system    as enum ('congress_gov', 'house_clerk', 'senate_gov', 'openstates',
                                       'congress_legislators', 'census_geocoder', 'manual');
 create type vote_option      as enum ('yes', 'no', 'present', 'not_voting', 'excused', 'other');
-create type summary_generator as enum ('llm', 'crs', 'human');
+create type summary_generator as enum ('llm', 'crs', 'lsa', 'human');
 create type review_status    as enum ('unreviewed', 'auto_approved', 'pending_review', 'approved', 'rejected');
 create type subscriber_status as enum ('pending', 'active', 'unsubscribed', 'bounced', 'complained');
 create type token_purpose    as enum ('confirm', 'manage');
@@ -152,9 +152,11 @@ create table legislative_sessions (
   identifier   text not null,      -- federal: '119'; state: Open States session identifier, e.g. '2026'
   name         text not null,      -- '119th Congress' | '2026 Regular Session'
   classification text not null default 'regular',   -- 'regular' | 'special'
-  start_on     date,
-  end_on       date,
-  is_active    boolean not null default false,       -- Open States marks the current session; discovered at runtime
+  start_on     date,                                 -- seed-owned where the seed has the row (human-verified, git-tracked);
+  end_on       date,                                 -- Indiana ingest fills nulls only and keeps Open States' dates in raw;
+                                                     -- federal ingest re-asserts the computed 20th-Amendment dates (M1-09 A16).
+  is_active    boolean not null default false,       -- Open States marks the current session; discovered at runtime.
+                                                     -- Seed cutover (M2-12): inserting a seeded active row demotes the level's others.
   source_updated_at timestamptz,
   raw          jsonb,                                -- includes Open States bulk download URLs
   created_at   timestamptz not null default now(),
@@ -317,12 +319,16 @@ create index vote_positions_legislator_idx on vote_positions (legislator_id, vot
 
 ## Summaries
 
+Indiana: at most one current `lsa` row per bill, on its latest live version (M2-11); older digests stay as
+non-current rows linked by `supersedes_id`.
+
 ```sql
 create table summaries (
   id               uuid primary key default gen_random_uuid(),
   bill_version_id  uuid references bill_versions(id) on delete cascade,
   vote_id          uuid references votes(id) on delete cascade,
-  generator        summary_generator not null,     -- llm | crs (Congressional Research Service text) | human
+  generator        summary_generator not null,     -- llm | crs (Congressional Research Service text)
+                                                   -- | lsa (Indiana Legislative Services Agency digest) | human
   headline         text not null,
   body_markdown    text not null,                  -- rendered plain-English summary
   structured       jsonb not null,                 -- the model's structured output (effects, who is affected, …)
@@ -345,6 +351,9 @@ create table summaries (
 -- generate once: same input + same prompt + same model = same row
 create unique index summaries_cache_idx
   on summaries (bill_version_id, model, prompt_version, input_sha256) where bill_version_id is not null;
+-- official text (crs, lsa): one row per (version, generator, text)
+create unique index summaries_official_idx
+  on summaries (bill_version_id, generator, input_sha256) where model is null and bill_version_id is not null;
 create unique index summaries_current_bv_idx on summaries (bill_version_id) where is_current and bill_version_id is not null;
 create unique index summaries_current_vote_idx on summaries (vote_id) where is_current and vote_id is not null;
 create index summaries_review_queue_idx on summaries (review_status, generated_at) where review_status = 'pending_review';
@@ -422,12 +431,16 @@ create table ingest_runs (
   id          uuid primary key default gen_random_uuid(),
   source      source_system not null,
   scope       text not null,          -- 'federal:members:119' | 'federal:bills:119' | 'senate:votes:119-2' | 'indiana:bills:2026'
+                                      -- scopes are matched exactly; a family prefix always ends in ':' ('federal:', 'indiana:') (M1-09 A22)
   since       timestamptz,            -- the --since actually used
   started_at  timestamptz not null default now(),
   finished_at timestamptz,
   status      run_status not null default 'running',
   counts      jsonb not null default '{}',   -- { fetched, inserted, updated, unchanged, restored, removed, skipped, failed,
-                                      --   failedByKind?, holdsExpired?, votesMoved? (M1-08; written only when non-zero) }
+                                      --   failedByKind?, holdsExpired?, votesMoved? (M1-08; written only when non-zero),
+                                      --   apiRequests, apiRequestsLastUtcDay, apiRequestsOnLastUtcDay (M1-12 request meter;
+                                      --   legacy apiRequestsAfterStartDay is read, no longer written),
+                                      --   holdsExpiredOldestAt? (M1-12; written only with holdsExpired) }
   watermark   timestamptz,            -- max source_updated_at seen; next run's default --since
   source_modified_at timestamptz,   -- M1-08 (migration 0002): the source's own freshness stamp for the run — the Senate menu's
                                     -- Last-Modified, Open States' latest_bill_update — so staleness checks compare like with like
@@ -450,7 +463,8 @@ replaceChildSet(executor, { table, parentColumn, childKeyColumn, parentId, rows,
   : Promise<{ rows: readonly { id; childKey; outcome }[]; removedCount; restoredCount }>
 upsertByNaturalKey(executor, table, rows, { conflictTarget: [col, ...cols], managedColumns, maxRowsPerStatement? })
   : Promise<{ inserted; updated; unchanged; restored }>   // counts only: tables like legislator_identifiers have no id
-markRowsRemoved(executor, { table, scope, keyColumn, keepKeys }): Promise<{ removedKeys }>  // the only writer of removed_at
+markRowsRemoved(executor, { table, scope, keyColumn, keepKeys }): Promise<{ removedKeys }>  // the only writer of removed_at;
+  // `scope` must include a foreign-key column (a parent), and every `keepKeys` element must be a non-empty string
 notRemoved(table): SQL   // read predicate; apply to every removable table on the join path
 ```
 
@@ -467,11 +481,58 @@ bill_actions, bill_versions, sponsorships, vote_positions, votes, terms, subscri
 Concurrency: every loader sorts rows by conflict key before writing so concurrent writers acquire row
 locks in the same order; `replaceChildSet` additionally takes `pg_advisory_xact_lock` on
 (table, parent id) because its stale-row UPDATE can otherwise cross-lock with a concurrent run for the same
-parent. Callers running loaders concurrently for overlapping keys must still retry the enclosing
-transaction on SQLSTATE 40P01/40001; ingest commands avoid the situation with a per-scope advisory lock.
+parent. The loaders take no lock beyond the child-set lock. A caller that can run concurrently with another
+writer of the same keys either serializes the writers or retries the whole enclosing transaction on
+SQLSTATE 40P01/40001. `ingest federal` holds a run-level advisory lock for its whole run. `ingest indiana`
+holds a per-bill transaction lock, and gains a run-level lock with M1-13 (request R1). The guarantees
+assume READ COMMITTED, Postgres's default: under REPEATABLE READ or SERIALIZABLE a statement's snapshot
+can predate the lock wait, so a concurrent replacement's rows can stay live beside this one's.
 `conflictTarget` must list columns in the constraint's order (documented, not enforced).
 
+Row locks (M1-09): on conflict, Postgres locks the existing row in the strength the SET list implies, whether or
+not the update's WHERE then skips the row: FOR NO KEY UPDATE when no assigned column belongs to a primary key or
+a unique constraint or index, FOR UPDATE otherwise. FOR UPDATE blocks the FOR KEY SHARE that a foreign-key
+check takes when another transaction inserts a child of that row. Insert-only calls assign `updated_at`
+(or another non-key column) as their never-executed placeholder, so they take FOR NO KEY UPDATE.
+Managing a key column, such as `slug` or a district's seat columns, takes FOR UPDATE on every conflicting
+row until the transaction ends.
+
+PG 18 note (A6, noted 2026-10-03, applied 2026-12-08): PostgreSQL 18 adds `RETURNING old.*, new.*` to
+`insert … on conflict do update`. When the project moves off PostgreSQL 17 (docker-compose.yml), outcome
+detection should switch to it: `old.id is null` replaces `xmax = 0` (inserted), and `old.removed_at is not null`
+replaces the three pre-write reads of removed keys (`selectRemovedSourceKeys`, `selectRemovedNaturalKeys`,
+`selectRemovedChildKeys`), making `restored` exact without serialized writers and saving one round trip per call or
+chunk. Rows the conflict guard skips are still not returned, so the follow-up SELECT for unchanged rows stays. See
+`TODO(PG18)` in `loaders/upsert-outcome.ts`.
+
 ## Notes on specific decisions
+
+### Writing legislators, identifiers and terms (M1-09 A17)
+
+What M1-04, M1-05 and M1-06 already do, recorded as the rule for later ingest cards.
+
+1. **All or nothing per legislator.** A legislator's row, its identifiers and its terms from one load are written
+   in one transaction: one per member (M1-04) or one per roster (M1-06). A reader never sees a legislator without
+   the identifiers and terms of the same load, and a failure leaves the previous state whole. Deactivation
+   (`is_active = false`) and closing that legislator's open terms share one transaction too. Legislators are
+   never deleted.
+2. **Identifiers are upserted, never removed.** Writes go through
+   `upsertByNaturalKey(legislator_identifiers, { conflictTarget: [legislatorId, scheme], managedColumns:
+   ['value'] })`. The table has no `removed_at`, and no writer deletes from it. A `(scheme, value)` held by another
+   legislator is never moved silently. The writer either fails the item (M1-04 `assertIdentifiersFree`) or plans
+   around the pair and counts it `failed` with kind `identifier-conflict` (M1-05). The unique violation is never
+   used as control flow.
+3. **Terms are reconciled within the writer's own source.** `terms` is removable. A writer marks only its own
+   rows, with `markRowsRemoved` scoped by `terms.legislatorId` (the required foreign-key column) and
+   `terms.sourceRef` (its source, e.g. `congress:119`, `openstates:current_role`). Then it upserts the kept terms on
+   `(legislator_id, district_id, start_on)`, which restores a returning term with the same id. A seat that ends
+   is closed with `end_on`. Removal is only for terms that vanished from their source (corrections).
+4. **Serialization.** Writers of the same legislators run under one run-level advisory lock. The federal members
+   step and the crosswalk both write federal identifiers, and both run inside `ingest federal`'s single lock, so
+   they never interleave. Indiana's people step gets the same protection from M1-13's R1. Until then it relies on
+   its single roster transaction.
+
+### Other decisions
 
 - **Bill hydration.** Per-member "sponsored/cosponsored legislation" endpoints give enough to create a
   bill row (title, type, number, introduced date, latest action) without a detail call. `detail_fetched_at`

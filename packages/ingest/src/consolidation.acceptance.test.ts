@@ -5,7 +5,7 @@
  * them, each cross-source definition exists exactly once, and `index.ts` exports exactly §3.7.
  * Reads source files only: no database, no network.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -205,7 +205,7 @@ describe('public surface (design §3.7)', () => {
     ]);
   });
 
-  it('lists the 19 QA checks of §3.6 in report order', async () => {
+  it('lists the 19 QA checks of §3.6 in report order, plus the two of M2-11 §7.1', async () => {
     const { QA_CHECK_IDS, QA_REPORT_SCHEMA_VERSION } = await import('./index.js');
     expect(QA_REPORT_SCHEMA_VERSION).toBe(1);
     expect([...QA_CHECK_IDS]).toEqual([
@@ -218,6 +218,7 @@ describe('public surface (design §3.7)', () => {
       'indiana-voters-resolved',
       'indiana-voter-name-concentration',
       'indiana-sponsors-resolved',
+      'indiana-digest-coverage',
       'presiding-officer',
       'indiana-votes-moved',
       'votes-without-bills',
@@ -228,6 +229,50 @@ describe('public surface (design §3.7)', () => {
       'clerk-sourced-votes',
       'house-vote-tallies',
       'identifier-conflicts',
+      'summaries-official-only',
     ]);
+  });
+});
+
+describe('M2-11 AC3: no generated text anywhere in the pipeline', () => {
+  const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+  /** LLM SDKs: none may be a dependency of any workspace package (official text only at launch). */
+  const LLM_SDK_PATTERN = /^(@anthropic-ai\/|openai$|@google\/generative-ai$|@ai-sdk\/|ai$)/;
+
+  function manifests(): readonly { readonly path: string; readonly dependencies: string[] }[] {
+    const packagesDirectory = join(REPOSITORY_ROOT, 'packages');
+    const paths = [
+      join(REPOSITORY_ROOT, 'package.json'),
+      ...readdirSync(packagesDirectory)
+        .map((name) => join(packagesDirectory, name, 'package.json'))
+        .filter((path) => existsSync(path)),
+    ];
+    return paths.map((path) => {
+      const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'));
+      const sections = [
+        'dependencies',
+        'devDependencies',
+        'optionalDependencies',
+        'peerDependencies',
+      ];
+      const dependencies = sections.flatMap((section) => {
+        const value =
+          typeof manifest === 'object' && manifest !== null && section in manifest
+            ? (manifest as Record<string, unknown>)[section]
+            : undefined;
+        return typeof value === 'object' && value !== null ? Object.keys(value) : [];
+      });
+      return { path: relative(REPOSITORY_ROOT, path), dependencies };
+    });
+  }
+
+  it('no workspace package.json depends on an LLM SDK (@anthropic-ai/sdk included)', () => {
+    const found = manifests().flatMap((manifest) =>
+      manifest.dependencies
+        .filter((name) => LLM_SDK_PATTERN.test(name))
+        .map((name) => `${manifest.path}: ${name}`),
+    );
+    expect(manifests().length).toBeGreaterThan(1);
+    expect(found).toEqual([]);
   });
 });

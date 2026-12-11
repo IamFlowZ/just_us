@@ -1,5 +1,5 @@
 {
-  "id": "53d163ae-9584-4488-acb1-b041d0c52458",
+  "id": "7ea0e68c-4503-44c1-b8e3-8b7473435202",
   "prevId": "62a3ed49-b83b-49bf-9129-c87cb40fffd4",
   "version": "7",
   "dialect": "postgresql",
@@ -90,35 +90,35 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "bill_actions_bill_id_bills_id_fk": {
           "name": "bill_actions_bill_id_bills_id_fk",
           "tableFrom": "bill_actions",
+          "tableTo": "bills",
           "columnsFrom": [
             "bill_id"
           ],
-          "tableTo": "bills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "bill_actions_bill_id_source_key_unique": {
           "name": "bill_actions_bill_id_source_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "bill_id",
             "source_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -223,26 +223,26 @@
         "bill_versions_bill_id_bills_id_fk": {
           "name": "bill_versions_bill_id_bills_id_fk",
           "tableFrom": "bill_versions",
+          "tableTo": "bills",
           "columnsFrom": [
             "bill_id"
           ],
-          "tableTo": "bills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "bill_versions_bill_id_source_key_unique": {
           "name": "bill_versions_bill_id_source_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "bill_id",
             "source_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -435,9 +435,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "bills_source_updated_idx": {
           "name": "bills_source_updated_idx",
@@ -450,42 +450,42 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "bills_session_id_legislative_sessions_id_fk": {
           "name": "bills_session_id_legislative_sessions_id_fk",
           "tableFrom": "bills",
+          "tableTo": "legislative_sessions",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "legislative_sessions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "bills_slug_unique": {
           "name": "bills_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "bills_source_source_id_unique": {
           "name": "bills_source_source_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "source",
             "source_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -581,11 +581,11 @@
       "uniqueConstraints": {
         "legislative_sessions_level_identifier_unique": {
           "name": "legislative_sessions_level_identifier_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "level",
             "identifier"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -689,48 +689,48 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sponsorships_bill_id_bills_id_fk": {
           "name": "sponsorships_bill_id_bills_id_fk",
           "tableFrom": "sponsorships",
+          "tableTo": "bills",
           "columnsFrom": [
             "bill_id"
           ],
-          "tableTo": "bills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "sponsorships_legislator_id_legislators_id_fk": {
           "name": "sponsorships_legislator_id_legislators_id_fk",
           "tableFrom": "sponsorships",
+          "tableTo": "legislators",
           "columnsFrom": [
             "legislator_id"
           ],
-          "tableTo": "legislators",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sponsorships_bill_id_source_key_unique": {
           "name": "sponsorships_bill_id_source_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "bill_id",
             "source_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -832,9 +832,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -927,22 +927,22 @@
       "uniqueConstraints": {
         "districts_code_cycle_unique": {
           "name": "districts_code_cycle_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "code",
             "cycle"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "districts_seat_unique": {
           "name": "districts_seat_unique",
+          "nullsNotDistinct": true,
           "columns": [
             "level",
             "chamber",
             "state",
             "number",
             "cycle"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {},
@@ -977,15 +977,15 @@
         "legislator_identifiers_legislator_id_legislators_id_fk": {
           "name": "legislator_identifiers_legislator_id_legislators_id_fk",
           "tableFrom": "legislator_identifiers",
+          "tableTo": "legislators",
           "columnsFrom": [
             "legislator_id"
           ],
-          "tableTo": "legislators",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1000,11 +1000,11 @@
       "uniqueConstraints": {
         "legislator_identifiers_scheme_value_unique": {
           "name": "legislator_identifiers_scheme_value_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "scheme",
             "value"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1136,18 +1136,18 @@
       "uniqueConstraints": {
         "legislators_slug_unique": {
           "name": "legislators_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "legislators_source_source_id_unique": {
           "name": "legislators_source_source_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "source",
             "source_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1241,50 +1241,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"terms\".\"end_on\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "terms_legislator_id_legislators_id_fk": {
           "name": "terms_legislator_id_legislators_id_fk",
           "tableFrom": "terms",
+          "tableTo": "legislators",
           "columnsFrom": [
             "legislator_id"
           ],
-          "tableTo": "legislators",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "terms_district_id_districts_id_fk": {
           "name": "terms_district_id_districts_id_fk",
           "tableFrom": "terms",
+          "tableTo": "districts",
           "columnsFrom": [
             "district_id"
           ],
-          "tableTo": "districts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "terms_legislator_id_district_id_start_on_unique": {
           "name": "terms_legislator_id_district_id_start_on_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "legislator_id",
             "district_id",
             "start_on"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1350,11 +1350,11 @@
       "uniqueConstraints": {
         "digest_issues_cadence_period_start_unique": {
           "name": "digest_issues_cadence_period_start_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "cadence",
             "period_start"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1416,25 +1416,25 @@
         "magic_link_tokens_subscriber_id_subscribers_id_fk": {
           "name": "magic_link_tokens_subscriber_id_subscribers_id_fk",
           "tableFrom": "magic_link_tokens",
+          "tableTo": "subscribers",
           "columnsFrom": [
             "subscriber_id"
           ],
-          "tableTo": "subscribers",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "magic_link_tokens_token_hash_unique": {
           "name": "magic_link_tokens_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1527,39 +1527,39 @@
         "sends_issue_id_digest_issues_id_fk": {
           "name": "sends_issue_id_digest_issues_id_fk",
           "tableFrom": "sends",
+          "tableTo": "digest_issues",
           "columnsFrom": [
             "issue_id"
           ],
-          "tableTo": "digest_issues",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "sends_subscriber_id_subscribers_id_fk": {
           "name": "sends_subscriber_id_subscribers_id_fk",
           "tableFrom": "sends",
+          "tableTo": "subscribers",
           "columnsFrom": [
             "subscriber_id"
           ],
-          "tableTo": "subscribers",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sends_issue_id_subscriber_id_unique": {
           "name": "sends_issue_id_subscriber_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "issue_id",
             "subscriber_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1594,28 +1594,28 @@
         "subscriber_districts_subscriber_id_subscribers_id_fk": {
           "name": "subscriber_districts_subscriber_id_subscribers_id_fk",
           "tableFrom": "subscriber_districts",
+          "tableTo": "subscribers",
           "columnsFrom": [
             "subscriber_id"
           ],
-          "tableTo": "subscribers",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "subscriber_districts_district_id_districts_id_fk": {
           "name": "subscriber_districts_district_id_districts_id_fk",
           "tableFrom": "subscriber_districts",
+          "tableTo": "districts",
           "columnsFrom": [
             "district_id"
           ],
-          "tableTo": "districts",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1714,15 +1714,15 @@
           "columns": [
             {
               "expression": "lower(\"email\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1730,10 +1730,10 @@
       "uniqueConstraints": {
         "subscribers_unsubscribe_token_unique": {
           "name": "subscribers_unsubscribe_token_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "unsubscribe_token"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1909,10 +1909,38 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"summaries\".\"bill_version_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "summaries_official_idx": {
+          "name": "summaries_official_idx",
+          "columns": [
+            {
+              "expression": "bill_version_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "generator",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "input_sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"summaries\".\"model\" is null and \"summaries\".\"bill_version_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "summaries_current_bv_idx": {
           "name": "summaries_current_bv_idx",
@@ -1925,10 +1953,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"summaries\".\"is_current\" and \"summaries\".\"bill_version_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "summaries_current_vote_idx": {
           "name": "summaries_current_vote_idx",
@@ -1941,10 +1969,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"summaries\".\"is_current\" and \"summaries\".\"vote_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "summaries_review_queue_idx": {
           "name": "summaries_review_queue_idx",
@@ -1963,51 +1991,51 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"summaries\".\"review_status\" = 'pending_review'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "summaries_bill_version_id_bill_versions_id_fk": {
           "name": "summaries_bill_version_id_bill_versions_id_fk",
           "tableFrom": "summaries",
+          "tableTo": "bill_versions",
           "columnsFrom": [
             "bill_version_id"
           ],
-          "tableTo": "bill_versions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "summaries_vote_id_votes_id_fk": {
           "name": "summaries_vote_id_votes_id_fk",
           "tableFrom": "summaries",
+          "tableTo": "votes",
           "columnsFrom": [
             "vote_id"
           ],
-          "tableTo": "votes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "summaries_supersedes_id_summaries_id_fk": {
           "name": "summaries_supersedes_id_summaries_id_fk",
           "tableFrom": "summaries",
+          "tableTo": "summaries",
           "columnsFrom": [
             "supersedes_id"
           ],
-          "tableTo": "summaries",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2100,48 +2128,48 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "vote_positions_vote_id_votes_id_fk": {
           "name": "vote_positions_vote_id_votes_id_fk",
           "tableFrom": "vote_positions",
+          "tableTo": "votes",
           "columnsFrom": [
             "vote_id"
           ],
-          "tableTo": "votes",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "vote_positions_legislator_id_legislators_id_fk": {
           "name": "vote_positions_legislator_id_legislators_id_fk",
           "tableFrom": "vote_positions",
+          "tableTo": "legislators",
           "columnsFrom": [
             "legislator_id"
           ],
-          "tableTo": "legislators",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "vote_positions_vote_id_voter_key_unique": {
           "name": "vote_positions_vote_id_voter_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "vote_id",
             "voter_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2387,9 +2415,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "votes_date_idx": {
           "name": "votes_date_idx",
@@ -2402,48 +2430,48 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "votes_session_id_legislative_sessions_id_fk": {
           "name": "votes_session_id_legislative_sessions_id_fk",
           "tableFrom": "votes",
+          "tableTo": "legislative_sessions",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "legislative_sessions",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "votes_bill_id_bills_id_fk": {
           "name": "votes_bill_id_bills_id_fk",
           "tableFrom": "votes",
+          "tableTo": "bills",
           "columnsFrom": [
             "bill_id"
           ],
-          "tableTo": "bills",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "votes_source_source_id_unique": {
           "name": "votes_source_source_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "source",
             "source_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2549,6 +2577,7 @@
       "values": [
         "llm",
         "crs",
+        "lsa",
         "human"
       ]
     },
@@ -2574,10 +2603,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

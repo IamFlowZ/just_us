@@ -30,7 +30,10 @@ export const summaries = pgTable(
       onDelete: 'cascade',
     }),
     voteId: uuid('vote_id').references(() => votes.id, { onDelete: 'cascade' }),
-    /** llm | crs (Congressional Research Service text) | human */
+    /**
+     * llm | crs (Congressional Research Service text) | lsa (Indiana Legislative Services Agency
+     * digest) | human
+     */
     generator: summaryGeneratorEnum('generator').notNull(),
     headline: text('headline').notNull(),
     /** Rendered plain-English summary. */
@@ -66,6 +69,11 @@ export const summaries = pgTable(
     uniqueIndex('summaries_cache_idx')
       .on(table.billVersionId, table.model, table.promptVersion, table.inputSha256)
       .where(sql`${table.billVersionId} is not null`),
+    // Official text (crs, lsa): one row per (version, generator, text). The cache index above does
+    // not constrain these rows because their model and prompt version are null (nulls are distinct).
+    uniqueIndex('summaries_official_idx')
+      .on(table.billVersionId, table.generator, table.inputSha256)
+      .where(sql`${table.model} is null and ${table.billVersionId} is not null`),
     uniqueIndex('summaries_current_bv_idx')
       .on(table.billVersionId)
       .where(sql`${table.isCurrent} and ${table.billVersionId} is not null`),

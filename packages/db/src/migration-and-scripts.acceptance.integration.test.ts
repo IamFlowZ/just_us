@@ -44,9 +44,9 @@ const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const EXPECTED_TABLE_COUNT = 18;
 /**
  * Committed migrations: 0000_initial_schema (M1-02), 0001_soft_deletes (M1-10),
- * 0002_ingest_runs_source_modified_at (M1-08) and 0003_web_reader_role (M2-04).
+ * 0002_ingest_runs_source_modified_at (M1-08), 0003_summary_generator_lsa (M2-11) and 0004_web_reader_role (M2-04).
  */
-const EXPECTED_MIGRATION_COUNT = 4;
+const EXPECTED_MIGRATION_COUNT = 5;
 
 /** The `tag` of every entry in the committed migration journal, in journal order. */
 async function readJournalTags(): Promise<ReadonlyArray<string>> {

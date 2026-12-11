@@ -100,11 +100,12 @@ describe('the journal orders 0001 strictly after 0000 (design §1.2: "Journal or
   ) as Journal;
 
   it('lists the initial schema, then the soft-delete migration, then the later ones (M1-08)', () => {
-    // The first three in order; later migrations (0003_web_reader_role, M2-04, …) follow them.
-    expect(journal.entries.slice(0, 3).map((entry) => entry.tag)).toEqual([
+    expect(journal.entries.map((entry) => entry.tag)).toEqual([
       '0000_initial_schema',
       '0001_soft_deletes',
       '0002_ingest_runs_source_modified_at',
+      '0003_summary_generator_lsa',
+      '0004_web_reader_role',
     ]);
   });
 

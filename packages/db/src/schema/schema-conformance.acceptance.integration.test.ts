@@ -671,7 +671,7 @@ const ENUM_SPECS: ReadonlyArray<EnumSpec> = [
     ],
   },
   { name: 'vote_option', values: ['yes', 'no', 'present', 'not_voting', 'excused', 'other'] },
-  { name: 'summary_generator', values: ['llm', 'crs', 'human'] },
+  { name: 'summary_generator', values: ['llm', 'crs', 'lsa', 'human'] },
   {
     name: 'review_status',
     values: ['unreviewed', 'auto_approved', 'pending_review', 'approved', 'rejected'],
@@ -1133,6 +1133,19 @@ describe('schema conformance (docs/design/schema.md)', () => {
         (def) =>
           /unique index/i.test(def) &&
           def.includes('(bill_version_id, model, prompt_version, input_sha256)') &&
+          /bill_version_id is not null/i.test(def),
+      );
+      expect(match).toBeDefined();
+    });
+
+    it('summaries: partial unique official-text index (M2-11), one row per (version, generator, text)', () => {
+      const indexes = fetchIndexes('summaries');
+      const match = findIndex(
+        indexes,
+        (def) =>
+          /unique index/i.test(def) &&
+          def.includes('(bill_version_id, generator, input_sha256)') &&
+          /model is null/i.test(def) &&
           /bill_version_id is not null/i.test(def),
       );
       expect(match).toBeDefined();

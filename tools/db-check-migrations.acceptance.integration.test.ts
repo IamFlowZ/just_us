@@ -267,6 +267,7 @@ describe('just db-check-migrations (A13)', () => {
         expect(run.stderr).toContain('just db-generate');
         // Failing for the right reason: drizzle-kit ran and would have written files.
         expect(run.stderr).not.toContain('drizzle-kit generate failed');
+        // The migration drizzle-kit would add next: one past the committed journal (0004 since M2-11).
         expect(run.stderr).toMatch(new RegExp(`Only in .*${await nextMigrationPrefix()}_`));
         expect(leftoverTempEntries).toEqual([]);
         expect(await leakedScratchCopies(before)).toEqual([]);

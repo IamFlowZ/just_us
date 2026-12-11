@@ -52,6 +52,7 @@ const EXPECTED_NAMED_INDEXES = [
   'subscribers_email_idx',
   'summaries_cache_idx',
   'summaries_current_bv_idx',
+  'summaries_official_idx',
   'summaries_current_vote_idx',
   'summaries_review_queue_idx',
   'terms_current_idx',
@@ -199,6 +200,10 @@ describe('migrations', () => {
       expect(indexDefinitions.get('summaries_current_vote_idx')).toContain(
         'WHERE (is_current AND (vote_id IS NOT NULL))',
       );
+      expect(indexDefinitions.get('summaries_official_idx')).toMatch(/^CREATE UNIQUE INDEX/);
+      expect(indexDefinitions.get('summaries_official_idx')).toContain(
+        'WHERE ((model IS NULL) AND (bill_version_id IS NOT NULL))',
+      );
       expect(indexDefinitions.get('summaries_review_queue_idx')).toContain('pending_review');
       expect(indexDefinitions.get('terms_current_idx')).toContain('WHERE (end_on IS NULL)');
       expect(indexDefinitions.get('subscribers_email_idx')).toMatch(/^CREATE UNIQUE INDEX/);
@@ -223,8 +228,8 @@ describe('migrations', () => {
       );
 
       // 0000_initial_schema, 0001_soft_deletes, 0002_ingest_runs_source_modified_at and
-      // 0003_web_reader_role.
-      expect(COMMITTED_MIGRATIONS).toHaveLength(4);
+      // 0003_summary_generator_lsa, 0004_web_reader_role.
+      expect(COMMITTED_MIGRATIONS).toHaveLength(5);
       const appliedBefore = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
@@ -332,5 +337,56 @@ describe('migrations', () => {
         await rm(initialOnlyFolder, { recursive: true, force: true });
       }
     }, 60_000);
+  });
+
+  describe('0003_summary_generator_lsa (M2-11)', () => {
+    /** One bill version to hang summaries on, written with raw SQL. */
+    const INSERT_VERSION = `with session as (
+        insert into legislative_sessions (level, identifier, name)
+        values ('state', '2026', '2026 Regular Session') returning id
+      ), bill as (
+        insert into bills (level, source, source_id, session_id, chamber, bill_type, number,
+                           identifier, slug, title)
+        select 'state', 'openstates', 'ocd-bill/test', id, 'house', 'hb', 1001, 'HB 1001',
+               'hb-1001-2026', 'Housing matters.' from session returning id
+      )
+      insert into bill_versions (bill_id, sequence, source_key, name)
+      select id, 1, 'HB1001.01.INTR', 'Introduced House Bill (H)' from bill returning id`;
+    const INSERT_OFFICIAL_SUMMARY = `insert into summaries
+        (bill_version_id, generator, headline, body_markdown, structured, input_sha256,
+         review_status, is_current)
+      values ($1, $2, 'Housing matters.', 'Digest text.', '{}', 'hash-1', 'auto_approved', $3)`;
+
+    it('accepts lsa and rejects a second model-less row with the same (version, generator, hash)', async () => {
+      await withFreshDatabase(async ({ handle }) => {
+        await applyMigrations(handle);
+        const version = await handle.pool.query<{ id: string }>(INSERT_VERSION);
+        const versionId = version.rows[0]?.id;
+        expect(versionId).toBeDefined();
+
+        await handle.pool.query(INSERT_OFFICIAL_SUMMARY, [versionId, 'lsa', true]);
+        await expect(
+          handle.pool.query(INSERT_OFFICIAL_SUMMARY, [versionId, 'lsa', false]),
+        ).rejects.toMatchObject({ code: '23505', constraint: 'summaries_official_idx' });
+        // Another generator with the same text hash is a different official row.
+        await handle.pool.query(INSERT_OFFICIAL_SUMMARY, [versionId, 'crs', false]);
+
+        const stored = await handle.pool.query<{ generator: string }>(
+          'select generator from summaries order by generator',
+        );
+        expect(stored.rows.map((row) => row.generator)).toEqual(['crs', 'lsa']);
+      });
+    }, 30_000);
+
+    it('orders lsa between crs and human, the order TypeScript sees', async () => {
+      await withFreshDatabase(async ({ handle }) => {
+        await applyMigrations(handle);
+        const labels = await handle.pool.query<{ label: string }>(
+          `select enumlabel as label from pg_enum
+           where enumtypid = 'summary_generator'::regtype order by enumsortorder`,
+        );
+        expect(labels.rows.map((row) => row.label)).toEqual(['llm', 'crs', 'lsa', 'human']);
+      });
+    }, 30_000);
   });
 });

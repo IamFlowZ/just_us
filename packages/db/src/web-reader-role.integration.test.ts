@@ -1,5 +1,5 @@
 /**
- * M2-04: the web site's read-only group role (migration 0003) against Postgres. Every statement
+ * M2-04: the web site's read-only group role (migration 0004) against Postgres. Every statement
  * runs as `justus_web_reader` through `SET LOCAL ROLE` inside a transaction that is rolled back, so
  * the owner connection of the test database impersonates the reader without a login role.
  */
@@ -30,7 +30,7 @@ const WRITE_STATEMENTS = {
 type WriteKind = keyof typeof WRITE_STATEMENTS;
 const WRITE_KINDS = Object.keys(WRITE_STATEMENTS) as WriteKind[];
 
-describe('justus_web_reader (migration 0003)', () => {
+describe('justus_web_reader (migration 0004)', () => {
   const testDatabase = useTestDatabase();
 
   /**

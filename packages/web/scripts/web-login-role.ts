@@ -1,6 +1,6 @@
 /**
  * The web's login role (`justus_web` locally): created or updated from WEB_DATABASE_URL by the
- * database owner, and made a member of the NOLOGIN group role `justus_web_reader` (migration 0003)
+ * database owner, and made a member of the NOLOGIN group role `justus_web_reader` (migration 0004)
  * so it inherits read access and nothing else. No password ever lives in a migration.
  */
 import { DatabaseConfigurationError, quotePostgresIdentifier, WEB_READER_ROLE } from '@just-us/db';
@@ -260,7 +260,7 @@ export async function ensureWebLoginRole(
     ]);
     if (reader.rows.length === 0) {
       throw new DatabaseConfigurationError(
-        `The group role ${WEB_READER_ROLE} does not exist yet; run \`just db-migrate\` first (migration 0003 creates it).`,
+        `The group role ${WEB_READER_ROLE} does not exist yet; run \`just db-migrate\` first (migration 0004 creates it).`,
       );
     }
     const outcome = await createOrAlterRole(client, credentials);
