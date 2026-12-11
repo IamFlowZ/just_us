@@ -585,8 +585,10 @@ describe('QA against independently computed numbers', () => {
       positionsOfVote.length - 0,
     );
     expect(positions(after)?.live).toBeLessThan(positions(before)?.live ?? 0);
+    // M2-11: the world's Indiana bills already carry their LSA digests; one CRS row is added here.
+    const summariesBefore = before.tables.find((table) => table.table === 'summaries')?.total ?? 0;
     expect(after.tables.find((table) => table.table === 'summaries')).toMatchObject({
-      total: 1,
+      total: summariesBefore + 1,
       hiddenUnderRemovedParent: version === undefined ? 0 : 1,
     });
     // The digests of exactly the tables whose liveness changed differ; untouched tables keep theirs.
@@ -617,7 +619,8 @@ describe('QA never writes', () => {
       // withDeletesForbidden installs its own triggers; the tripwire above is the real check.
       throw error;
     });
-    expect(report.checks).toHaveLength(19);
+    // M1-08's 19 checks plus M2-11's two.
+    expect(report.checks).toHaveLength(21);
   }, 120_000);
 
   it('the tripwire itself works: a write statement is refused while it is installed', async () => {

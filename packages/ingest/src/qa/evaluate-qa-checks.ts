@@ -1,5 +1,5 @@
 /**
- * The 19 QA checks of M1-08 §1.6, evaluated over a collected report. Pure: the same report and
+ * The 19 QA checks of M1-08 §1.6 plus the two of M2-11 §7.1, evaluated over a collected report. Pure: the same report and
  * thresholds always give the same checks, in `QA_CHECK_IDS` order.
  */
 import { CHAMBERS, type Chamber } from '@just-us/db';
@@ -11,6 +11,7 @@ import {
   type QaCheck,
   type QaCheckId,
   type QaCheckStatus,
+  type QaDigestCoverage,
   type QaReport,
   type QaUnresolvedRate,
   type QaVoteGroup,
@@ -167,6 +168,91 @@ function expiredWatermarkHolds(report: QaReportSections): QaCheck {
         )
       : 'none',
     'no expired watermark hold is still on record',
+  );
+}
+
+/** What to do when a stored digest is missing or doubled: the loader is the suspect. */
+const DIGEST_LOADER_REMEDY =
+  're-run `just ingest indiana --session <s> --bill <ids>` (or `--full`); if it persists, the digest loader is wrong: open a defect';
+/** What to do when coverage is low: upstream is usually just behind. */
+const DIGEST_UPSTREAM_REMEDY =
+  "upstream has no digest yet (new introductions take a day or two); the bill page shows 'no official summary yet'; re-check after the next run";
+
+function describeDigestCoverage(coverage: QaDigestCoverage): string {
+  const ratio =
+    coverage.eligibleBills === 0 ? 1 : coverage.eligibleWithCurrentDigest / coverage.eligibleBills;
+  const others = coverage.eligibleWithoutSourceDigest - coverage.vehicleBillsWithoutSourceDigest;
+  return `${coverage.session}: ${count(coverage.eligibleWithCurrentDigest)} of ${count(coverage.eligibleBills)} bills and joint resolutions have a current digest (${percent(ratio)}); ${count(coverage.eligibleWithoutSourceDigest)} without one upstream (${count(coverage.vehicleBillsWithoutSourceDigest)} vehicle bills, ${count(others)} others); resolutions ${count(coverage.resolutionsWithCurrentDigest)} of ${count(coverage.resolutions)}`;
+}
+
+function indianaDigestCoverage(report: QaReportSections, thresholds: QaThresholds): QaCheck {
+  const expectation = `every bill with a digest upstream has one current digest on its latest version; ≥ ${percent(thresholds.indianaDigestCoverageMin)} of bills and joint resolutions have one; only vehicle bills lack one upstream`;
+  if (report.digests.length === 0) {
+    return check('indiana-digest-coverage', 'pass', 'no Indiana bills', expectation);
+  }
+  const summary = report.digests.map(describeDigestCoverage).join('; ');
+  const broken = report.digests.filter(
+    (coverage) => coverage.sourceDigestNotCurrent > 0 || coverage.multipleCurrentDigests > 0,
+  );
+  if (broken.length > 0) {
+    const problems = broken.flatMap((coverage) => [
+      ...(coverage.sourceDigestNotCurrent > 0
+        ? [
+            `${coverage.session}: ${count(coverage.sourceDigestNotCurrent)} with a digest upstream but none current (${listed(coverage.examples.sourceDigestNotCurrent)})`,
+          ]
+        : []),
+      ...(coverage.multipleCurrentDigests > 0
+        ? [
+            `${coverage.session}: ${count(coverage.multipleCurrentDigests)} with several current digests (${listed(coverage.examples.multipleCurrentDigests)})`,
+          ]
+        : []),
+    ]);
+    return check(
+      'indiana-digest-coverage',
+      'fail',
+      `${problems.join('; ')}; ${DIGEST_LOADER_REMEDY}. ${summary}`,
+      expectation,
+    );
+  }
+  const low = report.digests.filter(
+    (coverage) =>
+      coverage.eligibleBills > 0 &&
+      coverage.eligibleWithCurrentDigest / coverage.eligibleBills <
+        thresholds.indianaDigestCoverageMin,
+  );
+  const nonVehicle = report.digests.filter(
+    (coverage) => coverage.examples.nonVehicleWithoutSourceDigest.length > 0,
+  );
+  if (low.length > 0 || nonVehicle.length > 0) {
+    const listedNonVehicle = nonVehicle.map(
+      (coverage) =>
+        `${coverage.session} without a digest upstream: ${listed(coverage.examples.nonVehicleWithoutSourceDigest)}`,
+    );
+    return check(
+      'indiana-digest-coverage',
+      'warn',
+      `${[summary, ...listedNonVehicle].join('; ')}; ${DIGEST_UPSTREAM_REMEDY}`,
+      expectation,
+    );
+  }
+  return check('indiana-digest-coverage', 'pass', summary, expectation);
+}
+
+function summariesOfficialOnly(report: QaReportSections): QaCheck {
+  const { generatedRows, byGenerator } = report.summaryProvenance;
+  const entries = Object.entries(byGenerator);
+  const total = entries.reduce((sum, [, rows]) => sum + rows, 0);
+  const breakdown =
+    entries.length === 0
+      ? ''
+      : ` (${entries.map(([generator, rows]) => `${generator} ${count(rows)}`).join(', ')})`;
+  return check(
+    'summaries-official-only',
+    generatedRows > 0 ? 'fail' : 'pass',
+    generatedRows > 0
+      ? `${count(generatedRows)} of ${count(total)} summaries are not official text${breakdown}; find the writer; generated summaries need their own card`
+      : `${count(total)} summaries, all official text${breakdown}`,
+    'every summary is official text (CRS or LSA); no generated text at launch (CLAUDE.md)',
   );
 }
 
@@ -451,6 +537,7 @@ export function evaluateQaChecks(
         thresholds.indianaUnresolvedSponsorshipRateMax,
         'sponsorships',
       ),
+    'indiana-digest-coverage': () => indianaDigestCoverage(report, thresholds),
     'presiding-officer': () => presidingOfficer(report, thresholds),
     'indiana-votes-moved': () => indianaVotesMoved(report),
     'votes-without-bills': () => votesWithoutBills(report),
@@ -461,6 +548,7 @@ export function evaluateQaChecks(
     'clerk-sourced-votes': () => clerkSourcedVotes(report, thresholds),
     'house-vote-tallies': () => houseVoteTallies(report, thresholds),
     'identifier-conflicts': () => identifierConflicts(report),
+    'summaries-official-only': () => summariesOfficialOnly(report),
   };
   return QA_CHECK_IDS.map((id) => checks[id]());
 }

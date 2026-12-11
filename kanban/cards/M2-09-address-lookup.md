@@ -9,7 +9,7 @@ approvals:
   design: null
   final: null
 created: 2026-11-07
-updated: 2026-11-07
+updated: 2026-12-08
 ---
 ## Goal
 A form that POSTs to an on-demand route; the server calls the Census (with the 2020 fallback) and renders a full HTML result naming the matched address list and the five legislators; a Vue island improves the form when scripts run. Subscription is not on this card.
@@ -36,3 +36,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
+- 2026-12-08 From M2-04 review: `check-page-weight.ts` and the link audit count only `<script type=module src>`; Astro islands load via `<astro-island component-url/renderer-url>` plus an inline script, so the lookup island's Vue runtime (~74 KB raw) would escape the 90 KiB budget. Extend both before the lookup page ships.

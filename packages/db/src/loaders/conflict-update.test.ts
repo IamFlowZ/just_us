@@ -95,11 +95,12 @@ describe('buildConflictUpdate', () => {
     expect(Object.keys(set)).not.toContain('sourceId');
   });
 
-  it('falls back to the first non-key column on a table without updated_at (summaries → generator)', () => {
+  it('falls back to the first non-key column on a table without updated_at (summaries → headline)', () => {
     const { set, setWhere } = buildConflictUpdate(summaries, [], columnEntries(summaries, ['id']));
 
-    expect(Object.keys(set)).toEqual(['generator']);
-    expect(renderAssignment(set, 'generator')).toBe('"summaries"."generator"');
+    // generator is a key column since M2-11 (summaries_official_idx), so headline comes first.
+    expect(Object.keys(set)).toEqual(['headline']);
+    expect(renderAssignment(set, 'headline')).toBe('"summaries"."headline"');
     expect(render(setWhere)).toBe('false');
   });
 
@@ -125,7 +126,7 @@ describe('selectInsertOnlyPlaceholder (M1-09 A1)', () => {
 
   it('takes the first column outside every key on a table without updated_at', () => {
     expect(selectInsertOnlyPlaceholder(summaries, columnEntries(summaries, ['id'])).key).toBe(
-      'generator',
+      'headline',
     );
   });
 

@@ -2,7 +2,7 @@
 id: M2-04
 title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
-status: review
+status: final-approval
 depends_on: []
 branch: card/M2-04-web-scaffold
 approvals:
@@ -95,6 +95,16 @@ passes on its own. At merge: renumber 0003→0004 if second (file, snapshot, jou
 `findReadOnlyViolations` and the build against an owner URL; plant a `<script>` to see the zero-JS audit and weight checks
 fail; plant an unclassified page; tokens.css drift; the role script's password handling.
 
+Fix pass (2026-12-08): c6b8459 `web-login-role.ts` refuses the reader group role, SUPERUSER/CREATEROLE/CREATEDB/REPLICATION/
+BYPASSRLS and object-owning roles (`pg_shdepend`, pure `findExistingRoleRefusal`), lookup + CREATE-or-ALTER + GRANT in one
+transaction with a savepoint for the concurrent-create path, rows parsed with zod, 7 new integration cases; 0570f48
+`read-only-role.ts` scans every non-system schema, `has_any_column_privilege`, new `writableSequences`, grant-planting
+tests; 85f5ea2 dark block `@media screen and …` in both the renderer and global.css, print block also targets
+`:root[data-theme]`, `print-colours.test.ts`; 46bad48 coverage matches resolved import paths (`testing/imported-templates.ts`,
+handles `./`, `../`, `@/`, dynamic imports). Web unit 191 passed; integration 36 passed incl. the tester's web-attacks;
+`web-check` exit 0; tsc clean. Three of the four commits carry an Opus co-author trailer (model notice changed
+mid-pass); left as is. Full `just check` deferred to the orchestrator before merge (M1-13 implementer on the server).
+
 ## Test report
 Tester (2026-12-08): verdict ready for review, no blocker or major. `just check` **green: 6,863 passed, 3 skipped, 2 todo, 0
 failed** (427 files; no M1-11 flake this time); web-check tail `astro check` 0 errors, html-validate clean, audit-dist 2
@@ -114,6 +124,29 @@ partial `client/` dir (info). Gaps: freshness fixture (orchestrator), on-demand 
 zoom manual pass (reviewer, page cards).
 
 ## Review
+Reviewer (2026-12-08): **approve with fixes**, no blocker or major. Findings: (1) minor, `web-login-role.ts:110-137` ALTERs
+any existing role named in WEB_DATABASE_URL (would demote an admin on EC2, or give the reader group role LOGIN then fail
+the GRANT half-way; no transaction) → fix now; (2) minor, `read-only-role.ts:48-61` `has_table_privilege` misses
+column-level grants, sequences, non-public schemas → fix now; (3) minor, password is a literal in the CREATE/ALTER
+statement so a failure writes it to the Postgres server log → follow-up on M2-10 (client-side SCRAM verifier); (4) minor,
+dark block `:root:not([data-theme='light'])` outranks the print block, dark-mode printing gives grey on white → fix now
+(`@media screen and …`); (5) minor, `templates-covered.test.ts:48` matches by file name only → fix now; (6) minor,
+`check-page-weight.ts:113` and the link audit miss Astro islands (`<astro-island component-url>` + inline script), so
+the 90 KiB lookup budget would not count the Vue runtime → follow-up on M2-09; the unreferenced `client.*.js` accepted as
+is; (7) `drizzle-orm` and `@types/pg` added to packages/web but missing from the card's list (both already in the
+lockfile) → noted here; (8) nit, Vue's compiler finds TypeScript 7 at build so prop types are in-file, rule lives in a
+comment; `tsconfig.vue.json` covers only `components/**/*.vue` → follow-up (`registerTS` → TypeScript 6). Checked fine:
+migration grants exactly the designed tables and revokes the five private ones; the condition plugin reaches ssr,
+prerender, astro and not client; vue-tsc really runs TypeScript 6.0.3; no address/key logging; Biome changes justified.
+Lockfile also bumps vite 8.3.1→8.4.2, rolldown, zod 4.6.7 repo-wide. What the browser-less toolchain cannot catch: axe in
+jsdom returns contrast, target size, focus visibility and reflow as "incomplete" (unreported); the token test cannot see
+Tailwind palette colours or opacity modifiers in templates; the zero-JS audit misses `javascript:` URLs; the motion check
+only confirms a rule exists. Screen-reader pass, 400% zoom and print checks outstanding → page cards. Merge: renumber to
+0004 (file, journal idx 4, snapshot rebuilt from M2-11's 0003 with `prevId`, counts 4→5 in `migrations.integration.test.ts`
+and `migration-and-scripts.acceptance.integration.test.ts`); reset/re-migrate any database that already applied M2-04's
+0003 (`justus_m2_04_test`; verify `justus`, `justus_test`) since drizzle skips earlier `when` stamps; schema.md "Roles"
+paragraph; dev db `just db-migrate` then `just web-role` before `just check` on main (check now builds through
+WEB_DATABASE_URL); record `data-freshness-loaded.json`.
 
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
@@ -123,3 +156,5 @@ zoom manual pass (reviewer, page cards).
 - 2026-12-08 Dakota approved the design with every recommendation. Migration numbering: both designs generate 0003; whichever merges second is renumbered to 0004 by the orchestrator at merge (expected: this card). Worktree `.claude/worktrees/M2-04-web-scaffold`, test db `justus_m2_04_test`; implementer (opus) started.
 - 2026-12-08 implementation handed back (12 commits); moved to testing (tester agent).
 - 2026-12-08 tester: ready for review, check green; moved to review (reviewer agent).
+- 2026-12-08 reviewer approve with fixes; findings 1, 2, 4, 5 sent to the implementer as a fix pass; 3 → M2-10, 6 → M2-09, 8 → follow-up; then final-approval.
+- 2026-12-08 fix pass done; moved to final-approval (gate 2). Merge after M2-11: renumber to 0004, re-migrate databases that applied this branch's 0003, schema.md Roles paragraph, dev db migrate + web-role, freshness fixture, full check.

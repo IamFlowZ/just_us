@@ -1,0 +1,25 @@
+---
+/** One sentence: when the data was last updated, or that none has been loaded yet. */
+import {
+  type DataFreshness,
+  formatDisplayDate,
+  toDateTimeAttribute,
+} from '@/server/data-freshness';
+
+export interface Props {
+  readonly freshness: DataFreshness;
+}
+
+const { freshness } = Astro.props;
+---
+
+{
+  freshness.kind === 'loaded' ? (
+    <p>
+      Data last updated{' '}
+      <time datetime={toDateTimeAttribute(freshness.lastSuccessfulRunFinishedAt)}>{formatDisplayDate(freshness.lastSuccessfulRunFinishedAt)}</time>.
+    </p>
+  ) : (
+    <p>We have not loaded any data yet.</p>
+  )
+}

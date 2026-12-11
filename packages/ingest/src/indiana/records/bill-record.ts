@@ -73,6 +73,14 @@ export interface OpenStatesVotePositionRecord {
   readonly voterPersonId: string | null;
 }
 
+/** One element of Open States `abstracts[]` (API) or one `bill_abstracts.csv` row (bulk). */
+export interface OpenStatesAbstractRecord {
+  /** As received; may be the literal 'None' (the upstream scraper writes Python None as text). */
+  readonly abstract: string;
+  /** 'Digest' for Indiana; '' when absent. */
+  readonly note: string;
+}
+
 /** One vote event of a bill. */
 export interface OpenStatesVoteRecord {
   /** 'ocd-vote/…'; regenerates upstream, so it is kept in raw only. */
@@ -115,6 +123,11 @@ export interface OpenStatesBillRecord {
   readonly sponsorships: readonly OpenStatesSponsorshipRecord[];
   readonly actions: readonly OpenStatesActionRecord[];
   readonly versions: readonly OpenStatesVersionRecord[];
+  /**
+   * null = the source did not provide abstracts (a bulk archive without bill_abstracts.csv): stored
+   * digests stay untouched. [] = provided, and the bill has none.
+   */
+  readonly abstracts: readonly OpenStatesAbstractRecord[] | null;
   /** null = the source did not provide the bill's vote set; existing votes are then left untouched. */
   readonly votes: readonly OpenStatesVoteRecord[] | null;
   /** ISO instant: the API page's fetch time; bulk: Generated At → `bills.detail_fetched_at`. */

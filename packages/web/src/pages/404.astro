@@ -1,0 +1,18 @@
+---
+/** Not found: the same layout, a plain explanation, and a way back. */
+import BaseLayout from '@/layouts/base-layout.astro';
+import { getBuildDatabase } from '@/server/build-database';
+import { readDataFreshness } from '@/server/data-freshness';
+
+const freshness = await readDataFreshness(await getBuildDatabase());
+---
+
+<BaseLayout
+  pageTitle="Page not found"
+  heading="We could not find that page"
+  description="The page you asked for does not exist."
+  freshness={freshness}
+>
+  <p>The address may be mistyped, or the page may have moved.</p>
+  <p><a href="/">Go to the home page</a></p>
+</BaseLayout>

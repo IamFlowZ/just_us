@@ -185,6 +185,8 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'federal-people-resolved',
     'federal-delegation-positions',
     'identifier-conflicts',
+    // M2-11 §7.1.
+    'summaries-official-only',
   ];
   const warning: readonly QaCheckId[] = [
     'no-stale-running-runs',
@@ -197,13 +199,16 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'house-vote-tallies',
   ];
 
-  it('every check can fail or warn only as the design table says (19 checks, none unaccounted for)', () => {
-    expect(new Set([...failing, ...warning, 'federal-delegation']).size).toBe(19);
+  /** Checks that can both fail and warn (M2-11 adds the digest coverage check). */
+  const failOrWarn: readonly QaCheckId[] = ['federal-delegation', 'indiana-digest-coverage'];
+
+  it('every check can fail or warn only as the design table says (21 checks, none unaccounted for)', () => {
+    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(21);
     expect(
       evaluateQaChecks(healthySections())
         .map((entry) => entry.id)
         .toSorted(),
-    ).toEqual([...failing, ...warning, 'federal-delegation'].toSorted());
+    ).toEqual([...failing, ...warning, ...failOrWarn].toSorted());
   });
 
   it('a warning alone never makes the report fail', () => {

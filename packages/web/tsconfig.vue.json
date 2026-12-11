@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/components/**/*.vue",
+    "src/components/ui/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/env.d.ts"
+  ],
+  "exclude": ["src/**/*.test.ts"]
+}

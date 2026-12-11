@@ -110,7 +110,8 @@ async function readSnapshot(name: string): Promise<Snapshot> {
 describe('migration 0002 on disk', () => {
   it('is the third journal entry, stamped after 0001 so migrated databases still apply it', async () => {
     const journal = await readJournal();
-    expect(journal.map((entry) => [entry.idx, entry.tag])).toEqual([
+    // Later migrations (M2-11's 0003, M2-04's 0004, …) follow it; the first three are fixed.
+    expect(journal.slice(0, 3).map((entry) => [entry.idx, entry.tag])).toEqual([
       [0, INITIAL],
       [1, SOFT_DELETES],
       [2, SOURCE_MODIFIED_AT],
@@ -200,11 +201,15 @@ async function fingerprint(pool: pg.Pool): Promise<SchemaFingerprint> {
   };
 }
 
-/** A migrations folder holding only the first two migrations (a database as 0001 left it). */
-async function folderThrough0001(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), 'just-us-migrations-0001-'));
+/**
+ * A migrations folder holding only the first migrations, by tag: [INITIAL, SOFT_DELETES] is a
+ * database as 0001 left it; adding SOURCE_MODIFIED_AT is one as 0002 left it, so later migrations
+ * (M2-11's 0003 onward) never blur what 0002 itself changed.
+ */
+async function folderThrough(tags: readonly string[]): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), `just-us-migrations-${tags.length}-`));
   await mkdir(join(folder, 'meta'));
-  for (const tag of [INITIAL, SOFT_DELETES]) {
+  for (const tag of tags) {
     await copyFile(join(MIGRATIONS_FOLDER, `${tag}.sql`), join(folder, `${tag}.sql`));
   }
   const journal = JSON.parse(
@@ -212,14 +217,15 @@ async function folderThrough0001(): Promise<string> {
   ) as { entries: unknown[] };
   await writeFile(
     join(folder, 'meta', '_journal.json'),
-    JSON.stringify({ ...journal, entries: journal.entries.slice(0, 2) }, null, 2),
+    JSON.stringify({ ...journal, entries: journal.entries.slice(0, tags.length) }, null, 2),
   );
   return folder;
 }
 
 describe('migration 0002 on a database', () => {
   it('upgrades a database migrated through 0001 in place: one column added, every row intact', async () => {
-    const folder = await folderThrough0001();
+    const folder = await folderThrough([INITIAL, SOFT_DELETES]);
+    const folderWith0002 = await folderThrough([INITIAL, SOFT_DELETES, SOURCE_MODIFIED_AT]);
     try {
       await withFreshDatabase(async ({ handle }) => {
         await migrate(handle.db, { migrationsFolder: folder });
@@ -238,7 +244,7 @@ describe('migration 0002 on a database', () => {
         const rowsBefore = await handle.pool.query('select * from ingest_runs order by started_at');
         expect(rowsBefore.rowCount).toBe(3);
 
-        await applyMigrations(handle);
+        await migrate(handle.db, { migrationsFolder: folderWith0002 });
 
         const after = await fingerprint(handle.pool);
         expect(after.indexes).toEqual(before.indexes);
@@ -261,6 +267,7 @@ describe('migration 0002 on a database', () => {
       });
     } finally {
       await rm(folder, { recursive: true, force: true });
+      await rm(folderWith0002, { recursive: true, force: true });
     }
   }, 60_000);
 
@@ -291,10 +298,12 @@ describe('migration 0002 on a database', () => {
             'select count(*)::int as count from drizzle.__drizzle_migrations',
           )
         ).rows[0]?.count ?? -1;
-      expect(await applied()).toBe(3);
+      // Every committed migration (0003 M2-11, 0004 M2-04 and later ones included), once each.
+      const committed = (await readJournal()).length;
+      expect(await applied()).toBe(committed);
       await applyMigrations(handle);
       await applyMigrations(handle);
-      expect(await applied()).toBe(3);
+      expect(await applied()).toBe(committed);
     });
   }, 60_000);
 

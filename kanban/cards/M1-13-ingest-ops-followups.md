@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: implementation
+status: final-approval
 depends_on: [M1-08, M1-12]
 branch: card/M1-13-ingest-ops
 approvals:
@@ -64,10 +64,72 @@ changes. Four units plus the text fixes:
   burst change lands in shared first): `depends_on` gains M1-12; implementation starts from the merged `main`.
 
 ## Implementation log
+Implementer (2026-12-08), 24 commits on `card/M1-13-ingest-ops` from main be6a200: AC5 6e159e2, 28b2e9c, 933670c, 103a034;
+U3 `--refresh` d1fadbf, f8fe06d, be9a9a0; U1 Open States minute wait then daily-quota stop exit 75 699ec38, 934ecad,
+29068af; U2 `--rate`, x-ratelimit-limit check, four-wide hydration b02b493, fc2c39b, 7dee372, afd09e8, bcaaa2a, 23ea7f4;
+U4 `just dump-production` 1858a87, 44df508 (tested against a throwaway `justus_dump_check_<hex>` db, removed after); §11 R2
+`abandonStaleRuns` `{scope}` | `{scopePrefix}` 22d5305, 832faf2; §11 R1 Indiana run lock 0x4a55_0106,
+`IngestAlreadyRunningError`, exit 1 8a4eab2, 7f61f2d. No dependencies, no lockfile or packages/shared change. Adaptations:
+expired-hold remedy uses M1-12's `oldestAt`; Senate remedy text follows M1-12 §12 (`--since` clears via retriedKeys), not
+the interim §1.3 wording; lock key lives in `run-indiana-ingest.ts` like the federal one; the single-process back-to-back
+minute test dropped (burst 1 cannot fill a server minute); the dump recipe claims the final file with `ln` under noclobber
+(never overwrites); invalid stale-run match throws `RangeError`; `assertUniqueKeys` exported for tests; pacing and
+concurrency tests in new files. `just check` run 1: 2 failed | 6,645 passed (one real, `federal.test.ts` old flag list,
+fixed in 23ea7f4; one redaction budget); run 2: **1 failed | 6,646 passed | 3 skipped | 2 todo**, the redaction budget
+(M1-11). Lint: the two pre-existing main warnings. Trailers mixed (Fable/Opus) after a mid-pass model notice; left as is.
+Merge to-dos: schema.md `ingest indiana` lock sentence (replaces the M1-09 §1.2 placeholder); CLAUDE.md `just
+dump-production`; runbook: exit 75 only after the 61 s wait, backfills `--hydrate all --rate 15000`, `--refresh` is the
+Senate-hold remedy, dumps via the recipe; M1-09 A2/A21/A22 met. Attack list: `forEachConcurrently` breaker/retry/rejection
+ordering; the minute-window model and the second 429 → `OpenStatesRateLimitPersistedError`; dump recipe under two
+concurrent runs, a crash leaving `.partial`, credentials never in output; two `ingest indiana` at once; the abandon sweep
+must not reach `indiana:bills:2018ss1` for scope `indiana:bills:2018`.
+
+Fix pass (2026-12-08): be9cab0 `dump-production` partial is `"$target.$$.partial"`, claimed exclusively under noclobber (`: >`)
+before the EXIT trap is registered, `pg_dump` writes with `>|` into the claimed file; final-name refusal, `pg_restore --list`
+check, `ln` claim and no-credentials output unchanged. Recipe tests 12/12 (concurrent case passed 4 times); typecheck
+clean; lint the two pre-existing warnings; no throwaway `justus_dump%` databases left.
+
+Last fix pass (2026-12-08): 5373382 `forEachConcurrently` takes a required `reportDroppedRejection(error, item)`; bills-step
+logs each later rejection at error level (`{phase, key, err}`, `DROPPED_CONCURRENT_REJECTION_LOG_MESSAGE`) before the first
+is rethrown unchanged; unit test with two concurrent failures; 3403508 run-lock test counts granted holds of 0x4a55_0106 in
+`pg_locks` (current database only) and proves the query sees its own hold; 3c8ea0c `dump-production` checks the `ln` result
+and prints its own "already exists; not overwriting" message, new collision test via a docker shim; 0483b55 nits.
+Targeted: pool/bills-step 44/44, run-lock 4/4, dump recipe 13/13, nit files 75/75; typecheck clean; lint the two
+pre-existing warnings. Full `just check` by the orchestrator next.
 
 ## Test report
+Tester (2026-12-08, 3fdcce9, 8 files, ~60 cases): verdict back to implementation for one minor defect. Defect 1 (AC4): two
+`dump-production` runs in the same UTC second share the `.partial` name; the loser's EXIT trap deletes the winner's
+partial and the winner dies at `pg_restore --list`; no overwrite, no corruption, no credentials, operator reruns. Observation
+(not filed, pinned): `forEachConcurrently` rethrows only the first rejection, per design. Attack list all pass: four-wide
+pool (exactly-once under reversed completion, slot-2 fatal lets 1/3/4 settle, breaker trips on five transport failures);
+minute window with fake timers (≥61 s wait, second 429 → `OpenStatesRateLimitPersistedError` → `server-daily-quota`, no
+third round, 5xx/404 never wait, abort during wait sends nothing, key never in error or logs); dump recipe otherwise
+(garbage/empty/truncated output leaves no final file, SIGKILL leaves only `.partial`, sentinel credentials never in output);
+run lock (second concurrent `runIndianaCommand` exits 1 `INGEST_ALREADY_RUNNING`, no request, no `ingest_runs` row, lock
+free after failure); `abandonStaleRuns` exact and prefix matching, `%`/`_` literal, malformed matches `RangeError` before
+any write; `--rate` above the key limit sends exactly one request, exits 1, no watermark; ten malformed `--rate` values exit
+2; `--refresh` + `--since` → since null, no retriedKeys, unconditional menu; plain `--since` and 304 runs keep the hold,
+`--refresh` clears it, a failed `--refresh` deletes nothing; `--refresh` rejected with `--only members|bills`; AC5d
+rounding boundaries pinned. `just check`: 3 failed | 6,706 passed | 3 skipped | 2 todo; the dump defect plus two redaction
+budgets (M1-11, pass on rerun). Gaps: no live `--rate 15000` timing; concurrent Indiana runs in-process, not OS processes.
+Incident: the tester ran `biome --write --unsafe` repo-wide by accident and reverted with `git checkout`; the orchestrator
+verified the worktree is clean and 3fdcce9 touches only the eight new test files.
 
 ## Review
+Reviewer (2026-12-08): **approve**, no blocker or major; typecheck clean, 285 targeted tests passed (35 files). Verified U1
+(status-only rule, one wait, second 429 → exit 75, abort → `HttpAbortedError`, no stray HTTP paths), U2 (override scoped to
+api.congress.gov, refusal check before every send, exactly-once, fatal/breaker → `stepError` so no watermark), U3
+(`full-pass`, `retriedKeys` omitted, works with M1-12 §12), U4 (exclusive claim before trap, `ln` never replaces, mode 0600,
+`pg_restore` inside the container, no credentials), §11 R1 (dry run takes no lock, sweep under the lock, lock-held path
+exits 1 with no row), §11 R2 (`eq`/parameterised `starts_with`, `RangeError` before any statement). Findings: (1) minor,
+`for-each-concurrently.ts:42` drops rejections after the first unlogged → fix now (never swallow an error); (2) minor,
+`run-lock.integration.test.ts:88` release assertion cannot fail (re-entrant session locks, pooled connection) → fix now;
+(3) minor, `justfile` `ln` collision prints bare "File exists" → fix now; (4) nits (duplicate shared import, long JSDoc
+lines) → fix now. At merge: schema.md `ingest indiana` lock sentence (0x4a55_0106 single bigint key, dry runs take no lock,
+`indiana:` family swept under it) replacing the M1-09 §1.2 placeholder; CLAUDE.md `just dump-production` (+ optional 61 s
+note in the Open States row); runbook lines; M1-09 A2/A21/A22 met; operator dump-and-restore check (§8.5.1) after merge.
+Follow-ups: live `--hydrate all --rate 15000` timing vs ≈52 min; two `ingest indiana` runs as separate OS processes.
 
 ## Log
 - 2026-10-02 created from the M1-08 backfill and review.
@@ -78,3 +140,9 @@ changes. Four units plus the text fixes:
 - 2026-11-07 from the M1-12 review, for the rebase: `--refresh` must produce `mode.kind === 'full-pass'` with no refusal (row has `since` null, no `retriedKeys`) or it will not clear expired holds; the remedy text says holds clear by a full pass or a retry of the item, not `--since` alone; expect conflicts in `qa/evaluate-qa-checks.ts`, `senate-votes-session.ts`, `indiana/command/bills-step.ts`, `common/failure-kinds.ts`.
 - 2026-12-08 M1-12 and M1-09 merged; unblocked. Queued behind M2-11 under the one-database-suite-at-a-time rule; implementer starts when M2-11's suite is done. Rebase notes on the card still apply (`--refresh` → full-pass; conflicts expected in qa/evaluate-qa-checks.ts, senate-votes-session.ts, bills-step.ts, failure-kinds.ts).
 - 2026-12-08 server free (M2-04 tester done); worktree `.claude/worktrees/M1-13-ingest-ops`, test db `justus_m1_13_test`; implementer (opus) started on main 489ac46+ (M1-09, M1-12, M2-12 merged).
+- 2026-12-08 implementation handed back (24 commits); moved to testing (tester agent).
+- 2026-12-08 tester: one minor defect (dump recipe concurrency); fix pass sent to the implementer; then review.
+- 2026-12-08 fix pass done; moved to review (reviewer agent).
+- 2026-12-08 reviewer approve; findings 1–3 and nits sent to the implementer as a last fix pass; then full check and final-approval.
+- 2026-12-08 last fix pass done (30 commits); orchestrator running the full check before final-approval.
+- 2026-12-08 full check: first run corrupted by laptop Maintenance Sleep at 17:47 (25 files, hook timeouts, 57P01; verified in `pmset -g log`); rerun under `caffeinate -dims`: **6,712 passed, 3 skipped, 2 todo, 0 failed**. Moved to final-approval (gate 2). At merge: schema.md lock sentence, CLAUDE.md `dump-production`, runbook lines, M1-09 A2/A21/A22 closed, follow-up card for the live rate timing and OS-process lock test.

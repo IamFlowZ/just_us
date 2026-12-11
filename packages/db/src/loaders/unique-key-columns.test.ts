@@ -27,7 +27,16 @@ const EXPECTED_KEY_COLUMNS: Readonly<Record<string, ReadonlyArray<string>>> = {
   sponsorships: ['id', 'bill_id', 'source_key'],
   votes: ['id', 'source', 'source_id'],
   vote_positions: ['id', 'vote_id', 'voter_key'],
-  summaries: ['id', 'bill_version_id', 'model', 'prompt_version', 'input_sha256', 'vote_id'],
+  // M2-11: summaries_official_idx adds generator.
+  summaries: [
+    'id',
+    'bill_version_id',
+    'model',
+    'prompt_version',
+    'input_sha256',
+    'generator',
+    'vote_id',
+  ],
   subscribers: ['id', 'unsubscribe_token'],
   subscriber_districts: ['subscriber_id', 'district_id'],
   magic_link_tokens: ['id', 'token_hash'],
@@ -127,9 +136,9 @@ describe('selectInsertOnlyPlaceholder over the whole schema', () => {
     }
   });
 
-  it('summaries: generator, its first non-key column', () => {
+  it('summaries: headline, its first non-key column (generator is a key column since M2-11)', () => {
     expect(selectInsertOnlyPlaceholder(summaries, firstColumnTarget(summaries)).key).toBe(
-      'generator',
+      'headline',
     );
   });
 

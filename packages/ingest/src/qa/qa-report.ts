@@ -24,6 +24,7 @@ export const QA_CHECK_IDS = [
   'indiana-voters-resolved',
   'indiana-voter-name-concentration',
   'indiana-sponsors-resolved',
+  'indiana-digest-coverage',
   'presiding-officer',
   'indiana-votes-moved',
   'votes-without-bills',
@@ -34,6 +35,7 @@ export const QA_CHECK_IDS = [
   'clerk-sourced-votes',
   'house-vote-tallies',
   'identifier-conflicts',
+  'summaries-official-only',
 ] as const;
 /** One of {@link QA_CHECK_IDS}. */
 export type QaCheckId = (typeof QA_CHECK_IDS)[number];
@@ -237,6 +239,40 @@ export interface QaIdentity {
   };
 }
 
+/** LSA digest coverage of one Indiana session (M2-11 §3.5). */
+export interface QaDigestCoverage {
+  readonly session: string;
+  /** hb, sb, hjr, sjr. */
+  readonly eligibleBills: number;
+  /** Eligible bills with a current lsa row on their latest live version. */
+  readonly eligibleWithCurrentDigest: number;
+  /** Eligible bills whose stored source payload has no real digest ('None', blank or no row). */
+  readonly eligibleWithoutSourceDigest: number;
+  /** Of those, titled 'Vehicle Bill.' (placeholders: no digest expected). */
+  readonly vehicleBillsWithoutSourceDigest: number;
+  /** hr, sr, hcr, scr: reported, not judged. */
+  readonly resolutions: number;
+  readonly resolutionsWithCurrentDigest: number;
+  /** Any type: the source payload has a real digest but no current lsa row is on the latest live version. AC1. */
+  readonly sourceDigestNotCurrent: number;
+  /** Any type: more than one current lsa row. */
+  readonly multipleCurrentDigests: number;
+  /** First 25 identifiers per anomaly. */
+  readonly examples: {
+    readonly sourceDigestNotCurrent: readonly string[];
+    readonly multipleCurrentDigests: readonly string[];
+    readonly nonVehicleWithoutSourceDigest: readonly string[];
+  };
+}
+
+/** Where the stored summaries came from (M2-11 AC3: official text only at launch). */
+export interface QaSummaryProvenance {
+  /** generator not in (crs, lsa), or model / prompt_version not null. */
+  readonly generatedRows: number;
+  /** Every summary row by generator. */
+  readonly byGenerator: Readonly<Record<string, number>>;
+}
+
 /** counts as read back (zod, missing keys 0). */
 export interface QaRunCounts {
   readonly fetched: number;
@@ -294,6 +330,10 @@ export interface QaReport {
   readonly sessions: readonly QaSession[];
   readonly roster: QaRoster;
   readonly bills: readonly QaBillGroup[];
+  /** M2-11: one entry per Indiana session that has bills. */
+  readonly digests: readonly QaDigestCoverage[];
+  /** M2-11. */
+  readonly summaryProvenance: QaSummaryProvenance;
   readonly votes: readonly QaVoteGroup[];
   readonly unresolved: QaUnresolved;
   readonly presidingOfficer: readonly QaPresidingOfficerCredits[];

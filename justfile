@@ -48,8 +48,8 @@ fix:
 test *ARGS:
     npx vitest run --passWithNoTests "$@"
 
-# Typecheck, lint, check migrations, test. main must always pass this.
-check: typecheck lint db-check-migrations test
+# Typecheck, lint, check migrations, test, web checks. main must always pass this.
+check: typecheck lint db-check-migrations test web-check
 
 # Generate a migration from the Drizzle schema
 db-generate:
@@ -166,3 +166,31 @@ board *ARGS:
 # Print one card, e.g. `just card M1-04`
 card ID:
     {{node_ts}} tools/board.ts card "$1"
+
+# Astro dev server for packages/web (needs `just up`, `just db-migrate` and `just web-role`)
+web-dev *ARGS:
+    npm run -w @just-us/web dev -- "$@"
+
+# Static build of packages/web into packages/web/dist (reads WEB_DATABASE_URL, read-only)
+web-build:
+    npm run -w @just-us/web build
+
+# Create or update the read-only login role named in WEB_DATABASE_URL (runs as DATABASE_URL's owner)
+web-role:
+    {{node_ts}} packages/web/scripts/create-web-role.ts
+
+# Regenerate packages/web/src/styles/tokens.css from design-tokens.ts
+web-tokens:
+    {{node_ts}} packages/web/scripts/write-tokens-css.ts
+
+# Browser-less accessibility, HTML and weight checks over the built site
+web-check: web-build
+    npm run -w @just-us/web typecheck:templates
+    npx -w @just-us/web html-validate "dist/client/**/*.html"
+    {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
+    {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
+
+# Optional (joins `check` from M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium
+a11y-browser: web-build
+    npx -w @just-us/web playwright install --only-shell chromium
+    {{node_ts}} packages/web/scripts/a11y-browser.ts packages/web/dist/client

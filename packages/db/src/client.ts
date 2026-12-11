@@ -37,6 +37,13 @@ export interface CreateDatabaseOptions {
   readonly maxConnections?: number;
   /** How long to wait for a connection before failing; keeps unreachable databases from hanging. */
   readonly connectionTimeoutMillis?: number;
+  /**
+   * Let the process exit once every pooled client is idle, without calling `close()`. For processes
+   * that cannot reach a close hook (the web build: Astro bundles the module that owns the pool).
+   */
+  readonly allowExitOnIdle?: boolean;
+  /** How long an idle client stays in the pool before it is closed (pg's default: 10 s). */
+  readonly idleTimeoutMillis?: number;
 }
 
 /** A database plus the pool behind it, so callers can close it or take raw connections. */
@@ -59,6 +66,10 @@ export function createDatabase(options: CreateDatabaseOptions): DatabaseHandle {
     connectionString: options.connectionString,
     max: options.maxConnections ?? DEFAULT_MAX_CONNECTIONS,
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? DEFAULT_CONNECTION_TIMEOUT_MILLIS,
+    ...(options.allowExitOnIdle === undefined ? {} : { allowExitOnIdle: options.allowExitOnIdle }),
+    ...(options.idleTimeoutMillis === undefined
+      ? {}
+      : { idleTimeoutMillis: options.idleTimeoutMillis }),
   });
   const db = drizzle(pool, { schema });
   return {

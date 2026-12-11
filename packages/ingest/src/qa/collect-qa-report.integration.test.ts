@@ -15,6 +15,7 @@ import {
   legislators,
   seedAll,
   sponsorships,
+  summaries,
   terms,
   votePositions,
   votes,
@@ -23,6 +24,10 @@ import { withDeletesForbidden } from '@just-us/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useIsolatedTestDatabase } from '../federal/testing/isolated-test-database.js';
+import type { OpenStatesBillDto } from '../indiana/client/dtos.js';
+import { loadBillBundle } from '../indiana/load/load-bill-bundle.js';
+import { bundleOf, readSession2026Id } from '../indiana/test-support/bill-bundles.js';
+import { recordedBills } from '../indiana/test-support/recorded-fixtures.js';
 import { collectQaReport } from './collect-qa-report.js';
 import type { QaCheckId, QaReport } from './qa-report.js';
 
@@ -897,5 +902,162 @@ describe('collectQaReport on an empty database', () => {
     expect(report.votes).toEqual([]);
     expect(report.roster.indiana.map((seats) => seats.seats)).toEqual([0, 0]);
     expect(statusOf(report, 'latest-runs-succeeded')).toBe('pass');
+  });
+});
+
+describe('collectQaReport: LSA digest coverage and summary provenance (M2-11)', () => {
+  /** Every recorded Indiana bill once: 16 with a digest, SB 40 ("None", a vehicle bill), HR 15 (none). */
+  function everyRecordedBill(): readonly OpenStatesBillDto[] {
+    const byId = new Map<string, OpenStatesBillDto>();
+    for (const page of [
+      'identifiers',
+      'updated-since',
+      'action-since',
+      'session-1',
+      'session-2',
+      'digest-edges',
+    ] as const) {
+      for (const bill of recordedBills(page)) {
+        byId.set(bill.id, bill);
+      }
+    }
+    return [...byId.values()];
+  }
+
+  async function loadEveryRecordedBill(): Promise<void> {
+    const session = await readSession2026Id(database.db);
+    for (const bill of everyRecordedBill()) {
+      await loadBillBundle(database.db, bundleOf(bill, session), null);
+    }
+  }
+
+  async function lsaRowOf(identifier: string): Promise<{ id: string; versionId: string }> {
+    const [row] = await database.db
+      .select({ id: summaries.id, versionId: billVersions.id })
+      .from(summaries)
+      .innerJoin(billVersions, eq(billVersions.id, summaries.billVersionId))
+      .innerJoin(bills, eq(bills.id, billVersions.billId))
+      .where(and(eq(bills.identifier, identifier), eq(summaries.isCurrent, true)));
+    if (row === undefined) {
+      throw new Error(`no current digest for ${identifier}`);
+    }
+    return row;
+  }
+
+  beforeEach(async () => {
+    await seedAll(database.db);
+    await loadEveryRecordedBill();
+  });
+
+  async function collectWithoutWrites(): Promise<QaReport> {
+    return withDeletesForbidden(database.pool, [...ALL_TABLES, 'summaries'], () =>
+      collectQaReport({ db: database.db, clock: CLOCK }),
+    );
+  }
+
+  it('passes on the loaded fixtures: 14 of 15 bills (SB 40 is a vehicle bill), 2 of 3 resolutions, official text only', async () => {
+    const report = await collectWithoutWrites();
+    expect(report.digests).toEqual([
+      {
+        session: '2026',
+        eligibleBills: 15,
+        eligibleWithCurrentDigest: 14,
+        eligibleWithoutSourceDigest: 1,
+        vehicleBillsWithoutSourceDigest: 1,
+        resolutions: 3,
+        resolutionsWithCurrentDigest: 2,
+        sourceDigestNotCurrent: 0,
+        multipleCurrentDigests: 0,
+        examples: {
+          sourceDigestNotCurrent: [],
+          multipleCurrentDigests: [],
+          nonVehicleWithoutSourceDigest: [],
+        },
+      },
+    ]);
+    expect(report.summaryProvenance).toEqual({ generatedRows: 0, byGenerator: { lsa: 16 } });
+    expect(statusOf(report, 'indiana-digest-coverage')).toBe('pass');
+    expect(statusOf(report, 'summaries-official-only')).toBe('pass');
+  });
+
+  it('fails when a bill with a digest upstream has its current row forced off', async () => {
+    const row = await lsaRowOf('HB 1001');
+    await database.db.update(summaries).set({ isCurrent: false }).where(eq(summaries.id, row.id));
+    const report = await collectWithoutWrites();
+    expect(report.digests[0]).toMatchObject({
+      eligibleWithCurrentDigest: 13,
+      sourceDigestNotCurrent: 1,
+      examples: { sourceDigestNotCurrent: ['HB 1001'] },
+    });
+    expect(statusOf(report, 'indiana-digest-coverage')).toBe('fail');
+  });
+
+  it('fails when the version holding the current digest is removed (it is no longer the latest live one)', async () => {
+    const row = await lsaRowOf('SB 2');
+    await database.db
+      .update(billVersions)
+      .set({ removedAt: new Date(NOW) })
+      .where(eq(billVersions.id, row.versionId));
+    const report = await collectWithoutWrites();
+    expect(report.digests[0]).toMatchObject({
+      sourceDigestNotCurrent: 1,
+      examples: { sourceDigestNotCurrent: ['SB 2'] },
+    });
+    expect(statusOf(report, 'indiana-digest-coverage')).toBe('fail');
+  });
+
+  it('fails when a bill has two current digests', async () => {
+    const row = await lsaRowOf('SB 2');
+    const [earlier] = await database.db
+      .select({ id: billVersions.id })
+      .from(billVersions)
+      .where(and(eq(billVersions.sourceKey, 'SB0002.01.INTR')));
+    await database.db.insert(summaries).values({
+      billVersionId: earlier?.id ?? row.versionId,
+      generator: 'lsa',
+      headline: 'Bail procedures.',
+      bodyMarkdown: 'An older digest.',
+      structured: { source: 'openstates', note: 'Digest' },
+      inputSha256: 'older-digest',
+      reviewStatus: 'auto_approved',
+      isCurrent: true,
+    });
+    const report = await collectWithoutWrites();
+    expect(report.digests[0]).toMatchObject({
+      multipleCurrentDigests: 1,
+      examples: { multipleCurrentDigests: ['SB 2'] },
+    });
+    expect(statusOf(report, 'indiana-digest-coverage')).toBe('fail');
+  });
+
+  it('summaries-official-only fails on an llm row and on an lsa row with a model', async () => {
+    const row = await lsaRowOf('HB 1001');
+    await database.db.update(summaries).set({ isCurrent: false }).where(eq(summaries.id, row.id));
+    await database.db.insert(summaries).values({
+      billVersionId: row.versionId,
+      generator: 'llm',
+      headline: 'Generated',
+      bodyMarkdown: 'Generated.',
+      structured: {},
+      model: 'test-model',
+      promptVersion: 'v0',
+      inputSha256: 'generated',
+      isCurrent: true,
+    });
+    const withLlm = await collectWithoutWrites();
+    expect(withLlm.summaryProvenance).toEqual({
+      generatedRows: 1,
+      byGenerator: { llm: 1, lsa: 16 },
+    });
+    expect(statusOf(withLlm, 'summaries-official-only')).toBe('fail');
+
+    await database.db.delete(summaries).where(eq(summaries.generator, 'llm'));
+    await database.db
+      .update(summaries)
+      .set({ model: 'test-model' })
+      .where(eq(summaries.id, row.id));
+    const withModel = await collectWithoutWrites();
+    expect(withModel.summaryProvenance.generatedRows).toBe(1);
+    expect(statusOf(withModel, 'summaries-official-only')).toBe('fail');
   });
 });
