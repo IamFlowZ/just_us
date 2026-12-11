@@ -23,7 +23,7 @@ Fetch the LSA digest per bill version per M2-01 and store it in `summaries` as o
 Process: Full pipeline.
 
 ## Acceptance criteria
-- [ ] Every 2026 Indiana bill with a published digest has a current summary row.
+- [x] Every 2026 Indiana bill with a published digest has a current summary row.
 - [x] QA gains a digest-coverage check.
 - [x] No generated text anywhere in the pipeline.
 
@@ -119,3 +119,4 @@ schema.md §3.1 edits are the orchestrator's (the conformance test would not fla
 - 2026-12-08 last fix pass done; moved to final-approval (gate 2). At merge: full check, merge before M2-04, schema.md §3.1 edits, follow-up card for the `deferred` QA case, then backfill the dev database and the production stand-in.
 - 2026-12-08 orchestrator full check on the final branch (M1-13 implementer and M2-04 reviewer sharing the machine): 3 failed | 6,653 passed | 3 skipped | 2 todo; all three redaction timing budgets (M1-11). Ready to merge on approval.
 - 2026-12-11 Dakota approved; merged to main first (498c9e2, --no-ff); schema.md §3.1 edits applied (`lsa`, `summaries_official_idx`, Summaries sentence); follow-up card M2-13 filed for the `deferred` QA case. Backfill of dev and the production stand-in follows the M2-04 and M1-13 merges.
+- 2026-12-11 backfill done on dev and the production stand-in. `--from-bulk` skipped all 935 bills (the archive, generated 2026-10-01, is older than the stored rows and Open States has not regenerated it), so both used `--full` (47 bill requests each): digestsInserted 871, digestsAbsent 64 on both; QA `indiana-digest-coverage` PASS 697/759 (91.831%), 62 vehicle bills, resolutions 174/176; `summaries-official-only` PASS (crs 1,386, lsa 871). Side effect of the two-month gap: 317 vote_positions re-keyed upstream and marked removed on both databases; `indiana-votes-have-positions` still passes with 0 mismatches. The idempotent re-run (digestsUnchanged 871) was not spent on live quota; it is covered by the integration tests. AC1 met.
