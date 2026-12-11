@@ -2,7 +2,7 @@
 id: M2-04
 title: "Web scaffold: Astro static, Vue islands, shadcn-vue, Tailwind, accessibility toolchain"
 milestone: M2
-status: final-approval
+status: done
 depends_on: []
 branch: card/M2-04-web-scaffold
 approvals:
@@ -10,9 +10,12 @@ approvals:
     by: Dakota
     date: 2026-12-08
     note: "'m2-04 and m2-11 lgtm': all six recommendations. Q1 browser checks join `check` from M2-06; Q2 no toggle; Q3 Atkinson Hyperlegible Next; Q4 digest_issues private; Q5 build against dev db; Q6 second TypeScript accepted."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-11
+    note: "'approve all 3' (M2-11, M2-04, M1-13)."
 created: 2026-11-07
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 ## Goal
 Create `packages/web`: Astro with static output and the Node adapter for two on-demand routes, `@astrojs/vue`, Tailwind, shadcn-vue initialised with a token set meeting AA contrast in light and dark, a base layout (landmarks, skip link, heading order, `lang`, self-hosted fonts, print styles, reduced motion), and the accessibility toolchain wired into `just check`.
@@ -20,9 +23,9 @@ Create `packages/web`: Astro with static output and the Node adapter for two on-
 Process: Full pipeline.
 
 ## Acceptance criteria
-- [ ] `just check` runs axe against every template with representative data and crawls the built site with an accessibility linter; a weight budget per page type is enforced.
-- [ ] An empty page passes all checks; the site reads from `@just-us/db` through a read-only role.
-- [ ] Every added dependency is listed with its reason.
+- [x] `just check` runs axe against every template with representative data and crawls the built site with an accessibility linter; a weight budget per page type is enforced.
+- [x] An empty page passes all checks; the site reads from `@just-us/db` through a read-only role.
+- [x] Every added dependency is listed with its reason.
 
 ## Research
 `docs/research/web-scaffold.md` (2026-11-15; registry versions from `npm view`, nothing installed). Stack: astro 7.4.12
@@ -158,3 +161,4 @@ WEB_DATABASE_URL); record `data-freshness-loaded.json`.
 - 2026-12-08 tester: ready for review, check green; moved to review (reviewer agent).
 - 2026-12-08 reviewer approve with fixes; findings 1, 2, 4, 5 sent to the implementer as a fix pass; 3 → M2-10, 6 → M2-09, 8 → follow-up; then final-approval.
 - 2026-12-08 fix pass done; moved to final-approval (gate 2). Merge after M2-11: renumber to 0004, re-migrate databases that applied this branch's 0003, schema.md Roles paragraph, dev db migrate + web-role, freshness fixture, full check.
+- 2026-12-11 Dakota approved; main merged into the branch (f082601: migration renumbered 0003→0004, journal idx 4, snapshot chained to M2-11's, counts 4→5, the auto-merged journal test corrected), then merged to main second (f282cfd, --no-ff). Orchestrator: `justus_m2_04_test` recreated; dev db migrated (0003+0004) and `just web-role` run; root `.env` gained `WEB_DATABASE_URL`; `data-freshness-loaded.json` recorded from the dev database with two fixture tests; schema.md Roles paragraph; CLAUDE.md web commands. Manual screen-reader, 400% zoom and print passes stay with the page cards (M2-06..M2-09).

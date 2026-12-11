@@ -61,11 +61,13 @@ just db-clean-test         drop idle throwaway test databases left by killed run
 just ingest <args>         e.g. just ingest federal --congress 119 --since 2026-09-01
 just lookup "<address>"
 just qa                    data-quality report
+just web-dev | web-build | web-check   Astro dev server; static build; a11y/HTML/weight checks over the build (in check)
+just web-role              create/update the read-only `justus_web` login named in WEB_DATABASE_URL
 just board | just card M1-04
 ```
 
 Copy `.env.example` to `.env`; `just` loads it. Keys: `CONGRESS_API_KEY` (api.data.gov; also
-GovInfo), `OPENSTATES_API_KEY`, `ANTHROPIC_API_KEY`.
+GovInfo), `OPENSTATES_API_KEY`, `ANTHROPIC_API_KEY`, `WEB_DATABASE_URL` (read-only login the web build uses).
 
 ## Data sources (verified live 2026-09-26; details in docs/research/)
 

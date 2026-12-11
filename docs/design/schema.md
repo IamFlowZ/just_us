@@ -449,6 +449,18 @@ create table ingest_runs (
 create index ingest_runs_scope_idx on ingest_runs (scope, started_at desc);
 ```
 
+## Roles (M2-04)
+
+Two Postgres roles besides the owner. `justus_web_reader` is a `NOLOGIN` group role created by migration 0004 with
+`USAGE` on `public`, `SELECT` on every public table (default privileges cover tables added later) and an explicit `REVOKE`
+on the private ones: `subscribers`, `subscriber_districts`, `magic_link_tokens`, `digest_issues`, `sends`. The
+public/private classification lives in `packages/db/src/schema/table-access.ts` (`TABLE_ACCESS`); a unit test fails
+when a schema table is unclassified, and the migration's REVOKE list must match the private keys. `justus_web` is the
+login role the web build connects through (`WEB_DATABASE_URL`); `just web-role` creates or updates it as a member of the
+group, never in a migration, so no password lives in the repo. The build asserts at startup that its role cannot write.
+Roles are cluster-wide; grants are per database, so every database the web reads is migrated and gets its own
+`just web-role` run.
+
 ## Loader contract (settled in the M1-02 review, 2026-09-27)
 
 Every loader takes a required `managedColumns` list. On conflict only those columns are overwritten
