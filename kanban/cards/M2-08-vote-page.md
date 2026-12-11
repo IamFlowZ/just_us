@@ -2,14 +2,14 @@
 id: M2-08
 title: Vote page
 milestone: M2
-status: backlog
+status: design
 depends_on: [M2-05]
 branch: null
 approvals:
   design: null
   final: null
 created: 2026-11-07
-updated: 2026-11-07
+updated: 2026-12-11
 ---
 ## Goal
 Question, date, result, totals, and the positions table: one row per legislator with party and district, header scope, ordered by the server (static).
@@ -35,3 +35,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
+- 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent), in parallel with M2-05 research; the note must state the view model it needs from M2-05.

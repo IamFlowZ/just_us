@@ -2,7 +2,7 @@
 id: M2-09
 title: Address lookup form and result page
 milestone: M2
-status: backlog
+status: design
 depends_on: [M2-04, M1-14]
 branch: null
 approvals:
@@ -37,3 +37,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 ## Log
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-12-08 From M2-04 review: `check-page-weight.ts` and the link audit count only `<script type=module src>`; Astro islands load via `<astro-island component-url/renderer-url>` plus an inline script, so the lookup island's Vue runtime (~74 KB raw) would escape the 90 KiB budget. Extend both before the lookup page ships.
+- 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent). Independent of M2-05 (uses packages/geo).
