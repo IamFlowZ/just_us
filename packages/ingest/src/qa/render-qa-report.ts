@@ -189,6 +189,57 @@ function billsSection(report: QaReport): readonly string[] {
   );
 }
 
+/** M2-11: LSA digest coverage per Indiana session, then summary provenance. */
+function digestsSection(report: QaReport): readonly string[] {
+  const provenance = Object.entries(report.summaryProvenance.byGenerator)
+    .map(([generator, rows]) => `${generator} ${number(rows)}`)
+    .join(', ');
+  return [
+    ...(report.digests.length === 0
+      ? []
+      : renderTable(
+          [
+            'session',
+            'bills+jr',
+            'with digest',
+            'none upstream',
+            'vehicle',
+            'resolutions',
+            'with digest',
+            'not current',
+            'several current',
+          ],
+          report.digests.map((coverage) => [
+            coverage.session,
+            number(coverage.eligibleBills),
+            number(coverage.eligibleWithCurrentDigest),
+            number(coverage.eligibleWithoutSourceDigest),
+            number(coverage.vehicleBillsWithoutSourceDigest),
+            number(coverage.resolutions),
+            number(coverage.resolutionsWithCurrentDigest),
+            number(coverage.sourceDigestNotCurrent),
+            number(coverage.multipleCurrentDigests),
+          ]),
+          ['left', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
+        )),
+    ...report.digests.flatMap((coverage) =>
+      (
+        [
+          ['not current', coverage.examples.sourceDigestNotCurrent],
+          ['several current', coverage.examples.multipleCurrentDigests],
+          [
+            'no digest upstream, not a vehicle bill',
+            coverage.examples.nonVehicleWithoutSourceDigest,
+          ],
+        ] as const
+      )
+        .filter(([, identifiers]) => identifiers.length > 0)
+        .map(([label, identifiers]) => `  ${coverage.session} ${label}: ${identifiers.join(', ')}`),
+    ),
+    `  summaries by generator: ${provenance === '' ? 'none' : provenance}; not official text ${number(report.summaryProvenance.generatedRows)}`,
+  ];
+}
+
 function votesSection(report: QaReport): readonly string[] {
   return [
     ...renderTable(
@@ -323,6 +374,7 @@ export function renderQaReport(report: QaReport): string {
     ...section('SESSIONS', sessionsSection(report)),
     ...section('ROSTER', rosterSection(report)),
     ...section('BILLS', billsSection(report)),
+    ...section('DIGESTS', digestsSection(report)),
     ...section('VOTES', votesSection(report)),
     ...section('UNRESOLVED VOTERS', [
       ...ratesLines(report).filter((line) => line.includes('positions')),

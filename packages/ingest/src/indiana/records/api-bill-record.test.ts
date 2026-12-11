@@ -105,6 +105,16 @@ describe('toBillRecordFromApi (recorded HB 1065)', () => {
     );
   });
 
+  it('carries the digest abstract as received (M2-11)', () => {
+    expect(record.abstracts).toEqual([
+      {
+        abstract:
+          'Provides that a person who knowingly or intentionally violates a specified provision by commingling the funds of a committee with the personal funds of an officer, a member, or an associate of the committee commits a Class A misdemeanor. Enhances the penalty to a Level 6 felony if a person commingles at least $50,000 of committee funds.',
+        note: 'Digest',
+      },
+    ]);
+  });
+
   it('keeps the bill without `votes` as the raw payload', () => {
     expect(record.raw.adapter).toBe('openstates-api-v3');
     expect(record.raw.payload).not.toHaveProperty('votes');
@@ -147,6 +157,18 @@ describe('toBillRecordFromApi (synthetic edits)', () => {
       RECORDED_AT,
     );
     expect(record.sponsorships[0]?.personId).toBeNull();
+  });
+
+  it('turns an empty abstracts list into an empty (provided) set, and a missing note into ""', () => {
+    expect(toBillRecordFromApi({ ...hb1065, abstracts: [] }, RECORDED_AT).abstracts).toEqual([]);
+    const [digest] = hb1065.abstracts;
+    if (digest === undefined) {
+      throw new Error('fixture lost its abstract');
+    }
+    const { note: _note, ...withoutNote } = digest;
+    expect(
+      toBillRecordFromApi({ ...hb1065, abstracts: [withoutNote] }, RECORDED_AT).abstracts,
+    ).toEqual([{ abstract: digest.abstract, note: '' }]);
   });
 
   it('turns an empty vote list into an empty (authoritative) vote set, not null', () => {

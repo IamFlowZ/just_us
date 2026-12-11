@@ -20,6 +20,7 @@ const SECTION_TITLES = [
   'SESSIONS',
   'ROSTER',
   'BILLS',
+  'DIGESTS',
   'VOTES',
   'UNRESOLVED VOTERS',
   'UNRESOLVED SPONSORS',
@@ -37,6 +38,35 @@ describe('renderQaReport', () => {
     const positions = SECTION_TITLES.map((title) => text.split('\n').indexOf(title));
     expect(positions.every((position) => position > 0)).toBe(true);
     expect(positions).toEqual(positions.toSorted((left, right) => left - right));
+  });
+
+  it('prints digest coverage per session, its anomalies and summary provenance (M2-11)', () => {
+    const text = renderQaReport(report());
+    expect(text).toContain('summaries by generator: crs 1,386, lsa 871; not official text 0');
+    expect(text).toMatch(/2026\s+759\s+697\s+62\s+62\s+176\s+174\s+0\s+0/);
+    const withAnomaly = renderQaReport(
+      report({
+        digests: [
+          {
+            session: '2026',
+            eligibleBills: 759,
+            eligibleWithCurrentDigest: 696,
+            eligibleWithoutSourceDigest: 62,
+            vehicleBillsWithoutSourceDigest: 62,
+            resolutions: 176,
+            resolutionsWithCurrentDigest: 174,
+            sourceDigestNotCurrent: 1,
+            multipleCurrentDigests: 0,
+            examples: {
+              sourceDigestNotCurrent: ['HB 1001'],
+              multipleCurrentDigests: [],
+              nonVehicleWithoutSourceDigest: [],
+            },
+          },
+        ],
+      }),
+    );
+    expect(withAnomaly).toContain('  2026 not current: HB 1001');
   });
 
   it('prints every check with its status, observation and rule', () => {

@@ -10,10 +10,12 @@ import {
   BULK_TRIMMED_ARCHIVE_PATH,
   RECORDED_AT,
   RECORDED_BILL_IDENTIFIERS,
+  type RECORDED_DIGEST_EDGE_IDENTIFIERS,
   RECORDED_FORMER_MEMBER_ID,
   type RecordedBillsPage,
   recordedBill,
   recordedBills,
+  recordedDigestEdgeBill,
   recordedDirectory,
   recordedLegislatorId,
 } from '../test-support/recorded-fixtures.js';
@@ -506,6 +508,7 @@ describe('mapBillRecord: API and bulk records of one bill map to the same rows (
         const { raw: _voteRaw, ...voteRow } = vote;
         return { vote: voteRow, positions: byKey(positions, (row) => row.voterKey) };
       }),
+      digest: bundle.digest,
       referencedPersonIds: [...bundle.referencedPersonIds].sort(),
       issues: byKey(bundle.issues, (issue) => `${issue.kind} ${issue.detail}`),
     };
@@ -532,5 +535,80 @@ describe('mapBillRecord: API and bulk records of one bill map to the same rows (
     expect(fromBulk.bill.raw).toMatchObject({ adapter: 'openstates-bulk-csv-2' });
     expect(fromBulk.bill.sourceUpdatedAt).toEqual(new Date('2026-09-27T23:05:57.623Z'));
     expect(fromBulk.bill.detailFetchedAt).toEqual(new Date('2026-09-27T23:05:57.623Z'));
+  });
+});
+
+describe('mapBillRecord: the LSA digest (M2-11)', () => {
+  const pages: readonly RecordedBillsPage[] = [
+    'identifiers',
+    'updated-since',
+    'action-since',
+    'session-1',
+    'session-2',
+  ];
+  const recorded = pages.flatMap((page) =>
+    recordedBills(page).map((bill) => toBillRecordFromApi(bill, RECORDED_AT)),
+  );
+
+  it('maps a digest for each of the 12 distinct recorded bills, titled by the bill', () => {
+    const digestsByBill = new Map(
+      recorded.map((record) => [record.identifier, bundleOf(record).digest]),
+    );
+    expect([...digestsByBill.keys()].sort()).toEqual(
+      [
+        'HB 1032',
+        'HB 1065',
+        'HB 1073',
+        'HB 1108',
+        'HB 1221',
+        'SB 164',
+        'SB 172',
+        'SB 179',
+        'SB 2',
+        'SB 246',
+        'SB 67',
+        'SB 80',
+      ].sort(),
+    );
+    for (const record of recorded) {
+      const digest = digestsByBill.get(record.identifier);
+      expect(digest?.kind, record.identifier).toBe('digest');
+      expect(digest).toMatchObject({ headline: record.title.trim() });
+    }
+  });
+
+  it.each([
+    ['HB 1001', 'digest'],
+    ['HB 1273', 'digest'],
+    ['SB 40', 'absent'],
+    ['HR 1', 'digest'],
+    ['HR 15', 'absent'],
+    ['HCR 16', 'digest'],
+  ] as const satisfies readonly (readonly [
+    (typeof RECORDED_DIGEST_EDGE_IDENTIFIERS)[number],
+    string,
+  ])[])('%s → %s', (identifier, kind) => {
+    const bundle = bundleOf(toBillRecordFromApi(recordedDigestEdgeBill(identifier), RECORDED_AT));
+    expect(bundle.digest.kind).toBe(kind);
+    expect(bundle.issues.filter((issue) => issue.kind.includes('digest'))).toEqual([]);
+  });
+
+  it('reports digest issues with the bill identifier and never the text', () => {
+    const [digest] = hb1065.abstracts ?? [];
+    if (digest === undefined) {
+      throw new Error('fixture lost HB 1065 abstract');
+    }
+    const bundle = bundleOf({
+      ...hb1065,
+      abstracts: [digest, { abstract: `${digest.abstract} Other.`, note: 'Digest' }],
+    });
+    expect(bundle.digest).toEqual({ kind: 'not-provided' });
+    expect(bundle.issues.filter((issue) => issue.kind === 'digest-ambiguous')).toEqual([
+      { kind: 'digest-ambiguous', detail: 'HB 1065: 2 different digests' },
+    ]);
+  });
+
+  it('leaves the digest not provided when the record carries no abstracts', () => {
+    expect(bundleOf({ ...hb1065, abstracts: null }).digest).toEqual({ kind: 'not-provided' });
   });
 });

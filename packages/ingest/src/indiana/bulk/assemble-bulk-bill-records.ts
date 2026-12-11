@@ -163,6 +163,8 @@ function compareBillRows(left: CsvRow, right: CsvRow): number {
 interface BulkIndexes {
   readonly generatedAt: string;
   readonly votesProvided: boolean;
+  /** False when the archive has no bill_abstracts.csv: every record's `abstracts` is then null. */
+  readonly abstractsProvided: boolean;
   readonly organizationClassifications: ReadonlyMap<string, string>;
   readonly abstractsByBill: ReadonlyMap<string, readonly CsvRow[]>;
   readonly actionsByBill: ReadonlyMap<string, readonly CsvRow[]>;
@@ -181,6 +183,7 @@ function buildIndexes(bulk: BulkCsvTables): BulkIndexes {
   return {
     generatedAt: bulk.readme.generatedAt,
     votesProvided: tables.votes !== null,
+    abstractsProvided: tables.billAbstracts !== null,
     organizationClassifications: new Map(
       rowsOf(tables.organizations).map((row) => [cell(row, 'id'), cell(row, 'classification')]),
     ),
@@ -338,6 +341,7 @@ function assembleBill(
     }
     votes = assembled.value;
   }
+  const abstractRows = indexes.abstractsByBill.get(billId) ?? [];
   const sourceRows = indexes.sourcesByBill.get(billId) ?? [];
   const versionRows = indexes.versionsByBill.get(billId) ?? [];
   return ok({
@@ -355,13 +359,16 @@ function assembleBill(
     // Stable: rows sharing an order keep their CSV order (the mapper rejects repeated orders).
     actions: actions.value.toSorted((left, right) => left.order - right.order),
     versions: versionRows.map((row) => assembleVersion(row, indexes)),
+    abstracts: indexes.abstractsProvided
+      ? abstractRows.map((row) => ({ abstract: cell(row, 'abstract'), note: cell(row, 'note') }))
+      : null,
     votes,
     fetchedAt: indexes.generatedAt,
     raw: {
       adapter: BULK_RAW_ADAPTER,
       payload: {
         bill,
-        abstracts: indexes.abstractsByBill.get(billId) ?? [],
+        abstracts: abstractRows,
         sources: sourceRows,
         sponsorships: sponsorshipRows,
         actions: actionRows,
@@ -380,8 +387,9 @@ function assembleBill(
  * organization fails the bill with `bulk-reference`). List cells are Python list reprs, `primary`
  * is `True`/`False`, `order` and `value` are non-negative integers; a bad cell fails its bill with
  * `record-schema`, as does a bill id that bills.csv repeats. `updatedAt` and `fetchedAt` are the
- * README's Generated At; `openstatesUrl` is null. Positions, counts and sources keep their CSV
- * order; actions are sorted by `order`.
+ * README's Generated At; `openstatesUrl` is null; `abstracts` is null on every record when the
+ * archive has no bill_abstracts.csv (stored digests stay untouched), else the bill's rows.
+ * Positions, counts and sources keep their CSV order; actions are sorted by `order`.
  */
 export function assembleBulkBillRecords(bulk: BulkCsvTables): BulkAssembly {
   const indexes = buildIndexes(bulk);

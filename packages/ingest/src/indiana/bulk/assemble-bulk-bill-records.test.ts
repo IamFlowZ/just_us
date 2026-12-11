@@ -200,6 +200,23 @@ describe('assembleBulkBillRecords on the real 2026 export', () => {
     ]);
   });
 
+  it('carries one Digest abstract per bill, found under the upper-case IN/2026/ entry (M2-11)', () => {
+    expect(bulk.tables.billAbstracts).not.toBeNull();
+    expect(
+      assembly.records.map((record) => [
+        record.identifier,
+        record.abstracts?.map((abstract) => abstract.note),
+      ]),
+    ).toEqual([
+      ['HB 1032', ['Digest']],
+      ['HB 1065', ['Digest']],
+      ['SB 164', ['Digest']],
+    ]);
+    expect(recordOf(assembly.records, 'HB 1065').abstracts?.[0]?.abstract).toMatch(
+      /^Provides that a person who knowingly or intentionally violates/,
+    );
+  });
+
   it('keeps the joined CSV rows in raw', () => {
     const hb1065 = recordOf(assembly.records, 'HB 1065');
     expect(hb1065.raw.adapter).toBe(BULK_RAW_ADAPTER);
@@ -258,6 +275,7 @@ const apiBillsPageSchema = z.object({
           links: z.array(z.object({ url: z.string(), media_type: z.string() })),
         }),
       ),
+      abstracts: z.array(z.object({ abstract: z.string(), note: z.string().nullish() })),
       votes: z.array(
         z.object({
           id: z.string(),
@@ -292,7 +310,8 @@ function readApiBills(): z.output<typeof apiBillsPageSchema>['results'] {
     const exchange = recordedExchangeSchema.parse(
       JSON.parse(readFileSync(join(directory, name), 'utf8')),
     );
-    if (exchange.request.url.includes('identifier=')) {
+    // The 2026-09-27 identifier= page (HB 1065, HB 1032, SB 164), not the M2-11 digest edge page.
+    if (exchange.request.url.includes('identifier=HB+1065')) {
       return apiBillsPageSchema.parse(JSON.parse(exchange.response.body)).results;
     }
   }
@@ -363,6 +382,9 @@ describe('the bulk adapter agrees with the API on the same bills', () => {
       ),
     ).toEqual(
       sorted(api.versions.map((v) => [v.note, v.date, v.links.map((l) => [l.url, l.media_type])])),
+    );
+    expect(record.abstracts).toEqual(
+      api.abstracts.map((abstract) => ({ abstract: abstract.abstract, note: abstract.note ?? '' })),
     );
     expect(sorted((record.votes ?? []).map((vote) => vote.openstatesVoteId))).toEqual(
       sorted(api.votes.map((vote) => vote.id)),
@@ -532,6 +554,23 @@ describe('assembleBulkBillRecords failures', () => {
       }),
     );
     expect(recordOf(assembly.records, 'HB 1065').votes).toEqual([]);
+  });
+
+  it('marks every bill "abstracts not provided" when bill_abstracts.csv is absent (M2-11)', () => {
+    const assembly = assembleBulkBillRecords(withTables({ billAbstracts: null }));
+    expect(assembly.records.map((record) => record.abstracts)).toEqual([null, null, null]);
+  });
+
+  it('gives a bill without abstract rows an empty abstract set when the file is present', () => {
+    const assembly = assembleBulkBillRecords(
+      withTables({
+        billAbstracts: editTable(bulk.tables.billAbstracts, (rows) =>
+          rows.filter((row) => cellOf(row, 'bill_id') !== HB_1065_ID),
+        ),
+      }),
+    );
+    expect(recordOf(assembly.records, 'HB 1065').abstracts).toEqual([]);
+    expect(recordOf(assembly.records, 'SB 164').abstracts).toHaveLength(1);
   });
 
   it('fails a repeated bill id and keeps the first', () => {

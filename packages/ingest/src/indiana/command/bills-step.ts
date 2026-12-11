@@ -39,6 +39,7 @@ import {
 } from '../resolve/voter-directory.js';
 import type { LoadedBulkArchive } from './bulk-archive-source.js';
 import { classifyIngestStop, type IngestStop, remainingRequestsToday } from './daily-budget.js';
+import { digestCountsOf, digestWarnings, dryRunDigestCounts } from './digest-tally.js';
 import {
   type BillSyncMode,
   type IndianaIngestFlags,
@@ -292,6 +293,13 @@ async function processBillRecord(
       .length,
     voteCountMismatches: issueCount(bundle.issues, 'vote-count-mismatch'),
   });
+  for (const message of digestWarnings(bundle.issues)) {
+    // Ids only: never the digest text.
+    logger.warn(
+      { openstatesBillId: record.openstatesBillId, identifier: record.identifier },
+      message,
+    );
+  }
   if (context.dryRun) {
     for (const name of bundle.unresolvedVoterNames) {
       const key = `${name.chamber}:${name.name}`;
@@ -303,6 +311,7 @@ async function processBillRecord(
       updated: existing === null ? 0 : 1,
       positionsUnresolved: bundle.unresolvedVoterNames.length,
       sponsorshipsUnresolved: bundle.unresolvedSponsorships,
+      ...dryRunDigestCounts(bundle.digest, bundle.issues),
     });
     return;
   }
@@ -357,6 +366,7 @@ async function processBillRecord(
     votesUnchanged: outcome.votesUnchanged,
     votesRestored: outcome.votesRestored,
     votesRemoved: outcome.votesRemoved,
+    ...digestCountsOf(outcome.digest, bundle.issues),
   });
 }
 

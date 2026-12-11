@@ -3,7 +3,13 @@
  * override one part to make one check warn or fail.
  */
 import type { QaReportSections } from '../evaluate-qa-checks.js';
-import type { QaFederalMember, QaRunCounts, QaScopeRuns, QaVoteGroup } from '../qa-report.js';
+import type {
+  QaDigestCoverage,
+  QaFederalMember,
+  QaRunCounts,
+  QaScopeRuns,
+  QaVoteGroup,
+} from '../qa-report.js';
 import { QA_REPORT_SCHEMA_VERSION } from '../qa-report.js';
 
 /** Every counter 0, no kinds. */
@@ -78,6 +84,27 @@ function member(name: string, chamber: QaFederalMember['chamber'], index: number
   };
 }
 
+/** The observed 2026 digest coverage (M2-11 design §7.1); override what the test is about. */
+export function digestCoverage(overrides: Partial<QaDigestCoverage> = {}): QaDigestCoverage {
+  return {
+    session: '2026',
+    eligibleBills: 759,
+    eligibleWithCurrentDigest: 697,
+    eligibleWithoutSourceDigest: 62,
+    vehicleBillsWithoutSourceDigest: 62,
+    resolutions: 176,
+    resolutionsWithCurrentDigest: 174,
+    sourceDigestNotCurrent: 0,
+    multipleCurrentDigests: 0,
+    examples: {
+      sourceDigestNotCurrent: [],
+      multipleCurrentDigests: [],
+      nonVehicleWithoutSourceDigest: [],
+    },
+    ...overrides,
+  };
+}
+
 /** Nine representatives and two senators, every identifier present. */
 export function fullDelegation(): readonly QaFederalMember[] {
   return [
@@ -105,6 +132,8 @@ export function healthySections(): QaReportSections {
       federal: { congress: 119, members: fullDelegation() },
     },
     bills: [],
+    digests: [digestCoverage()],
+    summaryProvenance: { generatedRows: 0, byGenerator: { crs: 1_386, lsa: 871 } },
     votes: [
       voteGroup(),
       voteGroup({ chamber: 'senate', votes: 301, positions: 14_932 }),

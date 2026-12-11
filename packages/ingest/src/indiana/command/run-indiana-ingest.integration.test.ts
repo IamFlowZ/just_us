@@ -8,19 +8,27 @@ import {
   legislators,
   seedAll,
   sponsorships,
+  summaries,
   terms,
   votePositions,
   votes,
 } from '@just-us/db';
 import { useTestDatabase, withDeletesForbidden } from '@just-us/db/testing';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { escapeMarkdownText } from '../../common/markdown-text.js';
+import type { OpenStatesBillDto } from '../client/dtos.js';
 import { OpenStatesSessionNotFoundError } from '../errors.js';
+import { normalizeDigestText } from '../map/map-digest.js';
+import { createFakeOpenStates } from '../test-support/fake-open-states.js';
 import { runHarnessedIngest } from '../test-support/ingest-harness.js';
 import {
   BULK_TRIMMED_ARCHIVE_PATH,
   RECORDED_BILL_IDENTIFIERS,
   RECORDED_FORMER_MEMBER_ID,
+  type RecordedBillsPage,
+  recordedBills,
+  recordedRosterSlice,
   TEST_API_KEY,
 } from '../test-support/recorded-fixtures.js';
 
@@ -36,7 +44,38 @@ const SOFT_DELETE_TABLES = [
   'terms',
   'legislators',
   'bills',
+  'summaries',
 ] as const;
+/** Every recorded bills page: 12 distinct bills with a digest, plus the six M2-11 edge bills. */
+const ALL_RECORDED_PAGES: readonly RecordedBillsPage[] = [
+  'identifiers',
+  'updated-since',
+  'action-since',
+  'session-1',
+  'session-2',
+  'digest-edges',
+];
+const SMALL_ROSTER_MINIMUM = 10;
+
+/** Each recorded bill once (SB 179 is on two pages). */
+function everyRecordedBill(): readonly OpenStatesBillDto[] {
+  const byId = new Map<string, OpenStatesBillDto>();
+  for (const page of ALL_RECORDED_PAGES) {
+    for (const bill of recordedBills(page)) {
+      byId.set(bill.id, bill);
+    }
+  }
+  return [...byId.values()];
+}
+
+/** The digest text a recorded bill carries, when it is a real one (design §4.1). */
+function realDigestOf(bill: OpenStatesBillDto): string | null {
+  const texts = bill.abstracts
+    .filter((abstract) => abstract.note === 'Digest')
+    .map((abstract) => normalizeDigestText(abstract.abstract))
+    .filter((text) => text !== '' && text !== 'None');
+  return texts[0] ?? null;
+}
 
 describe('runIndianaIngest over recorded exchanges', () => {
   const database = useTestDatabase();
@@ -122,7 +161,35 @@ describe('runIndianaIngest over recorded exchanges', () => {
         })
         .from(terms)
         .orderBy(asc(terms.id)),
+      summaries: await db
+        .select({
+          id: summaries.id,
+          billVersionId: summaries.billVersionId,
+          inputSha256: summaries.inputSha256,
+          isCurrent: summaries.isCurrent,
+        })
+        .from(summaries)
+        .orderBy(asc(summaries.id)),
     };
+  }
+
+  /** The current lsa rows of each bill, with whether each sits on the bill's max-sequence live version. */
+  async function currentDigests() {
+    const rows = await database.db
+      .select({
+        billSourceId: bills.sourceId,
+        identifier: bills.identifier,
+        onLatestLiveVersion: sql<boolean>`${billVersions.removedAt} is null and ${billVersions.sequence} = (
+          select max(latest.sequence) from bill_versions latest
+          where latest.bill_id = ${bills.id} and latest.removed_at is null)`,
+        bodyMarkdown: summaries.bodyMarkdown,
+      })
+      .from(summaries)
+      .innerJoin(billVersions, eq(billVersions.id, summaries.billVersionId))
+      .innerJoin(bills, eq(bills.id, billVersions.billId))
+      .where(and(eq(summaries.generator, 'lsa'), eq(summaries.isCurrent, true)))
+      .orderBy(asc(bills.identifier));
+    return rows;
   }
 
   it('loads sessions, the roster with terms, three bills with every child set, votes and positions, hydrates the former member; a re-run is a no-op', async () => {
@@ -151,6 +218,9 @@ describe('runIndianaIngest over recorded exchanges', () => {
         sponsorshipsUnresolved: 0,
         removed: 0,
         restored: 0,
+        digestsInserted: 3,
+        digestsAbsent: 0,
+        digestsUnattached: 0,
       },
     });
     expect(report.budget.usedThisRun).toBe(7);
@@ -260,8 +330,10 @@ describe('runIndianaIngest over recorded exchanges', () => {
         votesInserted: 7,
         peopleHydrated: 1,
         positionsUnresolved: 0,
+        digestsInserted: 3,
       },
     });
+    expect(await currentDigests()).toHaveLength(3);
     // Sessions and people only: the archive itself costs no Open States request.
     expect(bulk.report.budget.usedThisRun).toBe(6);
     const afterBulk = await snapshot();
@@ -273,6 +345,10 @@ describe('runIndianaIngest over recorded exchanges', () => {
       restored: 0,
       votesInserted: 0,
       votesRemoved: 0,
+      // Bulk and API map one digest to the same hash: no new summary row.
+      digestsInserted: 0,
+      digestsSuperseded: 0,
+      digestsUnchanged: 3,
     });
     const afterApi = await snapshot();
     const ids = (rows: unknown): unknown => (rows as { id: string }[]).map((row) => row.id);
@@ -283,9 +359,86 @@ describe('runIndianaIngest over recorded exchanges', () => {
       'sponsorships',
       'actions',
       'versions',
+      'summaries',
     ] as const) {
       expect(ids(afterApi[table])).toEqual(ids(afterBulk[table]));
     }
+  });
+
+  it('M2-11: every recorded bill with a real digest gets exactly one current lsa row on its latest live version; official text only; a re-run writes no summary', async () => {
+    const pool = everyRecordedBill();
+    const withDigest = pool.filter((bill) => realDigestOf(bill) !== null);
+    expect(pool).toHaveLength(18);
+    expect(withDigest).toHaveLength(16);
+    const runFull = (now: string) =>
+      runHarnessedIngest(database.db, {
+        now,
+        flags: { full: true },
+        minimumRosterSize: SMALL_ROSTER_MINIMUM,
+        openStates: (meter) =>
+          createFakeOpenStates(meter, {
+            bills: () => [pool],
+            currentPeople: recordedRosterSlice(20),
+            knownPeople: [],
+          }).client,
+      });
+
+    const first = await runFull(NOW);
+    expect(first.report.exitCode).toBe(0);
+    expect(first.report.bills.counts).toMatchObject({
+      fetched: 18,
+      failed: 0,
+      digestsInserted: 16,
+      digestsSuperseded: 0,
+      digestsUnchanged: 0,
+      digestsRetired: 0,
+      digestsAbsent: 2,
+      digestsUnattached: 0,
+    });
+    const [billsRun] = await database.db
+      .select({ counts: ingestRuns.counts })
+      .from(ingestRuns)
+      .where(eq(ingestRuns.scope, 'indiana:bills:2026'));
+    expect(billsRun?.counts).toMatchObject({ digestsInserted: 16, digestsAbsent: 2 });
+
+    // AC1: one current row per bill with a digest, on its max-sequence live version; none for SB 40, HR 15.
+    const current = await currentDigests();
+    expect(current.map((row) => row.billSourceId).sort()).toEqual(
+      withDigest.map((bill) => bill.id).sort(),
+    );
+    expect(current.every((row) => row.onLatestLiveVersion)).toBe(true);
+    expect(current.map((row) => row.identifier)).not.toContain('SB 40');
+    expect(current.map((row) => row.identifier)).not.toContain('HR 15');
+
+    // AC3: official text only, byte for byte the escaped normalised source text.
+    const stored = await database.db.select().from(summaries);
+    expect(stored).toHaveLength(16);
+    for (const row of stored) {
+      expect(row).toMatchObject({
+        generator: 'lsa',
+        model: null,
+        promptVersion: null,
+        inputTokens: null,
+        outputTokens: null,
+        reviewStatus: 'auto_approved',
+      });
+    }
+    for (const bill of withDigest) {
+      const row = current.find((candidate) => candidate.billSourceId === bill.id);
+      expect(row?.bodyMarkdown, bill.identifier).toBe(escapeMarkdownText(realDigestOf(bill) ?? ''));
+    }
+
+    const before = await snapshot();
+    const again = await withDeletesForbidden(database.pool, [...SOFT_DELETE_TABLES], () =>
+      runFull(LATER),
+    );
+    expect(again.report.bills.counts).toMatchObject({
+      digestsInserted: 0,
+      digestsSuperseded: 0,
+      digestsUnchanged: 16,
+      digestsAbsent: 2,
+    });
+    expect(await snapshot()).toEqual(before);
   });
 
   it("people counts: 'restored' counts legislators only, a restored term once in termsRestored", async () => {

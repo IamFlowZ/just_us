@@ -21,6 +21,10 @@ export const MAPPING_ISSUE_KINDS = [
   'unrecognized-party',
   'unrecognized-session-classification',
   'unusable-district',
+  /** Two different `Digest` abstracts on one bill: the stored digest is left as it is (M2-11). */
+  'digest-ambiguous',
+  /** An abstract whose note is not `Digest`: ignored (M2-11). */
+  'abstract-not-digest',
 ] as const;
 /** One of {@link MAPPING_ISSUE_KINDS}. */
 export type MappingIssueKind = (typeof MAPPING_ISSUE_KINDS)[number];

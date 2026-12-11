@@ -74,6 +74,10 @@ export function toBillRecordFromApi(
       date: version.date,
       links: version.links.map((link) => ({ url: link.url, mediaType: link.media_type })),
     })),
+    abstracts: bill.abstracts.map((abstract) => ({
+      abstract: abstract.abstract,
+      note: abstract.note ?? '',
+    })),
     votes: votes.map(toVoteRecordFromApi),
     fetchedAt,
     raw: { adapter: API_ADAPTER, payload: billWithoutVotes },

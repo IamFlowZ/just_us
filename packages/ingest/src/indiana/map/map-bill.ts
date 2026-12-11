@@ -26,6 +26,7 @@ import {
 import type { VoterDirectory } from '../resolve/voter-directory.js';
 import { parseIndianaBillIdentifier } from './bill-identifier.js';
 import { isIsoDate } from './calendar-dates.js';
+import { type IndianaDigestDraft, mapDigest } from './map-digest.js';
 import {
   chamberOfOrganization,
   mapVoteRecord,
@@ -93,6 +94,8 @@ export interface BillBundle {
   readonly versions: readonly IndianaBillVersionRow[];
   /** null ⇔ record.votes null: the vote set was not provided and stored votes stay untouched. */
   readonly votes: readonly VoteBundle[] | null;
+  /** The LSA digest of the bill's latest version (M2-11), or why there is none. */
+  readonly digest: IndianaDigestDraft;
   /** Sponsor and voter ids absent from the directory → hydration. */
   readonly referencedPersonIds: readonly string[];
   readonly issues: readonly MappingIssue[];
@@ -321,6 +324,14 @@ export function mapBillRecord(
   const versions = mapVersions(record.versions, record.openstatesBillId);
   issues.push(...versions.issues);
 
+  const digest = mapDigest(record.abstracts, record.title);
+  issues.push(
+    ...digest.issues.map((issue) => ({
+      ...issue,
+      detail: `${record.identifier}: ${issue.detail}`,
+    })),
+  );
+
   // Votes: one bundle per natural key; identical duplicates dropped, conflicting ones fatal.
   let votes: VoteBundle[] | null = null;
   const unresolvedVoterNames: UnresolvedVoterName[] = [];
@@ -394,6 +405,7 @@ export function mapBillRecord(
     actions: actions.value,
     versions: versions.rows,
     votes,
+    digest: digest.digest,
     referencedPersonIds: [...referencedPersonIds],
     issues,
     unresolvedVoterNames,

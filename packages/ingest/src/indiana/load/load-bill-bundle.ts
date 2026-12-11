@@ -24,6 +24,11 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { OpenStatesVoteKeyConflictError, type VoteKeyConflict } from '../errors.js';
 import type { BillBundle } from '../map/map-bill.js';
 import type { ExistingBillState } from './read-existing-bill-state.js';
+import {
+  type IndianaDigestOutcome,
+  latestVersionKey,
+  reconcileIndianaDigest,
+} from './reconcile-indiana-digest.js';
 
 /** Bill columns the Indiana ingest owns; status and significance belong to later stages. */
 export const INDIANA_BILL_MANAGED_COLUMNS = [
@@ -109,6 +114,8 @@ export interface BillLoadOutcome {
   readonly sponsorships: ChildSetCounts;
   readonly actions: ChildSetCounts;
   readonly versions: ChildSetCounts;
+  /** What happened to the bill's LSA digest (M2-11). */
+  readonly digest: IndianaDigestOutcome;
   /** Summed over the bill's votes. */
   readonly positions: ChildSetCounts;
   /** Only when the bundle carried a vote set. */
@@ -205,7 +212,8 @@ async function findVotesMovingHere(
 /**
  * In one transaction (after the per-bill advisory lock):
  *  1. upsertBySourceKey(bills) → the bill id;
- *  2. replaceChildSet for sponsorships, actions and versions (keyed by `source_key`);
+ *  2. replaceChildSet for sponsorships, actions and versions (keyed by `source_key`), then the
+ *     bill's LSA digest onto its latest live version (`reconcileIndianaDigest`, M2-11);
  *  3. when the bundle carries votes: an incoming key that is live under another bill throws
  *     OpenStatesVoteKeyConflictError, rolling the whole bill back (the step counts a load-conflict)
  *     rather than moving the vote here and back on the other bill's next load; an incoming key that
@@ -252,22 +260,28 @@ export async function loadBillBundle(
         managedColumns: ACTION_MANAGED_COLUMNS,
       }),
     );
-    const versionCounts = toCounts(
-      await replaceChildSet(transaction, {
-        table: billVersions,
-        parentColumn: billVersions.billId,
-        childKeyColumn: billVersions.sourceKey,
-        parentId: billId,
-        rows: bundle.versions.map((row) => ({ ...row, billId })),
-        managedColumns: VERSION_MANAGED_COLUMNS,
-      }),
-    );
+    const versionReplacement = await replaceChildSet(transaction, {
+      table: billVersions,
+      parentColumn: billVersions.billId,
+      childKeyColumn: billVersions.sourceKey,
+      parentId: billId,
+      rows: bundle.versions.map((row) => ({ ...row, billId })),
+      managedColumns: VERSION_MANAGED_COLUMNS,
+    });
+    // After the replace, the incoming set is exactly the bill's live version set.
+    const digestOutcome = await reconcileIndianaDigest(transaction, {
+      billId,
+      versionIdsByKey: new Map(versionReplacement.rows.map((row) => [row.childKey, row.id])),
+      latestVersionKey: latestVersionKey(bundle.versions),
+      digest: bundle.digest,
+    });
     const base = {
       billId,
       billOutcome: bill.outcome,
       sponsorships: sponsorshipCounts,
       actions: actionCounts,
-      versions: versionCounts,
+      versions: toCounts(versionReplacement),
+      digest: digestOutcome,
     };
     if (bundle.votes === null) {
       return {

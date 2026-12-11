@@ -9,6 +9,11 @@ export const QA_THRESHOLDS = {
   indianaUnresolvedNameVotesMax: 10,
   /** Unresolved live Indiana sponsorships / all of them. */
   indianaUnresolvedSponsorshipRateMax: 0.005,
+  /**
+   * Indiana bills and joint resolutions (hb, sb, hjr, sjr) with a current LSA digest / all of them,
+   * per session (M2-11 Q3). Below it the coverage check warns.
+   */
+  indianaDigestCoverageMin: 0.85,
   /** Seats per Indiana chamber. */
   indianaSeats: { house: 100, senate: 50 },
   /** Indiana's federal delegation. */

@@ -10,6 +10,7 @@ import { toIndianaLocalDate } from '../indiana/map/calendar-dates.js';
 import { evaluateQaChecks } from './evaluate-qa-checks.js';
 import { QA_REPORT_SCHEMA_VERSION, type QaReport } from './qa-report.js';
 import { readBillGroups } from './sections/bills.js';
+import { readIndianaDigestCoverage, readSummaryProvenance } from './sections/digests.js';
 import { readIdentity } from './sections/identity.js';
 import { readScopeRuns } from './sections/ingest-runs.js';
 import { readPresidingOfficerCredits } from './sections/presiding-officer.js';
@@ -44,6 +45,8 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
       const indiana = await readIndianaSeats(transaction, indianaDate);
       const members = await readFederalDelegation(transaction, congress);
       const bills = await readBillGroups(transaction);
+      const digests = await readIndianaDigestCoverage(transaction);
+      const summaryProvenance = await readSummaryProvenance(transaction);
       const votes = await readVoteGroups(transaction);
       const unresolved = await readUnresolved(transaction);
       const presidingOfficer = await readPresidingOfficerCredits(transaction);
@@ -55,6 +58,8 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
         sessions,
         roster: { indianaDate, indiana, federal: { congress, members } },
         bills,
+        digests,
+        summaryProvenance,
         votes,
         unresolved,
         presidingOfficer,

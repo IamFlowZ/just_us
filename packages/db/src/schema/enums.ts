@@ -30,7 +30,7 @@ export const VOTE_OPTIONS = ['yes', 'no', 'present', 'not_voting', 'excused', 'o
 export type VoteOption = (typeof VOTE_OPTIONS)[number];
 export const voteOptionEnum = pgEnum('vote_option', VOTE_OPTIONS);
 
-export const SUMMARY_GENERATORS = ['llm', 'crs', 'human'] as const;
+export const SUMMARY_GENERATORS = ['llm', 'crs', 'lsa', 'human'] as const;
 export type SummaryGenerator = (typeof SUMMARY_GENERATORS)[number];
 export const summaryGeneratorEnum = pgEnum('summary_generator', SUMMARY_GENERATORS);
 
