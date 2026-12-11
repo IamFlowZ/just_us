@@ -1,6 +1,6 @@
 ---
 id: M1-16
-title: Ingest ops live checks: --rate 15000 timing and cross-process Indiana lock
+title: "Ingest ops live checks: --rate 15000 timing and cross-process Indiana lock"
 milestone: M1
 status: backlog
 depends_on: [M1-13]
