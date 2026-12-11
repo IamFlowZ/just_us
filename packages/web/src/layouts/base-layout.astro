@@ -1,0 +1,48 @@
+---
+/**
+ * Every page's document: lang, title and description, a skip link as the first tab stop, the
+ * banner, main and contentinfo landmarks, and exactly one h1 (the heading, or the page title).
+ * Takes view models only; it never queries.
+ */
+import SiteFooter from '@/components/site-footer.astro';
+import SiteHeader from '@/components/site-header.astro';
+import type { DataFreshness } from '@/server/data-freshness';
+import '@/styles/global.css';
+
+export interface Props {
+  /** Becomes "<pageTitle> | just us"; also the visible h1 unless `heading` is given. */
+  readonly pageTitle: string;
+  readonly description: string;
+  readonly freshness: DataFreshness;
+  /** Visible h1 text when it differs from the title. */
+  readonly heading?: string;
+}
+
+const SITE_NAME = 'just us';
+const MAIN_CONTENT_ID = 'main-content';
+
+const { pageTitle, description, freshness, heading } = Astro.props;
+const documentTitle = `${pageTitle} | ${SITE_NAME}`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{documentTitle}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <a
+      class="skip-link bg-background px-4 py-2 text-link focus:absolute focus:left-2 focus:top-2 focus:z-50"
+      href={`#${MAIN_CONTENT_ID}`}>Skip to main content</a
+    >
+    <SiteHeader siteName={SITE_NAME} />
+    <main id={MAIN_CONTENT_ID} class="mx-auto w-full max-w-3xl flex-1 px-4 py-8" tabindex="-1">
+      <h1 class="mb-6 text-3xl font-bold leading-tight">{heading ?? pageTitle}</h1>
+      <slot />
+    </main>
+    <SiteFooter freshness={freshness} />
+  </body>
+</html>

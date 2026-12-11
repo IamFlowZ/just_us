@@ -4,8 +4,9 @@
  * constraint fired have to look through the chain instead of matching the message.
  */
 
-/** SQLSTATE codes of the constraint violations the schema is expected to raise. */
+/** SQLSTATE codes of the constraint violations and privilege refusals tests expect. */
 export const POSTGRES_ERROR_CODES = {
+  insufficientPrivilege: '42501',
   notNullViolation: '23502',
   foreignKeyViolation: '23503',
   uniqueViolation: '23505',

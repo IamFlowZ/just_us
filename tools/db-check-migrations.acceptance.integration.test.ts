@@ -105,12 +105,16 @@ async function leakedScratchCopies(before: ReadonlyArray<string>): Promise<Reado
   return leaked;
 }
 
-/** `0004` when the committed journal holds 0000–0003: the number drizzle-kit gives the next migration. */
+/** The number drizzle-kit gives the next migration: the committed journal's latest idx + 1. */
 async function nextMigrationPrefix(): Promise<string> {
   const journal = JSON.parse(await readFile(join(COMMITTED, 'meta', '_journal.json'), 'utf8')) as {
-    entries: ReadonlyArray<unknown>;
+    entries: Array<{ idx: number }>;
   };
-  return String(journal.entries.length).padStart(4, '0');
+  const latest = journal.entries.at(-1);
+  if (latest === undefined) {
+    throw new Error('the committed journal has no entries');
+  }
+  return String(latest.idx + 1).padStart(4, '0');
 }
 
 async function alteredCopy(alter: (snapshot: Snapshot) => void): Promise<string> {

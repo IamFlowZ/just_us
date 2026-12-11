@@ -104,7 +104,7 @@ packages/web/
 Outside `packages/web`:
 
 ```
-packages/db/drizzle/0003_web_reader_role.sql   custom migration (drizzle-kit generate --custom): role + grants
+packages/db/drizzle/0004_web_reader_role.sql   custom migration (drizzle-kit generate --custom): role + grants
 packages/db/src/schema/table-access.ts         TABLE_ACCESS: every table classified 'public' | 'private'
 packages/db/src/client.ts                      CreateDatabaseOptions gains allowExitOnIdle?: boolean
 packages/shared/src/env/load-env.ts            loadEnvironment(schema, source) generic; loadEnv delegates to it
@@ -392,7 +392,7 @@ When the component under test is not a full document (a fragment), the helper wr
 
 ### 3.11 Schema changes
 
-- **New migration `0003_web_reader_role.sql`** (custom; §4.4). It adds the `justus_web_reader` role, grants,
+- **New migration `0004_web_reader_role.sql`** (custom; §4.4). It adds the `justus_web_reader` role, grants,
   default privileges and revokes on private tables. It changes no tables or columns, and the Drizzle schema is
   unchanged.
 - **New `TABLE_ACCESS` classification** (§3.8) in `packages/db/src/schema/table-access.ts`, exported from
@@ -559,7 +559,7 @@ contrast test measures. The design picks solid, which is simpler to reason about
 
 ### 4.4 The read-only role
 
-**Migration `0003_web_reader_role.sql`** runs as the migrating role (`justus` locally) in every database that
+**Migration `0004_web_reader_role.sql`** runs as the migrating role (`justus` locally) in every database that
 migrates: dev, test, the production stand-in, and per-card test databases.
 
 ```sql
@@ -641,7 +641,7 @@ greps `dist/` for the `WEB_DATABASE_URL` password.
 - **Builds are pure functions of the database contents.** Re-running `astro build` against the same data produces
   byte-identical HTML. Hashed asset names are content hashes, and the freshness date is data, not
   "now". The weight script therefore gives the same answer twice. `dist/` is wiped by Astro on each build.
-- **Migration 0003 is idempotent:** the role is created only when absent, and grants and revokes are
+- **Migration 0004 is idempotent:** the role is created only when absent, and grants and revokes are
   set-semantics. It runs once per database through the drizzle journal like every other migration.
 - **`just web-role` is idempotent:** it creates or alters the role and re-grants. Re-running it after a
   password change in `.env` updates the password.
@@ -860,7 +860,7 @@ Cost:
 | An empty page passes all checks | The home page against an empty dev database (`never-loaded`) passes `web-check` end to end; the same against a database with one succeeded `ingest_runs` row. The test builds into a temp `outDir` with the test database's role, then runs the audit, weight and html-validate functions programmatically. | integration | `src/build.integration.test.ts` |
 | the site reads from `@just-us/db` through a read-only role | As `justus_web_reader` (`SET ROLE` inside a transaction on the test database): SELECT on every `public` table succeeds; INSERT/UPDATE/DELETE/TRUNCATE on each fails with 42501; SELECT on every `private` table fails with 42501 | integration | `packages/db/src/web-reader-role.integration.test.ts` |
 | ″ | A table created after migration by the migrating role is SELECTable by the reader (default privileges) | integration | same file |
-| ″ | `TABLE_ACCESS` keys equal `listSchemaTableNames()` exactly; the private names in migration 0003's REVOKE equal the private keys | unit | `packages/db/src/schema/table-access.test.ts` |
+| ″ | `TABLE_ACCESS` keys equal `listSchemaTableNames()` exactly; the private names in migration 0004's REVOKE equal the private keys | unit | `packages/db/src/schema/table-access.test.ts` |
 | ″ | `findReadOnlyViolations`: superuser, a writable table, a readable private table each produce a violation; a clean report produces none | unit | `src/server/read-only-role.test.ts` |
 | ″ | `assertReadOnlyRole` passes as the reader and throws `WEB_DATABASE_ROLE_NOT_READ_ONLY` as the owner (the test connection) | integration | `src/server/read-only-role.integration.test.ts` |
 | ″ | `readDataFreshness` returns never-loaded on an empty table and the max `finished_at` of succeeded runs, ignoring running/failed | integration | `src/server/data-freshness.integration.test.ts` |

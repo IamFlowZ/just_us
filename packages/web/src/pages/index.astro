@@ -1,0 +1,22 @@
+---
+/**
+ * The home page. Empty for now (M2-09 adds the address form); it proves the read-only database
+ * path with a real read of when the data was last updated.
+ */
+import BaseLayout from '@/layouts/base-layout.astro';
+import { getBuildDatabase } from '@/server/build-database';
+import { readDataFreshness } from '@/server/data-freshness';
+
+const freshness = await readDataFreshness(await getBuildDatabase());
+---
+
+<BaseLayout
+  pageTitle="What your Indiana legislators did"
+  description="Plain-English summaries of the bills your Indiana legislators wrote and how they voted."
+  freshness={freshness}
+>
+  <p>
+    Find out what your state and federal legislators have done: the bills they wrote or supported,
+    and how they voted.
+  </p>
+</BaseLayout>

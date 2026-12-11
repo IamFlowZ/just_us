@@ -110,7 +110,7 @@ async function readSnapshot(name: string): Promise<Snapshot> {
 describe('migration 0002 on disk', () => {
   it('is the third journal entry, stamped after 0001 so migrated databases still apply it', async () => {
     const journal = await readJournal();
-    // Later migrations (M2-11's 0003 onward) follow it; the first three are fixed.
+    // Later migrations (M2-11's 0003, M2-04's 0004, …) follow it; the first three are fixed.
     expect(journal.slice(0, 3).map((entry) => [entry.idx, entry.tag])).toEqual([
       [0, INITIAL],
       [1, SOFT_DELETES],
@@ -298,7 +298,7 @@ describe('migration 0002 on a database', () => {
             'select count(*)::int as count from drizzle.__drizzle_migrations',
           )
         ).rows[0]?.count ?? -1;
-      // Every committed migration (0003 onward came later: M2-11).
+      // Every committed migration (0003 M2-11, 0004 M2-04 and later ones included), once each.
       const committed = (await readJournal()).length;
       expect(await applied()).toBe(committed);
       await applyMigrations(handle);

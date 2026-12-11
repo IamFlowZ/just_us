@@ -34,6 +34,14 @@ export * from './removable-table.js';
 export * from './schema/index.js';
 export * as schema from './schema/index.js';
 export {
+  type ClassifiedTableName,
+  listTablesWithAccess,
+  TABLE_ACCESS,
+  TABLE_ACCESS_LEVEL,
+  type TableAccessLevel,
+  WEB_READER_ROLE,
+} from './schema/table-access.js';
+export {
   buildIndianaDistrictSeedRows,
   INDIANA_DISTRICT_CYCLE,
   INDIANA_STATE_FIPS,

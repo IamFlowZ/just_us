@@ -29,6 +29,13 @@
       "when": 1796753128587,
       "tag": "0003_summary_generator_lsa",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796755008408,
+      "tag": "0004_web_reader_role",
+      "breakpoints": true
     }
   ]
 }
