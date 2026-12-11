@@ -9,7 +9,7 @@ approvals:
   design: null
   final: null
 created: 2026-11-07
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 ## Goal
 A form that POSTs to an on-demand route; the server calls the Census (with the 2020 fallback) and renders a full HTML result naming the matched address list and the five legislators; a Vue island improves the form when scripts run. Subscription is not on this card.
@@ -38,3 +38,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-12-08 From M2-04 review: `check-page-weight.ts` and the link audit count only `<script type=module src>`; Astro islands load via `<astro-island component-url/renderer-url>` plus an inline script, so the lookup island's Vue runtime (~74 KB raw) would escape the 90 KiB budget. Extend both before the lookup page ships.
 - 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent). Independent of M2-05 (uses packages/geo).
+- 2026-12-11 combined note handed back: `docs/design/M2-09-address-lookup.md`. `GET /lookup` static form (Vue island enhances only); `POST /lookup/results` on-demand, GET/HEAD/query string → 303 to `/lookup`; `handleLookupRequest` never throws (the Node adapter prints the request URL on errors); one fixed-vocabulary log line per request; `no-store`/`noindex`; rate limit per IPv4 / IPv6 /64 via HMAC under a per-process key, in memory, 10-minute TTL; 8 in flight, 15 s deadline; M1-14 no-match wording moved into a shared geo module; weight script and dist audit count `<astro-island>` component/renderer/before-hydration files transitively (closes the 2026-12-08 follow-up); privacy test runs the built server as a child process and scans its output. No schema change; no npm deps; web gains workspace dep `@just-us/geo` (+ `./testing` export). Unverified: Caddy proxy headers (M2-10 must test with a spoofed header and set `security.allowedDomains`). Six open questions (Q1 limits 10 burst / 1 per min / 8 in flight / 15 s; Q2 POST-only, no token; Q3 ZIP-changed notice yes; Q4 one field; Q5 `/legislators/<slug>` for both levels, merge M2-06 first; Q6 home-page form as plain HTML). Waiting on the other notes before gate 1.
