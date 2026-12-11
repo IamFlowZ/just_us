@@ -2,7 +2,7 @@
 id: M1-13
 title: Ingest operations follow-ups from the backfill
 milestone: M1
-status: final-approval
+status: done
 depends_on: [M1-08, M1-12]
 branch: card/M1-13-ingest-ops
 approvals:
@@ -10,20 +10,23 @@ approvals:
     by: Dakota
     date: 2026-10-07
     note: "'approve 14 and 09, 12, 13 with recommendations'. Q1 four-wide hydration; M1-09 R1/R2 adopted (design §11); sequenced after M1-12."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-11
+    note: "'approve all 3' (M2-11, M2-04, M1-13)."
 created: 2026-10-02
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 ## Goal
 Operational rough edges observed during the first real backfill (M1-08), none blocking the data.
 
 ## Acceptance criteria
-- [ ] Open States' per-minute 429 (10/min) is distinguished from the daily-quota stop: the client waits for the minute window instead of exiting 75 with "wait for 00:00 UTC" when Indiana commands run back to back.
-- [ ] Congress.gov pacing is configurable per key: the backfill key allows 20,000/h (`x-ratelimit-limit`) while the client paces 5,000/h; read the limit header or accept a `--rate` override so a full hydration takes under an hour.
-- [ ] Closed Senate sessions can receive a full pass on demand (`ingest federal --refresh` or `--full-pass <congress>-<session>`), complementing M1-12's QA record of expired holds.
-- [ ] A `just dump-production` recipe (or documented command) writes `pg_dump -Fc` of `justus_production` to `.claude/dumps/` and reminds the operator to copy it off the laptop.
+- [x] Open States' per-minute 429 (10/min) is distinguished from the daily-quota stop: the client waits for the minute window instead of exiting 75 with "wait for 00:00 UTC" when Indiana commands run back to back.
+- [x] Congress.gov pacing is configurable per key: the backfill key allows 20,000/h (`x-ratelimit-limit`) while the client paces 5,000/h; read the limit header or accept a `--rate` override so a full hydration takes under an hour.
+- [x] Closed Senate sessions can receive a full pass on demand (`ingest federal --refresh` or `--full-pass <congress>-<session>`), complementing M1-12's QA record of expired holds.
+- [x] A `just dump-production` recipe (or documented command) writes `pg_dump -Fc` of `justus_production` to `.claude/dumps/` and reminds the operator to copy it off the laptop.
 
-- [ ] QA's remediation hint for an expired Senate hold suggests a recent `--since` date (an old date also re-fetches House votes from Congress.gov) until the per-session `--refresh` exists; fix the `plan-vote-fetches.ts` JSDoc (names a non-existent `assertMenuKeepsStoredVotes`); retitle the START+20d policies test and add a seam test asserting `ifModifiedSince: null` under `--since`; round ratios up when a check fails so 0.5004% never prints as "0.500%" (M1-08 review round 2).
+- [x] QA's remediation hint for an expired Senate hold suggests a recent `--since` date (an old date also re-fetches House votes from Congress.gov) until the per-session `--refresh` exists; fix the `plan-vote-fetches.ts` JSDoc (names a non-existent `assertMenuKeepsStoredVotes`); retitle the START+20d policies test and add a seam test asserting `ifModifiedSince: null` under `--since`; round ratios up when a check fails so 0.5004% never prints as "0.500%" (M1-08 review round 2).
 
 ## Research
 docs/research/backfill-2026-10.md §7.2; M1-08 review round 1.
@@ -146,3 +149,4 @@ Follow-ups: live `--hydrate all --rate 15000` timing vs ≈52 min; two `ingest i
 - 2026-12-08 reviewer approve; findings 1–3 and nits sent to the implementer as a last fix pass; then full check and final-approval.
 - 2026-12-08 last fix pass done (30 commits); orchestrator running the full check before final-approval.
 - 2026-12-08 full check: first run corrupted by laptop Maintenance Sleep at 17:47 (25 files, hook timeouts, 57P01; verified in `pmset -g log`); rerun under `caffeinate -dims`: **6,712 passed, 3 skipped, 2 todo, 0 failed**. Moved to final-approval (gate 2). At merge: schema.md lock sentence, CLAUDE.md `dump-production`, runbook lines, M1-09 A2/A21/A22 closed, follow-up card for the live rate timing and OS-process lock test.
+- 2026-12-11 Dakota approved; main merged into the branch (8a7cb07, no conflicts; 1,050 ingest/QA tests passed), then merged to main third (c3a5f1c, --no-ff). Orchestrator: schema.md lock sentence, CLAUDE.md `dump-production` + Open States 61 s note, backfill research addendum (exit 75, `--rate 15000`, `--refresh`, dumps, lock), M1-09 A2/A21/A22 closed, follow-up card M1-16 (live `--rate 15000` timing; two Indiana runs as separate OS processes). Operator dump-and-restore check (§8.5.1) recorded below once run.

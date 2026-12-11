@@ -496,7 +496,9 @@ locks in the same order; `replaceChildSet` additionally takes `pg_advisory_xact_
 parent. The loaders take no lock beyond the child-set lock. A caller that can run concurrently with another
 writer of the same keys either serializes the writers or retries the whole enclosing transaction on
 SQLSTATE 40P01/40001. `ingest federal` holds a run-level advisory lock for its whole run. `ingest indiana`
-holds a per-bill transaction lock, and gains a run-level lock with M1-13 (request R1). The guarantees
+holds one too (M1-13 R1: key 0x4a55_0106, a single bigint separate from the two-key per-bill lock; a second
+run fails fast with `IngestAlreadyRunningError`, exit 1; dry runs take no lock; `abandonStaleRuns` sweeps the
+`indiana:` scope family under it), plus a per-bill transaction lock. The guarantees
 assume READ COMMITTED, Postgres's default: under REPEATABLE READ or SERIALIZABLE a statement's snapshot
 can predate the lock wait, so a concurrent replacement's rows can stay live beside this one's.
 `conflictTarget` must list columns in the constraint's order (documented, not enforced).

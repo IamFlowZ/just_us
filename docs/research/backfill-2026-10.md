@@ -525,3 +525,21 @@ with their terms closed, and the new members inserted with open terms.
 
 Dump: `.claude/dumps/justus_production-2026-11-07.sql.gz` (12.8 MB, 18:48 UTC, plain SQL gzip, same format as
 October's). Still only on the laptop until copied off.
+
+## Addendum — M1-13 merged (2026-12-11)
+
+Operational changes that supersede lines above:
+
+- **Exit 75 means the daily quota, full stop.** A per-minute Open States 429 now waits for the next minute (61 s) and
+  retries once; `OpenStatesRateLimitPersistedError` (exit 75) is raised only when the retry is also refused. §7.2
+  item 6's interim advice ("run it again after a minute") no longer applies.
+- **Federal full hydrations** (`--only bills --hydrate all`) take `--rate 15000` on the backfill key (`x-ratelimit-limit`
+  20,000; a `--rate` above the header fails fast) and hydrate four bills at a time: the design's model says ≈ 52 min
+  for the 119th Congress instead of F-4's 2 h 40 min. Record the real wall time at the next full hydration (follow-up
+  card M1-16).
+- **Expired Senate holds** are remedied with `ingest federal --refresh` (a full pass of the Senate menu, no `--since`
+  and no retried-key narrowing), not an old `--since` date. §7.2 item 1 is closed.
+- **Dumps** go through `just dump-production` (`pg_dump -Fc` into `.claude/dumps/`, owner-only, with the restore
+  command and the off-laptop reminder printed), replacing the plain-SQL gzip commands in §9.
+- **Two `ingest indiana` runs** on the same database: the second fails fast with `IngestAlreadyRunningError` (exit 1)
+  under run-level advisory lock 0x4a55_0106 (M1-09 R1).

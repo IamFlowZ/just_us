@@ -15,7 +15,7 @@ approvals:
     date: 2026-12-08
     note: "'m1-12 and m1-09 lgtm'."
 created: 2026-09-27
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 ## Goal
 Small `packages/db` items the M1-02 reviewer judged out of scope for that card, plus two design
@@ -23,7 +23,7 @@ decisions for Dakota. Batch them into one pass once M1-03 has landed.
 
 ## Acceptance criteria
 - [ ] (Was "before M1-04/05/06 merge"; they merged without it, so now an ordinary follow-up.) Insert-only mode (`managedColumns: []`) uses `updated_at` (or another column outside every unique constraint) as the ON CONFLICT placeholder so conflicting rows take FOR NO KEY UPDATE, not FOR UPDATE (`loaders/conflict-update.ts:37-41`). Document that managing `slug` has the same effect.
-- [ ] Indiana ingest (M1-06) takes a per-scope advisory lock or retries the enclosing transaction on SQLSTATE 40P01/40001, matching the loader JSDoc's promise.
+- [x] Indiana ingest (M1-06) takes a per-scope advisory lock or retries the enclosing transaction on SQLSTATE 40P01/40001, matching the loader JSDoc's promise.
 - [ ] `testing/lock-contention.ts` releases earlier holders when a later stage throws (no 20 s hang, real error surfaced).
 - [ ] `replaceChildSet` JSDoc states its guarantees hold under READ COMMITTED only.
 - [ ] `database-admin.ts` database-name decoding matches pg when a malformed `%` or space appears elsewhere in the URL.
@@ -249,3 +249,4 @@ pass (454 tests).
 - 2026-11-07 fix pass 3 complete, 6,144 green; short read-only re-review requested before gate 2.
 - 2026-11-07 re-review approve; moved to final-approval (gate 2).
 - 2026-12-08 Dakota approved. Branch merged main (M2-12 + M1-12) first: four seed-file conflicts (seed-owned dates vs cutover demotion) resolved keeping both, A16 re-seed test now expects three seeded sessions (ec99f54). Merged to main (489ac46, --no-ff); design §1.2 docs applied on main; branch and worktree deleted; `justus_m1_09_test` dropped. A2/A21/A22 ingest half stays with M1-13.
+- 2026-12-11 M1-13 merged (c3a5f1c): A2/A21 (Indiana run-level lock 0x4a55_0106, R1) and A22 (`abandonStaleRuns` exact-or-family scope, R2) met. M1-09 fully closed.
