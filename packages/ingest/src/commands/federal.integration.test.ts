@@ -1,11 +1,12 @@
 import { ingestRuns, legislators } from '@just-us/db';
-import { createSecret, type Env } from '@just-us/shared';
+import { type Clock, createSecret, type Env } from '@just-us/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { withTryAdvisoryLock } from '../common/advisory-lock.js';
 import { EXIT_CODES, FEDERAL_INGEST_ADVISORY_LOCK_KEY } from '../federal/run-federal-ingest.js';
 import { seedReferenceData } from '../federal/testing/federal-database.js';
 import {
   createReplayFetch,
+  FIXED_NOW,
   FROZEN_CLOCK,
   TEST_API_KEY,
 } from '../federal/testing/federal-fixtures.js';
@@ -87,6 +88,64 @@ describe('runFederalCommand', () => {
     );
     expect(exitCode).toBe(EXIT_CODES.stepFailed);
     expect(errors.mock.calls[0]?.[0]).toContain('Another ingest run holds advisory lock');
+    errors.mockRestore();
+  });
+
+  it('--rate 3600 paces api.congress.gov at one request per second after the burst of 10 (M1-13 U2)', async () => {
+    await seedReferenceData(database.db);
+    // A clock that advances by every sleep, so the limiter's waits are measurable.
+    const sleeps: number[] = [];
+    let current = FIXED_NOW;
+    const clock: Clock = {
+      now: () => current,
+      sleep: (ms) => {
+        sleeps.push(ms);
+        current += ms;
+        return Promise.resolve();
+      },
+    };
+    const { replay, value } = overrides(testEnv());
+    expect(await runFederalCommand({ only: 'members', rate: '3600' }, { ...value, clock })).toBe(
+      EXIT_CODES.ok,
+    );
+    // 12 requests: 10 leave with the burst, the 11th and 12th each wait one token (1 s at 3,600/h).
+    expect(replay.requestedUrls).toHaveLength(12);
+    expect(sleeps).toHaveLength(2);
+    for (const sleep of sleeps) {
+      expect(sleep).toBeGreaterThanOrEqual(990);
+      expect(sleep).toBeLessThanOrEqual(1_010);
+    }
+  });
+
+  it("--rate above the key's x-ratelimit-limit fails the step after one request and exits 1 (M1-13 U2)", async () => {
+    await seedReferenceData(database.db);
+    const { replay, value } = overrides(testEnv());
+    // The recorded responses carry x-ratelimit-limit 20000.
+    expect(await runFederalCommand({ only: 'members', rate: '25000' }, value)).toBe(
+      EXIT_CODES.stepFailed,
+    );
+    expect(replay.requestedUrls).toHaveLength(1);
+    const [run] = await database.db.select().from(ingestRuns);
+    expect(run?.status).toBe('failed');
+    expect(run?.error).toMatch(/^INGEST_RATE_ABOVE_KEY_LIMIT: --rate 25000 exceeds/);
+  });
+
+  it('--rate 0 exits 2 before the environment is read (M1-13 U2)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { replay, value } = overrides(testEnv());
+    expect(
+      await runFederalCommand(
+        { rate: '0' },
+        {
+          ...value,
+          loadEnv: () => {
+            throw new Error('env must not be read');
+          },
+        },
+      ),
+    ).toBe(EXIT_CODES.invalidUsage);
+    expect(replay.requestedUrls).toEqual([]);
+    expect(errors.mock.calls[0]?.[0]).toContain('--rate');
     errors.mockRestore();
   });
 });

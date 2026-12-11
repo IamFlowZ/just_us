@@ -68,7 +68,7 @@ const ZERO_CROSSWALK_COUNTS: CrosswalkRunCounts = {
 export async function runLegislatorCrosswalk(
   deps: CrosswalkDependencies,
 ): Promise<StepReport<CrosswalkRunCounts>> {
-  await deps.runs.abandonStaleRuns(CROSSWALK_SOURCE, CROSSWALK_SCOPE);
+  await deps.runs.abandonStaleRuns(CROSSWALK_SOURCE, { scope: CROSSWALK_SCOPE });
   const runId = await deps.runs.start({
     source: CROSSWALK_SOURCE,
     scope: CROSSWALK_SCOPE,

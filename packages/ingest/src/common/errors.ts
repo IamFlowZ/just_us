@@ -27,6 +27,8 @@ export const INGEST_ERROR_CODES = {
   INGEST_SOURCE_DATA: 'INGEST_SOURCE_DATA',
   /** Too many consecutive transport failures in one step: the source is down. */
   INGEST_SOURCE_UNAVAILABLE: 'INGEST_SOURCE_UNAVAILABLE',
+  /** --rate paces api.congress.gov above the key's own x-ratelimit-limit. */
+  INGEST_RATE_ABOVE_KEY_LIMIT: 'INGEST_RATE_ABOVE_KEY_LIMIT',
 } as const;
 /** One of {@link INGEST_ERROR_CODES}. */
 export type IngestErrorCode = (typeof INGEST_ERROR_CODES)[keyof typeof INGEST_ERROR_CODES];
@@ -219,6 +221,28 @@ export class SourceUnavailableError extends JustUsError<
     });
     this.consecutiveFailures = input.consecutiveFailures;
     this.lastItemKey = input.lastItemKey;
+  }
+}
+
+/**
+ * `--rate` asks for more api.congress.gov requests per hour than the key allows; every request past
+ * the key's limit would be refused (429 OVER_RATE_LIMIT, rolling hour). Fatal for the step
+ * (classifyItemError's default branch); exit 1.
+ */
+export class RateAboveKeyLimitError extends JustUsError<
+  typeof INGEST_ERROR_CODES.INGEST_RATE_ABOVE_KEY_LIMIT
+> {
+  readonly requestsPerHour: number;
+  readonly keyLimitPerHour: number;
+
+  constructor(input: { readonly requestsPerHour: number; readonly keyLimitPerHour: number }) {
+    super({
+      code: INGEST_ERROR_CODES.INGEST_RATE_ABOVE_KEY_LIMIT,
+      message: `--rate ${input.requestsPerHour} exceeds this key's x-ratelimit-limit of ${input.keyLimitPerHour} requests per hour; rerun with --rate ${input.keyLimitPerHour} or less, leaving headroom for any other process using the key`,
+      context: { ...input },
+    });
+    this.requestsPerHour = input.requestsPerHour;
+    this.keyLimitPerHour = input.keyLimitPerHour;
   }
 }
 

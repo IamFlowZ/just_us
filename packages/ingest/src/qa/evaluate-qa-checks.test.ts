@@ -123,6 +123,30 @@ describe('run health', () => {
     );
   });
 
+  it('expired-watermark-holds names a remedy per scope (M1-13 AC5a)', () => {
+    const senate = scopeRuns({
+      source: 'senate_gov',
+      scope: 'senate:votes:119-1',
+      unresolvedExpiredHolds: { count: 1, oldestAt: '2025-03-12T04:00:00.000Z' },
+    });
+    const bills = scopeRuns({
+      source: 'congress_gov',
+      scope: 'federal:bills:119',
+      unresolvedExpiredHolds: { count: 2, oldestAt: '2026-09-20T04:00:00.000Z' },
+    });
+    const holds = checkOf(
+      { ...healthySections(), generatedAt: '2026-10-02T05:12:55.000Z', runs: [senate, bills] },
+      'expired-watermark-holds',
+    );
+    expect(holds.status).toBe('warn');
+    expect(holds.observed).toBe(
+      [
+        'senate:votes:119-1: 1 since 2025-03-12 — after the fix: just ingest federal --congress 119 --only votes --refresh (a full pass of every Senate session clears the hold); for a vote that was never stored, --since 2026-10-01 also retries it and clears the hold once it loads (an older date re-fetches House roll calls too)',
+        'federal:bills:119: 2 since 2026-09-20 — after the fix: just ingest federal --congress 119 --only bills --since 2026-09-20 (the hold clears once a run loads the bill)',
+      ].join(', '),
+    );
+  });
+
   it('expired-watermark-holds reads the record, not the latest run (M1-12 AC10)', () => {
     // The latest run is clean, yet an earlier expiry was never re-covered: still a warning.
     const cleanLatest = scopeRuns({
@@ -142,7 +166,7 @@ describe('run health', () => {
     const legacy = scopeRuns({ unresolvedExpiredHolds: { count: 1, oldestAt: null } });
     expect(
       checkOf({ ...healthySections(), runs: [legacy] }, 'expired-watermark-holds').observed,
-    ).toContain('indiana:bills:2026: 1;');
+    ).toContain('indiana:bills:2026: 1 — after the fix: just ingest indiana --session 2026 --full');
     // The latest run expired a hold, but a covering run cleared the record: pass.
     const covered = scopeRuns({
       latest: { ...scopeRuns().latest, counts: { ...ZERO_RUN_COUNTS, holdsExpired: 1 } },
@@ -241,6 +265,31 @@ describe('Indiana', () => {
         'indiana-voters-resolved',
       ).status,
     ).toBe('fail');
+  });
+
+  it('a failing rate rounds up, so it never prints at or below its bar (M1-13 AC5d)', () => {
+    const observed = (unresolved: number, total: number) =>
+      checkOf(
+        withRate(healthySections(), 'state', 'positions', unresolved, total),
+        'indiana-voters-resolved',
+      );
+    expect(observed(5_004, 1_000_000)).toMatchObject({
+      status: 'fail',
+      observed: '0.501% (5,004 of 1,000,000 live positions)',
+      expectation: '≤ 0.500%',
+    });
+    expect(observed(50_001, 10_000_000)).toMatchObject({
+      status: 'fail',
+      observed: '0.501% (50,001 of 10,000,000 live positions)',
+    });
+    expect(observed(269, 53_732)).toMatchObject({
+      status: 'fail',
+      observed: '0.501% (269 of 53,732 live positions)',
+    });
+    expect(observed(50, 10_000)).toMatchObject({
+      status: 'pass',
+      observed: '0.500% (50 of 10,000 live positions)',
+    });
   });
 
   it('indiana-voter-name-concentration: a name on 10 votes passes, on 11 fails', () => {

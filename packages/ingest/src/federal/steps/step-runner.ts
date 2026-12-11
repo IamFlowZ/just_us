@@ -105,6 +105,8 @@ export interface FederalDependencies {
   readonly runs: IngestRunStore;
   readonly clock: Clock;
   readonly logger: Logger;
+  /** Bills hydrated at once in the bills step's refresh and hydration phases. Default 1 (sequential). */
+  readonly hydrationConcurrency?: number | undefined;
 }
 
 /** `Omit` over a union keeps only common keys; this one maps over the members. */

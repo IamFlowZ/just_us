@@ -59,6 +59,11 @@ export interface SenateCongressOptions {
   readonly maxVanishedVotesPerFullPass?: number | undefined;
   /** `--allow-stale-menu`. */
   readonly allowStaleMenu?: boolean | undefined;
+  /**
+   * `--refresh`: every session runs as a full pass (runSenateVotesSession's `refresh`), closed
+   * sessions included. Each session row is then written with `since` null.
+   */
+  readonly refresh?: boolean | undefined;
 }
 
 /** What the Senate step did for one Congress. */
@@ -138,6 +143,7 @@ export async function runSenateVotesForCongress(
         since: options.since,
         maxVanishedVotesPerFullPass: options.maxVanishedVotesPerFullPass,
         allowStaleMenu: options.allowStaleMenu,
+        refresh: options.refresh,
       }),
     );
   }

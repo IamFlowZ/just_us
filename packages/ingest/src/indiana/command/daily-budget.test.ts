@@ -5,6 +5,7 @@ import {
   HttpStatusError,
 } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
+import { OpenStatesRateLimitPersistedError } from '../errors.js';
 import {
   classifyIngestStop,
   describeIngestStop,
@@ -96,11 +97,20 @@ describe('classifyIngestStop', () => {
     });
   });
 
-  it('stops cleanly when Open States keeps answering 429 through every retry', () => {
-    expect(classifyIngestStop(exhausted(BILLS_ENDPOINT, 429))).toEqual({
-      kind: 'server-rate-limited',
+  it('stops cleanly when Open States still answers 429 after a minute-window wait', () => {
+    const persisted = new OpenStatesRateLimitPersistedError({
+      endpoint: BILLS_ENDPOINT,
+      waitedMs: 61_000,
+      cause: exhausted(BILLS_ENDPOINT, 429),
+    });
+    expect(classifyIngestStop(persisted)).toEqual({
+      kind: 'server-daily-quota',
       endpoint: BILLS_ENDPOINT,
     });
+  });
+
+  it('a raw 429 exhaustion is no longer a stop: it bypassed the client and fails loudly (M1-13)', () => {
+    expect(classifyIngestStop(exhausted(BILLS_ENDPOINT, 429))).toBeNull();
   });
 
   it('treats anything else as a failure', () => {
@@ -140,9 +150,9 @@ describe('classifyIngestStop', () => {
     ).toBe('client-daily-budget; resets at 2026-09-28T00:00:00.000Z');
     expect(
       describeIngestStop(
-        { kind: 'server-rate-limited', endpoint: BILLS_ENDPOINT },
+        { kind: 'server-daily-quota', endpoint: BILLS_ENDPOINT },
         '2026-09-28T00:00:00.000Z',
       ),
-    ).toBe(`server-rate-limited on ${BILLS_ENDPOINT}; resets at 2026-09-28T00:00:00.000Z`);
+    ).toBe(`server-daily-quota on ${BILLS_ENDPOINT}; resets at 2026-09-28T00:00:00.000Z`);
   });
 });

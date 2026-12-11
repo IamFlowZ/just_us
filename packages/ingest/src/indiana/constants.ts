@@ -41,6 +41,14 @@ export const OPENSTATES_JURISDICTION_INCLUDES = ['legislative_sessions'] as cons
 /** `updated_desc` rather than `updated_asc`: see design §4.4 (paging drift). */
 export const OPENSTATES_BILL_SORT = 'updated_desc' as const;
 
+/**
+ * Open States counts requests per key in fixed minutes of its own clock (research §1). When a
+ * request's retries end on 429, the client waits this long and sends it once more: a full minute
+ * after the refused attempt, plus a second for its transit, lands in a later server minute whatever
+ * the clock skew (M1-13 U1).
+ */
+export const OPENSTATES_MINUTE_WINDOW_WAIT_MS = 61_000;
+
 /** CLAUDE.md: the default `--since` is the last successful watermark minus one day. */
 export const INCREMENTAL_OVERLAP_MS = 86_400_000;
 /** Legislative dates and "today" are Indiana-local. */

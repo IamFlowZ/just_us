@@ -251,7 +251,7 @@ export function renderIndianaIngestReport(report: IndianaIngestReport): string {
     lines.push(
       report.stop.kind === 'client-daily-budget'
         ? `  STOPPED   daily request budget used up; run again after ${report.stop.resetsAt} (exit 75)`
-        : `  STOPPED   Open States kept answering 429 on ${report.stop.endpoint}; run again later (exit 75)`,
+        : `  STOPPED   Open States still answered 429 on ${report.stop.endpoint} after a minute's wait: the daily quota is probably spent (or another process uses the key); run again after ${report.budget.resetsAt} (exit 75)`,
     );
   }
   if (report.wouldHydratePersonIds > 0) {

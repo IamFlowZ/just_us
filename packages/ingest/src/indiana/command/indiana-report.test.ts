@@ -97,10 +97,10 @@ describe('renderIndianaIngestReport', () => {
   it('names the server-side 429 stop and the endpoint', () => {
     const endpoint = 'GET https://v3.openstates.org/bills?session=2026&page=9';
     const text = renderIndianaIngestReport(
-      stoppedReport({ stop: { kind: 'server-rate-limited', endpoint } }),
+      stoppedReport({ stop: { kind: 'server-daily-quota', endpoint } }),
     );
     expect(text).toContain(
-      `  STOPPED   Open States kept answering 429 on ${endpoint}; run again later (exit 75)`,
+      `  STOPPED   Open States still answered 429 on ${endpoint} after a minute's wait: the daily quota is probably spent (or another process uses the key); run again after ${RESETS_AT} (exit 75)`,
     );
   });
 

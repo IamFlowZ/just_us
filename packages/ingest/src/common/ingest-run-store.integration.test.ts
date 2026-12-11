@@ -193,7 +193,7 @@ describe('abandonStaleRuns', () => {
       { source: 'senate_gov', scope: 'federal:identifiers', status: 'running' },
     ]);
     const runs = createIngestRunStore(database.db, createManualClock(TODAY));
-    expect(await runs.abandonStaleRuns('congress_gov', 'federal:')).toBe(2);
+    expect(await runs.abandonStaleRuns('congress_gov', { scopePrefix: 'federal:' })).toBe(2);
     const rows = await database.db.select().from(ingestRuns);
     expect(
       rows
@@ -206,13 +206,13 @@ describe('abandonStaleRuns', () => {
     ]);
   });
 
-  it('closes exactly one scope when passed a full Senate scope (Senate scopes are prefix-free)', async () => {
+  it('closes exactly one scope when passed { scope }', async () => {
     await database.db.insert(ingestRuns).values([
       { source: 'senate_gov', scope: SENATE_SCOPE, status: 'running' },
       { source: 'senate_gov', scope: 'senate:votes:119-1', status: 'running' },
     ]);
     const runs = createIngestRunStore(database.db, createManualClock(TODAY));
-    expect(await runs.abandonStaleRuns('senate_gov', SENATE_SCOPE)).toBe(1);
+    expect(await runs.abandonStaleRuns('senate_gov', { scope: SENATE_SCOPE })).toBe(1);
     const rows = await database.db.select().from(ingestRuns);
     expect(rows.find((row) => row.scope === SENATE_SCOPE)).toMatchObject({
       status: 'failed',
@@ -221,20 +221,47 @@ describe('abandonStaleRuns', () => {
     expect(rows.find((row) => row.scope === 'senate:votes:119-1')?.status).toBe('running');
   });
 
-  it('matches a plain prefix: indiana:bills:2018 also closes indiana:bills:2018ss1, so Indiana must match exactly first (M1-09)', async () => {
+  it('M1-09 R2: an exact scope closes only itself; a family prefix closes both Indiana sessions', async () => {
     await database.db.insert(ingestRuns).values([
       { source: 'openstates', scope: 'indiana:bills:2018', status: 'running' },
       { source: 'openstates', scope: 'indiana:bills:2018ss1', status: 'running' },
-      { source: 'openstates', scope: 'indiana:bills:2019', status: 'running' },
+      { source: 'openstates', scope: 'indiana:people', status: 'running' },
     ]);
     const runs = createIngestRunStore(database.db, createManualClock(TODAY));
-    expect(await runs.abandonStaleRuns('openstates', 'indiana:bills:2018')).toBe(2);
-    const rows = await database.db.select().from(ingestRuns);
-    expect(Object.fromEntries(rows.map((row) => [row.scope, row.status]))).toEqual({
+    expect(await runs.abandonStaleRuns('openstates', { scope: 'indiana:bills:2018' })).toBe(1);
+    const statuses = async () =>
+      Object.fromEntries(
+        (await database.db.select().from(ingestRuns)).map((row) => [row.scope, row.status]),
+      );
+    expect(await statuses()).toEqual({
+      'indiana:bills:2018': 'failed',
+      'indiana:bills:2018ss1': 'running',
+      'indiana:people': 'running',
+    });
+    expect(await runs.abandonStaleRuns('openstates', { scopePrefix: 'indiana:' })).toBe(2);
+    expect(await statuses()).toEqual({
       'indiana:bills:2018': 'failed',
       'indiana:bills:2018ss1': 'failed',
-      'indiana:bills:2019': 'running',
+      'indiana:people': 'failed',
     });
+  });
+
+  it('M1-09 R2: rejects a prefix without its trailing colon, and an empty match, before any write', async () => {
+    await database.db
+      .insert(ingestRuns)
+      .values({ source: 'openstates', scope: 'indiana:bills:2018', status: 'running' });
+    const runs = createIngestRunStore(database.db, createManualClock(TODAY));
+    const cast = (prefix: string) => ({ scopePrefix: prefix }) as { scopePrefix: `${string}:` };
+    await expect(runs.abandonStaleRuns('openstates', cast('indiana:bills:2018'))).rejects.toThrow(
+      RangeError,
+    );
+    await expect(runs.abandonStaleRuns('openstates', cast(''))).rejects.toThrow(RangeError);
+    await expect(runs.abandonStaleRuns('openstates', { scopePrefix: ':' })).rejects.toThrow(
+      RangeError,
+    );
+    await expect(runs.abandonStaleRuns('openstates', { scope: '' })).rejects.toThrow(RangeError);
+    const [row] = await database.db.select().from(ingestRuns);
+    expect(row?.status).toBe('running');
   });
 });
 
@@ -270,7 +297,7 @@ describe('the dry-run store', () => {
     expect(dryId).toBe(`${DRY_RUN_ID_PREFIX}${SENATE_SCOPE}`);
     await dryRun.recordProgress(dryId, { fetched: 1 });
     await dryRun.finish(dryId, { status: 'failed', counts: {}, watermark: null, error: 'x' });
-    expect(await dryRun.abandonStaleRuns('senate_gov', 'senate:')).toBe(0);
+    expect(await dryRun.abandonStaleRuns('senate_gov', { scopePrefix: 'senate:' })).toBe(0);
     expect(await database.db.select().from(ingestRuns)).toEqual(before);
   });
 });

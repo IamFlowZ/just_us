@@ -149,6 +149,79 @@ describe('parseFederalOptions: the Senate menu-guard overrides (M1-08 P5)', () =
   });
 });
 
+describe('parseFederalOptions: --refresh and --rate (M1-13 U2, U3)', () => {
+  it('reads --refresh as refreshSenateSessions, with --only votes or every step', () => {
+    expect(parseOk({ refresh: true }).refreshSenateSessions).toBe(true);
+    expect(parseOk({ only: 'votes', refresh: true }).refreshSenateSessions).toBe(true);
+  });
+
+  it('combines --refresh with --since, --dry-run and the menu-guard overrides', () => {
+    expect(
+      parseOk({
+        refresh: true,
+        since: '2026-09-01',
+        dryRun: true,
+        maxVanished: '7',
+        allowStaleMenu: true,
+      }),
+    ).toEqual({
+      congress: 119,
+      explicitSince: new Date('2026-09-01T00:00:00Z'),
+      only: undefined,
+      hydrationBudget: 0,
+      dryRun: true,
+      maxVanishedVotes: 7,
+      allowStaleMenu: true,
+      refreshSenateSessions: true,
+    });
+  });
+
+  it('--refresh needs the votes step', () => {
+    expect(problems({ only: 'bills', refresh: true })).toEqual([
+      '--refresh: needs the votes step, but --only is bills',
+    ]);
+    expect(problems({ only: 'members', refresh: true })).toEqual([
+      '--refresh: needs the votes step, but --only is members',
+    ]);
+  });
+
+  it('reads --rate as a positive integer of requests per hour, with any step', () => {
+    expect(parseOk({ rate: '15000' }).congressGovRequestsPerHour).toBe(15_000);
+    expect(parseOk({ rate: ' 1 ' }).congressGovRequestsPerHour).toBe(1);
+    for (const only of ['members', 'bills', 'votes']) {
+      expect(parseOk({ only, rate: '3600' }).congressGovRequestsPerHour).toBe(3_600);
+    }
+  });
+
+  it.each(['0', '-1', '1.5', '1e4', 'abc', '', '9007199254740992'])(
+    'rejects --rate %j',
+    (value) => {
+      expect(problems({ rate: value })).toEqual([
+        `--rate: must be a positive integer (requests per hour), got "${value}"`,
+      ]);
+    },
+  );
+
+  it('omits both keys when the flags are absent (or --refresh is false)', () => {
+    const parsed = parseOk({ refresh: false });
+    expect(parsed).not.toHaveProperty('refreshSenateSessions');
+    expect(parsed).not.toHaveProperty('congressGovRequestsPerHour');
+  });
+
+  it('reports a bad --rate together with every other problem', () => {
+    expect(problems({ rate: '0', only: 'bills', refresh: true, maxVanished: 'x' })).toEqual([
+      '--max-vanished: must be a non-negative integer, got "x"',
+      '--rate: must be a positive integer (requests per hour), got "0"',
+      '--max-vanished: needs the votes step, but --only is bills',
+      '--refresh: needs the votes step, but --only is bills',
+    ]);
+  });
+
+  it('rejects a non-boolean --refresh bag value', () => {
+    expect(problems({ refresh: 'yes' })).toHaveLength(1);
+  });
+});
+
 describe('parseSinceArgument', () => {
   it.each([
     ['2026-09-01', '2026-09-01T00:00:00.000Z'],

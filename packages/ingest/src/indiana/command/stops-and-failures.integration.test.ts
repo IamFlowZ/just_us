@@ -8,6 +8,7 @@ import { asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OpenStatesBillDto } from '../client/dtos.js';
 import type { OpenStatesBillsQuery, OpenStatesPeopleQuery } from '../client/urls.js';
+import { OpenStatesRateLimitPersistedError } from '../errors.js';
 import {
   createFakeOpenStates,
   type FakeOpenStatesOptions,
@@ -122,31 +123,51 @@ describe('ingest indiana stops and failures', () => {
     expect(resumedRun?.since?.toISOString()).toBe(expectedSince.toISOString());
   });
 
-  it('a 429 through every retry from v3.openstates.org is a clean stop too', async () => {
+  it('a 429 that persists across the minute-window wait is the server-daily-quota stop (M1-13)', async () => {
+    const endpoint = 'GET https://v3.openstates.org/bills?jurisdiction=x&page=1';
+    const initial = await run({ full: true });
+    const watermark = initial.report.bills.watermark;
     const { report } = await run(
       { full: true },
       {
         failAtRequest: {
           number: 3,
-          error: new HttpRetryExhaustedError({
-            endpoint: 'GET https://v3.openstates.org/bills?jurisdiction=x&page=1',
-            reason: 'max-attempts',
-            attempts: [
-              {
-                attempt: 1,
-                startedAt: NOW,
-                durationMs: 5,
-                outcome: { kind: 'status', status: 429, retryAfterMs: null },
-                delayBeforeNextMs: null,
-              },
-            ],
+          // What the client throws once its minute-window retry is refused too.
+          error: new OpenStatesRateLimitPersistedError({
+            endpoint,
+            waitedMs: 61_000,
+            cause: new HttpRetryExhaustedError({
+              endpoint,
+              reason: 'max-attempts',
+              attempts: [
+                {
+                  attempt: 1,
+                  startedAt: NOW,
+                  durationMs: 5,
+                  outcome: { kind: 'status', status: 429, retryAfterMs: null },
+                  delayBeforeNextMs: null,
+                },
+              ],
+            }),
           }),
         },
       },
     );
     expect(report.exitCode).toBe(75);
-    expect(report.stop).toMatchObject({ kind: 'server-rate-limited' });
+    expect(report.stop).toEqual({ kind: 'server-daily-quota', endpoint });
     expect(report.bills.status).toBe('stopped');
+    const [, stoppedRun] = await billRuns();
+    expect(stoppedRun).toMatchObject({ status: 'failed', watermark: null });
+    expect(stoppedRun?.error).toBe(
+      `OPENSTATES_QUOTA_STOP: server-daily-quota on ${endpoint}; resets at ${report.budget.resetsAt}`,
+    );
+    // The next run resumes from the last successful watermark.
+    const resumed = await run({});
+    expect(resumed.report.mode).toBe('incremental');
+    const [, , resumedRun] = await billRuns();
+    expect(resumedRun?.since?.toISOString()).toBe(
+      new Date(Date.parse(watermark ?? '') - 86_400_000).toISOString(),
+    );
   });
 
   it('an incomplete roster deactivates nobody, fails the people step, still loads bills, and exits 1', async () => {

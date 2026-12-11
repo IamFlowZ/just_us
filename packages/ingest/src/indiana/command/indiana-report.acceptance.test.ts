@@ -75,9 +75,9 @@ describe('renderIndianaIngestReport: content (design §8.1)', () => {
     expect(text).toContain('exit 75');
   });
 
-  it('renders a server-rate-limited stop naming the endpoint that kept answering 429', () => {
+  it('renders a server-daily-quota stop naming the endpoint that kept answering 429', () => {
     const report = baseReport({
-      stop: { kind: 'server-rate-limited', endpoint: 'GET https://v3.openstates.org/bills' },
+      stop: { kind: 'server-daily-quota', endpoint: 'GET https://v3.openstates.org/bills' },
       exitCode: 75,
     });
     const text = renderIndianaIngestReport(report);

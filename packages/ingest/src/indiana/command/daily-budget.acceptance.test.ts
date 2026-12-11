@@ -10,6 +10,7 @@ import {
   KNOWN_HOSTS,
 } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
+import { OpenStatesRateLimitPersistedError } from '../errors.js';
 import {
   classifyIngestStop,
   describeIngestStop,
@@ -69,8 +70,8 @@ describe("classifyIngestStop: our exhausted counter or the server's 429, nothing
     });
   });
 
-  it('classifies retries exhausted on a 429 from v3.openstates.org as a server-rate-limited stop', () => {
-    const error = new HttpRetryExhaustedError({
+  it('classifies a 429 that persisted across the minute-window wait as a server-daily-quota stop (M1-13)', () => {
+    const exhaustion = new HttpRetryExhaustedError({
       endpoint: `GET https://${KNOWN_HOSTS.openStates}/bills`,
       reason: 'max-attempts',
       attempts: [
@@ -83,10 +84,17 @@ describe("classifyIngestStop: our exhausted counter or the server's 429, nothing
         },
       ],
     });
+    const error = new OpenStatesRateLimitPersistedError({
+      endpoint: exhaustion.endpoint,
+      waitedMs: 61_000,
+      cause: exhaustion,
+    });
     expect(classifyIngestStop(error)).toEqual({
-      kind: 'server-rate-limited',
+      kind: 'server-daily-quota',
       endpoint: `GET https://${KNOWN_HOSTS.openStates}/bills`,
     });
+    // The raw exhaustion itself never reaches here from the client; if it does, it is a failure.
+    expect(classifyIngestStop(exhaustion)).toBeNull();
   });
 
   it('does not classify a 429 on an unrelated host as an Open States quota stop', () => {

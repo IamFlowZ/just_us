@@ -8,8 +8,9 @@
  *   just ingest indiana --bill "HB 1065" --bill SB164
  *   just ingest indiana --dry-run
  *
- * Exit codes: 0 success, 1 failure, 75 clean stop on the Open States daily quota (run again after
- * the reset at 00:00 UTC).
+ * Exit codes: 0 success, 1 failure (or another `ingest indiana` holds the run lock), 75 clean stop
+ * on the Open States daily quota (run again after the reset at 00:00 UTC). A 429 first waits 61 s
+ * for a new minute window; only a 429 that outlasts the wait is the daily-quota stop.
  */
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '@just-us/db';
@@ -24,6 +25,7 @@ import {
   utcDayKey,
 } from '@just-us/shared';
 import type { Command } from 'commander';
+import { IngestAlreadyRunningError } from '../common/errors.js';
 import {
   recordIngestRunApiRequests,
   sumApiRequestsOnUtcDay,
@@ -33,7 +35,7 @@ import { planDailyBudget } from '../indiana/command/daily-budget.js';
 import { validateIndianaIngestFlags } from '../indiana/command/indiana-options.js';
 import { renderIndianaIngestReport } from '../indiana/command/indiana-report.js';
 import { createRequestMeter } from '../indiana/command/request-meter.js';
-import { runIndianaIngest } from '../indiana/command/run-indiana-ingest.js';
+import { runLockedIndianaIngest } from '../indiana/command/run-indiana-ingest.js';
 import { EXIT_CODES, type IndianaExitCode } from '../indiana/constants.js';
 import { OpenStatesApiKeyMissingError } from '../indiana/errors.js';
 
@@ -105,8 +107,15 @@ export async function runIndianaCommand(
         [KNOWN_HOSTS.openStates]: { consumedToday: usedToday, onConsumed: requestMeter.onConsumed },
       },
     });
-    const openStates = createOpenStatesClient({ http, apiKey: env.OPENSTATES_API_KEY });
-    const report = await runIndianaIngest(
+    // The minute-window wait (M1-13 U1) sleeps on the system clock and warns through the command's logger.
+    const openStates = createOpenStatesClient({
+      http,
+      apiKey: env.OPENSTATES_API_KEY,
+      clock: systemClock,
+      logger,
+    });
+    const report = await runLockedIndianaIngest(
+      handle.pool,
       {
         db: handle.db,
         http,
@@ -122,6 +131,11 @@ export async function runIndianaCommand(
     console.error(renderIndianaIngestReport(report));
     return report.exitCode;
   } catch (error) {
+    if (error instanceof IngestAlreadyRunningError) {
+      // Another `ingest indiana` holds the run lock: nothing was written (M1-09 R1).
+      console.error(describeError(error));
+      return EXIT_CODES.failure;
+    }
     logger.error({ err: error }, 'ingest indiana failed');
     console.error(`ingest indiana failed: ${describeError(error)}`);
     return EXIT_CODES.failure;

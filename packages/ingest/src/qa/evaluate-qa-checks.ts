@@ -3,6 +3,8 @@
  * thresholds always give the same checks, in `QA_CHECK_IDS` order.
  */
 import { CHAMBERS, type Chamber } from '@just-us/db';
+import { describeExpiredHoldRemedy } from './expired-hold-remedy.js';
+import { formatRatioAsPercent } from './format-ratio-as-percent.js';
 import { parseIngestScope } from './parse-ingest-scope.js';
 import {
   QA_CHECK_IDS,
@@ -22,7 +24,7 @@ export type QaReportSections = Omit<QaReport, 'checks'>;
 /** How many items an `observed` sentence names before '… and N more'. */
 const LISTED_IN_OBSERVATION = 5;
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
-/** Three decimals, so a rate just over a bar never prints as the bar: 269 of 53,732 is 0.501%, not 0.50%. */
+/** Three decimals for the bar; observed rates go through formatRatioAsPercent (rounded up when failing). */
 const PERCENT_DIGITS = 3;
 
 function count(value: number): string {
@@ -70,10 +72,17 @@ function rateOf(
 
 function rateCheck(id: QaCheckId, rate: QaUnresolvedRate, maximum: number, noun: string): QaCheck {
   const ratio = rate.total === 0 ? 0 : rate.unresolved / rate.total;
+  const passes = ratio <= maximum;
+  // A failing rate rounds up, so it never prints at or below the bar it exceeds (0.5004% → 0.501%).
+  const observedPercent = formatRatioAsPercent(
+    rate.unresolved,
+    rate.total,
+    passes ? 'nearest' : 'up',
+  );
   return check(
     id,
-    ratio <= maximum ? 'pass' : 'fail',
-    `${percent(ratio)} (${count(rate.unresolved)} of ${count(rate.total)} live ${noun})`,
+    passes ? 'pass' : 'fail',
+    `${observedPercent} (${count(rate.unresolved)} of ${count(rate.total)} live ${noun})`,
     `≤ ${percent(maximum)}`,
   );
 }
@@ -140,17 +149,23 @@ function dateOf(instant: string): string {
 function expiredWatermarkHolds(report: QaReportSections): QaCheck {
   // M1-12: the record of every expiry no later succeeded run re-covered, not the latest run alone.
   const onRecord = report.runs.filter((run) => run.unresolvedExpiredHolds.count > 0);
+  const generatedAt = new Date(report.generatedAt);
+  // M1-13 AC5a: each scope carries its own remedy (a full pass or a retry of the item clears a hold).
   return check(
     'expired-watermark-holds',
     onRecord.length > 0 ? 'warn' : 'pass',
     onRecord.length > 0
-      ? `${listed(
-          onRecord.map(({ scope, unresolvedExpiredHolds: { count, oldestAt } }) =>
-            oldestAt === null
-              ? `${scope}: ${count}`
-              : `${scope}: ${count} since ${dateOf(oldestAt)}`,
-          ),
-        )}; after the fix, rerun the scope with --since the hold date (or --full)`
+      ? listed(
+          onRecord.map(({ scope, unresolvedExpiredHolds: { count, oldestAt } }) => {
+            const held = oldestAt === null ? `${count}` : `${count} since ${dateOf(oldestAt)}`;
+            const remedy = describeExpiredHoldRemedy(
+              parseIngestScope(scope),
+              generatedAt,
+              oldestAt,
+            );
+            return `${scope}: ${held} — ${remedy}`;
+          }),
+        )
       : 'none',
     'no expired watermark hold is still on record',
   );

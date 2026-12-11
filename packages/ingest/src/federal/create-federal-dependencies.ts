@@ -3,6 +3,7 @@ import type { Database } from '@just-us/db';
 import type { Clock, HttpClient, Logger, Secret } from '@just-us/shared';
 import { createDryRunIngestRunStore, createIngestRunStore } from '../common/ingest-run-store.js';
 import { createCongressGovClient } from './congress-gov/congress-gov-client.js';
+import { type CongressGovPacing, congressGovPacing } from './congress-gov/congress-gov-pacing.js';
 import { createHouseClerkClient } from './house-clerk/house-clerk-client.js';
 import type { FederalDependencies } from './steps/step-runner.js';
 import { createDryRunFederalWriter } from './store/dry-run-writer.js';
@@ -21,6 +22,13 @@ export interface FederalDependencyInputs {
   readonly dryRun: boolean;
   /** Congress.gov page size (tests use small pages). */
   readonly pageSize?: number | undefined;
+  /**
+   * The api.congress.gov pacing `http` was built with (M1-13 U2). Default congressGovPacing(undefined);
+   * passed to the Congress.gov client, which checks it against the key's x-ratelimit-limit.
+   */
+  readonly pacing?: CongressGovPacing | undefined;
+  /** Bills hydrated at once. Default 1; commands/federal.ts passes BILL_HYDRATION_CONCURRENCY. */
+  readonly hydrationConcurrency?: number | undefined;
 }
 
 /** The dependencies the federal steps run on. */
@@ -30,6 +38,8 @@ export function createFederalDependencies(inputs: FederalDependencyInputs): Fede
       http: inputs.http,
       apiKey: inputs.apiKey,
       pageSize: inputs.pageSize,
+      pacing: inputs.pacing ?? congressGovPacing(undefined),
+      logger: inputs.logger,
     }),
     houseClerk: createHouseClerkClient(inputs.http),
     reader: createFederalReader(inputs.db),
@@ -41,5 +51,6 @@ export function createFederalDependencies(inputs: FederalDependencyInputs): Fede
       : createIngestRunStore(inputs.db, inputs.clock),
     clock: inputs.clock,
     logger: inputs.logger,
+    hydrationConcurrency: inputs.hydrationConcurrency ?? 1,
   });
 }

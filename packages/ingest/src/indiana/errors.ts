@@ -3,7 +3,7 @@
  * `OPENSTATES_` code and a frozen, log-safe context: ids, identifiers, counts, file names; never
  * the API key, never a URL with credentials.
  */
-import { JustUsError } from '@just-us/shared';
+import { type HttpRetryExhaustedError, JustUsError } from '@just-us/shared';
 import {
   type BulkFormatProblem,
   describeBulkFormatProblem,
@@ -32,6 +32,8 @@ export const OPENSTATES_ERROR_CODES = {
   VOTE_KEY_CONFLICT: 'OPENSTATES_VOTE_KEY_CONFLICT',
   /** Recorded in `ingest_runs.error`; never thrown past the command. */
   QUOTA_STOP: 'OPENSTATES_QUOTA_STOP',
+  /** Open States still answered 429 after a minute-window wait: the daily quota is presumed spent. */
+  RATE_LIMIT_PERSISTED: 'OPENSTATES_RATE_LIMIT_PERSISTED',
 } as const;
 /** One of the values of {@link OPENSTATES_ERROR_CODES}. */
 export type OpenStatesErrorCode =
@@ -239,5 +241,37 @@ export class OpenStatesBulkSessionMismatchError extends JustUsError<
     });
     this.archiveSession = archiveSession;
     this.requestedSession = requestedSession;
+  }
+}
+
+/**
+ * Thrown by the Open States client when a request's retries end on 429 a second time, after a
+ * minute-window wait. The refused request was this process's first of a fresh server minute, so the
+ * per-minute limit is not the cause: the daily quota (250 per key per UTC day) is spent, or another
+ * process is using the key. `classifyIngestStop` turns it into the 'server-daily-quota' stop (exit 75).
+ */
+export class OpenStatesRateLimitPersistedError extends JustUsError<
+  typeof OPENSTATES_ERROR_CODES.RATE_LIMIT_PERSISTED
+> {
+  /** 'GET https://v3.openstates.org/people?…' (the key travels in a header, never in the endpoint). */
+  readonly endpoint: string;
+  /** The minute-window wait that preceded the second refusal. */
+  readonly waitedMs: number;
+
+  constructor(input: {
+    readonly endpoint: string;
+    readonly waitedMs: number;
+    /** The second exhaustion, with its attempt history. */
+    readonly cause: HttpRetryExhaustedError;
+  }) {
+    const seconds = Math.round(input.waitedMs / 1_000);
+    super({
+      code: OPENSTATES_ERROR_CODES.RATE_LIMIT_PERSISTED,
+      message: `${input.endpoint} still answered 429 after a ${seconds} s wait for a new minute window: the Open States daily quota is probably spent, or another process is using the key`,
+      cause: input.cause,
+      context: { endpoint: input.endpoint, waitedMs: input.waitedMs },
+    });
+    this.endpoint = input.endpoint;
+    this.waitedMs = input.waitedMs;
   }
 }

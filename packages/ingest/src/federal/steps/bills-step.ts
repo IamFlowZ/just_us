@@ -5,9 +5,11 @@
  *   B. feed: `/bill/{c}?fromDateTime=since&toDateTime=runStart` ∩ tracked bills;
  *   C. refresh: re-hydrate updated hydrated bills (and those with a new tracked pair), unbudgeted;
  *   D. hydrate: up to `--hydrate` bills from the queue;
+ *      C and D hydrate `deps.hydrationConcurrency` bills at a time (M1-13 U2; C finishes before D);
  *   E. counts and the watermark.
  */
 
+import type { Logger } from '@just-us/shared';
 import { NoTrackedMembersError } from '../../common/errors.js';
 import type { ItemResult } from '../../common/item-results.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
@@ -27,6 +29,7 @@ import {
   trackedCosponsorDetails,
 } from '../mappers/member-legislation-mapper.js';
 import { hydratedPairKey, type StoredBill } from '../store/federal-reader.js';
+import { forEachConcurrently } from './for-each-concurrently.js';
 import { hydrateBill } from './hydrate-bill.js';
 import { isBillRefreshDue, mergeHydrationQueue } from './hydration-queue.js';
 import {
@@ -37,6 +40,45 @@ import {
   type StepExecution,
   type StepReport,
 } from './step-runner.js';
+
+/**
+ * Production hydration concurrency. Four workers keep about four requests in flight, which keeps a
+ * full hydration rate-bound (not latency-bound) up to ≈ 0.9 s per request at --rate 15000 (M1-13
+ * design §4.4). Hydrations write disjoint rows (one bill and its children each), so the order in
+ * which they finish changes no result.
+ */
+export const BILL_HYDRATION_CONCURRENCY = 4;
+
+/**
+ * Throws a RangeError when a phase would hydrate one bill twice: a programmer error (two concurrent
+ * writers on one row). Exported for its unit test.
+ */
+export function assertUniqueKeys(phase: string, sourceIds: readonly string[]): void {
+  const unique = new Set(sourceIds);
+  if (unique.size !== sourceIds.length) {
+    const duplicates = sourceIds.filter((sourceId, index) => sourceIds.indexOf(sourceId) !== index);
+    throw new RangeError(
+      `bills step ${phase}: a bill appears more than once (${[...new Set(duplicates)].join(', ')})`,
+    );
+  }
+}
+
+/**
+ * Logged once per rejection that settled after the step had already failed: the pool rethrows only the
+ * first (which ends the step), so each later one is recorded here with its bill.
+ */
+export const DROPPED_CONCURRENT_REJECTION_LOG_MESSAGE =
+  'bill call failed after the step had already failed; the first failure ends the step';
+
+/** Logs a later concurrent rejection at error level with its bill key (never swallowed). */
+function logDroppedRejection(
+  logger: Logger,
+  phase: string,
+  sourceId: string,
+  error: unknown,
+): void {
+  logger.error({ phase, key: sourceId, err: error }, DROPPED_CONCURRENT_REJECTION_LOG_MESSAGE);
+}
 
 interface RefreshRequest {
   readonly key: BillKey;
@@ -227,32 +269,39 @@ async function executeBillsStep(
       }
     }
 
+    const concurrency = deps.hydrationConcurrency ?? 1;
     // C. Refresh: bills known to have changed are not budgeted.
     const refreshedKeys = [...refresh.keys()].toSorted(compareCodeUnits);
-    for (const sourceId of refreshedKeys) {
-      const request = refresh.get(sourceId);
-      if (request === undefined) {
-        continue;
-      }
-      examined.add(sourceId);
-      record(
-        await processItem({
-          key: sourceId,
-          previous: results,
-          holdWatermarkAt: request.hold,
-          logger: deps.logger,
-          run: () =>
-            hydrateBill(deps, {
-              key: request.key,
-              stored: stored.get(sourceId),
-              force: request.force,
-              tag: 'refreshed',
-              sessionId,
-              legislatorIds,
-            }),
-        }),
-      );
-    }
+    assertUniqueKeys('refresh', refreshedKeys);
+    await forEachConcurrently(
+      refreshedKeys,
+      concurrency,
+      async (sourceId) => {
+        const request = refresh.get(sourceId);
+        if (request === undefined) {
+          return;
+        }
+        examined.add(sourceId);
+        record(
+          await processItem({
+            key: sourceId,
+            previous: results,
+            holdWatermarkAt: request.hold,
+            logger: deps.logger,
+            run: () =>
+              hydrateBill(deps, {
+                key: request.key,
+                stored: stored.get(sourceId),
+                force: request.force,
+                tag: 'refreshed',
+                sessionId,
+                legislatorIds,
+              }),
+          }),
+        );
+      },
+      (error, sourceId) => logDroppedRejection(deps.logger, 'refresh', sourceId, error),
+    );
 
     // D. Hydration, budgeted.
     if (options.hydrationBudget > 0) {
@@ -271,31 +320,41 @@ async function executeBillsStep(
         ),
         budget: options.hydrationBudget,
       });
-      for (const candidate of queue) {
-        const sourceId = billSourceId(candidate.key);
-        examined.add(sourceId);
-        const storedBill = stored.get(sourceId);
-        record(
-          await processItem({
-            key: sourceId,
-            previous: results,
-            holdWatermarkAt: null,
-            logger: deps.logger,
-            run: () =>
-              hydrateBill(deps, {
-                key: candidate.key,
-                stored: storedBill,
-                force: false,
-                tag:
-                  storedBill === undefined || storedBill.detailFetchedAt === null
-                    ? 'hydrated'
-                    : 'refreshed',
-                sessionId,
-                legislatorIds,
-              }),
-          }),
-        );
-      }
+      assertUniqueKeys(
+        'hydration',
+        queue.map((candidate) => billSourceId(candidate.key)),
+      );
+      await forEachConcurrently(
+        queue,
+        concurrency,
+        async (candidate) => {
+          const sourceId = billSourceId(candidate.key);
+          examined.add(sourceId);
+          const storedBill = stored.get(sourceId);
+          record(
+            await processItem({
+              key: sourceId,
+              previous: results,
+              holdWatermarkAt: null,
+              logger: deps.logger,
+              run: () =>
+                hydrateBill(deps, {
+                  key: candidate.key,
+                  stored: storedBill,
+                  force: false,
+                  tag:
+                    storedBill === undefined || storedBill.detailFetchedAt === null
+                      ? 'hydrated'
+                      : 'refreshed',
+                  sessionId,
+                  legislatorIds,
+                }),
+            }),
+          );
+        },
+        (error, candidate) =>
+          logDroppedRejection(deps.logger, 'hydration', billSourceId(candidate.key), error),
+      );
     }
 
     // E. An initial run's discovery is a complete snapshot as of runStart.

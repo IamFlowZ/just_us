@@ -66,12 +66,13 @@ function byVoteNumber(
  * - Removal, full pass only: the menu lists every vote of the session, so a known vote missing
  *   from it has vanished (keep = the menu's numbers). An incremental run never marks, even on a
  *   200: the full pass fetches the menu unconditionally and re-checks every vote it lists, so it
- *   is the one run that reconciles the whole session (weekly for the latest session, on refresh,
+ *   is the one run that reconciles the whole session (weekly for the latest session, on `--refresh`,
  *   and on a scope's first run), and a transient bad menu cannot reach the frequent incremental
  *   path. A wrong mark heals: the next menu that lists the vote plans it as new, and the loader
- *   restores the same row. Before acting on the plan, the session refuses a menu that would lose
- *   stored votes (empty, stale, or more than MAX_VANISHED_VOTES_PER_FULL_PASS vanished; see
- *   assertMenuKeepsStoredVotes), so a truncated menu fails the run instead of marking.
+ *   restores the same row. Before acting on the plan, the session checks the menu with
+ *   `findMenuLoss` (menu-loss-guard.ts): a menu that would lose stored votes (empty, older than the
+ *   last trusted menu, or more vanished votes than the run allows) is refused, and the session
+ *   re-plans it as a non-marking incremental run (M1-08 P5), so a truncated menu never marks.
  * @throws Error for a full pass without a menu (a programmer error: a full pass never sends
  * If-Modified-Since).
  */

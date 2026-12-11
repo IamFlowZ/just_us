@@ -516,6 +516,22 @@ describe('the 7-day hold cap on the Senate scope, at its exact boundary', () => 
     expect(await liveSenateVoteNumbers()).toContain(241);
     expect(sessionStep(fixed, 'senate:votes:119-2').counts).not.toHaveProperty('failedByKind');
   }, 120_000);
+
+  it('at START + 20 d the weekly full pass, not --since, re-covers a failure older than the cap: reported at once, not held', async () => {
+    await runVotes({ at: START });
+    const later = START + 20 * DAY_MS;
+    const run = await runVotes({
+      at: later,
+      clock: frozenClockAt(new Date(later).toISOString()),
+      options: { explicitSince: new Date('2026-09-01T00:00:00Z') },
+      routes: new Map([[rollCallVoteUrl(119, 2, 241).href, serveStatus(500)]]),
+    });
+    const step = sessionStep(run, 'senate:votes:119-2');
+    expect(step.counts).toMatchObject({ failed: 1, holdsExpired: 1 });
+    expect(run.exitCode).toBe(EXIT_CODES.completedWithItemFailures);
+    // Not held: the watermark stayed where the first run left it (at the menu's Last-Modified).
+    expect(step.watermark).toEqual(RECORDED_MENU_LAST_MODIFIED);
+  }, 120_000);
 });
 
 describe('an explicit --since reaches the Senate sessions (design §1.5: it re-covers old items once)', () => {
@@ -549,19 +565,31 @@ describe('an explicit --since reaches the Senate sessions (design §1.5: it re-c
     expect(rerun.exitCode).toBe(EXIT_CODES.ok);
   }, 120_000);
 
-  it('a failure older than the cap that an old --since re-covers is reported at once, not held', async () => {
+  it('an explicit --since fetches both session menus without If-Modified-Since; the next routine run is conditional again', async () => {
+    // START: first runs, both full passes.
     await runVotes({ at: START });
-    const later = START + 20 * DAY_MS;
-    const run = await runVotes({
-      at: later,
-      clock: frozenClockAt(new Date(later).toISOString()),
-      options: { explicitSince: new Date('2026-09-01T00:00:00Z') },
-      routes: new Map([[rollCallVoteUrl(119, 2, 241).href, serveStatus(500)]]),
+    // START + 1 h: the last full pass is an hour old, so both sessions run incrementally; the
+    // explicit --since makes both menu requests unconditional (a vote never stored stays "new").
+    const withSince = await runVotes({
+      at: START + HOUR_MS,
+      options: { explicitSince: new Date('2026-01-01T00:00:00Z') },
     });
-    const step = sessionStep(run, 'senate:votes:119-2');
-    expect(step.counts).toMatchObject({ failed: 1, holdsExpired: 1 });
-    expect(run.exitCode).toBe(EXIT_CODES.completedWithItemFailures);
-    // Not held: the watermark stayed where the first run left it (at the menu's Last-Modified).
-    expect(step.watermark).toEqual(RECORDED_MENU_LAST_MODIFIED);
+    expect(withSince.senateMenuRequests).toEqual([
+      { url: MENU_119_2, ifModifiedSince: null },
+      { url: MENU_119_1, ifModifiedSince: null },
+    ]);
+    for (const scope of ['senate:votes:119-2', 'senate:votes:119-1']) {
+      expect(sessionStep(withSince, scope).since).toEqual(new Date('2026-01-01T00:00:00Z'));
+    }
+    // START + 2 h, no --since: a routine incremental run sends the last watermark again.
+    const routine = await runVotes({ at: START + 2 * HOUR_MS });
+    expect(routine.senateMenuRequests.map((request) => request.url)).toEqual([
+      MENU_119_2,
+      MENU_119_1,
+    ]);
+    for (const request of routine.senateMenuRequests) {
+      expect(request.ifModifiedSince).not.toBeNull();
+    }
+    expect(routine.exitCode).toBe(EXIT_CODES.ok);
   }, 120_000);
 });
