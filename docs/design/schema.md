@@ -40,7 +40,7 @@ create type chamber          as enum ('house', 'senate');
 create type source_system    as enum ('congress_gov', 'house_clerk', 'senate_gov', 'openstates',
                                       'congress_legislators', 'census_geocoder', 'manual');
 create type vote_option      as enum ('yes', 'no', 'present', 'not_voting', 'excused', 'other');
-create type summary_generator as enum ('llm', 'crs', 'human');
+create type summary_generator as enum ('llm', 'crs', 'lsa', 'human');
 create type review_status    as enum ('unreviewed', 'auto_approved', 'pending_review', 'approved', 'rejected');
 create type subscriber_status as enum ('pending', 'active', 'unsubscribed', 'bounced', 'complained');
 create type token_purpose    as enum ('confirm', 'manage');
@@ -319,12 +319,16 @@ create index vote_positions_legislator_idx on vote_positions (legislator_id, vot
 
 ## Summaries
 
+Indiana: at most one current `lsa` row per bill, on its latest live version (M2-11); older digests stay as
+non-current rows linked by `supersedes_id`.
+
 ```sql
 create table summaries (
   id               uuid primary key default gen_random_uuid(),
   bill_version_id  uuid references bill_versions(id) on delete cascade,
   vote_id          uuid references votes(id) on delete cascade,
-  generator        summary_generator not null,     -- llm | crs (Congressional Research Service text) | human
+  generator        summary_generator not null,     -- llm | crs (Congressional Research Service text)
+                                                   -- | lsa (Indiana Legislative Services Agency digest) | human
   headline         text not null,
   body_markdown    text not null,                  -- rendered plain-English summary
   structured       jsonb not null,                 -- the model's structured output (effects, who is affected, …)
@@ -347,6 +351,9 @@ create table summaries (
 -- generate once: same input + same prompt + same model = same row
 create unique index summaries_cache_idx
   on summaries (bill_version_id, model, prompt_version, input_sha256) where bill_version_id is not null;
+-- official text (crs, lsa): one row per (version, generator, text)
+create unique index summaries_official_idx
+  on summaries (bill_version_id, generator, input_sha256) where model is null and bill_version_id is not null;
 create unique index summaries_current_bv_idx on summaries (bill_version_id) where is_current and bill_version_id is not null;
 create unique index summaries_current_vote_idx on summaries (vote_id) where is_current and vote_id is not null;
 create index summaries_review_queue_idx on summaries (review_status, generated_at) where review_status = 'pending_review';
