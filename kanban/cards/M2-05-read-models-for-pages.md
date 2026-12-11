@@ -2,7 +2,7 @@
 id: M2-05
 title: Read models for pages
 milestone: M2
-status: design
+status: design-approval
 depends_on: [M2-04]
 branch: null
 approvals:
@@ -26,6 +26,8 @@ Process: Full pipeline.
 
 
 ## Design
+`docs/design/M2-05-read-models-for-pages.md` (2026-12-11).
+
 
 ## Implementation log
 
@@ -38,3 +40,5 @@ Process: Full pipeline.
 - 2026-12-11 moved to research (researcher agent); design follows once the three page notes name their view models.
 - 2026-12-11 research handed back: `docs/research/read-models-for-pages.md`. Key facts: federal vote positions cover only Indiana's delegation (9 House / 2 Senate rows vs chamber-wide totals) and Indiana `vote_positions.party` is null everywhere (party from terms); `votes` has no slug (`source_id` like `119-2-312`, `in:2026:house:rc:323`); `bills`/`legislators`/`summaries` have no `removed_at` (summaries hidden through versions); 74 federal bills have 2–4 current CRS rows (per version), one body 168 KB vs the 60 KiB gzip budget; every query has an index (0.04–12 ms), `votes.session_id` unindexed; page set 6,370 (162 + 3,928 + 2,280), build concurrency 1, ≈12 s query time but render/check time unmeasured. Design waits for the M2-06/07/08 notes' view models.
 - 2026-12-11 all three page notes in; moved to design (designer agent) with the research and the M2-06/M2-07/M2-08 view-model sections as input.
+- 2026-12-11 design handed back: `docs/design/M2-05-read-models-for-pages.md`. `packages/web/src/server/read-models/` (no new package); one read per page type (`readLegislatorPages`, `readBillPages`, `readVotePages`) in a single read-only snapshot via `readSitePages`/`getSitePages()` (12 queries per build, batch ≈ 2.5 s on dev); M2-05 owns `site-routes.ts` + `route-patterns.ts`; errors `WEB_ROUTE_KEY_INVALID`, `WEB_STORED_DATA_INVALID`; index test with `enable_seqscan = off`; test builders move to `@just-us/db/testing`; no schema change (`votes.session_id` needs no index), no deps. Build estimate 45 s–2.5 min; implementer's first task is a throwaway full build timing. §12 lists the changes M2-06/07/08/09 must absorb (applied after gate 1). Two open questions (Q1 hierarchical routes; Q2 the five-minute AC is `just web-build` wall time on the production stand-in).
+- 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.

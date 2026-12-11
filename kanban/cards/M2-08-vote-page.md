@@ -2,7 +2,7 @@
 id: M2-08
 title: Vote page
 milestone: M2
-status: design
+status: design-approval
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -37,3 +37,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-11-07 created from docs/plan/milestone-2.md (draft v0.1).
 - 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent), in parallel with M2-05 research; the note must state the view model it needs from M2-05.
 - 2026-12-11 combined note handed back: `docs/design/M2-08-vote-page.md`. `VotePageData`/`VotePositionData` from `listVotePages(executor)` (M2-05), pure `toVotePageView`; route `/votes/us/119/2/senate/244`, `/votes/in/2026/senate/231` (2,280 pages: 676 House, 915 Senate, 689 Indiana); federal tables are 9 or 2 rows (Indiana delegation only), Indiana 100 or 49–50; heaviest page ≈ 13 KiB of 60; `votePath` into M2-06's `site-routes.ts`; reuses `WEB_PAGE_DATA_INCONSISTENT`; no schema change, no deps. Data findings: Open States attaches Rep. Blake Johnson's id to "Johnson" on all 301 Indiana Senate votes (Sen. Tyler Johnson has none) — page prints the name unlinked; 8 VP tie-breaks live only in `raw`; House motion kind always empty. Five open questions (Q1 grouped-by-position rows, alphabetical within; Q2 keep guard + file an ingest card for chamber-mismatched voter ids and a QA check; Q3 tie-breaks from `raw` behind zod; Q4 hierarchical routes, decide with M2-07 Q1; Q5 Indiana-only federal rows at launch).
+- 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
