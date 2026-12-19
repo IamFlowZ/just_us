@@ -346,7 +346,7 @@ async function main(): Promise<void> {
   });
 }
 
-const isDirectRun = process.argv[1] !== undefined && process.argv[1].endsWith('release-site.ts');
+const isDirectRun = process.argv[1]?.endsWith('release-site.ts') === true;
 if (isDirectRun) {
   main().catch((error: unknown) => {
     console.error(
