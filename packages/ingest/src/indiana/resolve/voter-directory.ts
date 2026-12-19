@@ -33,6 +33,8 @@ export interface VoterDirectoryEntry {
    * rule. Empty for hydrated former members, whose seats are unknown.
    */
   readonly terms: readonly VoterDirectoryTerm[];
+  /** `legislators.slug`; null for dry-run placeholders and test-built entries. Used in log lines only. */
+  readonly slug: string | null;
 }
 
 /** Name-match tiers, most specific first. */
@@ -183,6 +185,14 @@ export function resolveByPersonId(
   personId: string,
 ): VoterDirectoryEntry | null {
   return directory.byPersonId.get(personId) ?? null;
+}
+
+/** The entry with this legislator id, or null. */
+export function findEntryByLegislatorId(
+  directory: VoterDirectory,
+  legislatorId: string,
+): VoterDirectoryEntry | null {
+  return directory.entries.find((entry) => entry.legislatorId === legislatorId) ?? null;
 }
 
 /** True when one of the entry's live terms held a seat in `chamber` on `date` ('YYYY-MM-DD'). */

@@ -136,6 +136,7 @@ describe('generated keys and directory rules (synthetic variants of recorded ent
       otherNames: [],
       chambers: ['house'],
       terms: [],
+      slug: null,
     };
     const directory = buildVoterDirectory([entry]);
     expect(resolveByPersonId(directory, 'ocd-person/bbbbbbbb-0000-0000-0000-000000000002')).toBe(
@@ -156,6 +157,7 @@ describe('generated keys and directory rules (synthetic variants of recorded ent
       otherNames: ['A. Zay', 'A.R. Zay', 'Zay, A.'],
       chambers: [],
       terms: [],
+      slug: null,
     };
     expect(isEligibleInChamber(formerMember, 'senate')).toBe(true);
     expect(isEligibleInChamber(formerMember, 'house')).toBe(true);

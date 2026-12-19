@@ -31,6 +31,7 @@ export async function readVoterDirectoryEntries(
       displayName: legislators.displayName,
       givenName: legislators.givenName,
       familyName: legislators.familyName,
+      slug: legislators.slug,
       raw: legislators.raw,
     })
     .from(legislators)
@@ -76,6 +77,7 @@ export async function readVoterDirectoryEntries(
       terms: personTerms
         .map((term) => ({ chamber: term.chamber, startOn: term.startOn, endOn: term.endOn }))
         .sort((left, right) => left.startOn.localeCompare(right.startOn)),
+      slug: person.slug,
     };
   });
 }
