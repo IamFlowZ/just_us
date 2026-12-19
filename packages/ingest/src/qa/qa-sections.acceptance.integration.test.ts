@@ -624,3 +624,203 @@ describe('ROSTER: who holds an Indiana seat across the 3–4 November 2026 turno
     expect((await seatAt('2026-11-02T05:00:00Z')).date).toBe('2026-11-02');
   });
 });
+
+describe('VOTER CHAMBER: live Indiana positions credited outside the vote chamber (M2-14)', () => {
+  let stateSession = '';
+  let federalSession = '';
+
+  beforeEach(async () => {
+    await seedAll(database.db);
+    stateSession = await sessionId('state', '2026');
+    federalSession = await sessionId('federal', '119');
+  });
+
+  async function senateVote(input: {
+    readonly key: string;
+    readonly votedOn: string;
+    readonly removed?: boolean;
+    readonly federal?: boolean;
+  }): Promise<string> {
+    const [row] = await database.db
+      .insert(votes)
+      .values({
+        level: input.federal === true ? 'federal' : 'state',
+        chamber: 'senate',
+        source: input.federal === true ? 'congress_gov' : 'openstates',
+        sourceId: input.key,
+        sessionId: input.federal === true ? federalSession : stateSession,
+        votedOn: input.votedOn,
+        question: 'SB 1 - 3rd Reading',
+        result: 'pass',
+        removedAt: input.removed === true ? REMOVED_AT : null,
+      })
+      .returning({ id: votes.id });
+    if (row === undefined) {
+      throw new Error('vote insert returned no row');
+    }
+    return row.id;
+  }
+
+  async function position(input: {
+    readonly voteId: string;
+    readonly voterName: string;
+    readonly legislatorId: string | null;
+    readonly removed?: boolean;
+  }): Promise<void> {
+    await database.db.insert(votePositions).values({
+      voteId: input.voteId,
+      legislatorId: input.legislatorId,
+      voterKey: `name:${input.voterName.toLowerCase()}`,
+      voterName: input.voterName,
+      option: 'yes',
+      rawOption: 'yes',
+      removedAt: input.removed === true ? REMOVED_AT : null,
+    });
+  }
+
+  it('fails on a House member and on a vote the day after a term ends; warns on no live terms; ignores the rest', async () => {
+    const blake = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/blake',
+      name: 'Blake Johnson',
+    });
+    await termRow({
+      legislatorId: blake,
+      district: 'IN-HD-01',
+      chamber: 'house',
+      sourceRef: 'openstates:current_role',
+    });
+    const tyler = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/tyler',
+      name: 'Tyler Johnson',
+    });
+    await termRow({
+      legislatorId: tyler,
+      district: 'IN-SD-14',
+      chamber: 'senate',
+      sourceRef: 'openstates:current_role',
+    });
+    const retiree = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/retiree',
+      name: 'Ruth Retiree',
+    });
+    await termRow({
+      legislatorId: retiree,
+      district: 'IN-SD-15',
+      chamber: 'senate',
+      sourceRef: 'openstates:current_role',
+      endOn: '2026-06-30',
+    });
+    // Its only term is removed: no live term at all.
+    const ghost = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/ghost',
+      name: 'Gary Ghost',
+    });
+    await termRow({
+      legislatorId: ghost,
+      district: 'IN-SD-16',
+      chamber: 'senate',
+      sourceRef: 'openstates:current_role',
+      removed: true,
+    });
+    const zay = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/zay',
+      name: 'Andy Zay',
+    });
+
+    const february = await senateVote({ key: 'in:2026:senate:rc:10', votedOn: '2026-02-10' });
+    await position({ voteId: february, voterName: 'Johnson', legislatorId: blake });
+    await position({ voteId: february, voterName: 'Johnson, T', legislatorId: tyler });
+    await position({ voteId: february, voterName: 'Zay', legislatorId: zay });
+    await position({ voteId: february, voterName: 'Ghost', legislatorId: ghost });
+    await position({ voteId: february, voterName: 'Nobody', legislatorId: null });
+    await position({ voteId: february, voterName: 'Blake', legislatorId: blake, removed: true });
+    const lastDay = await senateVote({ key: 'in:2026:senate:rc:20', votedOn: '2026-06-30' });
+    await position({ voteId: lastDay, voterName: 'Retiree', legislatorId: retiree });
+    const dayAfter = await senateVote({ key: 'in:2026:senate:rc:21', votedOn: '2026-07-01' });
+    await position({ voteId: dayAfter, voterName: 'Retiree', legislatorId: retiree });
+    const removedVote = await senateVote({
+      key: 'in:2026:senate:rc:11',
+      votedOn: '2026-02-10',
+      removed: true,
+    });
+    await position({ voteId: removedVote, voterName: 'Johnson', legislatorId: blake });
+    const federalVote = await senateVote({
+      key: '119-2-00010',
+      votedOn: '2026-02-10',
+      federal: true,
+    });
+    await position({ voteId: federalVote, voterName: 'Johnson', legislatorId: blake });
+
+    const report = await collect();
+    expect(report.voterChamberMismatches).toEqual([
+      {
+        session: '2026',
+        chamber: 'senate',
+        voterName: 'Johnson',
+        legislatorSlug: 'blake-johnson',
+        legislatorName: 'Blake Johnson',
+        kind: 'not-seated',
+        positions: 1,
+        votes: 1,
+      },
+      {
+        session: '2026',
+        chamber: 'senate',
+        voterName: 'Retiree',
+        legislatorSlug: 'ruth-retiree',
+        legislatorName: 'Ruth Retiree',
+        kind: 'not-seated',
+        positions: 1,
+        votes: 1,
+      },
+      {
+        session: '2026',
+        chamber: 'senate',
+        voterName: 'Ghost',
+        legislatorSlug: 'gary-ghost',
+        legislatorName: 'Gary Ghost',
+        kind: 'no-terms',
+        positions: 1,
+        votes: 1,
+      },
+      {
+        session: '2026',
+        chamber: 'senate',
+        voterName: 'Zay',
+        legislatorSlug: 'andy-zay',
+        legislatorName: 'Andy Zay',
+        kind: 'no-terms',
+        positions: 1,
+        votes: 1,
+      },
+    ]);
+    expect(
+      report.checks.find((check) => check.id === 'indiana-voter-chamber-mismatch')?.status,
+    ).toBe('fail');
+  });
+
+  it('counts positions and distinct votes per printed name', async () => {
+    const blake = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/blake',
+      name: 'Blake Johnson',
+    });
+    await termRow({
+      legislatorId: blake,
+      district: 'IN-HD-01',
+      chamber: 'house',
+      sourceRef: 'openstates:current_role',
+    });
+    for (const [index, votedOn] of ['2026-01-08', '2026-01-09', '2026-01-12'].entries()) {
+      const voteId = await senateVote({ key: `in:2026:senate:rc:${index + 1}`, votedOn });
+      await position({ voteId, voterName: 'Johnson', legislatorId: blake });
+    }
+    const report = await collect();
+    expect(report.voterChamberMismatches).toMatchObject([{ positions: 3, votes: 3 }]);
+  });
+});

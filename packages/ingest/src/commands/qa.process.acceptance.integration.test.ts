@@ -261,6 +261,8 @@ describe('just qa on a database the real loaders filled', () => {
           and(
             eq(legislators.source, 'openstates'),
             sql`${legislators.id} <> ${position?.legislatorId ?? '00000000-0000-0000-0000-000000000000'}`,
+            // A House member: crediting a senator would also fail indiana-voter-chamber-mismatch (M2-14).
+            sql`exists (select 1 from terms t where t.legislator_id = ${legislators.id} and t.chamber = 'house' and t.removed_at is null)`,
           ),
         )
         .limit(1);

@@ -1,4 +1,12 @@
-import { legislators, seedAll, sponsorships, votePositions, votes } from '@just-us/db';
+import {
+  districts,
+  legislators,
+  seedAll,
+  sponsorships,
+  terms,
+  votePositions,
+  votes,
+} from '@just-us/db';
 import { useTestDatabase, withDeletesForbidden } from '@just-us/db/testing';
 import { and, eq, isNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -8,6 +16,8 @@ import { type LegislatorDraft, mapPerson, type PersonMappingMode } from '../map/
 import { buildVoterDirectory, type VoterDirectoryEntry } from '../resolve/voter-directory.js';
 import { bundleOf, readSession2026Id } from '../test-support/bill-bundles.js';
 import {
+  RECORDED_FORMER_MEMBER_ID,
+  RECORDED_TYLER_JOHNSON_ID,
   recordedBill,
   recordedCurrentPeople,
   recordedReferencedPeople,
@@ -263,5 +273,105 @@ describe('reresolveUnresolved', () => {
     expect(
       await database.db.select().from(sponsorships).where(isNull(sponsorships.legislatorId)),
     ).toHaveLength(5);
+  });
+
+  describe('the chamber rule (M2-14)', () => {
+    async function legislatorIdOf(sourceId: string): Promise<string> {
+      const [row] = await database.db
+        .select({ id: legislators.id })
+        .from(legislators)
+        .where(eq(legislators.sourceId, sourceId));
+      if (row === undefined) {
+        throw new Error(`no legislator ${sourceId}`);
+      }
+      return row.id;
+    }
+
+    it('does not apply a chamber-name resolution: the row keyed by a rejected id stays null and keeps its key', async () => {
+      await loadRoster(recordedCurrentPeople(), 'current');
+      await loadBillBundle(
+        database.db,
+        bundleOf(recordedBill('HB 1032'), sessionId, {
+          directory: buildVoterDirectory(await readVoterDirectoryEntries(database.db)),
+        }),
+        null,
+      );
+      // Zay's position is null (unknown id at load) and keyed by his id.
+      const [zayRow] = await database.db
+        .select({ id: votePositions.id, voteId: votePositions.voteId })
+        .from(votePositions)
+        .where(eq(votePositions.voterKey, RECORDED_FORMER_MEMBER_ID));
+      if (zayRow === undefined) {
+        throw new Error('HB 1032 has a position keyed by Zay');
+      }
+      // Synthetic: the printed name on that row is "Johnson" and the roll call's own "Johnson" is
+      // gone; once hydrated, Zay holds only a House seat. The chamber rule then names Sen. Tyler
+      // Johnson, whose id differs from the row's key.
+      await database.db
+        .update(votePositions)
+        .set({ removedAt: new Date() })
+        .where(
+          and(
+            eq(votePositions.voteId, zayRow.voteId),
+            eq(votePositions.voterKey, RECORDED_TYLER_JOHNSON_ID),
+          ),
+        );
+      await database.db
+        .update(votePositions)
+        .set({ voterName: 'Johnson' })
+        .where(eq(votePositions.id, zayRow.id));
+      await loadRoster(recordedReferencedPeople(), 'referenced');
+      const [houseDistrict] = await database.db
+        .select({ id: districts.id })
+        .from(districts)
+        .where(and(eq(districts.level, 'state'), eq(districts.chamber, 'house')))
+        .limit(1);
+      if (houseDistrict === undefined) {
+        throw new Error('the seed has House districts');
+      }
+      await database.db.insert(terms).values({
+        legislatorId: await legislatorIdOf(RECORDED_FORMER_MEMBER_ID),
+        districtId: houseDistrict.id,
+        chamber: 'house',
+        startOn: '2022-11-09',
+      });
+
+      const outcome = await reresolveUnresolved(
+        database.db,
+        buildVoterDirectory(await readVoterDirectoryEntries(database.db)),
+        sessionId,
+      );
+      expect(outcome.positionsResolved).toBe(0);
+      const [after] = await database.db
+        .select({ legislatorId: votePositions.legislatorId, voterKey: votePositions.voterKey })
+        .from(votePositions)
+        .where(eq(votePositions.id, zayRow.id));
+      expect(after).toEqual({ legislatorId: null, voterKey: RECORDED_FORMER_MEMBER_ID });
+    });
+
+    it('resolves a name:johnson row on a Senate vote to the senator', async () => {
+      await loadBillBundle(
+        database.db,
+        bundleOf(withoutPersonIds(recordedBill('HB 1065')), sessionId),
+        null,
+      );
+      await loadRoster(recordedCurrentPeople(), 'current');
+      await reresolveUnresolved(
+        database.db,
+        buildVoterDirectory(await readVoterDirectoryEntries(database.db)),
+        sessionId,
+      );
+      const [johnson] = await database.db
+        .select({ legislatorId: votePositions.legislatorId, voterKey: votePositions.voterKey })
+        .from(votePositions)
+        .innerJoin(votes, eq(votes.id, votePositions.voteId))
+        .where(
+          and(eq(votes.sourceId, 'in:2026:senate:rc:231'), eq(votePositions.voterName, 'Johnson')),
+        );
+      expect(johnson).toEqual({
+        legislatorId: await legislatorIdOf(RECORDED_TYLER_JOHNSON_ID),
+        voterKey: 'name:johnson',
+      });
+    });
   });
 });
