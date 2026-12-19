@@ -1,0 +1,33 @@
+---
+id: M2-16
+title: Make web-check scale to the full site (streaming audit and weight checks)
+milestone: M2
+status: implementation
+depends_on: [M2-04]
+branch: card/M2-16-web-check-scale
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19); design is the inline spec below, written by the orchestrator from M2-05's spike measurements."
+  final: null
+created: 2026-12-19
+updated: 2026-12-19
+---
+## Goal
+M2-05's spike built all 6,370 pages in 16 s, but `just web-check` cannot process them: `audit-dist` and `check-page-weight` read every page at once (`Promise.all` in `built-site.ts`) and build a JSDOM per page, exhausting the default heap; with a 12 GiB heap they take 531 s and 237 s, and html-validate takes 82 s. `just check` must stay runnable on a laptop once real pages exist, so the scripts must stream.
+
+Design (inline): walk `dist/client` once, process pages one at a time (or a bounded pool of 4) with flat memory; the link audit collects the set of built paths first (cheap), then streams pages extracting `href`/`src`/`<astro-island>` attributes with a lightweight tokenizer or a single reused parser instead of one JSDOM per page; the weight check gzips each file as a stream and keeps only per-type maxima; html-validate runs with its CLI over the directory (or is batched) and its `long-title` rule stays on; axe-in-jsdom keeps its sampled representative pages (unchanged). Targets measured on the dev database build of 6,372 pages: audit under 60 s, weight check under 30 s, peak RSS under 1 GiB, no `--max-old-space-size`. Keep the M2-09 extension (island component/renderer/before-hydration files counted transitively, third-party script URL failure) working: M2-09 is in flight on its own branch and will touch `check-page-weight.ts` and the audit too, so keep the public function names and test names stable and put the streaming inside, to minimise the merge.
+
+Process: implementation → testing → review (design inline).
+
+## Acceptance criteria
+- [ ] `just web-check` over a 6,372-page dev build completes with default Node heap; audit under 60 s and weight check under 30 s on the laptop when idle; peak RSS recorded in the card.
+- [ ] Results are identical to the current scripts on the two-page build (same failures on planted defects: a `<script>` in a page, a dead internal link, an over-budget page).
+- [ ] Unit tests cover the tokenizer/extractor and the streaming gzip measure; an integration test builds a synthetic 2,000-page dist and runs both scripts under a memory assertion.
+
+## Research
+M2-05 hand-back 2026-12-19 (spike timings); `packages/web/scripts/*`, `packages/web/src/testing/built-site.ts`.
+
+## Log
+- 2026-12-19 filed from the M2-05 spike; worktree `.claude/worktrees/M2-16-web-check-scale`, test db `justus_m2_16_test`; moved straight to implementation under the blanket approval.

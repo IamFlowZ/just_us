@@ -2,7 +2,7 @@
 id: M2-05
 title: Read models for pages
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-04]
 branch: null
 approvals:
@@ -46,3 +46,4 @@ Process: Full pipeline.
 - 2026-12-11 design handed back: `docs/design/M2-05-read-models-for-pages.md`. `packages/web/src/server/read-models/` (no new package); one read per page type (`readLegislatorPages`, `readBillPages`, `readVotePages`) in a single read-only snapshot via `readSitePages`/`getSitePages()` (12 queries per build, batch ≈ 2.5 s on dev); M2-05 owns `site-routes.ts` + `route-patterns.ts`; errors `WEB_ROUTE_KEY_INVALID`, `WEB_STORED_DATA_INVALID`; index test with `enable_seqscan = off`; test builders move to `@just-us/db/testing`; no schema change (`votes.session_id` needs no index), no deps. Build estimate 45 s–2.5 min; implementer's first task is a throwaway full build timing. §12 lists the changes M2-06/07/08/09 must absorb (applied after gate 1). Two open questions (Q1 hierarchical routes; Q2 the five-minute AC is `just web-build` wall time on the production stand-in).
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Worktree `.claude/worktrees/M2-05-read-models`, branch `card/M2-05-read-models`, test db `justus_m2_05_test`; moved to implementation (implementer agent).
+- 2026-12-19 implementation handed back (12 commits, 3246f05..784a9c5). Spike timings on dev: `web-build` for all 6,370 pages 16.0 s wall (getSitePages 3.05 s), so `build.concurrency` stays 1; `web-enumeration` 162/3,928/2,280 matching the tables. But `web-check` at that page count: astro check 9 s, html-validate 82 s, and `audit-dist` + `check-page-weight` run OUT OF HEAP at the default size (with 12 GiB heap: 531 s and 237 s; machine under heavy load) → follow-up card M2-16 filed and started before any page card can merge. html-validate `long-title` (>70 chars) will fail long vote questions (M2-08 must shorten). H.R. 1 at 52.8 of 60 KiB with one summary. Shared `calendar-dates.ts` added (`formatCalendarDate`, `formatDisplayTime`; `formatDisplayDate` delegates). Deviations: `seat_found` flag on positions; stricter `votePath`; tie-break with empty by_whom throws; bare `is_current` for the partial index; recorded-statement snapshot check. Check: 7,378 passed, 5 M1-11 timing fails at load ≈ 30, green on re-run. Moved to testing (tester agent).
