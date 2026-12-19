@@ -2,11 +2,14 @@
 id: M2-14
 title: Re-resolve Indiana voters whose upstream id is not seated in the vote's chamber
 milestone: M2
-status: design
+status: implementation
 depends_on: [M1-06]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19): Q1 counts + warn log, no migration; Q2 keep M2-08's guard; Q3 Zay warn accepted as explained."
   final: null
 created: 2026-12-19
 updated: 2026-12-19
@@ -26,6 +29,10 @@ Process: Full pipeline (small).
 
 M2-08 design note `docs/design/M2-08-vote-page.md` finding F6 (2026-12-11); Indiana voter resolution in `docs/design/M1-06-open-states.md`.
 
+## Design
+`docs/design/M2-14-indiana-voter-chamber-mismatch.md` (2026-12-19). Rule: an upstream id stands when its legislator held a seat in the vote's chamber on the vote date or the printed name resolves to the same person; otherwise chamber-constrained `resolveName` decides (unique seated match → `chamber-name`; else unresolved `not-seated-in-chamber`; no-terms legislators keep the id). `voter_key` unchanged; counts `positionsChamberCorrected`/`positionsChamberUnattributed`; QA `indiana-voter-chamber-mismatch`; fixture `in:2026:senate:rc:2`; no migration, no deps.
+
 ## Log
 - 2026-12-19 filed from M2-08 Q2 under Dakota's blanket approval; moved to research (researcher agent).
 - 2026-12-19 research handed back: upstream Open States sends Blake Johnson's person id (`current_role.org_classification = lower`) on all 301 Senate "Johnson" rows since the 2026-12-11 refresh (the Sept fixtures had Tyler's id on the Senate rows and, wrongly, on 16 House rows; both flipped); our resolver trusts any person id with no chamber check; a chamber-constrained `resolveName` agrees with stored attribution everywhere except those 301 rows and returns Tyler uniquely; `reresolvePositions` only touches `legislator_id IS NULL`, and corrected attributions change `voter_key` (removed + inserted, no counter); `vote_positions` has no raw/notes column; Zay (former member, no terms) needs a no-terms policy. Moved to design (designer agent).
+- 2026-12-19 design handed back and gate 1 approved with recommendations under the blanket approval. Worktree `.claude/worktrees/M2-14-voter-chamber`, branch `card/M2-14-voter-chamber`, test db `justus_m2_14_test`; moved to implementation (implementer agent).
