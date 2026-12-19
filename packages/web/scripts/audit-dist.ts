@@ -16,6 +16,12 @@ import {
   readText,
   toSiteFilePath,
 } from './built-site.js';
+import {
+  collectModuleClosure,
+  ISLAND_MODULE_ATTRIBUTES,
+  listPageModuleUrls,
+  partitionPageModuleUrls,
+} from './island-assets.js';
 import { runWebScript } from './run-web-script.js';
 
 export const AUDIT_CHECKS = {
@@ -27,6 +33,8 @@ export const AUDIT_CHECKS = {
   skipLink: 'skip-link',
   reducedMotion: 'reduced-motion-rule',
   serverCodeInClient: 'server-code-in-client-bundle',
+  unresolvedModule: 'unresolved-module',
+  thirdPartyScript: 'third-party-script',
 } as const;
 
 export type AuditCheck = (typeof AUDIT_CHECKS)[keyof typeof AUDIT_CHECKS];
@@ -41,6 +49,10 @@ export const MAIN_CONTENT_ID = 'main-content';
 /** Strings that only server-side database code contains; never in a browser chunk. */
 export const SERVER_CODE_MARKERS = ['drizzle-orm', 'pg-protocol'] as const;
 const CLIENT_SCRIPT_PATTERN = /^_astro\/.+\.m?js$/;
+/** Where every script the site serves lives: Astro's hashed client assets. */
+const CLIENT_ASSET_PREFIX = '_astro/';
+/** A URL inside an inline script: a scheme, or a protocol-relative //host.tld. */
+const URL_IN_INLINE_SCRIPT = /\bhttps?:|(?<![\w:\\])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
 /** The reduced-motion media query, whitespace removed (minified CSS has none). */
 const REDUCED_MOTION_QUERY = 'prefers-reduced-motion:reduce';
 const FOCUSABLE_SELECTOR =
@@ -58,7 +70,12 @@ function resolvesToFile(site: BuiltSite, urlPath: string): boolean {
   return candidates.some((candidate) => site.files.has(candidate));
 }
 
-function auditPage(
+/**
+ * The structural checks for one page against the built site it links into. Exported for pages that
+ * exist only on demand (the lookup result states), which the route integration test audits against
+ * the fixture build's dist/client.
+ */
+export function auditPage(
   site: BuiltSite,
   relativePath: string,
   html: string,
@@ -99,6 +116,49 @@ function auditPage(
       } else if (!resolvesToFile(site, target)) {
         fail(AUDIT_CHECKS.brokenLink, `${target} resolves to no built file`);
       }
+    }
+
+    const moduleUrls = listPageModuleUrls(document);
+    const { sitePaths } = partitionPageModuleUrls(moduleUrls);
+    for (const island of document.querySelectorAll('astro-island')) {
+      for (const attribute of ISLAND_MODULE_ATTRIBUTES) {
+        const url = island.getAttribute(attribute);
+        if (url !== null && url !== '' && !site.files.has(toSiteFilePath(url) ?? '')) {
+          fail(
+            AUDIT_CHECKS.unresolvedModule,
+            `<astro-island ${attribute}="${url}"> resolves to no built file`,
+          );
+        }
+      }
+    }
+    for (const { from, specifier } of collectModuleClosure(site, sitePaths).unresolved) {
+      if (from !== '(page)') {
+        fail(
+          AUDIT_CHECKS.unresolvedModule,
+          `${from} imports "${specifier}", which resolves to no built file`,
+        );
+      }
+    }
+    if (definition.javaScriptAllowed) {
+      const scriptSources = [...document.querySelectorAll('script[src]')].map(
+        (script) => script.getAttribute('src') ?? '',
+      );
+      for (const url of [...new Set([...scriptSources, ...moduleUrls])]) {
+        const path = toSiteFilePath(url);
+        if (path === undefined || !path.startsWith(CLIENT_ASSET_PREFIX)) {
+          fail(
+            AUDIT_CHECKS.thirdPartyScript,
+            `script ${url} is not a same-origin /${CLIENT_ASSET_PREFIX} asset`,
+          );
+        }
+      }
+      for (const script of document.querySelectorAll('script:not([src])')) {
+        if (URL_IN_INLINE_SCRIPT.test(script.textContent ?? '')) {
+          fail(AUDIT_CHECKS.thirdPartyScript, 'an inline script contains a URL');
+        }
+      }
+    } else if (document.querySelectorAll('astro-island').length > 0) {
+      fail(AUDIT_CHECKS.javaScript, '<astro-island> on a page type without JavaScript');
     }
 
     if (document.documentElement.getAttribute('lang') !== 'en') {

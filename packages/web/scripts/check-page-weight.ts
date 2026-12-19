@@ -1,8 +1,9 @@
 /**
  * `web-check` step: page weight per page type. For each page, gzip level 9 of the HTML plus each
- * linked same-origin stylesheet and module script (and that script's static imports, one level
- * deep) must fit the type's document budget; the latin woff2 files its stylesheets reference must
- * fit the font budget (woff2 is already compressed, so raw bytes). Pure core plus a thin command.
+ * linked same-origin stylesheet and every module the page loads (module scripts and Astro island
+ * component, renderer and before-hydration modules, with their imports followed transitively) must
+ * fit the type's document budget; the latin woff2 files its stylesheets reference must fit the font
+ * budget (woff2 is already compressed, so raw bytes). Pure core plus a thin command.
  */
 import { gzipSync } from 'node:zlib';
 import { JSDOM } from 'jsdom';
@@ -19,13 +20,17 @@ import {
   readText,
   toSiteFilePath,
 } from './built-site.js';
+import {
+  collectModuleClosure,
+  listPageModuleUrls,
+  partitionPageModuleUrls,
+} from './island-assets.js';
 import { runWebScript } from './run-web-script.js';
 
 const GZIP_LEVEL = 9;
 /** 'A': a page's font cost is the files serving the latin subset (others download on demand). */
 const LATIN_PROBE_CODE_POINT = 0x41;
 const FONT_FACE_BLOCK = /@font-face\s*\{([^}]*)\}/g;
-const STATIC_IMPORT = /(?:import|export)\s*(?:[^'"()]*?\sfrom\s*)?["'](\.{1,2}\/[^"']+)["']/g;
 
 export interface PageWeight<Name extends string = string> {
   readonly relativePath: string;
@@ -74,7 +79,7 @@ export function latinFontFiles(css: string, stylesheetPath: string): readonly st
   });
 }
 
-/** A url() or import specifier, made a site path relative to the file that references it. */
+/** A url() reference, made a site path relative to the file that references it. */
 function resolveAssetPath(reference: string, fromPath: string): readonly string[] {
   if (reference.startsWith('/')) {
     const path = toSiteFilePath(reference);
@@ -85,12 +90,6 @@ function resolveAssetPath(reference: string, fromPath: string): readonly string[
   }
   const base = new URL(`file:///${fromPath}`);
   return [decodeURIComponent(new URL(reference, base).pathname.slice(1))];
-}
-
-function staticImports(source: string, scriptPath: string): readonly string[] {
-  return [...source.matchAll(STATIC_IMPORT)].flatMap((match) =>
-    resolveAssetPath(match[1] ?? '', scriptPath),
-  );
 }
 
 /** The weight of one classified page. Missing referenced files count as zero (the audit reports them). */
@@ -110,16 +109,9 @@ export function measurePageWeight<Name extends string>(
         return path === undefined ? [] : [path];
       },
     );
-    const scripts = [...document.querySelectorAll('script[type="module"][src]')].flatMap(
-      (script) => {
-        const path = toSiteFilePath(script.getAttribute('src') ?? '');
-        return path === undefined ? [] : [path];
-      },
-    );
-    const scriptImports = scripts.flatMap((path) =>
-      staticImports(readText(site, path) ?? '', path),
-    );
-    const linkedFiles = [...new Set([...stylesheets, ...scripts, ...scriptImports])];
+    const { sitePaths: moduleEntries } = partitionPageModuleUrls(listPageModuleUrls(document));
+    const modules = collectModuleClosure(site, moduleEntries).files;
+    const linkedFiles = [...new Set([...stylesheets, ...modules])];
     const encoder = new TextEncoder();
     const documentBytes =
       gzippedSize(encoder.encode(html)) +
