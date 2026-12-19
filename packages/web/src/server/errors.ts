@@ -3,12 +3,15 @@
  * globally unique and greppable.
  */
 import { JustUsError } from '@just-us/shared';
+import type { LinkablePageType } from './site-routes.js';
 
 export const WEB_ERROR_CODES = {
   WEB_DATABASE_ROLE_NOT_READ_ONLY: 'WEB_DATABASE_ROLE_NOT_READ_ONLY',
   WEB_DATABASE_UNAVAILABLE: 'WEB_DATABASE_UNAVAILABLE',
   WEB_PAGE_UNCLASSIFIED: 'WEB_PAGE_UNCLASSIFIED',
   WEB_ROLE_SCRIPT_INVALID_URL: 'WEB_ROLE_SCRIPT_INVALID_URL',
+  WEB_STORED_DATA_INVALID: 'WEB_STORED_DATA_INVALID',
+  WEB_ROUTE_KEY_INVALID: 'WEB_ROUTE_KEY_INVALID',
 } as const;
 
 export type WebErrorCode = (typeof WEB_ERROR_CODES)[keyof typeof WEB_ERROR_CODES];
@@ -63,5 +66,52 @@ export class WebRoleScriptInvalidUrlError extends JustUsError<
       message: `WEB_DATABASE_URL cannot be used for the web login role: ${problem}`,
       context: { problem },
     });
+  }
+}
+
+/** Where a stored value came from: enough to find the row, never the value of a large field. */
+export interface StoredValueLocation {
+  /** 'bills' */
+  readonly table: string;
+  /** 'hr-1-119' | 'senate_gov 119-2-00009' | 'hb-1001-2026 author:ocd-person/…' */
+  readonly naturalKey: string;
+  /** "raw->'sponsors'->0" | 'role' */
+  readonly column: string;
+}
+
+/**
+ * A stored value the read model cannot type: a jsonb shape that fails its recorded-shape zod schema,
+ * or a value outside a closed vocabulary. The build stops before any page is written. `problem`
+ * names zod issue paths and codes (or the vocabulary miss), never a payload.
+ */
+export class WebStoredDataInvalidError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_STORED_DATA_INVALID
+> {
+  readonly location: StoredValueLocation;
+
+  constructor(location: StoredValueLocation, problem: string, cause?: unknown) {
+    super({
+      code: WEB_ERROR_CODES.WEB_STORED_DATA_INVALID,
+      message: `Stored ${location.table}.${location.column} of ${location.naturalKey} cannot be read: ${problem}`,
+      ...(cause === undefined ? {} : { cause }),
+      context: { ...location, problem },
+    });
+    this.location = Object.freeze({ ...location });
+  }
+}
+
+/** A route key that cannot form a path, or two pages of one type on one path. */
+export class WebRouteKeyInvalidError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_ROUTE_KEY_INVALID
+> {
+  readonly pageType: LinkablePageType;
+
+  constructor(pageType: LinkablePageType, key: string, problem: string) {
+    super({
+      code: WEB_ERROR_CODES.WEB_ROUTE_KEY_INVALID,
+      message: `Cannot route the ${pageType} page ${key}: ${problem}`,
+      context: { pageType, key, problem },
+    });
+    this.pageType = pageType;
   }
 }
