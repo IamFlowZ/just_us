@@ -12,7 +12,7 @@ approvals:
     date: 2026-12-08
     note: "'approve M2-12, merge it'. Unit 1 (2027 session seed) only; later units get their own gate."
 created: 2026-11-07
-updated: 2026-12-08
+updated: 2026-12-19
 ---
 ## Goal
 Launch-critical calendar work: seed the 2027 Indiana session before Organization Day (2026-11-17) with `end_on` at the constitutional deadline until sine die is known; re-run the Indiana roster after the 17th and verify departures and arrivals; before 2027-01-03 run the final 119th pass and prepare `--congress 120`; verify the Census layer names after the new year.
@@ -50,3 +50,4 @@ runs from the 17th date new terms from 2026-11-17.
 - 2026-11-15 full check rerun green (5,395); awaiting Dakota's merge approval and the production seed command.
 - 2026-12-08 Dakota approved unit 1; merged to main (05b6303, --no-ff), branch deleted. Production seed command handed to Dakota. Remaining units: roster re-run (Organization Day passed 2026-11-17), final 119th pass and `--congress 120` prep before 2027-01-03, Census layer names in January.
 - 2026-12-08 main check after the three merges: 6,549 passed, 1 failed (text-normalisation timing budget, known M1-11 flake under load, two implementers running). Open States now lists Indiana session 2027 (2026-11-17..2027-04-29, one live request today), so `--session 2027` works and the roster re-run is unblocked.
+- 2026-12-19 roster check after the `--full` Indiana runs of 2026-12-11 (dev and production stand-in): Open States `/people` still returns the same 150 members (people watermark 2026-10-22; 150 unchanged, 4 skipped non-legislative roles), all 150 live terms open, 0 closed, QA `indiana-roster` 100/100 + 50/50. Open States has not yet published the post-election roster (new members took office 2026-11-04), so the AC's lag clause applies: retry `just ingest indiana --session 2027` weekly, next 2026-12-26, and before the session opens in January. Final 119th pass scheduled for 2027-01-03/04 after sine die; `--congress 120` members pass right after; Census layer-name check in the first January lookup run.
