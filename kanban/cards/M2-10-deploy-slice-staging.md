@@ -2,7 +2,7 @@
 id: M2-10
 title: Deploy the slice to EC2 staging
 milestone: M2
-status: research
+status: design
 depends_on: [M2-02, M2-06, M2-07, M2-08, M2-09]
 branch: null
 approvals:
@@ -22,6 +22,8 @@ Process: Full pipeline.
 - [ ] A runbook in `docs/research/` says how to redo it from nothing.
 
 ## Research
+`docs/research/ec2-deploy-runbook-facts.md` (2026-12-19) on top of M2-02's research.
+
 
 ## Design
 
@@ -36,3 +38,4 @@ Process: Full pipeline.
 - 2026-12-08 M2-02 closed with decisions for this card: containerize first (one image per process, systemd/compose on the box), CloudFront for static paths at first traction, on-demand then reserve; smaller choices default to the research doc; domain/DNS still Dakota's.
 - 2026-12-08 From M2-04 review: `web-login-role.ts` puts the password as a literal in CREATE/ALTER ROLE, so a failure writes it to the Postgres server log (`log_min_error_statement`). On EC2 send a client-computed SCRAM-SHA-256 verifier instead. Also `registerTS` in astro.config.ts should point Vue's compiler at TypeScript 6 so prop types can be imported.
 - 2026-12-19 research started early under Dakota's launch push (researcher agent → `docs/research/ec2-deploy-runbook-facts.md`); design can proceed while the page cards are implemented; provisioning waits on Dakota's AWS account, domain and keys.
+- 2026-12-19 research handed back. Caddy 2.11.9 sets X-Forwarded-For/Proto/Host and, with no `trusted_proxies`, replaces any incoming X-Forwarded-For with the peer IP (read in `reverseproxy.go` v2.11.9); Astro 7.4.14 reads the first X-Forwarded-For only when `Host` validates against `security.allowedDomains` (`{hostname, protocol:'https'}`), otherwise every client is 127.0.0.1. `pg_restore` of the `-Fc` dump into a fresh `postgres:17-alpine` needs `justus_web_reader` created first (15 role errors otherwise), then 3 s / 79 MB and `db-migrate` + `qa` run clean. `npm ci --omit=dev` keeps tsx (via vite peer) but drops drizzle-kit and the TS 6 dev pin. Node adapter has no SIGTERM handler; `--outDir` enables release-dir symlink swaps. amazonaws.com public DNS names are PSL entries, cert issuance unconfirmed → staging-CA test. Recommends Ubuntu 24.04 arm64, two root-owned env files for staging, SSM deferred. The session's permission classifier refused downloading the Caddy binary; the spoofed-header test stays an acceptance step on the staging box. Dakota-only inputs: AWS account/region, domain + registrar + DNS, ACME e-mail, SSH key or SSM-only, API keys for the instance (Open States quota shared with the laptop), staging db name and one-box vs two. Moved to design (designer agent).
