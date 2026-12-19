@@ -2,9 +2,10 @@
 /**
  * The address form. Server-rendered, it is complete HTML that works with no JavaScript: a POST to
  * /lookup/results with one labelled field and native `required` validation. Hydrated (client:idle on
- * /lookup and on the miss and problem pages), it adds inline validation with an error summary, a
- * pending announcement on a valid submit, and a reset when the page comes back from the
- * back-forward cache. It never fetches: the native submit always proceeds.
+ * /lookup and on the miss and problem pages), it replaces native validation (novalidate) with
+ * inline validation and an error summary, announces a pending lookup on a valid submit, and resets
+ * when the page comes back from the back-forward cache. It never fetches: the native submit always
+ * proceeds.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Button } from '@/components/ui/button';
@@ -38,6 +39,11 @@ const ADDRESS_FIELD_NAME = 'address';
 const ERROR_SUMMARY_FOCUS_ON_LOAD = { autofocus: true } as const;
 
 const problem = ref<AddressFieldProblem | null>(props.initialProblem);
+/**
+ * False in the server render (native `required` validation works without JavaScript); true once
+ * hydrated, when `novalidate` hands validation to onSubmit so the error summary can take focus.
+ */
+const hydrated = ref(false);
 const pending = ref(false);
 const address = ref('');
 const errorSummary = ref<HTMLElement | null>(null);
@@ -71,12 +77,21 @@ function resetPending(): void {
   pending.value = false;
 }
 
-onMounted(() => window.addEventListener('pageshow', resetPending));
+onMounted(() => {
+  hydrated.value = true;
+  window.addEventListener('pageshow', resetPending);
+});
 onBeforeUnmount(() => window.removeEventListener('pageshow', resetPending));
 </script>
 
 <template>
-  <form method="post" :action="RESULTS_ACTION" class="flex flex-col gap-4" @submit="onSubmit">
+  <form
+    method="post"
+    :action="RESULTS_ACTION"
+    class="flex flex-col gap-4"
+    :novalidate="hydrated"
+    @submit="onSubmit"
+  >
     <div
       v-if="problem !== null"
       :id="ADDRESS_FORM_IDS.errorSummary"
