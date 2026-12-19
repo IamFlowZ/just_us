@@ -6,10 +6,13 @@ status: design-approval
 depends_on: [M2-05]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19), all nine recommendations: hierarchical route; bill budget 60→80 KiB; latest of several current CRS rows + count; collapse duplicate federal actions on the page; newest first; latest action as status; shared `site-routes.ts`; federal sponsor from `bills.raw`; no federal short titles (follow-up noted on card). Absorb M2-05 §12."
   final: null
 created: 2026-11-07
-updated: 2026-12-11
+updated: 2026-12-19
 ---
 ## Goal
 Identifier, titles, status and latest action, sponsors, action history, versions with links to the official text, roll calls, and the official summary block: CRS summary for federal bills, LSA digest for Indiana once M2-11 lands, otherwise an honest 'no official summary yet'.
@@ -38,3 +41,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent), in parallel with M2-05 research; the note must state the view model it needs from M2-05.
 - 2026-12-11 combined note handed back: `docs/design/M2-07-bill-page.md`. `BillPageView` via `listBillRouteKeys()` + `readBillPage(db, key)` (M2-05); route `/bills/us/119/hr/1`, `/bills/in/2026/hb/1001` (3,928 pages: 2,993 federal, 935 Indiana); two-layer summary guard (query filter + per-level re-check that fails the build; sentinel test that `llm`/`human` text never reaches HTML); tiny parser for the exact CRS/LSA markdown, escaped text only, no `set:html` (test-enforced), no deps; text links from `bill_versions.links` (federal `text_url` is the GovInfo API, 401 without a key); federal/Indiana ordering differences documented; federal primary sponsor + cosponsor count read from `bills.raw` (only Indiana members are stored as sponsorships). Adopts M2-06's `site-routes.ts`/`isPageTypeBuilt`. Nine open questions (Q1 route shape; Q2 raise bill budget 60→80 KiB, H.R. 1 ≈ 58–62 KiB; Q3 latest of several current CRS rows + count; Q4 collapse 3,483 duplicate federal actions on the page only; Q5 newest first; Q6 latest action as status, derived status later; Q7 one shared link mechanism; Q8 sponsor from raw; Q9 no federal short titles at launch, follow-up card). Conflict to settle: M2-06 assumed `/bills/<slug>`.
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
+- 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.

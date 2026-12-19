@@ -6,10 +6,13 @@ status: design-approval
 depends_on: [M2-05]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19), all five recommendations: grouped-by-position rows alphabetical within; keep the wrong-Johnson guard + ingest card M2-14; tie-breaks from `raw` behind zod; hierarchical routes; Indiana-only federal rows at launch with scope note. Absorb M2-05 §12."
   final: null
 created: 2026-11-07
-updated: 2026-12-11
+updated: 2026-12-19
 ---
 ## Goal
 Question, date, result, totals, and the positions table: one row per legislator with party and district, header scope, ordered by the server (static).
@@ -38,3 +41,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent), in parallel with M2-05 research; the note must state the view model it needs from M2-05.
 - 2026-12-11 combined note handed back: `docs/design/M2-08-vote-page.md`. `VotePageData`/`VotePositionData` from `listVotePages(executor)` (M2-05), pure `toVotePageView`; route `/votes/us/119/2/senate/244`, `/votes/in/2026/senate/231` (2,280 pages: 676 House, 915 Senate, 689 Indiana); federal tables are 9 or 2 rows (Indiana delegation only), Indiana 100 or 49–50; heaviest page ≈ 13 KiB of 60; `votePath` into M2-06's `site-routes.ts`; reuses `WEB_PAGE_DATA_INCONSISTENT`; no schema change, no deps. Data findings: Open States attaches Rep. Blake Johnson's id to "Johnson" on all 301 Indiana Senate votes (Sen. Tyler Johnson has none) — page prints the name unlinked; 8 VP tie-breaks live only in `raw`; House motion kind always empty. Five open questions (Q1 grouped-by-position rows, alphabetical within; Q2 keep guard + file an ingest card for chamber-mismatched voter ids and a QA check; Q3 tie-breaks from `raw` behind zod; Q4 hierarchical routes, decide with M2-07 Q1; Q5 Indiana-only federal rows at launch).
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
+- 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.

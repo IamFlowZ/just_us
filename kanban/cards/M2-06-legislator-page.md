@@ -6,10 +6,13 @@ status: design-approval
 depends_on: [M2-05]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19), all seven recommendations: Q1 'In this seat since' earliest-record wording; Q2 no photos; Q3 no e-mail; Q4 10 bills per role, 20 roll calls; Q5 `/legislators` index + sitemap → follow-up card M2-15; Q6 methodology copy out of scope; Q7 copy as written. Absorb M2-05 §12."
   final: null
 created: 2026-11-07
-updated: 2026-12-11
+updated: 2026-12-19
 ---
 ## Goal
 The first slice page: identity, chamber, district, party, term dates, official contact page link, sponsorships grouped by role, recent roll calls with the legislator's position, links to bills and votes.
@@ -38,3 +41,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 Dakota: "get started" (2026-12-11). Moved to design: combined research-and-design note (designer agent), in parallel with M2-05 research; the note must state the view model it needs from M2-05.
 - 2026-12-11 combined note handed back: `docs/design/M2-06-legislator-page.md`. `LegislatorPageView` from a batched `readAllLegislatorPages` (M2-05), route `/legislators/<slug>`, status from terms not `is_active`, 10 bills per role + 20 roll calls, bill/vote links plain text until M2-07/M2-08 register their page types, `legislator` row in `PAGE_TYPES` (60/40 KiB), no schema change, no deps, error `WEB_PAGE_DATA_INCONSISTENT`. Seven open questions (Q1 earliest-known seat date wording; Q2 no photos; Q3 no e-mail; Q4 list lengths; Q5 `/legislators` index + sitemap as a follow-up card; Q6 methodology copy out of scope; Q7 copy as written). Flags research `andy-zay` positions 0 → actually 6. Waiting on the other notes before gate 1.
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
+- 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.

@@ -2,14 +2,17 @@
 id: M2-05
 title: Read models for pages
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: [M2-04]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19). Q1 hierarchical routes; Q2 five-minute AC = `just web-build` wall time on the production stand-in, `web-check` recorded not budgeted. Page notes absorb design §12."
   final: null
 created: 2026-11-07
-updated: 2026-12-11
+updated: 2026-12-19
 ---
 ## Goal
 Pure query functions for the legislator, bill and vote pages and for the lists the static build enumerates, all filtering with `notRemoved`.
@@ -42,3 +45,4 @@ Process: Full pipeline.
 - 2026-12-11 all three page notes in; moved to design (designer agent) with the research and the M2-06/M2-07/M2-08 view-model sections as input.
 - 2026-12-11 design handed back: `docs/design/M2-05-read-models-for-pages.md`. `packages/web/src/server/read-models/` (no new package); one read per page type (`readLegislatorPages`, `readBillPages`, `readVotePages`) in a single read-only snapshot via `readSitePages`/`getSitePages()` (12 queries per build, batch ≈ 2.5 s on dev); M2-05 owns `site-routes.ts` + `route-patterns.ts`; errors `WEB_ROUTE_KEY_INVALID`, `WEB_STORED_DATA_INVALID`; index test with `enable_seqscan = off`; test builders move to `@just-us/db/testing`; no schema change (`votes.session_id` needs no index), no deps. Build estimate 45 s–2.5 min; implementer's first task is a throwaway full build timing. §12 lists the changes M2-06/07/08/09 must absorb (applied after gate 1). Two open questions (Q1 hierarchical routes; Q2 the five-minute AC is `just web-build` wall time on the production stand-in).
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
+- 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Worktree `.claude/worktrees/M2-05-read-models`, branch `card/M2-05-read-models`, test db `justus_m2_05_test`; moved to implementation (implementer agent).
