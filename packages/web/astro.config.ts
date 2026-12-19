@@ -3,6 +3,7 @@ import vue from '@astrojs/vue';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { defaultServerConditions, type Plugin } from 'vite';
+import { LOOKUP_REQUEST_BODY_LIMIT_BYTES } from './src/server/lookup/lookup-request-body-limit';
 
 /**
  * Workspace packages export `development` → src/*.ts and have no build step. Vite only adds
@@ -40,7 +41,8 @@ function workspaceSourcesOnServer(): Plugin {
 
 export default defineConfig({
   output: 'static',
-  adapter: node({ mode: 'standalone' }),
+  // The lookup form's body is one short field; a larger body is refused (413) when it is read.
+  adapter: node({ mode: 'standalone', bodySizeLimit: LOOKUP_REQUEST_BODY_LIMIT_BYTES }),
   integrations: [vue()],
   // Replaced by the real origin in M2-10; needed for canonical URLs only.
   site: 'https://example.invalid',

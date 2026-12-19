@@ -21,6 +21,11 @@ export interface PageTypeDefinition {
 /** Budgets shared by every static page type of Milestone 2 (design §3.1). */
 const STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 60;
 const FONT_BUDGET_KIBIBYTES = 40;
+/**
+ * The lookup's budget (M2-09 §3.7): its form island loads the Vue runtime. The on-demand result
+ * states are measured against the same row by the route integration test.
+ */
+const LOOKUP_DOCUMENT_BUDGET_KIBIBYTES = 90;
 
 export const PAGE_TYPES = {
   home: {
@@ -33,6 +38,12 @@ export const PAGE_TYPES = {
     builtPathPattern: /^404\.html$/,
     javaScriptAllowed: false,
     documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  lookup: {
+    builtPathPattern: /^lookup\/index\.html$/,
+    javaScriptAllowed: true,
+    documentBudgetKibibytes: LOOKUP_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
 } as const satisfies Readonly<Record<string, PageTypeDefinition>>;
