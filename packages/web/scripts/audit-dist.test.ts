@@ -4,6 +4,12 @@ import { AUDIT_CHECKS, auditBuiltSite } from './audit-dist.js';
 import { builtSiteFromText } from './built-site.js';
 
 const PAGE_TYPES_UNDER_TEST = {
+  lookup: {
+    builtPathPattern: /^lookup\/index\.html$/,
+    javaScriptAllowed: true,
+    documentBudgetKibibytes: 90,
+    fontBudgetKibibytes: 40,
+  },
   home: {
     builtPathPattern: /^index\.html$/,
     javaScriptAllowed: false,
@@ -121,5 +127,92 @@ describe('auditBuiltSite', () => {
         detail: 'contains "drizzle-orm": a browser chunk imports server code',
       },
     ]);
+  });
+
+  describe('on a page type with JavaScript (M2-09)', () => {
+    const ISLAND =
+      '<astro-island component-url="/_astro/form.js" renderer-url="/_astro/client.js"></astro-island>';
+    const RUNTIME = {
+      '_astro/form.js': 'import{a}from"./runtime.js";',
+      '_astro/client.js': 'import{b}from"./runtime.js";',
+      '_astro/runtime.js': '',
+    };
+
+    it('passes a same-origin island whose imports all resolve, with a URL-free inline script', () => {
+      expect(
+        audit({
+          'index.html': page(''),
+          'lookup/index.html': page(ISLAND, {
+            head: '<script>(function(){self.Astro={}})();</script>',
+          }),
+          ...RUNTIME,
+        }),
+      ).toEqual([]);
+    });
+
+    it('fails an island module that resolves to no file, and an import inside one', () => {
+      const failures = audit({
+        'index.html': page(''),
+        'lookup/index.html': page(ISLAND),
+        '_astro/form.js': 'import{a}from"./runtime.js";',
+        '_astro/runtime.js': 'import"./gone.js";',
+      });
+      expect(failures).toEqual([
+        {
+          relativePath: 'lookup/index.html',
+          check: AUDIT_CHECKS.unresolvedModule,
+          detail: '<astro-island renderer-url="/_astro/client.js"> resolves to no built file',
+        },
+        {
+          relativePath: 'lookup/index.html',
+          check: AUDIT_CHECKS.unresolvedModule,
+          detail: '_astro/runtime.js imports "./gone.js", which resolves to no built file',
+        },
+      ]);
+    });
+
+    it('fails a third-party component-url, script src, or URL in an inline script', () => {
+      const failures = audit({
+        'index.html': page(''),
+        'lookup/index.html': page(
+          '<astro-island component-url="https://cdn.example/form.js" renderer-url="/_astro/client.js"></astro-island>',
+          {
+            head: '<script src="//cdn.example/analytics.js"></script><script>fetch("https://tracker.example/p")</script>',
+          },
+        ),
+        ...RUNTIME,
+      });
+      expect(failures.map((failure) => [failure.check, failure.detail])).toEqual([
+        [
+          AUDIT_CHECKS.unresolvedModule,
+          '<astro-island component-url="https://cdn.example/form.js"> resolves to no built file',
+        ],
+        [
+          AUDIT_CHECKS.thirdPartyScript,
+          'script //cdn.example/analytics.js is not a same-origin /_astro/ asset',
+        ],
+        [
+          AUDIT_CHECKS.thirdPartyScript,
+          'script https://cdn.example/form.js is not a same-origin /_astro/ asset',
+        ],
+        [AUDIT_CHECKS.thirdPartyScript, 'an inline script contains a URL'],
+      ]);
+    });
+
+    it('fails a same-origin script outside /_astro/', () => {
+      const failures = audit({
+        'index.html': page(''),
+        'lookup/index.html': page('', {
+          head: '<script type="module" src="/scripts/x.js"></script>',
+        }),
+        'scripts/x.js': '',
+      });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.thirdPartyScript]);
+    });
+
+    it('fails an island on a page type without JavaScript', () => {
+      const failures = audit({ 'index.html': page(ISLAND), ...RUNTIME });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.javaScript]);
+    });
   });
 });

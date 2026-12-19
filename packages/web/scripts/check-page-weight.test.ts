@@ -70,7 +70,7 @@ describe('checkPageWeights', () => {
     expect(report.failures[0]?.detail).toMatch(/^document \d+ B gzip > 2048 B budget \(home\)$/);
   });
 
-  it('counts module scripts and their static imports one level deep', () => {
+  it('counts module scripts and their static imports', () => {
     const withScript = HTML.replace(
       '</head>',
       '<script type="module" src="/_astro/island.js"></script></head>',
@@ -86,6 +86,28 @@ describe('checkPageWeights', () => {
     expect(report.failures.map((failure) => failure.detail)).toEqual([
       expect.stringMatching(/^document \d+ B gzip > 3072 B budget/),
     ]);
+  });
+
+  it('counts an island’s component and renderer modules and their imports transitively', () => {
+    const withIsland = HTML.replace(
+      '<main>',
+      '<main><astro-island component-url="/_astro/form.js" renderer-url="/_astro/client.js"></astro-island>',
+    );
+    const files = {
+      'index.html': withIsland,
+      '_astro/form.js': 'import{a as b}from"./runtime.js";',
+      '_astro/client.js': 'import{c}from"./runtime.js";',
+      '_astro/runtime.js': `export*from"./deep.js";//${noise(100)}`,
+      '_astro/deep.js': `//${noise(6_000)}`,
+    };
+    const report = checkPageWeights(site(files), { home: pageType(3, 40) });
+    expect(report.failures.map((failure) => failure.detail)).toEqual([
+      expect.stringMatching(/^document \d+ B gzip > 3072 B budget/),
+    ]);
+    const withoutDeep = checkPageWeights(site({ ...files, '_astro/deep.js': '' }), {
+      home: pageType(3, 40),
+    });
+    expect(withoutDeep.failures).toEqual([]);
   });
 
   it('fails fonts over budget', () => {
