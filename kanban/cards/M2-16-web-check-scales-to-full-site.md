@@ -31,3 +31,4 @@ M2-05 hand-back 2026-12-19 (spike timings); `packages/web/scripts/*`, `packages/
 
 ## Log
 - 2026-12-19 filed from the M2-05 spike; worktree `.claude/worktrees/M2-16-web-check-scale`, test db `justus_m2_16_test`; moved straight to implementation under the blanket approval.
+- 2026-12-19 implementer started (a slot freed when the M2-14 tester finished).
