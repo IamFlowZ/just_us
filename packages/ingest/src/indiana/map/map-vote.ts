@@ -22,7 +22,12 @@ import {
   type PreviousPositionResolutions,
   resolveVotePositions,
 } from '../resolve/resolve-vote-positions.js';
-import type { VoterDirectory } from '../resolve/voter-directory.js';
+import {
+  findEntryByLegislatorId,
+  resolveByPersonId,
+  type VoterDirectory,
+  type VoterDirectoryEntry,
+} from '../resolve/voter-directory.js';
 import { isIsoDate } from './calendar-dates.js';
 import { computeVoteContentSha256 } from './content-hash.js';
 import type { BillFailureKind, MappingIssue } from './mapping-issues.js';
@@ -73,6 +78,18 @@ export interface UnresolvedVoterName {
   readonly chamber: Chamber;
 }
 
+/** One position whose upstream person id the chamber rule overrode. Names and slugs only (for the log). */
+export interface VoterChamberCorrection {
+  readonly voteSourceId: string;
+  readonly chamber: Chamber;
+  readonly votedOn: string;
+  readonly voterName: string;
+  /** The upstream id's legislator: slug, else display name. */
+  readonly fromLegislator: string;
+  /** The member the printed name resolved to (slug, else display name); null = left unresolved. */
+  readonly toLegislator: string | null;
+}
+
 /** A mapped vote with what the run report needs. */
 export interface MappedVote {
   readonly bundle: VoteBundle;
@@ -81,6 +98,8 @@ export interface MappedVote {
   readonly referencedPersonIds: readonly string[];
   readonly unresolvedVoterNames: readonly UnresolvedVoterName[];
   readonly motionKindBasis: MotionKindBasis;
+  /** Positions the chamber rule re-attributed or left unresolved (M2-14). */
+  readonly chamberCorrections: readonly VoterChamberCorrection[];
 }
 
 /** What a vote mapping needs besides the vote. */
@@ -206,6 +225,54 @@ function parseVotedAt(startDate: string): Result<Date | null, string> {
   return ok(new Date(instant.value));
 }
 
+function labelOf(entry: VoterDirectoryEntry): string {
+  return entry.slug ?? entry.displayName;
+}
+
+/**
+ * The correction record of a position the chamber rule touched, or null for any other resolution.
+ * The resolver only yields 'chamber-name' / 'not-seated-in-chamber' for a known person id (and a
+ * known target), so a missing id or entry is a programmer error and throws.
+ */
+export function chamberCorrectionOf(
+  directory: VoterDirectory,
+  resolution: PositionResolution,
+  position: { readonly voterName: string; readonly voterPersonId: string | null },
+  vote: { readonly voteSourceId: string; readonly chamber: Chamber; readonly votedOn: string },
+): VoterChamberCorrection | null {
+  const corrected = resolution.kind === 'resolved' && resolution.method === 'chamber-name';
+  const unattributed =
+    resolution.kind === 'unresolved' && resolution.reason === 'not-seated-in-chamber';
+  if (!corrected && !unattributed) {
+    return null;
+  }
+  const from =
+    position.voterPersonId === null ? null : resolveByPersonId(directory, position.voterPersonId);
+  if (from === null) {
+    throw new Error(
+      `mapVoteRecord: ${vote.voteSourceId}: chamber rule applied to "${position.voterName}" without a known upstream person id`,
+    );
+  }
+  let toLegislator: string | null = null;
+  if (resolution.kind === 'resolved') {
+    const target = findEntryByLegislatorId(directory, resolution.legislatorId);
+    if (target === null) {
+      throw new Error(
+        `mapVoteRecord: ${vote.voteSourceId}: chamber rule target of "${position.voterName}" is not in the directory`,
+      );
+    }
+    toLegislator = labelOf(target);
+  }
+  return {
+    voteSourceId: vote.voteSourceId,
+    chamber: vote.chamber,
+    votedOn: vote.votedOn,
+    voterName: position.voterName,
+    fromLegislator: labelOf(from),
+    toLegislator,
+  };
+}
+
 function describeUnresolved(resolution: PositionResolution): string {
   return resolution.kind === 'unresolved' ? resolution.reason : 'resolved';
 }
@@ -214,8 +281,10 @@ function describeUnresolved(resolution: PositionResolution): string {
  * Maps one vote: chamber (else 'vote-chamber'), `voted_on` = the start date's legislative date
  * (upstream writes Indianapolis local time with its offset), `voted_at` = the instant, key per
  * `buildVoteKey`, `motion_kind` per `classifyMotionKind`, counts per `summarizeVoteCounts`,
- * positions resolved per `resolveVotePositions` with `voter_key` = the resolved or given person id,
- * else `name:<key>`. Two positions with one voter key and one option → one is dropped; with
+ * positions resolved per `resolveVotePositions` with `voter_key` = the resolved legislator's
+ * canonical person id; for an unresolved position the given person id, else `name:<key>`, except a
+ * position whose id the chamber rule rejected ('not-seated-in-chamber'), which keys `name:<key>`
+ * (never on an id we rejected). Two positions with one voter key and one option → one is dropped; with
  * different options → 'conflicting-duplicate-position'.
  */
 export function mapVoteRecord(
@@ -289,6 +358,7 @@ export function mapVoteRecord(
   const positionsByKey = new Map<string, IndianaVotePositionRow>();
   const referencedPersonIds = new Set<string>();
   const unresolvedVoterNames: UnresolvedVoterName[] = [];
+  const chamberCorrections: VoterChamberCorrection[] = [];
   for (const [index, position] of vote.positions.entries()) {
     const resolution = resolutions[index] ?? { kind: 'unresolved', reason: 'no-match' };
     const option = mapVoteOption(position.option);
@@ -305,10 +375,21 @@ export function mapVoteRecord(
         referencedPersonIds.add(position.voterPersonId);
       }
     }
+    const correction = chamberCorrectionOf(context.directory, resolution, position, {
+      voteSourceId: key.sourceId,
+      chamber,
+      votedOn,
+    });
+    if (correction !== null) {
+      chamberCorrections.push(correction);
+    }
+    const nameKey = `name:${normalizeNameKey(position.voterName)}`;
     const voterKey =
       resolution.kind === 'resolved'
         ? resolution.personId
-        : (position.voterPersonId ?? `name:${normalizeNameKey(position.voterName)}`);
+        : resolution.reason === 'not-seated-in-chamber'
+          ? nameKey
+          : (position.voterPersonId ?? nameKey);
     const row: IndianaVotePositionRow = {
       legislatorId: resolution.kind === 'resolved' ? resolution.legislatorId : null,
       voterKey,
@@ -359,5 +440,6 @@ export function mapVoteRecord(
     referencedPersonIds: [...referencedPersonIds],
     unresolvedVoterNames,
     motionKindBasis: motion.basis,
+    chamberCorrections,
   });
 }

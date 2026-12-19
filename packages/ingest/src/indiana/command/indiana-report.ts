@@ -93,6 +93,16 @@ export interface IndianaBillsRunCounts extends IngestRunCounts {
    * Digest abstract while the source had an abstract under another note (logged at warn).
    */
   readonly digestsUnattached: number;
+  /**
+   * M2-14. Positions in this run's loaded bills re-attributed by the chamber rule (mapping-level:
+   * re-reported on every run while upstream stays wrong).
+   */
+  readonly positionsChamberCorrected: number;
+  /**
+   * M2-14. Positions whose upstream id the chamber rule rejected and whose printed name named no
+   * seated member: left unresolved.
+   */
+  readonly positionsChamberUnattributed: number;
   /** Votes restored under a different bill (P6); absent when 0. */
   readonly votesMoved?: number;
   /** `{ [BillFailureKind]: n }`, summing to `failed`; absent when nothing failed (S2). */
@@ -211,6 +221,8 @@ export const EMPTY_BILLS_COUNTS: IndianaBillsRunCounts = {
   digestsRetired: 0,
   digestsAbsent: 0,
   digestsUnattached: 0,
+  positionsChamberCorrected: 0,
+  positionsChamberUnattributed: 0,
 };
 
 /** A step that did not run. */

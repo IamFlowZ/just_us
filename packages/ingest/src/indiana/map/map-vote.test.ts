@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { toBillRecordFromApi } from '../records/api-bill-record.js';
 import type { OpenStatesBillRecord, OpenStatesVoteRecord } from '../records/bill-record.js';
 import { NO_PREVIOUS_RESOLUTIONS } from '../resolve/resolve-vote-positions.js';
+import { buildVoterDirectory } from '../resolve/voter-directory.js';
 import {
   RECORDED_AT,
   RECORDED_FORMER_MEMBER_ID,
   recordedBill,
   recordedDirectory,
+  recordedDirectoryEntries,
   recordedLegislatorId,
 } from '../test-support/recorded-fixtures.js';
 import { computeVoteContentSha256 } from './content-hash.js';
 import {
+  chamberCorrectionOf,
   type MappedVote,
   mapVoteOption,
   mapVoteRecord,
@@ -257,6 +260,163 @@ describe('mapVoteRecord: synthetic edits of roll call 231', () => {
     });
     expect(mapped.referencedPersonIds).toEqual([]);
   });
+});
+
+describe('mapVoteRecord: the chamber rule (M2-14), synthetic edits of roll call 231', () => {
+  // Roll call 231 (Senate, 2026-02-24) as recorded in September carries Tyler Johnson's id on
+  // "Johnson". The tests swap in Blake Johnson's (House) id, as upstream has sent since 2026-12-11.
+  const TYLER_JOHNSON_ID = 'ocd-person/5e19b0fa-7bdc-4732-826c-adf5fbad4e21';
+  const BLAKE_JOHNSON_ID = 'ocd-person/5fd5f8d8-b47c-4b69-ba1a-d89f0fb106a7';
+  /** The recorded roster with slugs, as `readVoterDirectoryEntries` reads them. */
+  const sluggedDirectory = buildVoterDirectory(
+    recordedDirectoryEntries().map((entry) => ({
+      ...entry,
+      slug: entry.displayName.toLowerCase().replaceAll(/[^a-z]+/g, '-'),
+    })),
+  );
+
+  function mapWithBlakeOn(voterName: string): MappedVote {
+    const positions = rollCall231.positions.map((position) =>
+      position.voterName === 'Johnson'
+        ? { ...position, voterName, voterPersonId: BLAKE_JOHNSON_ID }
+        : position,
+    );
+    const mapped = mapVoteRecord(
+      { ...rollCall231, positions },
+      { ...contextFor(hb1065), directory: sluggedDirectory },
+    );
+    if (!mapped.ok) {
+      throw new Error(mapped.error.message);
+    }
+    return mapped.value;
+  }
+
+  it('the recording carries the senator id on "Johnson" and maps with no correction', () => {
+    expect(
+      rollCall231.positions.find((position) => position.voterName === 'Johnson')?.voterPersonId,
+    ).toBe(TYLER_JOHNSON_ID);
+    expect(mapped231().chamberCorrections).toEqual([]);
+  });
+
+  it('chamber-name: a House member\'s id on Senate "Johnson" keys and credits the senator, with one correction', () => {
+    const mapped = mapWithBlakeOn('Johnson');
+    expect(
+      mapped.bundle.positions.find((position) => position.voterName === 'Johnson'),
+    ).toMatchObject({
+      legislatorId: recordedLegislatorId(TYLER_JOHNSON_ID),
+      voterKey: TYLER_JOHNSON_ID,
+    });
+    expect(
+      mapped.bundle.positions.some(
+        (position) => position.legislatorId === recordedLegislatorId(BLAKE_JOHNSON_ID),
+      ),
+    ).toBe(false);
+    expect(mapped.chamberCorrections).toEqual([
+      {
+        voteSourceId: 'in:2026:senate:rc:231',
+        chamber: 'senate',
+        votedOn: '2026-02-24',
+        voterName: 'Johnson',
+        fromLegislator: 'blake-johnson',
+        toLegislator: 'tyler-johnson',
+      },
+    ]);
+    expect(mapped.unresolvedVoterNames).toEqual([]);
+    expect(mapped.issues.filter((issue) => issue.kind === 'unresolved-voter')).toEqual([]);
+  });
+
+  it('not-seated-in-chamber: a name naming no senator keys by name, credits nobody, and reports it', () => {
+    const mapped = mapWithBlakeOn('Johnsen');
+    expect(
+      mapped.bundle.positions.find((position) => position.voterName === 'Johnsen'),
+    ).toMatchObject({ legislatorId: null, voterKey: 'name:johnsen' });
+    expect(mapped.chamberCorrections).toEqual([
+      {
+        voteSourceId: 'in:2026:senate:rc:231',
+        chamber: 'senate',
+        votedOn: '2026-02-24',
+        voterName: 'Johnsen',
+        fromLegislator: 'blake-johnson',
+        toLegislator: null,
+      },
+    ]);
+    expect(mapped.issues.filter((issue) => issue.kind === 'unresolved-voter')).toEqual([
+      {
+        kind: 'unresolved-voter',
+        detail: 'in:2026:senate:rc:231: Johnsen (not-seated-in-chamber)',
+      },
+    ]);
+    expect(mapped.unresolvedVoterNames).toEqual([{ name: 'Johnsen', chamber: 'senate' }]);
+    // A rejected id is never a hydration candidate.
+    expect(mapped.referencedPersonIds).toEqual([]);
+  });
+
+  it('labels a legislator without a slug by display name', () => {
+    const mapped = mapVoteRecord(
+      {
+        ...rollCall231,
+        positions: rollCall231.positions.map((position) =>
+          position.voterName === 'Johnson'
+            ? { ...position, voterPersonId: BLAKE_JOHNSON_ID }
+            : position,
+        ),
+      },
+      contextFor(hb1065),
+    );
+    expect(mapped.ok && mapped.value.chamberCorrections).toMatchObject([
+      { fromLegislator: 'Blake Johnson', toLegislator: 'Tyler Johnson' },
+    ]);
+  });
+
+  it('chamberCorrectionOf throws on the impossible states (no id, unknown id, unknown target)', () => {
+    const vote = {
+      voteSourceId: 'in:2026:senate:rc:231',
+      chamber: 'senate',
+      votedOn: '2026-02-24',
+    } as const;
+    const corrected = {
+      kind: 'resolved',
+      legislatorId: recordedLegislatorId(TYLER_JOHNSON_ID),
+      personId: TYLER_JOHNSON_ID,
+      method: 'chamber-name',
+    } as const;
+    expect(() =>
+      chamberCorrectionOf(
+        sluggedDirectory,
+        corrected,
+        { voterName: 'Johnson', voterPersonId: null },
+        vote,
+      ),
+    ).toThrow(/mapVoteRecord: in:2026:senate:rc:231/);
+    expect(() =>
+      chamberCorrectionOf(
+        sluggedDirectory,
+        { kind: 'unresolved', reason: 'not-seated-in-chamber' },
+        { voterName: 'Johnson', voterPersonId: 'ocd-person/unknown' },
+        vote,
+      ),
+    ).toThrow(/without a known upstream person id/);
+    expect(() =>
+      chamberCorrectionOf(
+        sluggedDirectory,
+        { ...corrected, legislatorId: 'L:nobody' },
+        { voterName: 'Johnson', voterPersonId: BLAKE_JOHNSON_ID },
+        vote,
+      ),
+    ).toThrow(/not in the directory/);
+    expect(
+      chamberCorrectionOf(
+        sluggedDirectory,
+        { ...corrected, method: 'person-id' },
+        { voterName: 'Johnson', voterPersonId: TYLER_JOHNSON_ID },
+        vote,
+      ),
+    ).toBeNull();
+  });
+
+  function mapped231(): MappedVote {
+    return mapOk(rollCall231, hb1065);
+  }
 });
 
 describe('mapVoteOption', () => {
