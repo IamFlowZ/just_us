@@ -1,0 +1,1768 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-19T19:39:26.780Z",
+    "trimmed": null
+  },
+  "rows": {
+    "positions": [
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Ryan Mishler",
+        "legislatorFamilyName": "Mishler",
+        "legislatorGivenName": "Ryan",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "ryan-mishler",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 9,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/010e5ebe-683c-4fe2-9696-46f7f0b4bea6",
+        "voterName": "Mishler"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Mike Young",
+        "legislatorFamilyName": "Young",
+        "legislatorGivenName": "Mike",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "mike-young",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 35,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/01bb6149-aa0f-457f-b759-1338b6c8ae5f",
+        "voterName": "Young"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Mike Gaskill",
+        "legislatorFamilyName": "Gaskill",
+        "legislatorGivenName": "Mike",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "mike-gaskill",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 25,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/01cb22d6-e0f5-478e-99b2-801ffbf32d2b",
+        "voterName": "Gaskill"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Brian Buchanan",
+        "legislatorFamilyName": "Buchanan",
+        "legislatorGivenName": "Brian",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "brian-buchanan",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 7,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/0482a330-c9fb-4f41-b136-88a4aef2de6a",
+        "voterName": "Buchanan"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Daryl Schmitt",
+        "legislatorFamilyName": "Schmitt",
+        "legislatorGivenName": "Daryl",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "daryl-schmitt",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 48,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/06fded2a-c138-46b5-9966-7662c0f28c41",
+        "voterName": "Schmitt"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Brett Clark",
+        "legislatorFamilyName": "Clark",
+        "legislatorGivenName": "Brett",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "brett-clark",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 24,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/08d4ca65-7f96-4df8-80cf-33b1cb156a47",
+        "voterName": "Clark"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Rick Niemeyer",
+        "legislatorFamilyName": "Niemeyer",
+        "legislatorGivenName": "Rick",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "rick-niemeyer",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 6,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/0b243d61-c607-4711-bc54-aecc21281540",
+        "voterName": "Niemeyer"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Greg Walker",
+        "legislatorFamilyName": "Walker",
+        "legislatorGivenName": "Greg",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "greg-walker",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 41,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/0bee6f8c-db8b-4e92-8bd4-799c71c55c2c",
+        "voterName": "Walker G"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "David Niezgodski",
+        "legislatorFamilyName": "Niezgodski",
+        "legislatorGivenName": "David",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "david-niezgodski",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 10,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/1fad6d9f-7d2c-4b2e-a74f-26a2ea44f371",
+        "voterName": "Niezgodski"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Eric Bassler",
+        "legislatorFamilyName": "Bassler",
+        "legislatorGivenName": "Eric",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "eric-bassler",
+        "option": "excused",
+        "positionParty": null,
+        "rawOption": "excused",
+        "seatDistrictNumber": 39,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/2d517236-2a88-435f-bc1f-ce09de86c6f9",
+        "voterName": "Bassler"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Greg Taylor",
+        "legislatorFamilyName": "Taylor",
+        "legislatorGivenName": "Greg",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "greg-taylor",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 33,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/39798614-3cb2-40b7-adad-4f5c53ff59e5",
+        "voterName": "Taylor"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Rodney Pol",
+        "legislatorFamilyName": "Pol",
+        "legislatorGivenName": "Rodney",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "rodney-pol",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 4,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/4058ba4c-30a9-46a7-80a1-1f3de1e44a2f",
+        "voterName": "Pol"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jean Leising",
+        "legislatorFamilyName": "Leising",
+        "legislatorGivenName": "Jean",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jean-leising",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 42,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/40ea5143-d0ab-4b9a-a0bc-2cc04f984888",
+        "voterName": "Leising"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jeff Raatz",
+        "legislatorFamilyName": "Raatz",
+        "legislatorGivenName": "Jeff",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jeff-raatz",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 27,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/4267823b-aec1-452a-a040-25b337f04c54",
+        "voterName": "Raatz"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Spencer Deery",
+        "legislatorFamilyName": "Deery",
+        "legislatorGivenName": "Spencer",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "spencer-deery",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 23,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/5f8f629e-daed-4a92-ab9b-98c4127d8a0e",
+        "voterName": "Deery"
+      },
+      {
+        "hasSeatAtVote": false,
+        "legislatorDisplayName": "Blake Johnson",
+        "legislatorFamilyName": "Johnson",
+        "legislatorGivenName": "Blake",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "blake-johnson",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": null,
+        "seatTermParty": null,
+        "seatedInOtherChamber": true,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/5fd5f8d8-b47c-4b69-ba1a-d89f0fb106a7",
+        "voterName": "Johnson"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "La Keisha Jackson",
+        "legislatorFamilyName": "Jackson",
+        "legislatorGivenName": "La Keisha",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "la-keisha-jackson",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 34,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/6c8d86c3-4157-4673-a7d9-524c9d49f859",
+        "voterName": "Jackson, L"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Michael Crider",
+        "legislatorFamilyName": "Crider",
+        "legislatorGivenName": "Michael",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "michael-crider",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 28,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/6ffd10c6-9fd6-4378-8841-63ce4ca88764",
+        "voterName": "Crider"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Scott Alexander",
+        "legislatorFamilyName": "Alexander",
+        "legislatorGivenName": "Scott",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "scott-alexander",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 26,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/75d45200-93a5-45b7-90c2-9b3014d7f827",
+        "voterName": "Alexander"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Rod Bray",
+        "legislatorFamilyName": "Bray",
+        "legislatorGivenName": "Rod",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "rod-bray",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 37,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/766cf9c2-a001-49a1-8fba-075a0510767d",
+        "voterName": "Bray"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Scott Baldwin",
+        "legislatorFamilyName": "Baldwin",
+        "legislatorGivenName": "Scott",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "scott-baldwin",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 20,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/7aea558c-2623-446e-9870-9ee2b8fe5e47",
+        "voterName": "Baldwin"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "J.D. Ford",
+        "legislatorFamilyName": "Ford",
+        "legislatorGivenName": "J.D.",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "jd-ford",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 29,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/85b8c0cf-3df4-45a1-8c38-d220b7122226",
+        "voterName": "Ford J.D."
+      },
+      {
+        "hasSeatAtVote": false,
+        "legislatorDisplayName": "Andy Zay",
+        "legislatorFamilyName": "Zay",
+        "legislatorGivenName": "Andy",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "andy-zay",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": null,
+        "seatTermParty": null,
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/85c3a6e4-8292-4e3f-a8f4-475aede6b9d6",
+        "voterName": "Zay"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Shelli Yoder",
+        "legislatorFamilyName": "Yoder",
+        "legislatorGivenName": "Shelli",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "shelli-yoder",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 40,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/872447dd-3b06-421e-af8c-25ea68aa5ae4",
+        "voterName": "Yoder"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jim Buck",
+        "legislatorFamilyName": "Buck",
+        "legislatorGivenName": "Jim",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jim-buck",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 21,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/8c8f7869-329e-4063-ab55-30e4eca00529",
+        "voterName": "Buck"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Ron Alting",
+        "legislatorFamilyName": "Alting",
+        "legislatorGivenName": "Ron",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "ron-alting",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 22,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/91572a47-dcdf-4be5-8fec-99630da33a39",
+        "voterName": "Alting"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Mike Bohacek",
+        "legislatorFamilyName": "Bohacek",
+        "legislatorGivenName": "Mike",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "mike-bohacek",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 8,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/9569c3da-b86b-4b33-a9ad-8d6174323569",
+        "voterName": "Bohacek"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Sue Glick",
+        "legislatorFamilyName": "Glick",
+        "legislatorGivenName": "Sue",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "sue-glick",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 13,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/a0b2ce58-2c2d-4b71-a9e2-7b8ae153d53f",
+        "voterName": "Glick"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Blake Doriot",
+        "legislatorFamilyName": "Doriot",
+        "legislatorGivenName": "Blake",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "blake-doriot",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 12,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/a1002ff1-ffd8-4d82-8db9-3a8295ca5e06",
+        "voterName": "Doriot"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Lonnie Randolph",
+        "legislatorFamilyName": "Randolph",
+        "legislatorGivenName": "Lonnie",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "lonnie-randolph",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 2,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/a48f9631-3436-4445-b8fc-87c143f373cd",
+        "voterName": "Randolph"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Greg Goode",
+        "legislatorFamilyName": "Goode",
+        "legislatorGivenName": "Greg",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "greg-goode",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 38,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/a5c26055-cf9f-4d9c-979a-f8964c48c4da",
+        "voterName": "Goode"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Eric Koch",
+        "legislatorFamilyName": "Koch",
+        "legislatorGivenName": "Eric",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "eric-koch",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 44,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/a7974310-0d01-4bc1-9c14-29561ec68a60",
+        "voterName": "Koch"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Gary Byrne",
+        "legislatorFamilyName": "Byrne",
+        "legislatorGivenName": "Gary",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "gary-byrne",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 47,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/aa12c3a4-7207-4474-af92-7a1f9dcf62a3",
+        "voterName": "Byrne"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Travis Holdman",
+        "legislatorFamilyName": "Holdman",
+        "legislatorGivenName": "Travis",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "travis-holdman",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 19,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/aa948d0d-f7d1-4a11-a58b-986b0d61ebf7",
+        "voterName": "Holdman"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Randy Maxwell",
+        "legislatorFamilyName": "Maxwell",
+        "legislatorGivenName": "Randy",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "randy-maxwell",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 43,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/acd45b79-7930-459f-8118-70b9574ba481",
+        "voterName": "Maxwell"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Stacey Donato",
+        "legislatorFamilyName": "Donato",
+        "legislatorGivenName": "Stacey",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "stacey-donato",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 18,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/b2c735b9-54fb-4e12-9fef-36ffda822b43",
+        "voterName": "Donato"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Aaron Freeman",
+        "legislatorFamilyName": "Freeman",
+        "legislatorGivenName": "Aaron",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "aaron-freeman",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 32,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/b5e2b0b8-ae2a-4852-9c40-c9bf4a32fe1a",
+        "voterName": "Freeman"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Linda Rogers",
+        "legislatorFamilyName": "Rogers",
+        "legislatorGivenName": "Linda",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "linda-rogers",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 11,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/b5f001ff-6e60-49b9-b074-bb83139410b4",
+        "voterName": "Rogers"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Vaneta Becker",
+        "legislatorFamilyName": "Becker",
+        "legislatorGivenName": "Vaneta",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "vaneta-becker",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 50,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/b6be97c1-d574-443d-b493-224dcb6e2a7f",
+        "voterName": "Becker"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Fady Qaddoura",
+        "legislatorFamilyName": "Qaddoura",
+        "legislatorGivenName": "Fady",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "fady-qaddoura",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 30,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/ba72879f-42bd-4735-a3e0-d5edd0358f98",
+        "voterName": "Qaddoura"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Dan Dernulc",
+        "legislatorFamilyName": "Dernulc",
+        "legislatorGivenName": "Dan",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "dan-dernulc",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 1,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/bb961150-43c0-4535-bc67-a63127c90047",
+        "voterName": "Dernulc"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jim Tomes",
+        "legislatorFamilyName": "Tomes",
+        "legislatorGivenName": "Jim",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jim-tomes",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 49,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/c2c98fe8-fef2-4d38-93f6-9eff4d591bed",
+        "voterName": "Tomes"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Mark Spencer",
+        "legislatorFamilyName": "Spencer",
+        "legislatorGivenName": "Mark",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "mark-spencer",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 3,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/c553dcc6-1c2c-49d8-be04-e89e4d123d8b",
+        "voterName": "Spencer"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Ed Charbonneau",
+        "legislatorFamilyName": "Charbonneau",
+        "legislatorGivenName": "Ed",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "ed-charbonneau",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 5,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/ce2c81c3-e2d6-4394-b960-8787d896bfe5",
+        "voterName": "Charbonneau"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Liz Brown",
+        "legislatorFamilyName": "Brown",
+        "legislatorGivenName": "Liz",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "liz-brown",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 15,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/d9013459-1dea-46ee-bdd5-5b2874b76e0a",
+        "voterName": "Brown"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Kyle Walker",
+        "legislatorFamilyName": "Walker",
+        "legislatorGivenName": "Kyle",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "kyle-walker",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 31,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/da010a7d-0344-48cb-b9ba-2eca71007cc6",
+        "voterName": "Walker K"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Chris Garten",
+        "legislatorFamilyName": "Garten",
+        "legislatorGivenName": "Chris",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "chris-garten",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 45,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/dc07e0d2-7372-46c2-967c-878ec522879d",
+        "voterName": "Garten"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Cyndi Carrasco",
+        "legislatorFamilyName": "Carrasco",
+        "legislatorGivenName": "Cyndi",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "cyndi-carrasco",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 36,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/f15e7d77-05df-4875-88a3-0a1aa40822ec",
+        "voterName": "Carrasco"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Andrea Hunley",
+        "legislatorFamilyName": "Hunley",
+        "legislatorGivenName": "Andrea",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "andrea-hunley",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 46,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/f22b3c5a-950d-4e0c-83c8-bf9a7c005c73",
+        "voterName": "Hunley"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Justin Busch",
+        "legislatorFamilyName": "Busch",
+        "legislatorGivenName": "Justin",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "justin-busch",
+        "option": "yes",
+        "positionParty": null,
+        "rawOption": "yes",
+        "seatDistrictNumber": 16,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "voterKey": "ocd-person/fc270bf0-2220-476a-ad9c-15db82d62192",
+        "voterName": "Busch"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Todd Young",
+        "legislatorFamilyName": "Young",
+        "legislatorGivenName": "Todd",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "todd-young",
+        "option": "yes",
+        "positionParty": "Republican",
+        "rawOption": "Yea",
+        "seatDistrictNumber": null,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "6b47a165-51f9-4120-a8de-2e4ef19d0841",
+        "voterKey": "S391",
+        "voterName": "Young (R-IN)"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jim Banks",
+        "legislatorFamilyName": "Banks",
+        "legislatorGivenName": "Jim",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jim-banks",
+        "option": "yes",
+        "positionParty": "Republican",
+        "rawOption": "Yea",
+        "seatDistrictNumber": null,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "6b47a165-51f9-4120-a8de-2e4ef19d0841",
+        "voterKey": "S429",
+        "voterName": "Banks (R-IN)"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Todd Young",
+        "legislatorFamilyName": "Young",
+        "legislatorGivenName": "Todd",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "todd-young",
+        "option": "yes",
+        "positionParty": "Republican",
+        "rawOption": "Yea",
+        "seatDistrictNumber": null,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "93ab2bf0-c85b-459d-9404-bb36de501df2",
+        "voterKey": "S391",
+        "voterName": "Young (R-IN)"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jim Banks",
+        "legislatorFamilyName": "Banks",
+        "legislatorGivenName": "Jim",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jim-banks",
+        "option": "yes",
+        "positionParty": "Republican",
+        "rawOption": "Yea",
+        "seatDistrictNumber": null,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "93ab2bf0-c85b-459d-9404-bb36de501df2",
+        "voterKey": "S429",
+        "voterName": "Banks (R-IN)"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "James R. Baird",
+        "legislatorFamilyName": "Baird",
+        "legislatorGivenName": "James",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "james-r-baird",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 4,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "B001307",
+        "voterName": "James Baird"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "André Carson",
+        "legislatorFamilyName": "Carson",
+        "legislatorGivenName": "André",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "andre-carson",
+        "option": "other",
+        "positionParty": "Democratic",
+        "rawOption": "Jeffries",
+        "seatDistrictNumber": 7,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "C001072",
+        "voterName": "André Carson"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Erin Houchin",
+        "legislatorFamilyName": "Houchin",
+        "legislatorGivenName": "Erin",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "erin-houchin",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 9,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "H001093",
+        "voterName": "Erin Houchin"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Frank J. Mrvan",
+        "legislatorFamilyName": "Mrvan",
+        "legislatorGivenName": "Frank",
+        "legislatorParty": "Democratic",
+        "legislatorSlug": "frank-j-mrvan",
+        "option": "other",
+        "positionParty": "Democratic",
+        "rawOption": "Jeffries",
+        "seatDistrictNumber": 1,
+        "seatTermParty": "Democratic",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "M001214",
+        "voterName": "Frank Mrvan"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Mark B. Messmer",
+        "legislatorFamilyName": "Messmer",
+        "legislatorGivenName": "Mark",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "mark-b-messmer",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 8,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "M001233",
+        "voterName": "Mark Messmer"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Victoria Spartz",
+        "legislatorFamilyName": "Spartz",
+        "legislatorGivenName": "Victoria",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "victoria-spartz",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 5,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "S000929",
+        "voterName": "Victoria Spartz"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Marlin A. Stutzman",
+        "legislatorFamilyName": "Stutzman",
+        "legislatorGivenName": "Marlin",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "marlin-a-stutzman",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 3,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "S001188",
+        "voterName": "Marlin Stutzman"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Jefferson Shreve",
+        "legislatorFamilyName": "Shreve",
+        "legislatorGivenName": "Jefferson",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "jefferson-shreve",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 6,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "S001229",
+        "voterName": "Jefferson Shreve"
+      },
+      {
+        "hasSeatAtVote": true,
+        "legislatorDisplayName": "Rudy Yakym III",
+        "legislatorFamilyName": "Yakym",
+        "legislatorGivenName": "Rudy",
+        "legislatorParty": "Republican",
+        "legislatorSlug": "rudy-yakym-iii",
+        "option": "other",
+        "positionParty": "Republican",
+        "rawOption": "Johnson (LA)",
+        "seatDistrictNumber": 2,
+        "seatTermParty": "Republican",
+        "seatedInOtherChamber": false,
+        "voteId": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "voterKey": "Y000067",
+        "voterName": "Rudy Yakym"
+      }
+    ],
+    "votes": [
+      {
+        "amendmentNumber": null,
+        "billIdentifier": null,
+        "billLevel": null,
+        "billNumber": null,
+        "billSessionIdentifier": null,
+        "billSlug": null,
+        "billTitle": null,
+        "billType": null,
+        "chamber": "house",
+        "congressSession": 1,
+        "description": null,
+        "documents": [],
+        "id": "c32a5625-a1bb-4b2a-b83b-db8c2db00100",
+        "level": "federal",
+        "majorityRequirement": "1/2",
+        "motionKind": null,
+        "noCount": 0,
+        "notVotingCount": 0,
+        "passed": null,
+        "presentCount": 0,
+        "question": "Election of the Speaker",
+        "rawTieBreaker": null,
+        "result": "Johnson (LA)",
+        "rollCallNumber": 2,
+        "sessionIdentifier": "119",
+        "sessionName": "119th Congress",
+        "source": "congress_gov",
+        "sourceId": "119-1-2",
+        "sourceUrl": "https://clerk.house.gov/evs/2025/roll002.xml",
+        "votedAt": "2025-01-03T19:33:00.000Z",
+        "votedOn": "2025-01-03",
+        "yesCount": 0
+      },
+      {
+        "amendmentNumber": null,
+        "billIdentifier": null,
+        "billLevel": null,
+        "billNumber": null,
+        "billSessionIdentifier": null,
+        "billSlug": null,
+        "billTitle": null,
+        "billType": null,
+        "chamber": "senate",
+        "congressSession": 1,
+        "description": "Neil Jacobs, of North Carolina, to be Under Secretary of Commerce for Oceans and Atmosphere; and Todd Wilcox, of Florida, to be an Assistant Secretary of State (Diplomatic Security); and Riley Barnes, of Texas, to be Assistant Secretary of State for Democracy, Human Rights, and Labor; and Michael DeSombre, of Illinois, to be an Assistant Secretary of State (East Asian and Pacific Affairs); and Sarah Rogers, of New York, to be Under Secretary of State for Public Diplomacy; and Paul Kapur, of California, to be Assistant Secretary of State for South Asian Affairs; and Thomas DiNanno, of Florida, to be Under Secretary of State for Arms Control and International Security; and Benjamin Black, of New York, to be Chief Executive Officer of the United States International Development Finance Corporation; and Jacob Helberg, of Florida, to be an Under Secretary of State (Economic Growth, Energy, and the Environment); and James Holtsnider, of Iowa, to be Ambassador to the Hashemite Kingdom of Jordan; and Stephanie Hallett, of Florida, to be Ambassador to the Kingdom of Bahrain; and Sergio Gor, of Florida, to be Ambassador to the Republic of India; and Dan Negrea, of Connecticut, to be Representative of the United States of America on the Economic and Social Council of the United Nations, with the rank of Ambassador, and to serve concurrently and without additional compensation as an Alternate Representative of the United States of America to the Sessions of the General Assembly of the United Nations; and Julie Stufft, of Ohio, to be Ambassador to the Republic of Kazakhstan; and Sean O'Neill, of Virginia, to be Ambassador to the Kingdom of Thailand; and Anjani Sinha, of Florida, to be Ambassador to the Republic of Singapore; and John Giordano, of Pennsylvania, to be Ambassador to the Republic of Namibia; and William White, of New York, to be Ambassador to the Kingdom of Belgium; and Thomas Rose, of Florida, to be Ambassador to the Republic of Poland; and Roman Pipko, of Florida, to be Ambassador to the Republic of Estonia; and Nicholas Merrick, of Texas, to be Ambassador to the Czech Republic; and Michel Issa, of Florida, to be Ambassador to the Lebanese Republic; and Melinda Hildebrand, of Texas, to be Ambassador to the Republic of Costa Rica; and Arthur Fisher, of North Carolina, to be Ambassador to the Republic of Austria; and Howard Brodie, of Florida, to be Ambassador to the Republic of Finland; and Lynda Blanchard, of Alabama, to be U.S. Representative to the United Nations Agencies for Food and Agriculture, with the rank of Ambassador; and Bill Bazzi, of Michigan, to be Ambassador to the Republic of Tunisia; and Richard Buchan III, of Florida, to be Ambassador to the Kingdom of Morocco; and Kenneth Howery, of Texas, to be Ambassador to the Kingdom of Denmark; and Stacey Feinberg, of California, to be Ambassador to the Grand Duchy of Luxembourg; and Herschel Walker, of Georgia, to be Ambassador to the Commonwealth of The Bahamas; and Leandro Rizzuto, of Florida, to be Permanent Representative of the United States of America to the Organization of American States, with the rank of Ambassador; and Nicole McGraw, of Florida, to be Ambassador to the Republic of Croatia; and Somers Farkas, of New York, to be Ambassador to the Republic of Malta; and Daniel Rosen, of Florida, to be United States Attorney for the District of Minnesota for the term of four years; and David Charles Waterman, of Iowa, to be United States Attorney for the Southern District of Iowa for the term of four years; and Kurt Wall, of Louisiana, to be United States Attorney for the Middle District of Louisiana for the term of four years; and Ronald A. Parsons, Jr., of South Dakota, to be United States Attorney for the District of South Dakota for the term of four years; and Lesley Murphy, of Nebraska, to be United States Attorney for the District of Nebraska for the term of four years; and David Metcalf, of Pennsylvania, to be United States Attorney for the Eastern District of Pennsylvania for the term of four years; and Bart McKay Davis, of Idaho, to be United States Attorney for the District of Idaho for the term of four years; and Nicholas Chase, of North Dakota, to be United States Attorney for the District of North Dakota for the term of four years; and Kurt Alme, of Montana, to be United States Attorney for the District of Montana, for the term of four years; and David Toepfer, of Ohio, to be United States Attorney for the Northern District of Ohio for the term of four years; and Adam Sleeper, of the Virgin Islands, to be United States Attorney for the District of the Virgin Islands for the term of four years; and Leif Olson, of Iowa, to be United States Attorney for the Northern District of Iowa for the term of four years; and John Heekin, of Florida, to be United States Attorney for the Northern District of Florida for the term of four years; and Matthew Harvey, of West Virginia, to be United States Attorney for the Northern District of West Virginia for the term of four years; and David Dunavant, of Tennessee, to be United States Attorney for the Western District of Tennessee for the term of four years; and Arch Capito, of West Virginia, to be United States Attorney for the Southern District of West Virginia for the term of four years; and David LaCerte, of Louisiana, to be a Member of the Federal Energy Regulatory Commission for the remainder of the term expiring June 30, 2026; and Laura Swett, of Virginia, to be a Member of the Federal Energy Regulatory Commission for a term expiring June 30, 2030; and William Kirkland, of Georgia, to be an Assistant Secretary of the Interior; and Michael Stuart, of West Virginia, to be General Counsel of the Department of Health and Human Services; and Gustav Chiarello III, of Virginia, to be an Assistant Secretary of Health and Human Services; and Timothy John Walsh, of Colorado, to be an Assistant Secretary of Energy (Environmental Management); and Philip Weinberg, of Virginia, to be an Assistant Secretary of the Air Force; and Macon Hughes, of Texas, to be an Assistant Secretary of Defense; and Jonathan McKernan, of Tennessee, to be an Under Secretary of the Treasury; and Alex Adams, of Idaho, to be Assistant Secretary for Family Support, Department of Health and Human Services; and Christopher Fox, of Virginia, to be Inspector General of the Intelligence Community, Office of the Director of National Intelligence; and Gregory Zerzan, of Texas, to be General Counsel of the Department of Transportation; and Michael Rutherford, of Florida, to be an Assistant Secretary of Transportation; and Derek Barrs, of Florida, to be Administrator of the Federal Motor Carrier Safety Administration; and Taylor Jordan, of the District of Columbia, to be an Assistant Secretary of Commerce; and Lanny Erdos, of Ohio, to be Director of the Office of Surface Mining Reclamation and Enforcement; and Audrey Robertson, of Colorado, to be an Assistant Secretary of Energy (Energy Efficiency and Renewable Energy); and Michael Boren, of Idaho, to be Under Secretary of Agriculture for Natural Resources and Environment; and Brittany Panuccio, of Florida, to be a Member of the Equal Employment Opportunity Commission for a term expiring July 1, 2029; and David Barker, of Iowa, to be Assistant Secretary for Postsecondary Education, Department of Education; and David Brian Castillo, of Washington, to be Chief Financial Officer, Department of Labor; and Jonathan Snare, of Virginia, to be a Member of the Occupational Safety and Health Review Commission for a term expiring April 27, 2029; and Brian Christine, of Alabama, to be an Assistant Secretary of Health and Human Services; and Mary Riley, of the District of Columbia, to be Assistant Secretary for Legislation and Congressional Affairs, Department of Education; and David Peters, of Virginia, to be an Assistant Secretary of Commerce; and Francis Brooke, of Virginia, to be an Assistant Secretary of the Treasury; and Craig Trainor, of Virginia, to be an Assistant Secretary of Housing and Urban Development; and Brian Morrissey, Jr., of Virginia, to be General Counsel for the Department of the Treasury; and Joseph Barloon, of Maryland, to be a Deputy United States Trade Representative (Geneva Office), with the rank of Ambassador; and John Dever, of Illinois, to be General Counsel of the Office of the Director of National Intelligence; and Usha-Maria Turner, of Oklahoma, to be an Assistant Administrator of the Environmental Protection Agency; and Kevin Rhodes, of Florida, to be Administrator for Federal Procurement Policy; and James Woodruff II, of Florida, to be a Member of the Merit Systems Protection Board for the term of seven years expiring March 1, 2032; and Marc Andersen, of Virginia, to be an Assistant Secretary of the Army; and Andrew Rogers, of Virginia, to be Administrator of the Wage and Hour Division, Department of Labor; and Jonathan Berry, of Maryland, to be Solicitor for the Department of Labor; and Kimberly Richey, of Texas, to be Assistant Secretary for Civil Rights, Department of Education; and David Keeling, of Kentucky, to be an Assistant Secretary of Labor; and Janet Dhillon, of Virginia, to be Director of the Pension Benefit Guaranty Corporation for a term of five years; and Stanley Woodward, Jr., of the District of Columbia, to be Associate Attorney General; and John Busterud, of California, to be Assistant Administrator, Office of Solid Waste, Environmental Protection Agency; and Marco Rajkovich, Jr., of Virginia, to be a Member of the Federal Mine Safety and Health Review Commission for a term of six years expiring August 30, 2030; and Julie Hocker, of Virginia, to be an Assistant Secretary of Labor; and Wayne Palmer, of Virginia, to be Assistant Secretary of Labor for Mine Safety and Health; and Kirsten Baesler, of North Dakota, to be Assistant Secretary for Elementary and Secondary Education, Department of Education; and Devon Westhill, of Florida, to be an Assistant Secretary of Agriculture; and David Fogel, of Connecticut, to be Assistant Secretary of Commerce and Director General of the United States and Foreign Commercial Service; and Pierre Gentin, of New York, to be General Counsel of the Department of Commerce; and David Fink, of New Hampshire, to be Administrator of the Federal Railroad Administration; and Ned Mamula, of Pennsylvania, to be Director of the United States Geological Survey; and Catherine Jereza, of Maryland, to be an Assistant Secretary of Energy (Electricity); and Joseph Popolo, of Texas, to be Ambassador to the Kingdom of the Netherlands; and Brandon Judd, of Idaho, to be Ambassador to the Republic of Chile; and Leah Campos, of Virginia, to be Ambassador to the Dominican Republic; and Patrick David Davis, of Maryland, to be an Assistant Attorney General; and James Baehr, of Louisiana, to be General Counsel, Department of Veterans Affairs; and Paul Atkins, of Virginia, to be a Member of the Securities and Exchange Commission for a term expiring June 5, 2031",
+        "documents": [
+          {
+            "number": "18",
+            "title": "Paul Atkins, of Virginia, to be a Member of the Securities and Exchange Commission for a term expiring June 5, 2031",
+            "type": "PN"
+          },
+          {
+            "number": "25-3",
+            "title": "James Baehr, of Louisiana, to be General Counsel, Department of Veterans Affairs",
+            "type": "PN"
+          },
+          {
+            "number": "26-13",
+            "title": "Patrick David Davis, of Maryland, to be an Assistant Attorney General",
+            "type": "PN"
+          },
+          {
+            "number": "26-9",
+            "title": "Leah Campos, of Virginia, to be Ambassador to the Dominican Republic",
+            "type": "PN"
+          },
+          {
+            "number": "26-23",
+            "title": "Brandon Judd, of Idaho, to be Ambassador to the Republic of Chile",
+            "type": "PN"
+          },
+          {
+            "number": "55-33",
+            "title": "Joseph Popolo, of Texas, to be Ambassador to the Kingdom of the Netherlands",
+            "type": "PN"
+          },
+          {
+            "number": "26-21",
+            "title": "Catherine Jereza, of Maryland, to be an Assistant Secretary of Energy (Electricity)",
+            "type": "PN"
+          },
+          {
+            "number": "25-30",
+            "title": "Ned Mamula, of Pennsylvania, to be Director of the United States Geological Survey",
+            "type": "PN"
+          },
+          {
+            "number": "12-17",
+            "title": "David Fink, of New Hampshire, to be Administrator of the Federal Railroad Administration",
+            "type": "PN"
+          },
+          {
+            "number": "22-6",
+            "title": "Pierre Gentin, of New York, to be General Counsel of the Department of Commerce",
+            "type": "PN"
+          },
+          {
+            "number": "25-13",
+            "title": "David Fogel, of Connecticut, to be Assistant Secretary of Commerce and Director General of the United States and Foreign Commercial Service",
+            "type": "PN"
+          },
+          {
+            "number": "22-28",
+            "title": "Devon Westhill, of Florida, to be an Assistant Secretary of Agriculture",
+            "type": "PN"
+          },
+          {
+            "number": "24-1",
+            "title": "Kirsten Baesler, of North Dakota, to be Assistant Secretary for Elementary and Secondary Education, Department of Education",
+            "type": "PN"
+          },
+          {
+            "number": "25-38",
+            "title": "Wayne Palmer, of Virginia, to be Assistant Secretary of Labor for Mine Safety and Health",
+            "type": "PN"
+          },
+          {
+            "number": "55-22",
+            "title": "Julie Hocker, of Virginia, to be an Assistant Secretary of Labor",
+            "type": "PN"
+          },
+          {
+            "number": "55-35",
+            "title": "Marco Rajkovich, Jr., of Virginia, to be a Member of the Federal Mine Safety and Health Review Commission for a term of six years expiring August 30, 2030",
+            "type": "PN"
+          },
+          {
+            "number": "55-12",
+            "title": "John Busterud, of California, to be Assistant Administrator, Office of Solid Waste, Environmental Protection Agency",
+            "type": "PN"
+          },
+          {
+            "number": "129-16",
+            "title": "Stanley Woodward, Jr., of the District of Columbia, to be Associate Attorney General",
+            "type": "PN"
+          },
+          {
+            "number": "26-14",
+            "title": "Janet Dhillon, of Virginia, to be Director of the Pension Benefit Guaranty Corporation for a term of five years",
+            "type": "PN"
+          },
+          {
+            "number": "25-25",
+            "title": "David Keeling, of Kentucky, to be an Assistant Secretary of Labor",
+            "type": "PN"
+          },
+          {
+            "number": "25-46",
+            "title": "Kimberly Richey, of Texas, to be Assistant Secretary for Civil Rights, Department of Education",
+            "type": "PN"
+          },
+          {
+            "number": "60-5",
+            "title": "Jonathan Berry, of Maryland, to be Solicitor for the Department of Labor",
+            "type": "PN"
+          },
+          {
+            "number": "60-16",
+            "title": "Andrew Rogers, of Virginia, to be Administrator of the Wage and Hour Division, Department of Labor",
+            "type": "PN"
+          },
+          {
+            "number": "60-1",
+            "title": "Marc Andersen, of Virginia, to be an Assistant Secretary of the Army",
+            "type": "PN"
+          },
+          {
+            "number": "55-49",
+            "title": "James Woodruff II, of Florida, to be a Member of the Merit Systems Protection Board for the term of seven years expiring March 1, 2032",
+            "type": "PN"
+          },
+          {
+            "number": "129-12",
+            "title": "Kevin Rhodes, of Florida, to be Administrator for Federal Procurement Policy",
+            "type": "PN"
+          },
+          {
+            "number": "55-46",
+            "title": "Usha-Maria Turner, of Oklahoma, to be an Assistant Administrator of the Environmental Protection Agency",
+            "type": "PN"
+          },
+          {
+            "number": "141-17",
+            "title": "John Dever, of Illinois, to be General Counsel of the Office of the Director of National Intelligence",
+            "type": "PN"
+          },
+          {
+            "number": "25-4",
+            "title": "Joseph Barloon, of Maryland, to be a Deputy United States Trade Representative (Geneva Office), with the rank of Ambassador",
+            "type": "PN"
+          },
+          {
+            "number": "25-34",
+            "title": "Brian Morrissey, Jr., of Virginia, to be General Counsel for the Department of the Treasury",
+            "type": "PN"
+          },
+          {
+            "number": "25-55",
+            "title": "Craig Trainor, of Virginia, to be an Assistant Secretary of Housing and Urban Development",
+            "type": "PN"
+          },
+          {
+            "number": "129-3",
+            "title": "Francis Brooke, of Virginia, to be an Assistant Secretary of the Treasury",
+            "type": "PN"
+          },
+          {
+            "number": "129-11",
+            "title": "David Peters, of Virginia, to be an Assistant Secretary of Commerce",
+            "type": "PN"
+          },
+          {
+            "number": "25-47",
+            "title": "Mary Riley, of the District of Columbia, to be Assistant Secretary for Legislation and Congressional Affairs, Department of Education",
+            "type": "PN"
+          },
+          {
+            "number": "55-14",
+            "title": "Brian Christine, of Alabama, to be an Assistant Secretary of Health and Human Services",
+            "type": "PN"
+          },
+          {
+            "number": "55-40",
+            "title": "Jonathan Snare, of Virginia, to be a Member of the Occupational Safety and Health Review Commission for a term expiring April 27, 2029",
+            "type": "PN"
+          },
+          {
+            "number": "60-6",
+            "title": "David Brian Castillo, of Washington, to be Chief Financial Officer, Department of Labor",
+            "type": "PN"
+          },
+          {
+            "number": "141-6",
+            "title": "David Barker, of Iowa, to be Assistant Secretary for Postsecondary Education, Department of Education",
+            "type": "PN"
+          },
+          {
+            "number": "141-33",
+            "title": "Brittany Panuccio, of Florida, to be a Member of the Equal Employment Opportunity Commission for a term expiring July 1, 2029",
+            "type": "PN"
+          },
+          {
+            "number": "13-1",
+            "title": "Michael Boren, of Idaho, to be Under Secretary of Agriculture for Natural Resources and Environment",
+            "type": "PN"
+          },
+          {
+            "number": "25-48",
+            "title": "Audrey Robertson, of Colorado, to be an Assistant Secretary of Energy (Energy Efficiency and Renewable Energy)",
+            "type": "PN"
+          },
+          {
+            "number": "55-17",
+            "title": "Lanny Erdos, of Ohio, to be Director of the Office of Surface Mining Reclamation and Enforcement",
+            "type": "PN"
+          },
+          {
+            "number": "25-23",
+            "title": "Taylor Jordan, of the District of Columbia, to be an Assistant Secretary of Commerce",
+            "type": "PN"
+          },
+          {
+            "number": "55-4",
+            "title": "Derek Barrs, of Florida, to be Administrator of the Federal Motor Carrier Safety Administration",
+            "type": "PN"
+          },
+          {
+            "number": "55-38",
+            "title": "Michael Rutherford, of Florida, to be an Assistant Secretary of Transportation",
+            "type": "PN"
+          },
+          {
+            "number": "246-17",
+            "title": "Gregory Zerzan, of Texas, to be General Counsel of the Department of Transportation",
+            "type": "PN"
+          },
+          {
+            "number": "141-19",
+            "title": "Christopher Fox, of Virginia, to be Inspector General of the Intelligence Community, Office of the Director of National Intelligence",
+            "type": "PN"
+          },
+          {
+            "number": "55-1",
+            "title": "Alex Adams, of Idaho, to be Assistant Secretary for Family Support, Department of Health and Human Services",
+            "type": "PN"
+          },
+          {
+            "number": "246-9",
+            "title": "Jonathan McKernan, of Tennessee, to be an Under Secretary of the Treasury",
+            "type": "PN"
+          },
+          {
+            "number": "141-23",
+            "title": "Macon Hughes, of Texas, to be an Assistant Secretary of Defense",
+            "type": "PN"
+          },
+          {
+            "number": "129-15",
+            "title": "Philip Weinberg, of Virginia, to be an Assistant Secretary of the Air Force",
+            "type": "PN"
+          },
+          {
+            "number": "26-48",
+            "title": "Timothy John Walsh, of Colorado, to be an Assistant Secretary of Energy (Environmental Management)",
+            "type": "PN"
+          },
+          {
+            "number": "25-7",
+            "title": "Gustav Chiarello III, of Virginia, to be an Assistant Secretary of Health and Human Services",
+            "type": "PN"
+          },
+          {
+            "number": "25-52",
+            "title": "Michael Stuart, of West Virginia, to be General Counsel of the Department of Health and Human Services",
+            "type": "PN"
+          },
+          {
+            "number": "22-14",
+            "title": "William Kirkland, of Georgia, to be an Assistant Secretary of the Interior",
+            "type": "PN"
+          },
+          {
+            "number": "246-15",
+            "title": "Laura Swett, of Virginia, to be a Member of the Federal Energy Regulatory Commission for a term expiring June 30, 2030",
+            "type": "PN"
+          },
+          {
+            "number": "416-7",
+            "title": "David LaCerte, of Louisiana, to be a Member of the Federal Energy Regulatory Commission for the remainder of the term expiring June 30, 2026",
+            "type": "PN"
+          },
+          {
+            "number": "379-5",
+            "title": "Arch Capito, of West Virginia, to be United States Attorney for the Southern District of West Virginia for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "379-8",
+            "title": "David Dunavant, of Tennessee, to be United States Attorney for the Western District of Tennessee for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "379-14",
+            "title": "Matthew Harvey, of West Virginia, to be United States Attorney for the Northern District of West Virginia for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-21",
+            "title": "John Heekin, of Florida, to be United States Attorney for the Northern District of Florida for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-32",
+            "title": "Leif Olson, of Iowa, to be United States Attorney for the Northern District of Iowa for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-36",
+            "title": "Adam Sleeper, of the Virgin Islands, to be United States Attorney for the District of the Virgin Islands for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "379-24",
+            "title": "David Toepfer, of Ohio, to be United States Attorney for the Northern District of Ohio for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-3",
+            "title": "Kurt Alme, of Montana, to be United States Attorney for the District of Montana, for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-13",
+            "title": "Nicholas Chase, of North Dakota, to be United States Attorney for the District of North Dakota for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "60-7",
+            "title": "Bart McKay Davis, of Idaho, to be United States Attorney for the District of Idaho for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "26-32",
+            "title": "David Metcalf, of Pennsylvania, to be United States Attorney for the Eastern District of Pennsylvania for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-31",
+            "title": "Lesley Murphy, of Nebraska, to be United States Attorney for the District of Nebraska for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "60-15",
+            "title": "Ronald A. Parsons, Jr., of South Dakota, to be United States Attorney for the District of South Dakota for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-38",
+            "title": "Kurt Wall, of Louisiana, to be United States Attorney for the Middle District of Louisiana for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "60-18",
+            "title": "David Charles Waterman, of Iowa, to be United States Attorney for the Southern District of Iowa for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "141-34",
+            "title": "Daniel Rosen, of Florida, to be United States Attorney for the District of Minnesota for the term of four years",
+            "type": "PN"
+          },
+          {
+            "number": "26-17",
+            "title": "Somers Farkas, of New York, to be Ambassador to the Republic of Malta",
+            "type": "PN"
+          },
+          {
+            "number": "26-30",
+            "title": "Nicole McGraw, of Florida, to be Ambassador to the Republic of Croatia",
+            "type": "PN"
+          },
+          {
+            "number": "26-41",
+            "title": "Leandro Rizzuto, of Florida, to be Permanent Representative of the United States of America to the Organization of American States, with the rank of Ambassador",
+            "type": "PN"
+          },
+          {
+            "number": "54-1",
+            "title": "Herschel Walker, of Georgia, to be Ambassador to the Commonwealth of The Bahamas",
+            "type": "PN"
+          },
+          {
+            "number": "54-2",
+            "title": "Stacey Feinberg, of California, to be Ambassador to the Grand Duchy of Luxembourg",
+            "type": "PN"
+          },
+          {
+            "number": "54-3",
+            "title": "Kenneth Howery, of Texas, to be Ambassador to the Kingdom of Denmark",
+            "type": "PN"
+          },
+          {
+            "number": "54-4",
+            "title": "Richard Buchan III, of Florida, to be Ambassador to the Kingdom of Morocco",
+            "type": "PN"
+          },
+          {
+            "number": "55-5",
+            "title": "Bill Bazzi, of Michigan, to be Ambassador to the Republic of Tunisia",
+            "type": "PN"
+          },
+          {
+            "number": "55-8",
+            "title": "Lynda Blanchard, of Alabama, to be U.S. Representative to the United Nations Agencies for Food and Agriculture, with the rank of Ambassador",
+            "type": "PN"
+          },
+          {
+            "number": "55-11",
+            "title": "Howard Brodie, of Florida, to be Ambassador to the Republic of Finland",
+            "type": "PN"
+          },
+          {
+            "number": "55-19",
+            "title": "Arthur Fisher, of North Carolina, to be Ambassador to the Republic of Austria",
+            "type": "PN"
+          },
+          {
+            "number": "55-21",
+            "title": "Melinda Hildebrand, of Texas, to be Ambassador to the Republic of Costa Rica",
+            "type": "PN"
+          },
+          {
+            "number": "55-23",
+            "title": "Michel Issa, of Florida, to be Ambassador to the Lebanese Republic",
+            "type": "PN"
+          },
+          {
+            "number": "55-29",
+            "title": "Nicholas Merrick, of Texas, to be Ambassador to the Czech Republic",
+            "type": "PN"
+          },
+          {
+            "number": "55-32",
+            "title": "Roman Pipko, of Florida, to be Ambassador to the Republic of Estonia",
+            "type": "PN"
+          },
+          {
+            "number": "55-37",
+            "title": "Thomas Rose, of Florida, to be Ambassador to the Republic of Poland",
+            "type": "PN"
+          },
+          {
+            "number": "55-48",
+            "title": "William White, of New York, to be Ambassador to the Kingdom of Belgium",
+            "type": "PN"
+          },
+          {
+            "number": "129-5",
+            "title": "John Giordano, of Pennsylvania, to be Ambassador to the Republic of Namibia",
+            "type": "PN"
+          },
+          {
+            "number": "129-14",
+            "title": "Anjani Sinha, of Florida, to be Ambassador to the Republic of Singapore",
+            "type": "PN"
+          },
+          {
+            "number": "380-3",
+            "title": "Sean O'Neill, of Virginia, to be Ambassador to the Kingdom of Thailand",
+            "type": "PN"
+          },
+          {
+            "number": "380-4",
+            "title": "Julie Stufft, of Ohio, to be Ambassador to the Republic of Kazakhstan",
+            "type": "PN"
+          },
+          {
+            "number": "416-11",
+            "title": "Dan Negrea, of Connecticut, to be Representative of the United States of America on the Economic and Social Council of the United Nations, with the rank of Ambassador, and to serve concurrently and without additional compensation as an Alternate Representative of the United States of America to the Sessions of the General Assembly of the United Nations",
+            "type": "PN"
+          },
+          {
+            "number": "465-3",
+            "title": "Sergio Gor, of Florida, to be Ambassador to the Republic of India",
+            "type": "PN"
+          },
+          {
+            "number": "465-4",
+            "title": "Stephanie Hallett, of Florida, to be Ambassador to the Kingdom of Bahrain",
+            "type": "PN"
+          },
+          {
+            "number": "465-5",
+            "title": "James Holtsnider, of Iowa, to be Ambassador to the Hashemite Kingdom of Jordan",
+            "type": "PN"
+          },
+          {
+            "number": "12-21",
+            "title": "Jacob Helberg, of Florida, to be an Under Secretary of State (Economic Growth, Energy, and the Environment)",
+            "type": "PN"
+          },
+          {
+            "number": "25-5",
+            "title": "Benjamin Black, of New York, to be Chief Executive Officer of the United States International Development Finance Corporation",
+            "type": "PN"
+          },
+          {
+            "number": "25-10",
+            "title": "Thomas DiNanno, of Florida, to be Under Secretary of State for Arms Control and International Security",
+            "type": "PN"
+          },
+          {
+            "number": "25-24",
+            "title": "Paul Kapur, of California, to be Assistant Secretary of State for South Asian Affairs",
+            "type": "PN"
+          },
+          {
+            "number": "25-49",
+            "title": "Sarah Rogers, of New York, to be Under Secretary of State for Public Diplomacy",
+            "type": "PN"
+          },
+          {
+            "number": "55-15",
+            "title": "Michael DeSombre, of Illinois, to be an Assistant Secretary of State (East Asian and Pacific Affairs)",
+            "type": "PN"
+          },
+          {
+            "number": "345-1",
+            "title": "Riley Barnes, of Texas, to be Assistant Secretary of State for Democracy, Human Rights, and Labor",
+            "type": "PN"
+          },
+          {
+            "number": "345-19",
+            "title": "Todd Wilcox, of Florida, to be an Assistant Secretary of State (Diplomatic Security)",
+            "type": "PN"
+          },
+          {
+            "number": "22-9",
+            "title": "Neil Jacobs, of North Carolina, to be Under Secretary of Commerce for Oceans and Atmosphere",
+            "type": "PN"
+          }
+        ],
+        "id": "6b47a165-51f9-4120-a8de-2e4ef19d0841",
+        "level": "federal",
+        "majorityRequirement": "1/2",
+        "motionKind": "cloture",
+        "noCount": 45,
+        "notVotingCount": 5,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On the Cloture Motion",
+        "rawTieBreaker": {
+          "by_whom": "",
+          "tie_breaker_vote": ""
+        },
+        "result": "Cloture Motion Agreed to",
+        "rollCallNumber": 546,
+        "sessionIdentifier": "119",
+        "sessionName": "119th Congress",
+        "source": "senate_gov",
+        "sourceId": "119-1-00546",
+        "sourceUrl": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00546.xml",
+        "votedAt": "2025-10-06T22:48:00.000Z",
+        "votedOn": "2025-10-06",
+        "yesCount": 50
+      },
+      {
+        "amendmentNumber": null,
+        "billIdentifier": "S.J.Res. 98",
+        "billLevel": "federal",
+        "billNumber": 98,
+        "billSessionIdentifier": "119",
+        "billSlug": "sjres-98-119",
+        "billTitle": "A joint resolution to direct the removal of United States Armed Forces from hostilities within or against Venezuela that have not been authorized by Congress.",
+        "billType": "sjres",
+        "chamber": "senate",
+        "congressSession": 2,
+        "description": "A joint resolution to direct the removal of United States Armed Forces from hostilities within or against Venezuela that have not been authorized by Congress.",
+        "documents": [
+          {
+            "number": "98",
+            "title": "A joint resolution to direct the removal of United States Armed Forces from hostilities within or against Venezuela that have not been authorized by Congress.",
+            "type": "S.J.Res."
+          }
+        ],
+        "id": "93ab2bf0-c85b-459d-9404-bb36de501df2",
+        "level": "federal",
+        "majorityRequirement": "1/2",
+        "motionKind": "procedural",
+        "noCount": 50,
+        "notVotingCount": 0,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On the Point of Order",
+        "rawTieBreaker": {
+          "by_whom": "Vice President of the United States",
+          "tie_breaker_vote": "Yea"
+        },
+        "result": "Point of Order Well Taken",
+        "rollCallNumber": 9,
+        "sessionIdentifier": "119",
+        "sessionName": "119th Congress",
+        "source": "senate_gov",
+        "sourceId": "119-2-00009",
+        "sourceUrl": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00009.xml",
+        "votedAt": "2026-01-14T22:51:00.000Z",
+        "votedOn": "2026-01-14",
+        "yesCount": 50
+      },
+      {
+        "amendmentNumber": null,
+        "billIdentifier": "SB 14",
+        "billLevel": "state",
+        "billNumber": 14,
+        "billSessionIdentifier": "2026",
+        "billSlug": "sb-14-2026",
+        "billTitle": "Pension matters.",
+        "billType": "sb",
+        "chamber": "senate",
+        "congressSession": null,
+        "description": null,
+        "documents": [],
+        "id": "3476b49b-9f63-4d7e-bc7c-d48af7aae9a4",
+        "level": "state",
+        "majorityRequirement": null,
+        "motionKind": "passage",
+        "noCount": 0,
+        "notVotingCount": 1,
+        "passed": true,
+        "presentCount": 0,
+        "question": "SB 14 - Rogers - 3rd Reading",
+        "rawTieBreaker": null,
+        "result": "pass",
+        "rollCallNumber": 12,
+        "sessionIdentifier": "2026",
+        "sessionName": "2026 Regular Session",
+        "source": "openstates",
+        "sourceId": "in:2026:senate:rc:12",
+        "sourceUrl": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0014/rollcalls/SB0014.12_S.pdf",
+        "votedAt": "2026-01-06T18:48:15.000Z",
+        "votedOn": "2026-01-06",
+        "yesCount": 49
+      }
+    ]
+  }
+}
