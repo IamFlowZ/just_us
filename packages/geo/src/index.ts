@@ -62,9 +62,18 @@ export {
   lookupLegislatorsForDistricts,
 } from './lookup/lookup-legislators.js';
 export {
+  ADDRESS_LIST_NAMES,
+  describeNoMatchGuidance,
+  NO_MATCH_EXAMPLE_ADDRESS,
+  NO_MATCH_EXAMPLE_INTERSECTION,
+  NO_MATCH_GUIDANCE_EXAMPLES,
+  type NoMatchGuidance,
+} from './lookup/no-match-guidance.js';
+export {
   listRecentSponsorships,
   listRecentVotePositions,
   MAX_RECENT_ACTIVITY_LIMIT,
   type RecentSponsorship,
   type RecentVotePosition,
 } from './lookup/recent-activity.js';
+export { checkZipCorrection, ZIP_CHECKS, type ZipCheck } from './lookup/zip-correction.js';
