@@ -10,6 +10,7 @@ import LookupMiss from '@/components/lookup/lookup-miss.astro';
 import LookupProblem from '@/components/lookup/lookup-problem.astro';
 import LookupResolved from '@/components/lookup/lookup-resolved.astro';
 import BaseLayout from '@/layouts/base-layout.astro';
+import { readClientAddress } from '@/server/lookup/client-network';
 import { handleLookupRequest } from '@/server/lookup/handle-lookup-request';
 import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
 import { getLookupServices } from '@/server/lookup/lookup-services';
@@ -17,7 +18,7 @@ import { headingOf } from '@/server/lookup/lookup-view-model';
 
 const plan = await handleLookupRequest(getLookupServices(), {
   request: Astro.request,
-  clientAddress: Astro.clientAddress,
+  clientAddress: readClientAddress(() => Astro.clientAddress),
 });
 if (plan.kind === 'redirect') {
   return Astro.redirect(plan.location, plan.status);

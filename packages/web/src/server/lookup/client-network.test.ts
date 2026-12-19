@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isLoopbackClientAddress,
+  readClientAddress,
   toClientNetwork,
   UNKNOWN_CLIENT_NETWORK,
 } from './client-network.js';
@@ -57,5 +58,16 @@ describe('isLoopbackClientAddress', () => {
     for (const input of ['203.0.113.9', '2001:db8::1', '::', '', 'unknown']) {
       expect(isLoopbackClientAddress(input), input).toBe(false);
     }
+  });
+});
+
+describe('readClientAddress', () => {
+  it('passes the address through, and turns a throw into the unknown client', () => {
+    expect(readClientAddress(() => '203.0.113.9')).toBe('203.0.113.9');
+    const unknown = readClientAddress(() => {
+      throw new Error('clientAddress is not available');
+    });
+    expect(unknown).toBe('');
+    expect(toClientNetwork(unknown)).toBe(UNKNOWN_CLIENT_NETWORK);
   });
 });

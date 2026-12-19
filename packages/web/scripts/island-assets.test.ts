@@ -69,8 +69,8 @@ describe('listImportSpecifiers', () => {
   });
 
   it('reads quoted and backtick literal dynamic imports, not computed ones or import.meta', () => {
-    const source =
-      'const a=()=>import("./lazy.js"),b=()=>import(`./tick.js`),c=x=>import(x),d=import.meta.url,e=()=>import(`./t${x}.js`);';
+    const interpolated = ['import(`./t', '$', '{x}.js`)'].join('');
+    const source = `const a=()=>import("./lazy.js"),b=()=>import(\`./tick.js\`),c=x=>import(x),d=import.meta.url,e=()=>${interpolated};`;
     expect(listImportSpecifiers(source)).toEqual(['./lazy.js', './tick.js']);
   });
 

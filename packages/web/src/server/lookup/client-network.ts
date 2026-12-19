@@ -91,3 +91,17 @@ export function isLoopbackClientAddress(clientAddress: string): boolean {
     expandIpv6(clientAddress.split('%')[0] ?? '').join(',') === '0,0,0,0,0,0,0,1'
   );
 }
+
+/**
+ * Astro.clientAddress, or '' when Astro cannot tell (it throws then: under the Container API, or an
+ * adapter without the address). '' maps to UNKNOWN_CLIENT_NETWORK, the one strict shared bucket. The
+ * route must not throw before handleLookupRequest runs: the adapter would print the request URL,
+ * query included, to the console.
+ */
+export function readClientAddress(read: () => string): string {
+  try {
+    return read();
+  } catch {
+    return '';
+  }
+}
