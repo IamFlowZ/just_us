@@ -205,7 +205,7 @@ describe('public surface (design §3.7)', () => {
     ]);
   });
 
-  it('lists the 19 QA checks of §3.6 in report order, plus the two of M2-11 §7.1', async () => {
+  it('lists the 19 QA checks of §3.6 in report order, plus the two of M2-11 §7.1 and the one of M2-14', async () => {
     const { QA_CHECK_IDS, QA_REPORT_SCHEMA_VERSION } = await import('./index.js');
     expect(QA_REPORT_SCHEMA_VERSION).toBe(1);
     expect([...QA_CHECK_IDS]).toEqual([
@@ -217,6 +217,7 @@ describe('public surface (design §3.7)', () => {
       'indiana-votes-have-positions',
       'indiana-voters-resolved',
       'indiana-voter-name-concentration',
+      'indiana-voter-chamber-mismatch',
       'indiana-sponsors-resolved',
       'indiana-digest-coverage',
       'presiding-officer',

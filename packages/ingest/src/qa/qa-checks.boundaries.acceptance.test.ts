@@ -199,11 +199,15 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'house-vote-tallies',
   ];
 
-  /** Checks that can both fail and warn (M2-11 adds the digest coverage check). */
-  const failOrWarn: readonly QaCheckId[] = ['federal-delegation', 'indiana-digest-coverage'];
+  /** Checks that can both fail and warn (M2-11 adds the digest coverage check, M2-14 the voter chamber check). */
+  const failOrWarn: readonly QaCheckId[] = [
+    'federal-delegation',
+    'indiana-digest-coverage',
+    'indiana-voter-chamber-mismatch',
+  ];
 
-  it('every check can fail or warn only as the design table says (21 checks, none unaccounted for)', () => {
-    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(21);
+  it('every check can fail or warn only as the design table says (22 checks, none unaccounted for)', () => {
+    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(22);
     expect(
       evaluateQaChecks(healthySections())
         .map((entry) => entry.id)

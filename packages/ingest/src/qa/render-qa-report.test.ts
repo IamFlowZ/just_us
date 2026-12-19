@@ -25,6 +25,7 @@ const SECTION_TITLES = [
   'UNRESOLVED VOTERS',
   'UNRESOLVED SPONSORS',
   'PRESIDING OFFICER',
+  'VOTER CHAMBER',
   'REMOVALS',
   'IDENTITY',
 ] as const;
@@ -67,6 +68,30 @@ describe('renderQaReport', () => {
       }),
     );
     expect(withAnomaly).toContain('  2026 not current: HB 1001');
+  });
+
+  it('prints the VOTER CHAMBER entries, or (none) (M2-14)', () => {
+    const lines = renderQaReport(report()).split('\n');
+    expect(lines[lines.indexOf('VOTER CHAMBER') + 1]).toBe('  (none)');
+    const text = renderQaReport(
+      report({
+        voterChamberMismatches: [
+          {
+            session: '2026',
+            chamber: 'senate',
+            voterName: 'Johnson',
+            legislatorSlug: 'blake-johnson',
+            legislatorName: 'Blake Johnson',
+            kind: 'not-seated',
+            positions: 1_301,
+            votes: 301,
+          },
+        ],
+      }),
+    );
+    expect(text).toContain(
+      "  not-seated 2026 senate: 'Johnson' → blake-johnson (Blake Johnson): 1,301 positions on 301 votes",
+    );
   });
 
   it('prints every check with its status, observation and rule', () => {

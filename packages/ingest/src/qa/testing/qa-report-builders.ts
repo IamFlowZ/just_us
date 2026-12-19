@@ -165,6 +165,7 @@ export function healthySections(): QaReportSections {
         legislators: [{ legislatorId: 'l-huston', name: 'Todd Huston', votes: 388 }],
       },
     ],
+    voterChamberMismatches: [],
     removals: [],
     identity: {
       indianaPersonIdConflicts: [],

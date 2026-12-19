@@ -619,8 +619,8 @@ describe('QA never writes', () => {
       // withDeletesForbidden installs its own triggers; the tripwire above is the real check.
       throw error;
     });
-    // M1-08's 19 checks plus M2-11's two.
-    expect(report.checks).toHaveLength(21);
+    // M1-08's 19 checks plus M2-11's two and M2-14's one.
+    expect(report.checks).toHaveLength(22);
   }, 120_000);
 
   it('the tripwire itself works: a write statement is refused while it is installed', async () => {
