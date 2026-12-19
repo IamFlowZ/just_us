@@ -50,6 +50,7 @@ export {
   type DistrictsBySeat,
   isRosterComplete,
   type LegislatorLookup,
+  listCurrentLegislators,
   listRepresentations,
 } from './lookup/assemble-legislator-lookup.js';
 export { INDIANA_CIVIL_TIME_ZONE, indianaCalendarDate } from './lookup/indiana-calendar-date.js';
