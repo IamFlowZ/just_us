@@ -23,6 +23,17 @@ import {
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
+/** Example connection strings in @just-us/db's parser (database-admin.ts), bundled since M2-09. */
+const DOCUMENTED_CONNECTION_STRING_TEMPLATES = [
+  'postgres://user:password@host:port/database',
+  'postgres://u:pa%ss@host/just%2Dus',
+] as const;
+/** Strings only the test-only fixture lookup services (and the geo fixtures they load) contain. */
+const FIXTURE_LOOKUP_MARKERS = [
+  'LOOKUP_FIXTURE_SCENARIO',
+  'GEOCODER_FIXTURE_DIRECTORY',
+  'census-slow',
+] as const;
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** astro's bin script (not in its package exports, so resolved from the installed package.json). */
 const ASTRO_CLI = join(
@@ -109,6 +120,9 @@ describe('the built site passes every web check (M2-04)', () => {
       expect(home).toMatch(/^<!DOCTYPE html>/);
       expect(home).toContain('We have not loaded any data yet.');
       expect(readText(site, '404.html')).toContain('We could not find that page');
+      expect(readText(site, 'lookup/index.html')).toMatch(
+        /<form method="post" action="\/lookup\/results"/,
+      );
     },
     BUILD_TIMEOUT_MILLIS,
   );
@@ -130,8 +144,21 @@ describe('the built site passes every web check (M2-04)', () => {
       for (const path of everyFile.files.keys()) {
         const text = readText(everyFile, path) ?? '';
         expect(text, path).not.toContain(TEST_WEB_LOGIN_ROLE.password);
-        expect(text, path).not.toMatch(/postgres(ql)?:\/\/[^\s'"`]*@/);
+        // The on-demand server chunk bundles @just-us/db's connection-string parser, whose message and
+        // doc comment quote two templates; they are not credentials, so they are removed first.
+        const withoutTemplates = DOCUMENTED_CONNECTION_STRING_TEMPLATES.reduce(
+          (remaining, template) => remaining.replaceAll(template, ''),
+          text,
+        );
+        expect(withoutTemplates, path).not.toMatch(/postgres(ql)?:\/\/[^\s'"`]*@/);
+        expect(text, path).not.toContain(webDatabaseUrl);
+        expect(text, path).not.toContain(resolveTestDatabaseConnectionString());
+        // M2-09 spike gate: the production build has no trace of the fixture lookup services.
+        for (const fixtureMarker of FIXTURE_LOOKUP_MARKERS) {
+          expect(text, path).not.toContain(fixtureMarker);
+        }
       }
+      expect([...everyFile.files.keys()].some((path) => path.startsWith('server/'))).toBe(true);
     },
     BUILD_TIMEOUT_MILLIS,
   );

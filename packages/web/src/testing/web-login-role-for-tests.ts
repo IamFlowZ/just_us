@@ -11,24 +11,32 @@ export const TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = {
   password: 'integration-only-password-7f3a',
 };
 
-/** Creates (or updates) the test login role; returns a connection string as that role. */
+/**
+ * Creates (or updates) a test login role; returns a connection string as that role. Suites that run
+ * a server for a while pass their own credentials, so another file's cleanup cannot drop the role
+ * under them (roles are cluster-wide).
+ */
 export async function createTestWebLoginRole(
   pool: pg.Pool,
   ownerConnectionString: string,
+  credentials: WebLoginRoleCredentials = TEST_WEB_LOGIN_ROLE,
 ): Promise<string> {
   const client = await pool.connect();
   try {
-    await ensureWebLoginRole(client, TEST_WEB_LOGIN_ROLE);
+    await ensureWebLoginRole(client, credentials);
   } finally {
     client.release();
   }
   const url = new URL(ownerConnectionString);
-  url.username = encodeURIComponent(TEST_WEB_LOGIN_ROLE.roleName);
-  url.password = encodeURIComponent(TEST_WEB_LOGIN_ROLE.password);
+  url.username = encodeURIComponent(credentials.roleName);
+  url.password = encodeURIComponent(credentials.password);
   return url.toString();
 }
 
-/** Drops the test login role (a cluster object the test created; test cleanup). */
-export async function dropTestWebLoginRole(pool: pg.Pool): Promise<void> {
-  await pool.query(`drop role if exists ${quotePostgresIdentifier(TEST_WEB_LOGIN_ROLE.roleName)}`);
+/** Drops a test login role (a cluster object the test created; test cleanup). */
+export async function dropTestWebLoginRole(
+  pool: pg.Pool,
+  credentials: WebLoginRoleCredentials = TEST_WEB_LOGIN_ROLE,
+): Promise<void> {
+  await pool.query(`drop role if exists ${quotePostgresIdentifier(credentials.roleName)}`);
 }

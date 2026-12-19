@@ -29,7 +29,6 @@ const { view } = Astro.props;
   {view.fallbackNote !== null && <p>{view.fallbackNote}</p>}
 </div>
 
-<section aria-labelledby="try-again-heading">
-  <h2 id="try-again-heading" class="mb-4 text-2xl font-bold">{LOOKUP_COPY.miss.tryAgainHeading}</h2>
-  <LookupForm client:idle />
-</section>
+<!-- No wrapper: Astro puts its island <style> just before the form, and only <main> may hold it. -->
+<h2 class="mb-4 text-2xl font-bold">{LOOKUP_COPY.miss.tryAgainHeading}</h2>
+<LookupForm client:idle />
