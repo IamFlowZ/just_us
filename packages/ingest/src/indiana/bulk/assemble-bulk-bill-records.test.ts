@@ -3,7 +3,15 @@ import { join } from 'node:path';
 import type { Result } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { mapBillRecord } from '../map/map-bill.js';
 import type { OpenStatesBillRecord, OpenStatesVoteRecord } from '../records/bill-record.js';
+import { NO_PREVIOUS_RESOLUTIONS } from '../resolve/resolve-vote-positions.js';
+import {
+  RECORDED_BLAKE_JOHNSON_ID,
+  RECORDED_TYLER_JOHNSON_ID,
+  recordedDirectory,
+  recordedLegislatorId,
+} from '../test-support/recorded-fixtures.js';
 import { assembleBulkBillRecords, BULK_RAW_ADAPTER } from './assemble-bulk-bill-records.js';
 import type { CsvTable } from './csv.js';
 import { type BulkCsvTables, readBulkCsvArchive } from './read-bulk-csv-archive.js';
@@ -618,6 +626,59 @@ describe('assembleBulkBillRecords failures', () => {
       'HB 10',
       'HJR 3',
       'SB 1',
+    ]);
+  });
+});
+
+describe('the chamber rule through a bulk record (M2-14)', () => {
+  const ROLL_CALL_231_VOTE_ID = 'ocd-vote/6954e9c3-2d28-4846-8ec2-4f337a50f997';
+
+  it('re-attributes a House member\'s voter_id on Senate "Johnson" to the senator, as for the API', () => {
+    // The trimmed export's "Johnson" on roll call 231 carries Tyler Johnson's id; the test swaps in
+    // Blake Johnson's id through the CSV row (not the fixture file), as upstream now sends it.
+    const original = bulk.tables.votePeople?.records.find(
+      (row) =>
+        cellOf(row, 'vote_event_id') === ROLL_CALL_231_VOTE_ID &&
+        cellOf(row, 'voter_name') === 'Johnson',
+    );
+    expect(original === undefined ? undefined : cellOf(original, 'voter_id')).toBe(
+      RECORDED_TYLER_JOHNSON_ID,
+    );
+    const assembly = assembleBulkBillRecords(
+      withTables({
+        votePeople: editTable(bulk.tables.votePeople, (rows) =>
+          rows.map((row) =>
+            cellOf(row, 'vote_event_id') === ROLL_CALL_231_VOTE_ID &&
+            cellOf(row, 'voter_name') === 'Johnson'
+              ? { ...row, voter_id: RECORDED_BLAKE_JOHNSON_ID }
+              : row,
+          ),
+        ),
+      }),
+    );
+    const mapped = expectOk(
+      mapBillRecord(recordOf(assembly.records, 'HB 1065'), {
+        sessionId: '11111111-1111-4111-8111-111111111111',
+        sessionIdentifier: '2026',
+        directory: recordedDirectory(),
+        previous: NO_PREVIOUS_RESOLUTIONS,
+      }),
+    );
+    const rollCall231 = mapped.votes?.find(
+      (vote) => vote.vote.sourceId === 'in:2026:senate:rc:231',
+    );
+    expect(
+      rollCall231?.positions.find((position) => position.voterName === 'Johnson'),
+    ).toMatchObject({
+      legislatorId: recordedLegislatorId(RECORDED_TYLER_JOHNSON_ID),
+      voterKey: RECORDED_TYLER_JOHNSON_ID,
+    });
+    expect(mapped.chamberCorrections).toMatchObject([
+      {
+        voteSourceId: 'in:2026:senate:rc:231',
+        voterName: 'Johnson',
+        toLegislator: 'Tyler Johnson',
+      },
     ]);
   });
 });

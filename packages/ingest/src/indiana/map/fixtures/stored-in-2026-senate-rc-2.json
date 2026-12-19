@@ -1,0 +1,1090 @@
+{
+  "bill": {
+    "id": "ocd-bill/c710e7d1-966d-4548-a590-395a862432fe",
+    "title": "To allow the Senate and the House of Representatives of the 124th Indiana General Assembly to adjourn and recess separately throughout the Second Regular Session.",
+    "extras": {},
+    "actions": [
+      {
+        "id": "c4a0e833-1da8-410d-8615-eced6640d1a1",
+        "date": "2025-11-18",
+        "order": 0,
+        "description": "First reading: adopted",
+        "organization": {
+          "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+          "name": "Senate",
+          "classification": "upper"
+        },
+        "classification": [
+          "passage",
+          "reading-1"
+        ],
+        "related_entities": []
+      },
+      {
+        "id": "b5a60e59-edad-4d48-be41-9dd651b454fe",
+        "date": "2025-11-18",
+        "order": 1,
+        "description": "House sponsor: Representative Huston",
+        "organization": {
+          "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+          "name": "Senate",
+          "classification": "upper"
+        },
+        "classification": [],
+        "related_entities": []
+      },
+      {
+        "id": "c03e8ed4-04f2-46ab-8bbc-0cd5cef57c91",
+        "date": "2025-11-18",
+        "order": 2,
+        "description": "Cosponsor: Representative GiaQuinta",
+        "organization": {
+          "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+          "name": "Senate",
+          "classification": "upper"
+        },
+        "classification": [],
+        "related_entities": []
+      },
+      {
+        "id": "25966a01-93dd-4e43-b0f3-0786b1aa2af1",
+        "date": "2025-11-18",
+        "order": 3,
+        "description": "Referred to the House",
+        "organization": {
+          "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+          "name": "Senate",
+          "classification": "upper"
+        },
+        "classification": [
+          "referral"
+        ],
+        "related_entities": []
+      },
+      {
+        "id": "c3ba8594-2feb-4a6e-a992-cd5cb6f60de4",
+        "date": "2025-11-18",
+        "order": 4,
+        "description": "First reading: adopted voice vote",
+        "organization": {
+          "id": "ocd-organization/10bc85d1-df30-4bb9-a8d0-e158225b4431",
+          "name": "House",
+          "classification": "lower"
+        },
+        "classification": [
+          "passage",
+          "reading-1"
+        ],
+        "related_entities": []
+      },
+      {
+        "id": "afff4cff-eb50-4af6-ad27-9ad14dc431c1",
+        "date": "2025-11-18",
+        "order": 5,
+        "description": "Returned to the Senate",
+        "organization": {
+          "id": "ocd-organization/10bc85d1-df30-4bb9-a8d0-e158225b4431",
+          "name": "House",
+          "classification": "lower"
+        },
+        "classification": [
+          "receipt"
+        ],
+        "related_entities": []
+      },
+      {
+        "id": "93b52f0e-9873-48a5-a961-7908b339fdc0",
+        "date": "2025-11-18",
+        "order": 6,
+        "description": "Authored by Senators Bray, Yoder",
+        "organization": {
+          "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+          "name": "Senate",
+          "classification": "upper"
+        },
+        "classification": [],
+        "related_entities": []
+      },
+      {
+        "id": "7c566230-5a3b-4ef8-8cf4-d467fd5fb64a",
+        "date": "2025-11-18",
+        "order": 7,
+        "description": "First reading: adopted Roll Call 2: yeas 29, nays 19",
+        "organization": {
+          "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+          "name": "Senate",
+          "classification": "upper"
+        },
+        "classification": [
+          "passage",
+          "reading-1"
+        ],
+        "related_entities": []
+      }
+    ],
+    "session": "2026",
+    "sources": [
+      {
+        "url": "https://iga.in.gov/legislative/2026/resolutions/senate/concurrent/1",
+        "note": ""
+      },
+      {
+        "url": "https://api.iga.in.gov/2026/bills/sc0001",
+        "note": "API details"
+      }
+    ],
+    "subject": [
+      "RESOLUTIONS; General Assembly; Generally"
+    ],
+    "versions": [
+      {
+        "id": "8e2a2d5f-cdd1-4f89-bcde-6dbd1efe05a9",
+        "date": "",
+        "note": "Introduced Senate Resolution (S)",
+        "links": [
+          {
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/resolutions/SC0001/SC0001.01.INTR.pdf",
+            "media_type": "application/pdf"
+          }
+        ],
+        "classification": ""
+      }
+    ],
+    "abstracts": [
+      {
+        "note": "Digest",
+        "abstract": "A CONCURRENT RESOLUTION to allow the Senate and the House of Representatives of the 124th Indiana General Assembly to adjourn and recess separately throughout the Second Regular Session for periods in excess of three (3) consecutive days as the need, in the judgment of the President Pro Tempore of the Senate and the Speaker of the House of Representatives, respectively, may arise."
+      }
+    ],
+    "documents": [],
+    "created_at": "2025-11-19T20:03:09.485069+00:00",
+    "identifier": "SCR 1",
+    "updated_at": "2026-03-17T21:08:15.093Z",
+    "jurisdiction": {
+      "id": "ocd-jurisdiction/country:us/state:in/government",
+      "name": "Indiana",
+      "classification": "state"
+    },
+    "other_titles": [],
+    "sponsorships": [
+      {
+        "id": "e9e1e751-3217-460d-9c9e-3ee8d0e0fc8e",
+        "name": "Rodric Bray",
+        "person": {
+          "id": "ocd-person/766cf9c2-a001-49a1-8fba-075a0510767d",
+          "name": "Rod Bray",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "37",
+            "division_id": "ocd-division/country:us/state:in/sldu:37",
+            "org_classification": "upper"
+          }
+        },
+        "primary": true,
+        "entity_type": "person",
+        "classification": "author"
+      },
+      {
+        "id": "06542bc7-e074-4d78-9fe1-b9d6dd40dc83",
+        "name": "Shelli Yoder",
+        "person": {
+          "id": "ocd-person/872447dd-3b06-421e-af8c-25ea68aa5ae4",
+          "name": "Shelli Yoder",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "40",
+            "division_id": "ocd-division/country:us/state:in/sldu:40",
+            "org_classification": "upper"
+          }
+        },
+        "primary": true,
+        "entity_type": "person",
+        "classification": "author"
+      },
+      {
+        "id": "335a4a44-6984-40b1-aa06-c890e3e83941",
+        "name": "Todd Huston",
+        "person": {
+          "id": "ocd-person/d2667b82-c381-495d-b533-c70a9ae92ec0",
+          "name": "Todd Huston",
+          "party": "Republican",
+          "current_role": {
+            "title": "Representative",
+            "district": "37",
+            "division_id": "ocd-division/country:us/state:in/sldl:37",
+            "org_classification": "lower"
+          }
+        },
+        "primary": true,
+        "entity_type": "person",
+        "classification": "sponsor"
+      },
+      {
+        "id": "9d771bd1-1546-4898-8fb9-197ed0119449",
+        "name": "Philip GiaQuinta",
+        "person": {
+          "id": "ocd-person/d1e89034-ef4a-4a10-b16d-16dc617dcdf1",
+          "name": "Phil GiaQuinta",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Representative",
+            "district": "80",
+            "division_id": "ocd-division/country:us/state:in/sldl:80",
+            "org_classification": "lower"
+          }
+        },
+        "primary": false,
+        "entity_type": "person",
+        "classification": "cosponsor"
+      }
+    ],
+    "classification": [
+      "concurrent resolution"
+    ],
+    "openstates_url": "https://openstates.org/in/bills/2026/SCR1/",
+    "first_action_date": "2025-11-18",
+    "from_organization": {
+      "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+      "name": "Senate",
+      "classification": "upper"
+    },
+    "other_identifiers": [
+      {
+        "identifier": "ocd-bill-in-2026-scr1"
+      }
+    ],
+    "latest_action_date": "2025-11-18",
+    "latest_passage_date": "2025-11-18",
+    "latest_action_description": "First reading: adopted Roll Call 2: yeas 29, nays 19"
+  },
+  "vote": {
+    "id": "ocd-vote/816dc854-a262-4629-9fbf-796df2d8da41",
+    "votes": [
+      {
+        "id": "f7594f69-6d54-4018-b995-e80b95aee05e",
+        "voter": {
+          "id": "ocd-person/2d517236-2a88-435f-bc1f-ce09de86c6f9",
+          "name": "Eric Bassler",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "39",
+            "division_id": "ocd-division/country:us/state:in/sldu:39",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Bassler"
+      },
+      {
+        "id": "76c00426-b4a9-437d-9993-154509083065",
+        "voter": {
+          "id": "ocd-person/5f8f629e-daed-4a92-ab9b-98c4127d8a0e",
+          "name": "Spencer Deery",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "23",
+            "division_id": "ocd-division/country:us/state:in/sldu:23",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Deery"
+      },
+      {
+        "id": "adef8355-626e-46ce-bdec-970d0c95448f",
+        "option": "yes",
+        "voter_name": "Jackson, L"
+      },
+      {
+        "id": "6ada28b6-43bd-4e52-8bdf-eefc90c3e47f",
+        "voter": {
+          "id": "ocd-person/39798614-3cb2-40b7-adad-4f5c53ff59e5",
+          "name": "Greg Taylor",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "33",
+            "division_id": "ocd-division/country:us/state:in/sldu:33",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Taylor"
+      },
+      {
+        "id": "a158f786-d0f9-44d5-8c28-a16b4d73b002",
+        "voter": {
+          "id": "ocd-person/b6be97c1-d574-443d-b493-224dcb6e2a7f",
+          "name": "Vaneta Becker",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "50",
+            "division_id": "ocd-division/country:us/state:in/sldu:50",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Becker"
+      },
+      {
+        "id": "8d393d96-6a1b-4e7d-bfb8-9a89ac67c732",
+        "voter": {
+          "id": "ocd-person/bb961150-43c0-4535-bc67-a63127c90047",
+          "name": "Dan Dernulc",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "1",
+            "division_id": "ocd-division/country:us/state:in/sldu:1",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Dernulc"
+      },
+      {
+        "id": "99d0dba7-745a-4f2d-a81d-91545f594b23",
+        "voter": {
+          "id": "ocd-person/40ea5143-d0ab-4b9a-a0bc-2cc04f984888",
+          "name": "Jean Leising",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "42",
+            "division_id": "ocd-division/country:us/state:in/sldu:42",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Leising"
+      },
+      {
+        "id": "8f930e4a-ebdd-41fb-a1fb-7d91d5ae6064",
+        "voter": {
+          "id": "ocd-person/c2c98fe8-fef2-4d38-93f6-9eff4d591bed",
+          "name": "Jim Tomes",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "49",
+            "division_id": "ocd-division/country:us/state:in/sldu:49",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Tomes"
+      },
+      {
+        "id": "2f0c3bd2-6a57-49a2-88ab-0eabe24d0218",
+        "voter": {
+          "id": "ocd-person/9569c3da-b86b-4b33-a9ad-8d6174323569",
+          "name": "Mike Bohacek",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "8",
+            "division_id": "ocd-division/country:us/state:in/sldu:8",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Bohacek"
+      },
+      {
+        "id": "8789a3e0-9e49-443d-aa6b-abf797135828",
+        "voter": {
+          "id": "ocd-person/a1002ff1-ffd8-4d82-8db9-3a8295ca5e06",
+          "name": "Blake Doriot",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "12",
+            "division_id": "ocd-division/country:us/state:in/sldu:12",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Doriot"
+      },
+      {
+        "id": "2a076aaa-f977-4232-9157-a3da1c31433e",
+        "voter": {
+          "id": "ocd-person/0b243d61-c607-4711-bc54-aecc21281540",
+          "name": "Rick Niemeyer",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "6",
+            "division_id": "ocd-division/country:us/state:in/sldu:6",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Niemeyer"
+      },
+      {
+        "id": "7887013e-0a18-4d88-a4c2-24094b0b3537",
+        "voter": {
+          "id": "ocd-person/0bee6f8c-db8b-4e92-8bd4-799c71c55c2c",
+          "name": "Greg Walker",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "41",
+            "division_id": "ocd-division/country:us/state:in/sldu:41",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Walker G"
+      },
+      {
+        "id": "4821bb73-9a72-45f2-a890-f3a97e223adb",
+        "voter": {
+          "id": "ocd-person/766cf9c2-a001-49a1-8fba-075a0510767d",
+          "name": "Rod Bray",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "37",
+            "division_id": "ocd-division/country:us/state:in/sldu:37",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Bray"
+      },
+      {
+        "id": "62032b7a-0006-43ab-940d-e729f0e9a55d",
+        "voter": {
+          "id": "ocd-person/85b8c0cf-3df4-45a1-8c38-d220b7122226",
+          "name": "J.D. Ford",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "29",
+            "division_id": "ocd-division/country:us/state:in/sldu:29",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Ford J.D."
+      },
+      {
+        "id": "b1eb4ca9-afff-4c47-9558-7e92289994b7",
+        "voter": {
+          "id": "ocd-person/1fad6d9f-7d2c-4b2e-a74f-26a2ea44f371",
+          "name": "David Niezgodski",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "10",
+            "division_id": "ocd-division/country:us/state:in/sldu:10",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Niezgodski"
+      },
+      {
+        "id": "02c0d752-e7f2-4695-a944-97232a4efbc5",
+        "voter": {
+          "id": "ocd-person/da010a7d-0344-48cb-b9ba-2eca71007cc6",
+          "name": "Kyle Walker",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "31",
+            "division_id": "ocd-division/country:us/state:in/sldu:31",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Walker K"
+      },
+      {
+        "id": "45f8096e-614d-4b5b-bcca-cdf68e729830",
+        "voter": {
+          "id": "ocd-person/0482a330-c9fb-4f41-b136-88a4aef2de6a",
+          "name": "Brian Buchanan",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "7",
+            "division_id": "ocd-division/country:us/state:in/sldu:7",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Buchanan"
+      },
+      {
+        "id": "7dc603f9-efc5-4246-9cd5-fac5494dfe01",
+        "voter": {
+          "id": "ocd-person/a0b2ce58-2c2d-4b71-a9e2-7b8ae153d53f",
+          "name": "Sue Glick",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "13",
+            "division_id": "ocd-division/country:us/state:in/sldu:13",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Glick"
+      },
+      {
+        "id": "e431802e-8bc9-4e03-82f9-6789a7bc91eb",
+        "voter": {
+          "id": "ocd-person/4058ba4c-30a9-46a7-80a1-1f3de1e44a2f",
+          "name": "Rodney Pol",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "4",
+            "division_id": "ocd-division/country:us/state:in/sldu:4",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Pol"
+      },
+      {
+        "id": "404500ba-e51e-4c6f-bfcd-bf1b2d19ce1b",
+        "voter": {
+          "id": "ocd-person/872447dd-3b06-421e-af8c-25ea68aa5ae4",
+          "name": "Shelli Yoder",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "40",
+            "division_id": "ocd-division/country:us/state:in/sldu:40",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Yoder"
+      },
+      {
+        "id": "03bd0178-6e3f-42ac-a04f-e4ff3079a5b8",
+        "voter": {
+          "id": "ocd-person/ce2c81c3-e2d6-4394-b960-8787d896bfe5",
+          "name": "Ed Charbonneau",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "5",
+            "division_id": "ocd-division/country:us/state:in/sldu:5",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Charbonneau"
+      },
+      {
+        "id": "519c8657-273e-41a8-b256-c172818baf64",
+        "voter": {
+          "id": "ocd-person/a5c26055-cf9f-4d9c-979a-f8964c48c4da",
+          "name": "Greg Goode",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "38",
+            "division_id": "ocd-division/country:us/state:in/sldu:38",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Goode"
+      },
+      {
+        "id": "e4b2f68e-2d3e-4480-beab-0961a3ca8b35",
+        "voter": {
+          "id": "ocd-person/ba72879f-42bd-4735-a3e0-d5edd0358f98",
+          "name": "Fady Qaddoura",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "30",
+            "division_id": "ocd-division/country:us/state:in/sldu:30",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Qaddoura"
+      },
+      {
+        "id": "68696b3c-6c43-49a8-8c11-19fe9d4fb1f7",
+        "voter": {
+          "id": "ocd-person/08d4ca65-7f96-4df8-80cf-33b1cb156a47",
+          "name": "Brett Clark",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "24",
+            "division_id": "ocd-division/country:us/state:in/sldu:24",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Clark"
+      },
+      {
+        "id": "780cdce9-2f7c-4020-bdde-80ddc8c48886",
+        "voter": {
+          "id": "ocd-person/aa948d0d-f7d1-4a11-a58b-986b0d61ebf7",
+          "name": "Travis Holdman",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "19",
+            "division_id": "ocd-division/country:us/state:in/sldu:19",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Holdman"
+      },
+      {
+        "id": "3f280393-d250-4638-add5-49ee68303faf",
+        "voter": {
+          "id": "ocd-person/a48f9631-3436-4445-b8fc-87c143f373cd",
+          "name": "Lonnie Randolph",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "2",
+            "division_id": "ocd-division/country:us/state:in/sldu:2",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Randolph"
+      },
+      {
+        "id": "4d28b7b5-a5c3-4356-a72a-977ec7ebf1cc",
+        "voter": {
+          "id": "ocd-person/6ffd10c6-9fd6-4378-8841-63ce4ca88764",
+          "name": "Michael Crider",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "28",
+            "division_id": "ocd-division/country:us/state:in/sldu:28",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Crider"
+      },
+      {
+        "id": "a2475a0e-b297-40bf-9f25-f1c614233800",
+        "voter": {
+          "id": "ocd-person/f22b3c5a-950d-4e0c-83c8-bf9a7c005c73",
+          "name": "Andrea Hunley",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "46",
+            "division_id": "ocd-division/country:us/state:in/sldu:46",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Hunley"
+      },
+      {
+        "id": "72229f94-5fca-4f8c-a4d9-5ba9ff203b1b",
+        "voter": {
+          "id": "ocd-person/c553dcc6-1c2c-49d8-be04-e89e4d123d8b",
+          "name": "Mark Spencer",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Senator",
+            "district": "3",
+            "division_id": "ocd-division/country:us/state:in/sldu:3",
+            "org_classification": "upper"
+          }
+        },
+        "option": "yes",
+        "voter_name": "Spencer"
+      },
+      {
+        "id": "1e3aa215-61d6-4f1d-a824-721706de69a7",
+        "voter": {
+          "id": "ocd-person/75d45200-93a5-45b7-90c2-9b3014d7f827",
+          "name": "Scott Alexander",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "26",
+            "division_id": "ocd-division/country:us/state:in/sldu:26",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Alexander"
+      },
+      {
+        "id": "918b9e7b-a79a-448c-9024-7a354935e59e",
+        "voter": {
+          "id": "ocd-person/aa12c3a4-7207-4474-af92-7a1f9dcf62a3",
+          "name": "Gary Byrne",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "47",
+            "division_id": "ocd-division/country:us/state:in/sldu:47",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Byrne"
+      },
+      {
+        "id": "447b7afb-3bb4-4a97-a5d7-00464b85bd23",
+        "voter": {
+          "id": "ocd-person/01cb22d6-e0f5-478e-99b2-801ffbf32d2b",
+          "name": "Mike Gaskill",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "25",
+            "division_id": "ocd-division/country:us/state:in/sldu:25",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Gaskill"
+      },
+      {
+        "id": "0447fbed-56c3-4dcc-ac35-7880ba9d0d9c",
+        "voter": {
+          "id": "ocd-person/b5f001ff-6e60-49b9-b074-bb83139410b4",
+          "name": "Linda Rogers",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "11",
+            "division_id": "ocd-division/country:us/state:in/sldu:11",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Rogers"
+      },
+      {
+        "id": "cf652afa-71f1-46cf-8cb2-c2040a56fb46",
+        "voter": {
+          "id": "ocd-person/91572a47-dcdf-4be5-8fec-99630da33a39",
+          "name": "Ron Alting",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "22",
+            "division_id": "ocd-division/country:us/state:in/sldu:22",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Alting"
+      },
+      {
+        "id": "9949feb1-2ca4-43ea-8169-4467333593f4",
+        "voter": {
+          "id": "ocd-person/f15e7d77-05df-4875-88a3-0a1aa40822ec",
+          "name": "Cyndi Carrasco",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "36",
+            "division_id": "ocd-division/country:us/state:in/sldu:36",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Carrasco"
+      },
+      {
+        "id": "6dc77a2e-a67f-4d8e-8556-81dd0a8384da",
+        "voter": {
+          "id": "ocd-person/5fd5f8d8-b47c-4b69-ba1a-d89f0fb106a7",
+          "name": "Blake Johnson",
+          "party": "Democratic",
+          "current_role": {
+            "title": "Representative",
+            "district": "100",
+            "division_id": "ocd-division/country:us/state:in/sldl:100",
+            "org_classification": "lower"
+          }
+        },
+        "option": "no",
+        "voter_name": "Johnson"
+      },
+      {
+        "id": "1f8a8ea4-9696-4498-b3f1-4168b89aed5d",
+        "voter": {
+          "id": "ocd-person/06fded2a-c138-46b5-9966-7662c0f28c41",
+          "name": "Daryl Schmitt",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "48",
+            "division_id": "ocd-division/country:us/state:in/sldu:48",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Schmitt"
+      },
+      {
+        "id": "5a2df343-4f3f-421a-82d0-610d75149253",
+        "voter": {
+          "id": "ocd-person/7aea558c-2623-446e-9870-9ee2b8fe5e47",
+          "name": "Scott Baldwin",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "20",
+            "division_id": "ocd-division/country:us/state:in/sldu:20",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Baldwin"
+      },
+      {
+        "id": "e85b47b7-a521-4a8f-9f0d-9966c7f4116e",
+        "voter": {
+          "id": "ocd-person/b2c735b9-54fb-4e12-9fef-36ffda822b43",
+          "name": "Stacey Donato",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "18",
+            "division_id": "ocd-division/country:us/state:in/sldu:18",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Donato"
+      },
+      {
+        "id": "069e5b8b-92c4-4adb-9e49-45fc62d80419",
+        "voter": {
+          "id": "ocd-person/a7974310-0d01-4bc1-9c14-29561ec68a60",
+          "name": "Eric Koch",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "44",
+            "division_id": "ocd-division/country:us/state:in/sldu:44",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Koch"
+      },
+      {
+        "id": "d494d00a-9a59-4520-abf0-724f6334f164",
+        "voter": {
+          "id": "ocd-person/01bb6149-aa0f-457f-b759-1338b6c8ae5f",
+          "name": "Mike Young",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "35",
+            "division_id": "ocd-division/country:us/state:in/sldu:35",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Young"
+      },
+      {
+        "id": "7a26e887-39ed-4662-98e1-09e87293d9e9",
+        "voter": {
+          "id": "ocd-person/d9013459-1dea-46ee-bdd5-5b2874b76e0a",
+          "name": "Liz Brown",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "15",
+            "division_id": "ocd-division/country:us/state:in/sldu:15",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Brown"
+      },
+      {
+        "id": "8cf1cfd7-4e5a-4a07-8d85-d53c4ad1ebb0",
+        "voter": {
+          "id": "ocd-person/b5e2b0b8-ae2a-4852-9c40-c9bf4a32fe1a",
+          "name": "Aaron Freeman",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "32",
+            "division_id": "ocd-division/country:us/state:in/sldu:32",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Freeman"
+      },
+      {
+        "id": "d8038d55-8986-474a-a305-08604919ddeb",
+        "voter": {
+          "id": "ocd-person/acd45b79-7930-459f-8118-70b9574ba481",
+          "name": "Randy Maxwell",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "43",
+            "division_id": "ocd-division/country:us/state:in/sldu:43",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Maxwell"
+      },
+      {
+        "id": "c9fdbaf6-4d1d-41f8-a3cb-d8338f7c744e",
+        "voter": {
+          "id": "ocd-person/85c3a6e4-8292-4e3f-a8f4-475aede6b9d6",
+          "name": "Andy Zay",
+          "party": "Republican"
+        },
+        "option": "no",
+        "voter_name": "Zay"
+      },
+      {
+        "id": "2e2687e2-389c-4711-814d-a90cb33163f2",
+        "voter": {
+          "id": "ocd-person/fc270bf0-2220-476a-ad9c-15db82d62192",
+          "name": "Justin Busch",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "16",
+            "division_id": "ocd-division/country:us/state:in/sldu:16",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Busch"
+      },
+      {
+        "id": "d09d09e4-0013-4fcb-ab9c-c1d95cb65e88",
+        "voter": {
+          "id": "ocd-person/dc07e0d2-7372-46c2-967c-878ec522879d",
+          "name": "Chris Garten",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "45",
+            "division_id": "ocd-division/country:us/state:in/sldu:45",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Garten"
+      },
+      {
+        "id": "b23381a6-90e9-4d80-a4a5-334154e18ddd",
+        "voter": {
+          "id": "ocd-person/4267823b-aec1-452a-a040-25b337f04c54",
+          "name": "Jeff Raatz",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "27",
+            "division_id": "ocd-division/country:us/state:in/sldu:27",
+            "org_classification": "upper"
+          }
+        },
+        "option": "no",
+        "voter_name": "Raatz"
+      },
+      {
+        "id": "8ea58352-0c48-484f-a14d-0286bbef0260",
+        "voter": {
+          "id": "ocd-person/8c8f7869-329e-4063-ab55-30e4eca00529",
+          "name": "Jim Buck",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "21",
+            "division_id": "ocd-division/country:us/state:in/sldu:21",
+            "org_classification": "upper"
+          }
+        },
+        "option": "excused",
+        "voter_name": "Buck"
+      },
+      {
+        "id": "eb0dc38f-33b4-4003-8864-69ce5083aa03",
+        "voter": {
+          "id": "ocd-person/010e5ebe-683c-4fe2-9696-46f7f0b4bea6",
+          "name": "Ryan Mishler",
+          "party": "Republican",
+          "current_role": {
+            "title": "Senator",
+            "district": "9",
+            "division_id": "ocd-division/country:us/state:in/sldu:9",
+            "org_classification": "upper"
+          }
+        },
+        "option": "excused",
+        "voter_name": "Mishler"
+      }
+    ],
+    "counts": [
+      {
+        "value": 0,
+        "option": "not voting"
+      },
+      {
+        "value": 2,
+        "option": "excused"
+      },
+      {
+        "value": 19,
+        "option": "no"
+      },
+      {
+        "value": 29,
+        "option": "yes"
+      }
+    ],
+    "extras": {},
+    "result": "pass",
+    "sources": [
+      {
+        "url": "https://iga.in.gov/pdf-documents/124/2026/senate/resolutions/SC0001/rollcalls/SC0001.2_S.pdf",
+        "note": ""
+      }
+    ],
+    "identifier": "",
+    "start_date": "2025-11-18T13:38:25-05:00",
+    "motion_text": "SCR 1 - Bray",
+    "organization": {
+      "id": "ocd-organization/b8946e05-f621-442a-8352-cc51db92980c",
+      "name": "Senate",
+      "classification": "upper"
+    },
+    "motion_classification": [
+      "passage"
+    ]
+  },
+  "version": 1,
+  "recordedAt": "2026-12-11T22:28:43Z",
+  "recordedFrom": "justus dev: bills.raw.payload and votes.raw.payload (adapter openstates-api-v3) of in:2026:senate:rc:2; no new request"
+}
