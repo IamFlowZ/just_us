@@ -23,6 +23,8 @@ if (plan.kind === 'redirect') {
   return Astro.redirect(plan.location, plan.status);
 }
 Astro.response.status = plan.status;
+// Empty, so Node sends the standard reason phrase ("429 Too Many Requests", not "429 OK").
+Astro.response.statusText = '';
 for (const [name, value] of Object.entries(plan.headers)) {
   Astro.response.headers.set(name, value);
 }
