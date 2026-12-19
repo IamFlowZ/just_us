@@ -183,6 +183,14 @@ web-role:
 web-tokens:
     {{node_ts}} packages/web/scripts/write-tokens-css.ts
 
+# Read every page's data once (readSitePages, read-only role) and check page counts against the tables
+web-enumeration:
+    {{node_ts}} packages/web/scripts/measure-site-enumeration.ts
+
+# Re-record the read models' fixtures from the dev database `justus` (read-only role; refuses any other database)
+web-record-read-model-fixtures:
+    {{node_ts}} packages/web/scripts/record-read-model-fixtures.ts
+
 # Browser-less accessibility, HTML and weight checks over the built site
 web-check: web-build
     npm run -w @just-us/web typecheck:templates
