@@ -246,6 +246,8 @@ describe('the lookup route on the built server (M2-09)', () => {
   async function expectWellFormedPage(page: PostedPage, label: string): Promise<void> {
     expect(page.headers.get('cache-control'), label).toBe('no-store');
     expect(page.headers.get('x-robots-tag'), label).toBe('noindex');
+    // Only the 303s carry a Location, and only the bare form path (asserted where they are sent).
+    expect(page.headers.get('location'), label).toBeNull();
     expect(page.html, label).toMatch(/^<!DOCTYPE html>/);
     const weight = measurePageWeight(site, label, page.html, 'lookup', PAGE_TYPES.lookup);
     weights.push(weight);
