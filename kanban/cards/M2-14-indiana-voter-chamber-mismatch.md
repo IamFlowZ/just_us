@@ -2,7 +2,7 @@
 id: M2-14
 title: Re-resolve Indiana voters whose upstream id is not seated in the vote's chamber
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M1-06]
 branch: null
 approvals:
@@ -36,3 +36,4 @@ M2-08 design note `docs/design/M2-08-vote-page.md` finding F6 (2026-12-11); Indi
 - 2026-12-19 filed from M2-08 Q2 under Dakota's blanket approval; moved to research (researcher agent).
 - 2026-12-19 research handed back: upstream Open States sends Blake Johnson's person id (`current_role.org_classification = lower`) on all 301 Senate "Johnson" rows since the 2026-12-11 refresh (the Sept fixtures had Tyler's id on the Senate rows and, wrongly, on 16 House rows; both flipped); our resolver trusts any person id with no chamber check; a chamber-constrained `resolveName` agrees with stored attribution everywhere except those 301 rows and returns Tyler uniquely; `reresolvePositions` only touches `legislator_id IS NULL`, and corrected attributions change `voter_key` (removed + inserted, no counter); `vote_positions` has no raw/notes column; Zay (former member, no terms) needs a no-terms policy. Moved to design (designer agent).
 - 2026-12-19 design handed back and gate 1 approved with recommendations under the blanket approval. Worktree `.claude/worktrees/M2-14-voter-chamber`, branch `card/M2-14-voter-chamber`, test db `justus_m2_14_test`; moved to implementation (implementer agent).
+- 2026-12-19 implementation handed back (5 commits, last 8c3be35): `resolvePersonIdInChamber` rules a–e in `resolve-vote-positions.ts`, `slug` on directory entries, `chamber-name`/`not-seated-in-chamber`, `voter_key` rule + `chamberCorrections` in `map-vote.ts`, counts + one warn line per correction in `bills-step.ts`, QA section `voter-chamber-mismatch` (22 checks), fixture `stored-in-2026-senate-rc-2.json` recorded from dev, `chamber-correction.integration.test.ts` (fresh full: corrected 1; re-run moves Blake→Tyler with removed 1/restored 1; third run no-op; QA fail→warn). Check: 7,193 passed; two web integration files hit the 100 s lock timeout under the concurrent M2-09 suite and passed on re-run. Tester attack list: term start dates gate the rule (a database first synced after 2026-11-04 would leave Senate Johnson unresolved and fail QA broadly); chamber movers; duplicate collisions; rejected-id rows left null by re-resolution. Moved to testing (tester agent).

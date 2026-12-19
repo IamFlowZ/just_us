@@ -2,7 +2,7 @@
 id: M2-10
 title: Deploy the slice to EC2 staging
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: [M2-02, M2-06, M2-07, M2-08, M2-09]
 branch: null
 approvals:
@@ -45,3 +45,4 @@ Process: Full pipeline.
 - 2026-12-19 research started early under Dakota's launch push (researcher agent → `docs/research/ec2-deploy-runbook-facts.md`); design can proceed while the page cards are implemented; provisioning waits on Dakota's AWS account, domain and keys.
 - 2026-12-19 research handed back. Caddy 2.11.9 sets X-Forwarded-For/Proto/Host and, with no `trusted_proxies`, replaces any incoming X-Forwarded-For with the peer IP (read in `reverseproxy.go` v2.11.9); Astro 7.4.14 reads the first X-Forwarded-For only when `Host` validates against `security.allowedDomains` (`{hostname, protocol:'https'}`), otherwise every client is 127.0.0.1. `pg_restore` of the `-Fc` dump into a fresh `postgres:17-alpine` needs `justus_web_reader` created first (15 role errors otherwise), then 3 s / 79 MB and `db-migrate` + `qa` run clean. `npm ci --omit=dev` keeps tsx (via vite peer) but drops drizzle-kit and the TS 6 dev pin. Node adapter has no SIGTERM handler; `--outDir` enables release-dir symlink swaps. amazonaws.com public DNS names are PSL entries, cert issuance unconfirmed → staging-CA test. Recommends Ubuntu 24.04 arm64, two root-owned env files for staging, SSM deferred. The session's permission classifier refused downloading the Caddy binary; the spoofed-header test stays an acceptance step on the staging box. Dakota-only inputs: AWS account/region, domain + registrar + DNS, ACME e-mail, SSH key or SSM-only, API keys for the instance (Open States quota shared with the laptop), staging db name and one-box vs two. Moved to design (designer agent).
 - 2026-12-19 design handed back and gate 1 approved with recommendations under the blanket approval. Blocking inputs (Dakota): AWS account; region [us-east-2]; domain + DNS [EC2 public DNS]; ACME e-mail [none → tls internal]; SSH key or SSM-only [SSM]; API keys for the box [laptop keys, --rate 2000]; staging db name [justus_production]; one box or two [one]; code delivery [git bundle in S3]; budget alarm e-mail [none]. Repo-side implementation (deploy/ artefacts, local compose test) starts when an implementer slot frees (three running); provisioning waits on the AWS account.
+- 2026-12-19 worktree `.claude/worktrees/M2-10-deploy`, branch `card/M2-10-deploy`, test db `justus_m2_10_test`; moved to implementation (implementer agent) for the repo-side artefacts with placeholder inputs.
