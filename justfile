@@ -191,6 +191,10 @@ web-enumeration:
 web-record-read-model-fixtures:
     {{node_ts}} packages/web/scripts/record-read-model-fixtures.ts
 
+# Re-record the vote page's fixtures from the dev database `justus` (read-only role; refuses any other database)
+web-record-vote-fixtures:
+    {{node_ts}} packages/web/scripts/record-vote-fixtures.ts
+
 # Browser-less accessibility, HTML and weight checks over the built site
 web-check: web-build
     npm run -w @just-us/web typecheck:templates
