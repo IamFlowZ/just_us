@@ -26,8 +26,11 @@ FROM manifests AS deps-runtime
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 # The long-running, internet-facing process: no sources, no tsx, read-only root filesystem in compose.
+# serve-release.ts loads M2-09's serve-web.ts from its own directory at run time (the adapter runs in
+# middleware mode; serve-web refuses non-allow-listed methods with 405 and serves client/).
 FROM deps-runtime AS web
 COPY packages/web/scripts/serve-release.ts /app/serve-release.ts
+COPY packages/web/scripts/serve-web.ts /app/serve-web.ts
 ENV NODE_ENV=production
 USER node
 CMD ["node", "/app/serve-release.ts"]

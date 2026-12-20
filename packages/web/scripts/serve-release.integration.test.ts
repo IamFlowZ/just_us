@@ -1,8 +1,8 @@
 /**
- * Drain on SIGTERM with a real process (M2-10 §8.1). M2-09's lookup fixture build is not on main
- * yet, so the release here is a stand-in entry.mjs with the adapter's startServer() shape
- * (@astrojs/node 11 standalone.js: `{ server: { server, stop }, done }`) and one slow route. The
- * real adapter entry is exercised by the local compose stack (deploy/laptop/local-stack.sh).
+ * Drain on SIGTERM with a real process (M2-10 §8.1). M2-09's serve-web.ts and its middleware-mode
+ * entry are not on main yet, so both are stand-ins with the same exports (testing/
+ * serve-release-stand-ins.ts) and the release has one slow route. The real adapter entry is
+ * exercised by the local compose stack (deploy/laptop/local-stack.sh).
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
@@ -13,39 +13,23 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DRAIN_TIMEOUT_MS } from './serve-release.js';
+import { middlewareEntrySource, writeStandInServeWeb } from './testing/serve-release-stand-ins.js';
 
 const SERVE_RELEASE = fileURLToPath(new URL('./serve-release.ts', import.meta.url));
 const SLOW_RESPONSE_MS = 1_500;
 const SLOW_BODY = 'complete page after the slow upstream';
 
-/** A stand-in for the adapter's entry: same exports, plain node:http, a slow route. */
-const STAND_IN_ENTRY = `
-import http from 'node:http';
-export function startServer() {
-  const httpServer = http.createServer((req, res) => {
-    if (req.url === '/slow') {
-      setTimeout(() => { res.writeHead(200, { 'content-type': 'text/plain' }); res.end(${JSON.stringify(SLOW_BODY)}); }, ${SLOW_RESPONSE_MS});
-      return;
-    }
-    res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end('ok');
-  });
-  const connections = new Set();
-  httpServer.on('connection', (socket) => { connections.add(socket); socket.once('close', () => connections.delete(socket)); });
-  const closed = new Promise((resolve, reject) => { httpServer.on('close', resolve); httpServer.on('error', reject); });
-  httpServer.listen(Number(process.env.PORT), process.env.HOST);
-  return {
-    server: {
-      server: httpServer,
-      stop: () => new Promise((resolve, reject) => {
-        httpServer.close((err) => (err ? reject(err) : resolve(undefined)));
-        for (const socket of connections) socket.destroy();
-      }),
-    },
-    done: closed,
-  };
-}
-`;
+/** The release's handler: one slow route, everything else answers at once. */
+const STAND_IN_ENTRY = middlewareEntrySource(`
+  if (req.url === '/slow') {
+    setTimeout(() => { res.writeHead(200, { 'content-type': 'text/plain' }); res.end(${JSON.stringify(SLOW_BODY)}); }, ${SLOW_RESPONSE_MS});
+    return;
+  }
+  res.writeHead(200, { 'content-type': 'text/plain' });
+  res.end('ok');
+`);
+
+let serveWebModule = '';
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -90,6 +74,7 @@ async function start(siteCurrent: string, port: number): Promise<Running> {
       SITE_CURRENT: siteCurrent,
       PORT: String(port),
       HOST: '127.0.0.1',
+      SERVE_WEB_MODULE: serveWebModule,
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -119,6 +104,7 @@ describe('serve-release drains on SIGTERM', () => {
 
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'just-us-serve-'));
+    serveWebModule = await writeStandInServeWeb(root);
     const releaseServer = join(root, 'releases', '20261219T150000Z-aaaaaaa', 'server');
     await mkdir(releaseServer, { recursive: true });
     await writeFile(join(releaseServer, 'entry.mjs'), STAND_IN_ENTRY);

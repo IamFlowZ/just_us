@@ -4,6 +4,7 @@ import {
   DRAIN_TIMEOUT_MS,
   type DrainableServer,
   type LogRecord,
+  serveWebModulePath,
 } from './serve-release.js';
 
 interface Harness {
@@ -115,5 +116,15 @@ describe('createGracefulShutdown', () => {
     h.closeNow();
     const keys = new Set(h.logs.flatMap((record) => Object.keys(record)));
     expect([...keys].sort()).toEqual(['drainTimeoutMs', 'level', 'msg', 'signal']);
+  });
+});
+
+describe('serveWebModulePath', () => {
+  it('defaults to serve-web.ts next to serve-release.ts (both copied to /app in the image)', () => {
+    expect(serveWebModulePath({})).toMatch(/\/scripts\/serve-web\.ts$/);
+  });
+
+  it('honours SERVE_WEB_MODULE (tests point it at a stand-in)', () => {
+    expect(serveWebModulePath({ SERVE_WEB_MODULE: '/tmp/stand-in.mjs' })).toBe('/tmp/stand-in.mjs');
   });
 });

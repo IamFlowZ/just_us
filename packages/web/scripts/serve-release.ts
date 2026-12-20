@@ -1,13 +1,15 @@
 /**
  * The web image's entry (M2-10 §3.6): `node /app/serve-release.ts`. Pins the current release,
- * starts the Astro node adapter's standalone server, and drains in-flight requests on SIGTERM
- * (the adapter installs no signal handler, so a plain restart would drop an address lookup).
+ * starts it through M2-09's `createWebServer` (the adapter runs in middleware mode, so entry.mjs
+ * starts nothing), and drains in-flight requests on SIGTERM (nothing else handles the signal, so a
+ * plain restart would drop an address lookup).
  *
- * Node builtins only, and only erasable TypeScript: the web image runs this file with Node's own
- * type stripping, without the workspace sources or tsx.
+ * Node builtins only (serve-web.ts is loaded at run time), and only erasable TypeScript: the web
+ * image runs this file with Node's own type stripping, without the workspace sources or tsx.
  */
 import { realpath } from 'node:fs/promises';
-import type { Server } from 'node:http';
+import { Server } from 'node:http';
+import type { Socket } from 'node:net';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -116,22 +118,71 @@ export function createGracefulShutdown(
   };
 }
 
-/** The part of the adapter's entry.mjs this wrapper uses (`startServer`, @astrojs/node 11). */
-interface StandaloneEntry {
-  readonly startServer: () => {
-    readonly server: { readonly server: Server; readonly stop: () => Promise<void> };
-    readonly done: Promise<unknown>;
-  };
+/**
+ * The adapter's entry in `mode: 'middleware'` (M2-09): entry.mjs exports `handler` and starts nothing.
+ */
+interface MiddlewareEntry {
+  readonly handler: (...args: never[]) => unknown;
 }
 
-function isStandaloneEntry(value: unknown): value is StandaloneEntry {
+function isMiddlewareEntry(value: unknown): value is MiddlewareEntry {
   return (
     typeof value === 'object' &&
     value !== null &&
-    'startServer' in value &&
-    typeof value.startServer === 'function'
+    'handler' in value &&
+    typeof value.handler === 'function'
   );
 }
+
+/**
+ * M2-09's `scripts/serve-web.ts`: `createWebServer(handler, { clientDirectory })` returns the HTTP
+ * server that refuses methods outside GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS with a bare 405,
+ * serves client/ and hands the rest to the adapter. Loaded at run time (not a static import): the
+ * web image copies it next to this file, and this file must not depend on it to typecheck.
+ */
+interface ServeWebModule {
+  readonly createWebServer: (
+    handler: MiddlewareEntry['handler'],
+    options: { readonly clientDirectory: string },
+  ) => unknown;
+}
+
+function isServeWebModule(value: unknown): value is ServeWebModule {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'createWebServer' in value &&
+    typeof value.createWebServer === 'function'
+  );
+}
+
+/** createWebServer may return the http.Server itself or an object carrying it as `server`. */
+function asHttpServer(value: unknown): Server {
+  if (value instanceof Server) {
+    return value;
+  }
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'server' in value &&
+    value.server instanceof Server
+  ) {
+    return value.server;
+  }
+  throw new Error('createWebServer() did not return a node:http Server');
+}
+
+/** Where serve-web.ts lives: next to this file (the image copies both to /app); overridable for tests. */
+export function serveWebModulePath(
+  environment: Readonly<Record<string, string | undefined>>,
+): string {
+  return (
+    environment['SERVE_WEB_MODULE'] ?? fileURLToPath(new URL('./serve-web.ts', import.meta.url))
+  );
+}
+
+const DEFAULT_PORT = 4321;
+const DEFAULT_HOST = '127.0.0.1';
 
 function writeLogLine(record: LogRecord): void {
   process.stderr.write(`${JSON.stringify({ time: new Date().toISOString(), ...record })}\n`);
@@ -142,19 +193,40 @@ async function main(): Promise<void> {
   // realpath pins the release: later swaps of `current` never move a running server, and the
   // lazily imported server/chunks/* always come from the same release as entry.mjs.
   const releaseDirectory = await realpath(siteCurrent);
-  process.env['ASTRO_NODE_AUTOSTART'] = 'disabled';
+  const serveWeb: unknown = await import(pathToFileURL(serveWebModulePath(process.env)).href);
+  if (!isServeWebModule(serveWeb)) {
+    throw new Error('serve-web module does not export createWebServer()');
+  }
   const entry: unknown = await import(
     pathToFileURL(join(releaseDirectory, 'server', 'entry.mjs')).href
   );
-  if (!isStandaloneEntry(entry)) {
-    throw new Error(`${releaseDirectory}/server/entry.mjs does not export startServer()`);
+  if (!isMiddlewareEntry(entry)) {
+    throw new Error(`${releaseDirectory}/server/entry.mjs does not export a middleware handler`);
   }
-  const { server, done } = entry.startServer();
+  const httpServer = asHttpServer(
+    serveWeb.createWebServer(entry.handler, { clientDirectory: join(releaseDirectory, 'client') }),
+  );
+  // Tracked here so the drain cap can destroy whatever is still open.
+  const sockets = new Set<Socket>();
+  httpServer.on('connection', (socket: Socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+  });
+  const done = new Promise<void>((resolve, reject) => {
+    httpServer.once('close', () => resolve());
+    httpServer.once('error', reject);
+  });
   const shutdown = createGracefulShutdown({
     server: {
-      close: (callback) => server.server.close(callback),
-      closeIdleConnections: () => server.server.closeIdleConnections(),
-      stop: () => server.stop(),
+      close: (callback) => httpServer.close(callback),
+      closeIdleConnections: () => httpServer.closeIdleConnections(),
+      stop: () =>
+        new Promise<void>((resolve, reject) => {
+          httpServer.close((error) => (error === undefined ? resolve() : reject(error)));
+          for (const socket of sockets) {
+            socket.destroy();
+          }
+        }),
     },
     drainTimeoutMs: DRAIN_TIMEOUT_MS,
     exit: (code) => process.exit(code),
@@ -171,10 +243,12 @@ async function main(): Promise<void> {
       msg: 'web server started',
       release: basename(releaseDirectory),
     });
-  if (server.server.listening) {
+  if (httpServer.listening) {
     logStarted();
   } else {
-    server.server.once('listening', logStarted);
+    httpServer.once('listening', logStarted);
+    const port = Number(process.env['PORT'] ?? DEFAULT_PORT);
+    httpServer.listen(port, process.env['HOST'] ?? DEFAULT_HOST);
   }
   done.catch((error: unknown) => {
     writeLogLine({

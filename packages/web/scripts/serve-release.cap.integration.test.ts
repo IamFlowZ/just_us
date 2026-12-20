@@ -12,34 +12,19 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DRAIN_TIMEOUT_MS } from './serve-release.js';
+import { middlewareEntrySource, writeStandInServeWeb } from './testing/serve-release-stand-ins.js';
 
 const SERVE_RELEASE = fileURLToPath(new URL('./serve-release.ts', import.meta.url));
 const COMPOSE_STOP_GRACE_MS = 25_000;
 
-const entryFor = (marker: string): string => `
-import http from 'node:http';
-export function startServer() {
-  const httpServer = http.createServer((req, res) => {
-    if (req.url === '/hang') { return; }
-    res.writeHead(200, { 'content-type': 'text/plain' });
-    res.end(${JSON.stringify(marker)});
-  });
-  const sockets = new Set();
-  httpServer.on('connection', (socket) => { sockets.add(socket); socket.once('close', () => sockets.delete(socket)); });
-  const closed = new Promise((resolve, reject) => { httpServer.on('close', resolve); httpServer.on('error', reject); });
-  httpServer.listen(Number(process.env.PORT), process.env.HOST);
-  return {
-    server: {
-      server: httpServer,
-      stop: () => new Promise((resolve, reject) => {
-        httpServer.close((err) => (err ? reject(err) : resolve(undefined)));
-        for (const socket of sockets) socket.destroy();
-      }),
-    },
-    done: closed,
-  };
-}
-`;
+const entryFor = (marker: string): string =>
+  middlewareEntrySource(`
+  if (req.url === '/hang') { return; }
+  res.writeHead(200, { 'content-type': 'text/plain' });
+  res.end(${JSON.stringify(marker)});
+`);
+
+let serveWebModule = '';
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -81,6 +66,7 @@ async function start(
       SITE_CURRENT: siteCurrent,
       PORT: String(port),
       HOST: '127.0.0.1',
+      SERVE_WEB_MODULE: serveWebModule,
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -107,6 +93,7 @@ describe('serve-release edge cases with a real process', () => {
 
   beforeAll(async () => {
     root = await mkdtemp(join(tmpdir(), 'just-us-serve-cap-'));
+    serveWebModule = await writeStandInServeWeb(root);
     for (const [name, marker] of [
       ['20261219T150000Z-aaaaaaa', 'release-one'],
       ['20261219T160000Z-bbbbbbb', 'release-two'],
