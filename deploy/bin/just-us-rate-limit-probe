@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# just-us-rate-limit-probe <base-url> [--count <n>] [--spoof <ip>] [--insecure] (M2-09 §6.1, M2-10 S7):
+# POSTs the invented no-match address <n> times (default 11) and prints only the status codes.
+# --spoof sends X-Forwarded-For: <ip>; Caddy must replace it, so the request counts against the sender.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly USAGE="<base-url> [--count <n>] [--spoof <ip>] [--insecure]"
+readonly NO_MATCH_ADDRESS="1 Nonexistent Fixture Way, Nowhere, IN 46999"
+[[ $# -ge 1 ]] || usage_exit "$USAGE"
+base_url="${1%/}"
+shift
+[[ "$base_url" =~ ^https?://[^/]+$ ]] || usage_exit "$USAGE"
+count=11
+extra=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --count)
+      [[ $# -ge 2 && "$2" =~ ^[1-9][0-9]{0,2}$ ]] || usage_exit "$USAGE"
+      count="$2"
+      shift 2
+      ;;
+    --spoof)
+      [[ $# -ge 2 && "$2" =~ ^[0-9a-fA-F:.]+$ ]] || usage_exit "$USAGE"
+      extra+=(-H "X-Forwarded-For: $2")
+      shift 2
+      ;;
+    --insecure)
+      extra+=(--insecure)
+      shift
+      ;;
+    *) usage_exit "$USAGE" ;;
+  esac
+done
+
+statuses=()
+attempt=0
+while [[ "$attempt" -lt "$count" ]]; do
+  statuses+=("$(curl --silent --max-time 30 -o /dev/null -w '%{http_code}' -X POST \
+    --data-urlencode "address=$NO_MATCH_ADDRESS" ${extra[@]+"${extra[@]}"} "$base_url/lookup/results" || echo 000)")
+  attempt=$((attempt + 1))
+done
+printf '%s\n' "${statuses[*]}"

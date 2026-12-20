@@ -16,6 +16,7 @@ import type {
 } from '../read-models/bill-page-view.js';
 import type { SponsorshipRole } from '../read-models/sponsorship-roles.js';
 import { billPath } from '../site-routes.js';
+import { truncateAtWord } from '../truncate-at-word.js';
 import {
   contextLine,
   cosponsorCountSentence,
@@ -42,7 +43,6 @@ import type { PublishedLinkBuilders } from './published-link-builders.js';
 
 /** Search snippets stop around here; longer titles are cut at a word boundary (metadata only). */
 export const META_DESCRIPTION_MAX_CHARACTERS = 155;
-const ELLIPSIS = '…';
 /** The public-law (or private-law) version: Congress.gov lists it last by sequence (M2-07 §0.4). */
 const LAW_VERSION_SOURCE_KEY = /^(?:PLAW-|type:(?:public|private)-law$)/;
 
@@ -235,16 +235,9 @@ export function selectReaderLinks(
   });
 }
 
-/** The title cut at a word boundary to at most META_DESCRIPTION_MAX_CHARACTERS, with '…'. Pure. */
+/** The title, whitespace collapsed, cut at a word boundary to at most META_DESCRIPTION_MAX_CHARACTERS with '…'. Pure. */
 export function toMetaDescription(title: string): string {
-  const collapsed = title.replace(/\s+/g, ' ').trim();
-  if (collapsed.length <= META_DESCRIPTION_MAX_CHARACTERS) {
-    return collapsed;
-  }
-  const room = collapsed.slice(0, META_DESCRIPTION_MAX_CHARACTERS - ELLIPSIS.length + 1);
-  const lastSpace = room.lastIndexOf(' ');
-  const cut = lastSpace > 0 ? room.slice(0, lastSpace) : room.slice(0, -1);
-  return `${cut.replace(/[\s,;:.]+$/, '')}${ELLIPSIS}`;
+  return truncateAtWord(title.replace(/\s+/g, ' ').trim(), META_DESCRIPTION_MAX_CHARACTERS);
 }
 
 function officialPage(url: string | null): BillPageModel['officialPage'] {

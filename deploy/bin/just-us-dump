@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# just-us-dump [--prefix daily|monthly|predeploy]: M1-13's dump-production recipe, unchanged, then
+# the upload to S3 with a size check (M2-10 §4.5). Local dumps are pruned only once uploaded.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly LOCAL_DUMPS_KEPT=7
+prefix=daily
+case "$#:${1:-}" in
+  0:) ;;
+  2:--prefix)
+    prefix="$2"
+    [[ "$prefix" =~ ^(daily|monthly|predeploy)$ ]] || usage_exit "[--prefix daily|monthly|predeploy]"
+    ;;
+  *) usage_exit "[--prefix daily|monthly|predeploy]" ;;
+esac
+
+require_root
+load_host_env
+: "${DUMPS_BUCKET:?DUMPS_BUCKET must be set in host.env}"
+require_command aws
+require_command just
+mkdir -p "$JUST_US_DUMPS_DIR"
+chmod 0700 "$JUST_US_DUMPS_DIR"
+
+output="$(just --justfile "$JUST_US_SRC_DIR/justfile" --working-directory "$JUST_US_SRC_DIR" \
+  --set production_database "$JUST_US_DATABASE" --set dumps_directory "$JUST_US_DUMPS_DIR" dump-production)"
+printf '%s\n' "$output" >&2
+file="$(printf '%s\n' "$output" | sed -n 's/^Wrote \(.*\.dump\) (.*$/\1/p' | head -n 1)"
+[[ -n "$file" && -f "$file" ]] || die "could not find the dump file in the recipe's output"
+name="$(basename "$file")"
+
+upload() {
+  local key="dumps/$1/$name" remote_size local_size
+  aws s3 cp "$file" "s3://$DUMPS_BUCKET/$key" --sse AES256 --only-show-errors
+  remote_size="$(aws s3api head-object --bucket "$DUMPS_BUCKET" --key "$key" --query ContentLength --output text)"
+  local_size="$(stat -c %s "$file")"
+  [[ "$remote_size" == "$local_size" ]] || die "s3://$DUMPS_BUCKET/$key is $remote_size bytes, local is $local_size"
+  log "uploaded s3://$DUMPS_BUCKET/$key ($local_size bytes)"
+}
+
+upload "$prefix"
+if [[ "$prefix" == "daily" && "$(date -u +%d)" == "01" ]]; then
+  upload monthly
+fi
+touch "$file.uploaded"
+
+# The newest LOCAL_DUMPS_KEPT stay; an older one goes only if it carries an .uploaded marker.
+find "$JUST_US_DUMPS_DIR" -maxdepth 1 -type f -name '*.dump' -printf '%f\n' | sort -r |
+  tail -n +$((LOCAL_DUMPS_KEPT + 1)) | while read -r old; do
+  if [[ -f "${JUST_US_DUMPS_DIR:?}/${old:?}.uploaded" ]]; then
+    rm -f -- "${JUST_US_DUMPS_DIR:?}/${old:?}" "${JUST_US_DUMPS_DIR:?}/${old:?}.uploaded"
+  fi
+done

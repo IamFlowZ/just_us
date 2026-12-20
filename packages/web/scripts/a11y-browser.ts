@@ -1,6 +1,7 @@
 /**
- * `just a11y-browser` (optional; joins `check` from M2-06): the checks that need a real browser.
- * Serves dist/client with node:http, visits one page per page type in headless Chromium, and
+ * `just a11y-browser` (part of `just check` since M2-06): the checks that need a real browser.
+ * Serves dist/client with node:http, visits the first and the largest page of each page type
+ * (selectBrowserCheckPages) in headless Chromium, and
  * fails on any axe violation in light and dark (colour contrast and target size on), on
  * horizontal scrolling at a 320 px viewport (WCAG 1.4.10 reflow), or on a running animation under
  * prefers-reduced-motion.
@@ -22,8 +23,9 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '@just-us/geo/testing';
 import { type Browser, chromium, type Page } from 'playwright';
 import { z } from 'zod';
-import { classifyBuiltPage, type PageTypeName } from '../src/server/page-types.js';
-import { listBuiltPagePaths, readBuiltSite } from './built-site.js';
+import { PAGE_TYPES } from '../src/server/page-types.js';
+import { selectBrowserCheckPages } from './browser-check-pages.js';
+import { readBuiltSite } from './built-site.js';
 import { runWebScript } from './run-web-script.js';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -32,15 +34,6 @@ const DESKTOP_VIEWPORT = { width: 1280, height: 900 } as const;
 const LOOPBACK_HOST = '127.0.0.1';
 /** Both token sets are checked with real compositing (the site follows the OS setting). */
 const COLOUR_SCHEMES = ['light', 'dark'] as const;
-/**
- * Worst cases visited besides the first page of each type, when built: H.R. 1 (the longest summary,
- * widest tables) and HB 1001 (all four Indiana roles) for the bill page's reflow (M2-07 W4).
- */
-const WORST_CASE_PAGES = [
-  'bills/us/119/hr/1/index.html',
-  'bills/in/2026/hb/1001/index.html',
-] as const;
-
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -362,20 +355,7 @@ runWebScript(async () => {
   }
   const lookupOrigin = readLookupOrigin(process.argv.slice(3));
   const site = await readBuiltSite(directory);
-  const onePagePerType = new Map<PageTypeName, string>();
-  for (const relativePath of listBuiltPagePaths(site)) {
-    const classified = classifyBuiltPage(relativePath);
-    if (classified.kind === 'classified' && !onePagePerType.has(classified.pageType)) {
-      onePagePerType.set(classified.pageType, relativePath);
-    }
-  }
-  const builtPaths = new Set(listBuiltPagePaths(site));
-  const pagesToVisit: readonly (readonly [string, string])[] = [
-    ...onePagePerType,
-    ...WORST_CASE_PAGES.filter(
-      (path) => builtPaths.has(path) && ![...onePagePerType.values()].includes(path),
-    ).map((path) => ['worst case', path] as const),
-  ];
+  const pagesToCheck = selectBrowserCheckPages(site, PAGE_TYPES);
   const server = await serveDirectory(directory);
   const { port } = server.address() as AddressInfo;
   const browser = await chromium.launch();
@@ -384,13 +364,15 @@ runWebScript(async () => {
     // AxeBuilder opens helper pages in the page's context, so the context must be explicit.
     const context = await browser.newContext();
     const page = await context.newPage();
-    for (const [pageType, relativePath] of pagesToVisit) {
+    for (const { pageType, relativePath, reason } of pagesToCheck) {
       const problems = await checkPage(
         page,
         `http://${LOOPBACK_HOST}:${port}${urlPathOf(relativePath)}`,
       );
       failures += problems.length;
-      console.error(`${pageType} (${relativePath}): ${problems.length === 0 ? 'pass' : 'FAIL'}`);
+      console.error(
+        `${pageType}, ${reason} (${relativePath}): ${problems.length === 0 ? 'pass' : 'FAIL'}`,
+      );
       for (const problem of problems) {
         console.error(`  ${problem}`);
       }

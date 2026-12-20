@@ -1,0 +1,948 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T08:41:01.256Z"
+  },
+  "view": {
+    "displayName": "Michelle Davis",
+    "level": "state",
+    "party": "Republican",
+    "recentVotes": [
+      {
+        "bill": {
+          "identifier": "SB 80",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 80,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-80-2026",
+          "title": "Code publication."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 80 - Engleman",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 432,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:432"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 239",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 239,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-239-2026",
+          "title": "Various education matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 239 - Teshka",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 431,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:431"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 204",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 204,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-204-2026",
+          "title": "Various education matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 204 - Smith H",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 430,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:430"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 185",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 185,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-185-2026",
+          "title": "Alcohol and tobacco matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 185 - VanNatter",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 429,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:429"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 179",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 179,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-179-2026",
+          "title": "Indiana department of transportation."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 179 - Pressel",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 428,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:428"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 140",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 140,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-140-2026",
+          "title": "Public safety."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 140 - Zimmerman",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 427,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:427"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1406",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1406,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1406-2026",
+          "title": "Tax and fiscal matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1406 - Thompson",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 426,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:426"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1266",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1266,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1266-2026",
+          "title": "Department of education and education matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1266 - Behning",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 425,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:425"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1249",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1249,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1249-2026",
+          "title": "Various criminal law matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1249 - Zimmerman",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 424,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:424"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1115",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1115,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1115-2026",
+          "title": "Homeowners association governance."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1115 - Olthoff",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 423,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:423"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1003",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1003,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1003-2026",
+          "title": "Boards and commissions."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1003 - Bartels",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 422,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:422"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1368",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1368,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1368-2026",
+          "title": "Carbon."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1368 - Soliday",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 420,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:420"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1368",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1368,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1368-2026",
+          "title": "Carbon."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "Committee Report - Smaltz",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 419,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:419"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 271",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 271,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-271-2026",
+          "title": "Telecommunications wire and valuable metal dealers."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 271 - McNamara",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 418,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:418"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 144",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 144,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-144-2026",
+          "title": "Tobacco, e-liquid, and vapor devices."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 144 - Rowray",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 417,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:417"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1277",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1277,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1277-2026",
+          "title": "Health and human services matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1277 - Barrett",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 416,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:416"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1210",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1210,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1210-2026",
+          "title": "Department of local government finance."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1210 - Snow",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 415,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:415"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1200",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1200,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1200-2026",
+          "title": "Bureau of motor vehicles."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "HB 1200 - Pressel",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 414,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:414"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 256",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 256,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-256-2026",
+          "title": "Foreign agent registration, foreign terrorist organizations, and foreign adversaries."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 256 - Commons",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 412,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:412"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 71",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 71,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-71-2026",
+          "title": "Various probate matters."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "excused",
+        "passed": true,
+        "question": "SB 71 - Jeter",
+        "rawOption": "excused",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 411,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:411"
+        },
+        "votedOn": "2026-02-27"
+      }
+    ],
+    "slug": "michelle-davis",
+    "sponsorships": [
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-22",
+            "billIdentifier": "SCR 8",
+            "billRouteKey": {
+              "billType": "scr",
+              "level": "state",
+              "number": 8,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "scr-8-2026",
+            "billTitle": "Recognizing the Indiana horse racing industry.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-12",
+            "billIdentifier": "SB 285",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 285,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-285-2026",
+            "billTitle": "Housing matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "SB 200",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 200,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-200-2026",
+            "billTitle": "Public school matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "SB 161",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 161,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-161-2026",
+            "billTitle": "Education matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-08",
+            "billIdentifier": "SB 76",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 76,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-76-2026",
+            "billTitle": "Immigration matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-08",
+            "billIdentifier": "SB 27",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 27,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-27-2026",
+            "billTitle": "Stadium authority.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "cosponsor",
+        "total": 6
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-10",
+            "billIdentifier": "HR 35",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "state",
+              "number": 35,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hr-35-2026",
+            "billTitle": "Congratulating the Whiteland Community High School Girls Wrestling Team.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1195",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1195,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1195-2026",
+            "billTitle": "High school equivalency programs.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1086",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1086,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1086-2026",
+            "billTitle": "Ten Commandments as a protected writing.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1188",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1188,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1188-2026",
+            "billTitle": "Police pension matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1095",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1095,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1095-2026",
+            "billTitle": "School police pension matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-02",
+            "billIdentifier": "HB 1041",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1041,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1041-2026",
+            "billTitle": "Line maintenance in public rights-of-way.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "author",
+        "total": 6
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-25",
+            "billIdentifier": "HR 51",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "state",
+              "number": 51,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hr-51-2026",
+            "billTitle": "Honoring Officer Brian Elliott",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-10",
+            "billIdentifier": "HR 36",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "state",
+              "number": 36,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hr-36-2026",
+            "billTitle": "Recognizing March 17, 2026, as Profound Autism Day and April as National Autism Month.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-05",
+            "billIdentifier": "HR 28",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "state",
+              "number": 28,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hr-28-2026",
+            "billTitle": "Recognizing the seriousness of the U.S. national debt and its threat to national security.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-08",
+            "billIdentifier": "HB 1408",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1408,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1408-2026",
+            "billTitle": "Education matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1122",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1122,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1122-2026",
+            "billTitle": "License plates for former state legislators.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1232",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1232,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1232-2026",
+            "billTitle": "Schools, funding, and religion.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1080",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1080,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1080-2026",
+            "billTitle": "Family reunification.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1096",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1096,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1096-2026",
+            "billTitle": "Various elections matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-05",
+            "billIdentifier": "HB 1059",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1059,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1059-2026",
+            "billTitle": "Commercial advertising on a school bus.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-02",
+            "billIdentifier": "HB 1044",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1044,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1044-2026",
+            "billTitle": "Insurance coverage for public safety employees.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "coauthor",
+        "total": 11
+      }
+    ],
+    "terms": [
+      {
+        "chamber": "senate",
+        "district": {
+          "code": "IN-SD-41",
+          "name": "Indiana Senate District 41",
+          "number": 41
+        },
+        "endOn": null,
+        "party": "Republican",
+        "startOn": "2026-11-04"
+      },
+      {
+        "chamber": "house",
+        "district": {
+          "code": "IN-HD-58",
+          "name": "Indiana House District 58",
+          "number": 58
+        },
+        "endOn": "2026-11-03",
+        "party": "Republican",
+        "startOn": "2025-11-18"
+      }
+    ],
+    "voteTotal": 388,
+    "websiteUrl": "https://iga.in.gov/legislative/2026/legislators/legislator_michelle_davis_1/"
+  }
+}

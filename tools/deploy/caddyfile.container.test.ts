@@ -1,0 +1,370 @@
+/**
+ * The committed Caddyfile run for real (M2-10 tester): caddy:2.11.9-alpine in front of a static
+ * release directory and a stub upstream that records what reaches it. Skipped when Docker or the
+ * pinned Caddy image is not available locally. Throwaway containers and one throwaway network,
+ * all removed afterwards; nothing published on the host.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { REPOSITORY_ROOT } from './deploy-files.js';
+
+const CADDY_IMAGE = 'caddy:2.11.9-alpine';
+const NODE_IMAGE = 'node:24.24.0-bookworm-slim';
+const SUFFIX = `${process.pid}-${Date.now()}`;
+const NETWORK = `just-us-caddy-test-${SUFFIX}`;
+const UPSTREAM = `just-us-caddy-upstream-${SUFFIX}`;
+const CADDY = `just-us-caddy-under-test-${SUFFIX}`;
+const HOST_NAME = CADDY;
+const CALL_TIMEOUT_MS = 90_000;
+
+const hasImage = (image: string): boolean =>
+  spawnSync('docker', ['image', 'inspect', image], { stdio: 'ignore' }).status === 0;
+const available = hasImage(CADDY_IMAGE) && hasImage(NODE_IMAGE);
+
+function docker(args: readonly string[], input?: string) {
+  return spawnSync('docker', [...args], {
+    encoding: 'utf8',
+    timeout: CALL_TIMEOUT_MS,
+    ...(input === undefined ? {} : { input }),
+  });
+}
+
+const UPSTREAM_SCRIPT = `
+const http = require('http');
+let hits = [];
+http.createServer((req, res) => {
+  if (req.url === '/__hits') { res.end(JSON.stringify(hits)); return; }
+  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null });
+  res.writeHead(200, { 'content-type': 'text/plain' });
+  res.end('from-upstream');
+}).listen(4321, '0.0.0.0');
+`;
+
+/** Runs in the node container on the test network; prints one JSON array of results. */
+const CLIENT_SCRIPT = `
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+const base = 'https://${HOST_NAME}';
+const specs = JSON.parse(process.argv[1]);
+(async () => {
+  const out = [];
+  for (const spec of specs) {
+    const res = await fetch(base + spec.path, { method: spec.method ?? 'GET', headers: spec.headers ?? {}, body: spec.body, redirect: 'manual' });
+    out.push({ status: res.status, headers: Object.fromEntries(res.headers), body: (await res.text()).slice(0, 400) });
+  }
+  const hits = process.argv[2] === 'nohits' ? [] : await (await fetch('http://${UPSTREAM}:4321/__hits')).json();
+  console.log(JSON.stringify({ out, hits }));
+})().catch((e) => { console.log(JSON.stringify({ error: String(e) })); process.exit(1); });
+`;
+
+/** fetch refuses TRACE/TRACK, so these go through node:https. Prints one JSON array of statuses. */
+const RAW_METHOD_SCRIPT = `
+const https = require('https');
+const specs = JSON.parse(process.argv[1]);
+(async () => {
+  const statuses = [];
+  for (const spec of specs) {
+    statuses.push(await new Promise((resolve) => {
+      const req = https.request({ host: '${HOST_NAME}', port: 443, path: spec.path, method: spec.method, rejectUnauthorized: false }, (res) => { res.resume(); resolve(res.statusCode); });
+      req.on('error', (e) => resolve(String(e)));
+      req.end();
+    }));
+  }
+  const hits = await (await fetch('http://${UPSTREAM}:4321/__hits')).json();
+  console.log(JSON.stringify({ statuses, hits }));
+})();
+`;
+
+function askRawMethods(probes: readonly { path: string; method: string }[]): {
+  readonly statuses: readonly (number | string)[];
+  readonly hits: readonly unknown[];
+} {
+  const result = docker([
+    'run',
+    '--rm',
+    '--network',
+    NETWORK,
+    NODE_IMAGE,
+    'node',
+    '-e',
+    RAW_METHOD_SCRIPT,
+    JSON.stringify(probes),
+  ]);
+  return JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}') as {
+    statuses: (number | string)[];
+    hits: unknown[];
+  };
+}
+
+interface Probe {
+  readonly path: string;
+  readonly method?: string;
+  readonly headers?: Record<string, string>;
+  readonly body?: string;
+}
+interface Answer {
+  readonly status: number;
+  readonly headers: Record<string, string>;
+  readonly body: string;
+}
+interface Outcome {
+  readonly out: readonly Answer[];
+  readonly hits: readonly {
+    method: string;
+    url: string;
+    xff: string | null;
+    proto: string | null;
+  }[];
+}
+
+function ask(probes: readonly Probe[], skipHits = false): Outcome {
+  const result = docker([
+    'run',
+    '--rm',
+    '--network',
+    NETWORK,
+    NODE_IMAGE,
+    'node',
+    '-e',
+    CLIENT_SCRIPT,
+    JSON.stringify(probes),
+    ...(skipHits ? ['nohits'] : []),
+  ]);
+  return JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}') as Outcome;
+}
+
+describe.skipIf(!hasImage(CADDY_IMAGE))(
+  'Caddyfile validates with the shipped host.env defaults',
+  () => {
+    const validate = (environment: readonly string[]) =>
+      docker([
+        'run',
+        '--rm',
+        '-v',
+        `${join(REPOSITORY_ROOT, 'deploy/caddy/Caddyfile')}:/etc/caddy/Caddyfile:ro`,
+        ...environment.flatMap((entry) => ['-e', entry]),
+        CADDY_IMAGE,
+        'caddy',
+        'validate',
+        '--config',
+        '/etc/caddy/Caddyfile',
+        '--adapter',
+        'caddyfile',
+      ]);
+    const base = [
+      'SITE_ADDRESS=staging.example.org',
+      'CADDY_TLS=internal',
+      'JUST_US_ENVIRONMENT=staging',
+    ];
+
+    it('with an ACME e-mail set (control)', () => {
+      const result = validate([...base, 'ACME_EMAIL=ops@example.invalid']);
+      expect(`${result.stdout}${result.stderr}`).toContain('Valid configuration');
+    });
+
+    it('with ACME_EMAIL empty, as deploy/inputs.env ships it (input 4 unanswered)', () => {
+      // DEFECT (blocker): `email {$ACME_EMAIL:}` leaves `email` with no argument, so Caddy refuses the
+      // file; install.sh's `caddy validate` then aborts the first install and Caddy never starts.
+      const result = validate([...base, 'ACME_EMAIL=']);
+      expect(`${result.stdout}${result.stderr}`).toContain('Valid configuration');
+    });
+
+    it('with ACME_EMAIL unset', () => {
+      const result = validate(base);
+      expect(`${result.stdout}${result.stderr}`).toContain('Valid configuration');
+    });
+  },
+);
+
+describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 2 }, () => {
+  let siteRoot = '';
+
+  beforeAll(() => {
+    const scratchRoot = join(REPOSITORY_ROOT, '.deploy-local');
+    mkdirSync(scratchRoot, { recursive: true });
+    siteRoot = mkdtempSync(join(scratchRoot, 'caddy-test-'));
+    const client = join(siteRoot, 'releases', 'r1', 'client');
+    const write = (path: string, text: string): void => {
+      mkdirSync(join(client, path, '..'), { recursive: true });
+      writeFileSync(join(client, path), text);
+    };
+    write('index.html', 'HOME');
+    write('404.html', 'NOT-FOUND-PAGE');
+    write('lookup/index.html', 'LOOKUP-FORM');
+    write('bills/us/119/hr/1/index.html', 'BILL-PAGE');
+    write('_astro/app.abc123.js', 'console.x');
+    mkdirSync(join(siteRoot, 'releases', 'r1', 'server'), { recursive: true });
+    spawnSync('ln', ['-sfn', 'releases/r1', join(siteRoot, 'current')]);
+
+    docker(['network', 'create', NETWORK]);
+    docker([
+      'run',
+      '-d',
+      '--name',
+      UPSTREAM,
+      '--network',
+      NETWORK,
+      NODE_IMAGE,
+      'node',
+      '-e',
+      UPSTREAM_SCRIPT,
+    ]);
+    const started = docker([
+      'run',
+      '-d',
+      '--name',
+      CADDY,
+      '--network',
+      NETWORK,
+      '-v',
+      `${join(REPOSITORY_ROOT, 'deploy/caddy/Caddyfile')}:/etc/caddy/Caddyfile:ro`,
+      '-v',
+      `${siteRoot}:/site:ro`,
+      '-e',
+      `SITE_ADDRESS=${HOST_NAME}`,
+      '-e',
+      'CADDY_TLS=internal',
+      '-e',
+      'JUST_US_ENVIRONMENT=staging',
+      '-e',
+      `WEB_UPSTREAM=${UPSTREAM}:4321`,
+      '-e',
+      'SITE_DIR=/site',
+      CADDY_IMAGE,
+    ]);
+    expect(started.status, started.stderr).toBe(0);
+    // Wait for the listener (internal CA issuance takes a moment).
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const probe = ask([{ path: '/' }]);
+      if (probe.out?.[0]?.status === 200) {
+        return;
+      }
+      spawnSync('sleep', ['1']);
+    }
+    throw new Error(`caddy never answered: ${docker(['logs', CADDY]).stderr}`);
+  });
+
+  afterAll(() => {
+    docker(['rm', '-f', CADDY, UPSTREAM]);
+    docker(['network', 'rm', NETWORK]);
+    if (siteRoot !== '') {
+      rmSync(siteRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('serves pages: directory-format paths without a redirect, one canonical URL per page', () => {
+    const { out, hits } = ask([
+      { path: '/' },
+      { path: '/bills/us/119/hr/1' },
+      { path: '/bills/us/119/hr/1/' },
+      { path: '/lookup' },
+      { path: '/nope/missing' },
+    ]);
+    expect(out[0]).toMatchObject({ status: 200, body: 'HOME' });
+    expect(out[1]).toMatchObject({ status: 200, body: 'BILL-PAGE' });
+    expect(out[2]?.status).toBe(308);
+    expect(out[2]?.headers['location']).toBe(`https://${HOST_NAME}/bills/us/119/hr/1`);
+    expect(out[3]).toMatchObject({ status: 200, body: 'LOOKUP-FORM' });
+    expect(out[4]).toMatchObject({ status: 404 });
+    expect(out[4]?.body).toBe('NOT-FOUND-PAGE');
+    expect(hits).toEqual([]);
+  });
+
+  it('a trailing-slash redirect drops the query string (intentional: M2-09 privacy)', () => {
+    // Ruled intentional in the fix pass: a query is never carried forward to a canonical page URL.
+    const { out } = ask([{ path: '/bills/us/119/hr/1/?utm=1' }]);
+    expect(out[0]?.status).toBe(308);
+    expect(out[0]?.headers['location']).toBe(`https://${HOST_NAME}/bills/us/119/hr/1`);
+  });
+
+  it('never redirects off the site: backslash and double-slash paths (M2-10 review open redirect)', () => {
+    const { out } = ask([
+      { path: '/%5Cevil.com/' },
+      { path: '/%5C%5Cevil.com/' },
+      { path: '//evil.com/' },
+      { path: '/bills/%5Cevil.com/' },
+    ]);
+    for (const answer of out) {
+      const location = answer.headers['location'];
+      if (location !== undefined) {
+        expect(location.startsWith(`https://${HOST_NAME}/`), location).toBe(true);
+        expect(location).not.toContain('\\');
+      }
+    }
+    expect(out[0]?.status).not.toBe(308);
+    expect(out[1]?.status).not.toBe(308);
+    expect(out[3]?.status).not.toBe(308);
+  });
+
+  it('answers TRACE and TRACK with 405 before any redirect or proxy', () => {
+    const before = askRawMethods([]).hits.length;
+    const { statuses, hits } = askRawMethods([
+      { path: '/lookup/results', method: 'TRACE' },
+      { path: '/lookup/results?x=PROBE', method: 'TRACE' },
+      { path: '/bills/us/119/hr/1/', method: 'TRACE' },
+      { path: '/lookup/results', method: 'TRACK' },
+    ]);
+    expect(statuses).toEqual([405, 405, 405, 405]);
+    expect(hits.length).toBe(before);
+  });
+
+  it('caches hashed assets forever and pages not at all; sets the staging and security headers', () => {
+    const { out } = ask([{ path: '/_astro/app.abc123.js' }, { path: '/' }]);
+    expect(out[0]?.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(out[1]?.headers['cache-control']).toBe('no-cache');
+    for (const answer of out) {
+      expect(answer.headers['x-robots-tag']).toBe('noindex, nofollow');
+      expect(answer.headers['x-content-type-options']).toBe('nosniff');
+      expect(answer.headers['strict-transport-security']).toMatch(/^max-age=\d+$/);
+      expect(answer.headers['server']).toBeUndefined();
+    }
+  });
+
+  it('only POST /lookup/results reaches the upstream, and a spoofed X-Forwarded-For is replaced by the peer', () => {
+    const { out, hits } = ask([
+      {
+        path: '/lookup/results',
+        method: 'POST',
+        body: 'a=b',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'x-forwarded-for': '6.6.6.6',
+        },
+      },
+      { path: '/lookup/results?address=1+Main+St' },
+      { path: '/api/anything' },
+      { path: '/lookup/results/extra' },
+    ]);
+    expect(out[0]).toMatchObject({ status: 200, body: 'from-upstream' });
+    expect(out[1]?.status).toBe(303);
+    expect(out[1]?.headers['location']).toBe('/lookup');
+    expect(out[2]?.status).toBe(404);
+    expect(out[3]?.status).toBe(404);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ method: 'POST', url: '/lookup/results', proto: 'https' });
+    expect(hits[0]?.xff).not.toBeNull();
+    expect(hits[0]?.xff).not.toContain('6.6.6.6');
+  });
+
+  it('writes no access log and no visitor address or path to its own log', () => {
+    ask([{ path: '/secret-marker-path-4821' }, { path: '/bills/us/119/hr/1?marker=9931' }]);
+    const logs = docker(['logs', CADDY]);
+    const text = `${logs.stdout}${logs.stderr}`;
+    expect(text).not.toContain('secret-marker-path-4821');
+    expect(text).not.toContain('marker=9931');
+    expect(text).not.toMatch(/"remote_ip"|"client_ip"|"uri"/);
+  });
+
+  it('serves the friendly 503 with Retry-After when the upstream is down, and static pages keep working', () => {
+    docker(['stop', UPSTREAM]);
+    const { out } = ask(
+      [{ path: '/lookup/results', method: 'POST', body: 'a=b' }, { path: '/' }],
+      true,
+    );
+    expect(out[0]?.status).toBe(503);
+    expect(out[0]?.headers['retry-after']).toBe('60');
+    expect(out[0]?.body).toContain('Address lookup is restarting');
+    expect(out[1]).toMatchObject({ status: 200, body: 'HOME' });
+  });
+});

@@ -1,0 +1,11 @@
+# M2-10 §7.4.
+[Unit]
+Description=Weekly full Indiana rescan
+
+[Timer]
+OnCalendar=Sun *-*-* 05:00:00 America/Indiana/Indianapolis
+Persistent=true
+
+
+[Install]
+WantedBy=timers.target

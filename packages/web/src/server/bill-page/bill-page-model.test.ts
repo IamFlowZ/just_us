@@ -6,6 +6,7 @@ import {
 } from '../../testing/representative-bill-pages.js';
 import { DISPLAY_TIME_ZONE } from '../calendar-dates.js';
 import { WEB_ERROR_CODES } from '../errors.js';
+import { escapedLength } from '../escape-html-text.js';
 import type { BillActionView, BillPageView } from '../read-models/bill-page-view.js';
 import { BILL_BUILT_PATH_PATTERN } from '../route-patterns.js';
 import { billPath, legislatorPath, votePath } from '../site-routes.js';
@@ -56,7 +57,7 @@ describe('every recorded fixture', () => {
       expect(page.path).toBe(billPath(view.routeKey));
       expect(`${page.path.slice(1)}/index.html`).toMatch(BILL_BUILT_PATH_PATTERN);
       // html-validate long-title: '<documentTitle> | just us' stays under 70 characters.
-      expect(`${page.documentTitle} | just us`.length).toBeLessThan(70);
+      expect(escapedLength(`${page.documentTitle} | just us`)).toBeLessThan(70);
       expect(page.metaDescription.length).toBeLessThanOrEqual(META_DESCRIPTION_MAX_CHARACTERS);
     },
   );

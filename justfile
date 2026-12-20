@@ -48,8 +48,8 @@ fix:
 test *ARGS:
     npx vitest run --passWithNoTests "$@"
 
-# Typecheck, lint, check migrations, test, web checks. main must always pass this.
-check: typecheck lint db-check-migrations test web-check
+# Typecheck, lint, check migrations, test, web checks, browser checks. main must always pass this.
+check: typecheck lint db-check-migrations test web-check a11y-browser
 
 # Generate a migration from the Drizzle schema
 db-generate:
@@ -195,6 +195,10 @@ web-record-read-model-fixtures:
 web-record-bill-fixtures:
     {{node_ts}} packages/web/scripts/record-bill-page-fixtures.ts
 
+# Re-record the legislator page's view fixtures from the dev database `justus` (read-only role; refuses any other database)
+web-record-legislator-fixtures:
+    {{node_ts}} packages/web/scripts/record-legislator-fixtures.ts
+
 # Browser-less accessibility, HTML and weight checks over the built site
 web-check: web-build
     npm run -w @just-us/web typecheck:templates
@@ -205,7 +209,28 @@ web-check: web-build
     {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
 
-# Optional (joins `check` from M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium
+# Part of `check` (M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium, first and largest page per type
 a11y-browser: web-build
     npx -w @just-us/web playwright install --only-shell chromium
     {{node_ts}} packages/web/scripts/a11y-browser.ts packages/web/dist/client
+
+# Lint the deploy files: compose config, caddy validate, shellcheck, cfn-lint (Docker images only; no host installs)
+deploy-check:
+    deploy/laptop/deploy-check.sh
+
+# Build the jobs and web images locally (native arm64 on Apple silicon), tagged :local
+deploy-images:
+    docker build -f deploy/Dockerfile --target web -t just-us-web:local .
+    docker build -f deploy/Dockerfile --target jobs --build-arg JUST_US_GIT_REVISION="$(git rev-parse HEAD)" -t just-us-jobs:local .
+
+# Staging stack on this laptop from the newest .claude/dumps file (or the one given); https://localhost:8443
+deploy-local-up *ARGS:
+    deploy/laptop/local-stack.sh up "$@"
+
+# Stop the local staging stack (keeps its volume; `--volumes` drops it)
+deploy-local-down *ARGS:
+    deploy/laptop/local-stack.sh down "$@"
+
+# Bundle a commit and upload it as s3://<bucket>/source/<sha>.bundle (needs aws CLI credentials)
+deploy-publish REF:
+    deploy/laptop/publish-source.sh "$1"

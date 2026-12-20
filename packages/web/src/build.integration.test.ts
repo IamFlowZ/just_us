@@ -1,23 +1,27 @@
 /**
  * The empty site end to end: `astro build` as a child process against the test database through a
  * read-only login role, then html-validate, the dist audit and the weight budgets over the output,
- * with no data, with one succeeded ingest run, and with the read-model scenario's bills (M2-07).
- * Also checks that no credential reaches dist/.
+ * with no data, with one succeeded ingest run, and with the read-model scenario (one legislator page
+ * per `legislators` row, M2-06; one bill page per `bills` row, M2-07). Also checks that no
+ * credential reaches dist/.
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { ingestRuns, seedAll } from '@just-us/db';
+import { ingestRuns, legislators, seedAll } from '@just-us/db';
 import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditBuiltSite, formatAuditFailures } from '../scripts/audit-dist.js';
 import { listBuiltPages, readBuiltSite, readText } from '../scripts/built-site.js';
 import { checkPageWeights } from '../scripts/check-page-weight.js';
-import { PAGE_TYPES } from './server/page-types.js';
-import { insertReadModelScenario } from './testing/read-model-scenario.js';
+import { classifyBuiltPage, PAGE_TYPES } from './server/page-types.js';
+import {
+  insertReadModelScenario,
+  SCENARIO_LEGISLATOR_SLUGS,
+} from './testing/read-model-scenario.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
@@ -176,11 +180,42 @@ describe('the built site passes every web check (M2-04)', () => {
   );
 
   it(
-    'with the read-model scenario: one page per bill, official text only, links gated (M2-07)',
+    'with the read-model scenario: one legislator page per legislators row, every status rendered',
     async () => {
       await seedAll(testDatabase.db);
       await insertReadModelScenario(testDatabase.db);
+      const legislatorCount = await testDatabase.db.$count(legislators);
       const { site } = await buildAndCheck();
+      const legislatorPages = listBuiltPages(site).filter(
+        ({ relativePath }) =>
+          classifyBuiltPage(relativePath).kind === 'classified' &&
+          relativePath.startsWith('legislators/'),
+      );
+      expect(legislatorPages.map(({ relativePath }) => relativePath).toSorted()).toEqual(
+        Object.values(SCENARIO_LEGISLATOR_SLUGS)
+          .toSorted()
+          .map((slug) => `legislators/${slug}/index.html`),
+      );
+      expect(legislatorPages).toHaveLength(legislatorCount);
+
+      const page = (slug: string): string => readText(site, `legislators/${slug}/index.html`) ?? '';
+      const inactive = page(SCENARIO_LEGISLATOR_SLUGS.inactiveLegislator);
+      expect(inactive).toMatch(/^<!DOCTYPE html>/);
+      expect(inactive).toContain('Test Former Member is not in office now.');
+      expect(page(SCENARIO_LEGISLATOR_SLUGS.removedTermLegislator)).toContain(
+        'is not in office now.',
+      );
+      expect(page(SCENARIO_LEGISLATOR_SLUGS.closedThenOpenLegislator)).toContain(
+        'Test Closed Then Open is the Indiana State Senator for Senate District 20.',
+      );
+      expect(page(SCENARIO_LEGISLATOR_SLUGS.federalSenator)).toContain(
+        '<title>Test Senator Class I, U.S. Senator for Indiana | just us</title>',
+      );
+      // Vote pages are not built yet, so their names are plain text (M2-06 §3.2); bill pages are.
+      expect(page(SCENARIO_LEGISLATOR_SLUGS.federalRepresentative)).not.toMatch(/href="\/votes\//);
+      expect(page(SCENARIO_LEGISLATOR_SLUGS.federalRepresentative)).toMatch(
+        /href="\/bills\/us\/119\/hr\/5"/,
+      );
       const billPages = listBuiltPages(site)
         .map((page) => page.relativePath)
         .filter((path) => path.startsWith('bills/'))
@@ -206,12 +241,16 @@ describe('the built site passes every web check (M2-04)', () => {
         expect(html, path).not.toContain('A superseded summary.');
         expect(html, path).not.toContain('A summary on a version that is later removed.');
         expect(html, path).not.toContain('api.govinfo.gov');
-        // Legislator and vote pages are not built by this card, so nothing links to them yet.
-        expect(html, path).not.toMatch(/href="\/(?:legislators|votes)\//);
+        // Vote pages are not built yet, so nothing links to them; every legislator link resolves
+        // (the audit in buildAndCheck fails on a link to an unbuilt page).
+        expect(html, path).not.toMatch(/href="\/votes\//);
       }
       const indiana = readText(site, 'bills/in/2026/hb/1001/index.html') ?? '';
       expect(indiana).toContain('The digest of the introduced bill.');
       expect(indiana).toContain('Unresolved Coauthor');
+      expect(indiana).toContain(
+        `href="/legislators/${SCENARIO_LEGISLATOR_SLUGS.stateRepresentative}"`,
+      );
       expect(readText(site, 'bills/in/2026/sjr/1/index.html')).toContain(
         'There is no official digest of this bill yet.',
       );

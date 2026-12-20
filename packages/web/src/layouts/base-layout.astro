@@ -7,10 +7,11 @@
 import SiteFooter from '@/components/site-footer.astro';
 import SiteHeader from '@/components/site-header.astro';
 import type { DataFreshness } from '@/server/data-freshness';
+import { formatDocumentTitle, SITE_NAME } from '@/server/document-title';
 import '@/styles/global.css';
 
 export interface Props {
-  /** Becomes "<pageTitle> | just us"; also the visible h1 unless `heading` is given. */
+  /** Becomes "<pageTitle> | just us" (keep it within MAX_DOCUMENT_TITLE_CHARACTERS); also the visible h1 unless `heading` is given. */
   readonly pageTitle: string;
   readonly description: string;
   /** Omitted on on-demand pages that read no data (the lookup's miss and problem pages): no footer line. */
@@ -21,11 +22,10 @@ export interface Props {
   readonly robots?: 'noindex' | undefined;
 }
 
-const SITE_NAME = 'just us';
 const MAIN_CONTENT_ID = 'main-content';
 
 const { pageTitle, description, freshness, heading, robots } = Astro.props;
-const documentTitle = `${pageTitle} | ${SITE_NAME}`;
+const documentTitle = formatDocumentTitle(pageTitle);
 ---
 
 <!doctype html>
