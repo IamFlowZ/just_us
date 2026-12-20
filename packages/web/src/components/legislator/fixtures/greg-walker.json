@@ -1,0 +1,1055 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:24:57.982Z"
+  },
+  "view": {
+    "displayName": "Greg Walker",
+    "level": "state",
+    "party": "Republican",
+    "recentVotes": [
+      {
+        "bill": {
+          "identifier": "HB 1266",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1266,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1266-2026",
+          "title": "Department of education and education matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "HB 1266 - Raatz",
+        "rawOption": "no",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 334,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:334"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 80",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 80,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-80-2026",
+          "title": "Code publication."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 80 - Freeman",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 333,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:333"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1406",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1406,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1406-2026",
+          "title": "Tax and fiscal matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1406 - Holdman",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 332,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:332"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1115",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1115,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1115-2026",
+          "title": "Homeowners association governance."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1115 - Deery",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 331,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:331"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 239",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 239,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-239-2026",
+          "title": "Various education matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "SB 239 - Rogers",
+        "rawOption": "no",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 330,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:330"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 185",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 185,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-185-2026",
+          "title": "Alcohol and tobacco matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 185 - Alting",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 329,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:329"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 140",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 140,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-140-2026",
+          "title": "Public safety."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 140 - Becker",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 328,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:328"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1249",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1249,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1249-2026",
+          "title": "Various criminal law matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1249 - Freeman",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 327,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:327"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1003",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1003,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1003-2026",
+          "title": "Boards and commissions."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1003 - Maxwell",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 326,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:326"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1277",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1277,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1277-2026",
+          "title": "Health and human services matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1277 - Crider",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 325,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:325"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1210",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1210,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1210-2026",
+          "title": "Department of local government finance."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1210 - Holdman",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 324,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:324"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 271",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 271,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-271-2026",
+          "title": "Telecommunications wire and valuable metal dealers."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 271 - Koch",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 323,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:323"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 204",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 204,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-204-2026",
+          "title": "Various education matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 204 - Deery",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 322,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:322"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 179",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 179,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-179-2026",
+          "title": "Indiana department of transportation."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 179 - Crider",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 321,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:321"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 144",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 144,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-144-2026",
+          "title": "Tobacco, e-liquid, and vapor devices."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 144 - Alexander",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 320,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:320"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1200",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1200,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1200-2026",
+          "title": "Bureau of motor vehicles."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1200 - Crider",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 319,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:319"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1343",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1343,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1343-2026",
+          "title": "Public safety matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "HB 1343 - Baldwin",
+        "rawOption": "no",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 318,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:318"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1268",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1268,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1268-2026",
+          "title": "Indiana defense matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "HB 1268 - Goode",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 317,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:317"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 256",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 256,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-256-2026",
+          "title": "Foreign agent registration, foreign terrorist organizations, and foreign adversaries."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 256 - Garten",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 316,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:316"
+        },
+        "votedOn": "2026-02-27"
+      },
+      {
+        "bill": {
+          "identifier": "SB 71",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 71,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-71-2026",
+          "title": "Various probate matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 71 - Carrasco",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 315,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:315"
+        },
+        "votedOn": "2026-02-27"
+      }
+    ],
+    "slug": "greg-walker",
+    "sponsorships": [
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-08",
+            "billIdentifier": "HB 1357",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1357,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1357-2026",
+            "billTitle": "Child services provider background checks.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-08",
+            "billIdentifier": "HB 1389",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1389,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1389-2026",
+            "billTitle": "Adoption and foster care matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "HB 1302",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1302,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1302-2026",
+            "billTitle": "Various labor and safety matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1092",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1092,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1092-2026",
+            "billTitle": "Child services matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1256",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1256,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1256-2026",
+            "billTitle": "Campaign finance reports of local candidates.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-01",
+            "billIdentifier": "HB 1018",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1018,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1018-2026",
+            "billTitle": "School age child care.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "sponsor",
+        "total": 6
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-27",
+            "billIdentifier": "HCR 12",
+            "billRouteKey": {
+              "billType": "hcr",
+              "level": "state",
+              "number": 12,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hcr-12-2026",
+            "billTitle": "Honoring Cindy Hoye for her longstanding service to the Indiana State Fair Commission.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HB 1257",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1257,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1257-2026",
+            "billTitle": "Child services matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "HCR 4",
+            "billRouteKey": {
+              "billType": "hcr",
+              "level": "state",
+              "number": 4,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hcr-4-2026",
+            "billTitle": "Urging the Indiana Department of Transportation to rename the stretch of State Road 45 that is between College Avenue and Fee Lane in Bloomington the “Bob Knight Memorial Way”.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-01",
+            "billIdentifier": "HB 1036",
+            "billRouteKey": {
+              "billType": "hb",
+              "level": "state",
+              "number": 1036,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "hb-1036-2026",
+            "billTitle": "Children in need of services.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "cosponsor",
+        "total": 4
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-28",
+            "billIdentifier": "SR 14",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 14,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-14-2026",
+            "billTitle": "Congratulating the Columbus North H.S. Cross Country teams.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-08",
+            "billIdentifier": "SB 270",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 270,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-270-2026",
+            "billTitle": "Township mergers.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "SB 197",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 197,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-197-2026",
+            "billTitle": "Garnishment.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "SB 194",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 194,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-194-2026",
+            "billTitle": "Redistricting standards.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "SB 193",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 193,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-193-2026",
+            "billTitle": "Governmental entity limited liability.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "SB 195",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 195,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-195-2026",
+            "billTitle": "Eligibility for SNAP benefits.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-06",
+            "billIdentifier": "SB 196",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 196,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-196-2026",
+            "billTitle": "Community energy facilities.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-01-05",
+            "billIdentifier": "SB 171",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 171,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-171-2026",
+            "billTitle": "Family and children matters.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-09",
+            "billIdentifier": "SB 110",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 110,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-110-2026",
+            "billTitle": "Indiana University board of trustees.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2025-12-08",
+            "billIdentifier": "SB 15",
+            "billRouteKey": {
+              "billType": "sb",
+              "level": "state",
+              "number": 15,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sb-15-2026",
+            "billTitle": "Foster youth.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "author",
+        "total": 11
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-26",
+            "billIdentifier": "SR 68",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 68,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-68-2026",
+            "billTitle": "Memorializing Reverend Jesse Jackson.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-25",
+            "billIdentifier": "SCR 26",
+            "billRouteKey": {
+              "billType": "scr",
+              "level": "state",
+              "number": 26,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "scr-26-2026",
+            "billTitle": "Memorializing Lee Hamilton.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-23",
+            "billIdentifier": "SR 63",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 63,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-63-2026",
+            "billTitle": "Honoring Candace Hall upon her retirement from the Indiana Senate.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-19",
+            "billIdentifier": "SCR 25",
+            "billRouteKey": {
+              "billType": "scr",
+              "level": "state",
+              "number": 25,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "scr-25-2026",
+            "billTitle": "Celebrating the legacy of Abigail Williams and Liberty German.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-19",
+            "billIdentifier": "SR 57",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 57,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-57-2026",
+            "billTitle": "Honoring Sgt. Bill Spalding upon his retirement.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-17",
+            "billIdentifier": "SCR 19",
+            "billRouteKey": {
+              "billType": "scr",
+              "level": "state",
+              "number": 19,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "scr-19-2026",
+            "billTitle": "Recognizing the National FFA Organization and the Indiana FFA Association.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-17",
+            "billIdentifier": "SR 33",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 33,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-33-2026",
+            "billTitle": "Honoring Dan Huge.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-17",
+            "billIdentifier": "SR 50",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 50,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-50-2026",
+            "billTitle": "Honoring Senator J.D. Ford upon his retirement.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-16",
+            "billIdentifier": "SR 35",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 35,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-35-2026",
+            "billTitle": "Recognizing National Engineers Week.",
+            "sessionName": "2026 Regular Session"
+          },
+          {
+            "activityBasis": "introduced",
+            "activityOn": "2026-02-16",
+            "billIdentifier": "SR 47",
+            "billRouteKey": {
+              "billType": "sr",
+              "level": "state",
+              "number": 47,
+              "sessionIdentifier": "2026"
+            },
+            "billSlug": "sr-47-2026",
+            "billTitle": "Honoring Senator Andy Zay upon his retirement from the Indiana Senate.",
+            "sessionName": "2026 Regular Session"
+          }
+        ],
+        "role": "coauthor",
+        "total": 25
+      }
+    ],
+    "terms": [
+      {
+        "chamber": "senate",
+        "district": {
+          "code": "IN-SD-41",
+          "name": "Indiana Senate District 41",
+          "number": 41
+        },
+        "endOn": "2026-11-03",
+        "party": "Republican",
+        "startOn": "2025-11-18"
+      }
+    ],
+    "voteTotal": 301,
+    "websiteUrl": "https://iga.in.gov/legislative/2022/legislators/legislator_greg_walker_867/"
+  }
+}
