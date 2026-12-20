@@ -40,12 +40,27 @@ export function buildFreshDatabaseConnectionString(baseConnectionString: string)
   return url.toString();
 }
 
+/** A fresh database from `createFreshDatabase`, with the function that disconnects and drops it. */
+export interface DisposableFreshDatabase extends FreshDatabase {
+  /** Closes the pool and drops the database. Safe to call once; the caller owns that rule. */
+  readonly dispose: () => Promise<void>;
+}
+
+/** Options of `createFreshDatabase`. */
+export interface CreateFreshDatabaseOptions {
+  /** Pool size of the returned handle (default 2: enough for one test's own queries). */
+  readonly maxConnections?: number;
+}
+
 /**
- * Creates an empty database named `<test database>_fresh_<random>` on the test server, runs
- * `use` against it, and drops it afterwards (also on failure). Fails fast, like
- * `connectTestDatabase`, when the server is unreachable.
+ * Creates an empty database named `<test database>_fresh_<random>` on the test server and connects
+ * to it; the caller must `dispose()` it. Fails fast, like `connectTestDatabase`, when the server is
+ * unreachable. For a scope that spans hooks (`useFreshTestDatabase`); prefer `withFreshDatabase`
+ * when one callback covers the whole use.
  */
-export async function withFreshDatabase<T>(use: (fresh: FreshDatabase) => Promise<T>): Promise<T> {
+export async function createFreshDatabase(
+  options: CreateFreshDatabaseOptions = {},
+): Promise<DisposableFreshDatabase> {
   const probe = await connectTestDatabase();
   await probe.close();
 
@@ -57,13 +72,29 @@ export async function withFreshDatabase<T>(use: (fresh: FreshDatabase) => Promis
   await recreateDatabase(connectionString);
   const handle = createDatabase({
     connectionString,
-    maxConnections: FRESH_POOL_SIZE,
+    maxConnections: options.maxConnections ?? FRESH_POOL_SIZE,
     connectionTimeoutMillis: FRESH_CONNECTION_TIMEOUT_MILLIS,
   });
+  const dispose = async (): Promise<void> => {
+    try {
+      await handle.close();
+    } finally {
+      await dropDatabase(connectionString);
+    }
+  };
+  return { handle, connectionString, databaseName, dispose };
+}
+
+/**
+ * Creates an empty database named `<test database>_fresh_<random>` on the test server, runs
+ * `use` against it, and drops it afterwards (also on failure). Fails fast, like
+ * `connectTestDatabase`, when the server is unreachable.
+ */
+export async function withFreshDatabase<T>(use: (fresh: FreshDatabase) => Promise<T>): Promise<T> {
+  const { dispose, ...fresh } = await createFreshDatabase();
   try {
-    return await use({ handle, connectionString, databaseName });
+    return await use(fresh);
   } finally {
-    await handle.close();
-    await dropDatabase(connectionString);
+    await dispose();
   }
 }

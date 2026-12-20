@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { bills, ingestRuns, legislators, notRemoved, seedAll, votes } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import { resolveTestDatabaseConnectionString, useFreshTestDatabase } from '@just-us/db/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -43,6 +43,7 @@ import {
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
   TEST_WEB_LOGIN_ROLE,
 } from './testing/web-login-role-for-tests.js';
 
@@ -50,10 +51,10 @@ import {
  * This suite's own login role, named per process: roles are cluster-wide, and the same file running
  * in another worktree drops its role in afterAll, which failed this build mid-run (2026-12-20).
  */
-const BUILD_TEST_ROLE = {
-  roleName: `justus_web_build_${process.pid}`,
-  password: TEST_WEB_LOGIN_ROLE.password,
-} as const;
+const BUILD_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_web_build',
+  TEST_WEB_LOGIN_ROLE.password,
+);
 
 const execFileAsync = promisify(execFile);
 /** The scenario's House vote (SCENARIO_VOTE_KEYS.houseVote), on which the federal representative voted. */
@@ -147,14 +148,15 @@ async function validateHtml(clientDirectory: string): Promise<readonly string[]>
 }
 
 describe('the built site passes every web check (M2-04)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   const outDirectories: string[] = [];
   let webDatabaseUrl = '';
 
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       BUILD_TEST_ROLE,
     );
   });
@@ -241,6 +243,7 @@ describe('the built site passes every web check (M2-04)', () => {
         );
         expect(withoutTemplates, path).not.toMatch(/postgres(ql)?:\/\/[^\s'"`]*@/);
         expect(text, path).not.toContain(webDatabaseUrl);
+        expect(text, path).not.toContain(testDatabase.connectionString);
         expect(text, path).not.toContain(resolveTestDatabaseConnectionString());
         // M2-09 spike gate: the production build has no trace of the fixture lookup services.
         for (const fixtureMarker of FIXTURE_LOOKUP_MARKERS) {

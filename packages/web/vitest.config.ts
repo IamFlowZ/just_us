@@ -5,9 +5,11 @@ import { getViteConfig } from 'astro/config';
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('.', import.meta.url));
 
 /**
- * The `web` Vitest project: Astro's Vite config (Vue, Tailwind, workspace sources), so tests can
- * import .astro and .vue files. jsdom is created per call inside runAxeOnHtml and the dist audit;
- * there is no global DOM environment.
+ * The base of the `web` and `web-build` Vitest projects (declared in the root vitest.config.ts):
+ * Astro's Vite config (Vue, Tailwind, workspace sources), so tests can import .astro and .vue files.
+ * jsdom is created per call inside runAxeOnHtml and the dist audit; there is no global DOM
+ * environment. No `include` here: Vitest concatenates arrays when a project extends this file, so
+ * each project names its own files.
  */
 export default getViteConfig(
   {
@@ -16,13 +18,8 @@ export default getViteConfig(
       conditions: ['development'],
     },
     test: {
-      name: 'web',
       environment: 'node',
-      include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
       passWithNoTests: true,
-      // Same budgets as the root config: integration files queue on the test-database lock.
-      testTimeout: 60_000,
-      hookTimeout: 120_000,
     },
   },
   { root: WEB_PACKAGE_ROOT },

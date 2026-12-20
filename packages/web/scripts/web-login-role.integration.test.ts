@@ -9,13 +9,15 @@ import { hasErrorCode } from '@just-us/shared';
 import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { WEB_ERROR_CODES } from '../src/server/errors.js';
+import { buildPerProcessTestRoleName } from '../src/testing/web-login-role-for-tests.js';
 import {
   ensureWebLoginRole,
   type RoleStatementClient,
   type WebLoginRoleCredentials,
 } from './web-login-role.js';
 
-const ROLE_PREFIX = 'justus_web_m2_04_fix_';
+/** Per process: roles are cluster-wide, so another worktree's run never drops these. */
+const ROLE_PREFIX = `${buildPerProcessTestRoleName('justus_web_m2_04_fix', process.pid)}_`;
 const PASSWORD = 'fix-pass-secret-91c2';
 const OWNED_TABLE = 'm2_04_fix_owned_probe';
 

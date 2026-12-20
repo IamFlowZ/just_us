@@ -10,12 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { legislators, seedAll } from '@just-us/db';
-import {
-  insertTestLegislator,
-  insertTestTerm,
-  resolveTestDatabaseConnectionString,
-  useTestDatabase,
-} from '@just-us/db/testing';
+import { insertTestLegislator, insertTestTerm, useFreshTestDatabase } from '@just-us/db/testing';
 import { eq } from 'drizzle-orm';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
@@ -54,12 +49,13 @@ interface BuildResult {
 }
 
 describe('M2-06 build attacks (real astro build, real Postgres)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   const directories: string[] = [];
   let webUrl = '';
 
   beforeAll(async () => {
-    webUrl = await createTestWebLoginRole(testDatabase.pool, resolveTestDatabaseConnectionString());
+    webUrl = await createTestWebLoginRole(testDatabase.pool, testDatabase.connectionString);
   }, 120_000);
 
   /** Tables are truncated before every test, so each test seeds its own world. */
@@ -251,7 +247,7 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
     'the owner login stops the build with WEB_DATABASE_ROLE_NOT_READ_ONLY visible, and nothing is written',
     async () => {
       await seedWorld();
-      const result = await build(resolveTestDatabaseConnectionString());
+      const result = await build(testDatabase.connectionString);
       expect(result.exitCode).not.toBe(0);
       expect(result.output).toContain('WEB_DATABASE_ROLE_NOT_READ_ONLY');
       expect(await htmlFilesUnder(result.outDirectory)).toEqual([]);

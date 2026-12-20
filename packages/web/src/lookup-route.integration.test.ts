@@ -13,11 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import {
-  resolveTestDatabaseConnectionString,
-  truncateAllTables,
-  useTestDatabase,
-} from '@just-us/db/testing';
+import { truncateAllTables, useFreshTestDatabase } from '@just-us/db/testing';
 import {
   ALLEN_COUNTY_COURTHOUSE_FIXTURE,
   BROWN_COUNTY_COURTHOUSE_FIXTURE,
@@ -44,6 +40,7 @@ import type { LookupFixtureScenario } from './testing/fixture-lookup-services.js
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -63,10 +60,11 @@ const SCENARIO_TIMEOUT_MILLIS = 60_000;
 const LOOPBACK = '127.0.0.1';
 const LISTENING_LINE = /Server listening on/;
 
-const ROUTE_TEST_ROLE = {
-  roleName: 'justus_web_m2_09_route',
-  password: 'integration-only-password-4be7',
-} as const;
+/** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
+const ROUTE_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_web_m2_09_route',
+  'integration-only-password-4be7',
+);
 
 /** One character over the Census's 100, as the form would send it. */
 const ONE_HUNDRED_ONE_CHARACTERS = `${'9'.repeat(4)} Long Street ${'x'.repeat(84)}`;
@@ -194,7 +192,8 @@ const requestLines = (output: string) =>
   parseLogLines(output).filter((record) => record['msg'] === LOOKUP_REQUEST_FINISHED_MESSAGE);
 
 describe('the lookup route on the built server (M2-09)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   let webDatabaseUrl = '';
   let outDirectory = '';
   let site: BuiltSite;
@@ -204,7 +203,7 @@ describe('the lookup route on the built server (M2-09)', () => {
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       ROUTE_TEST_ROLE,
     );
     // The roster is in the database the build reads, so the build emits the legislator pages the

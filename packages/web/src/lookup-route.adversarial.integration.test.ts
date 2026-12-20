@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import { useFreshTestDatabase } from '@just-us/db/testing';
 import {
   findForbiddenFragments,
   findLocationLogKeys,
@@ -36,6 +36,7 @@ import type { LookupFixtureScenario } from './testing/fixture-lookup-services.js
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -51,10 +52,8 @@ const BUILDS = join(WEB_PACKAGE_ROOT, '.integration-builds');
 const LOOPBACK = '127.0.0.1';
 const BUILD_TIMEOUT_MILLIS = 180_000;
 const SCENARIO_TIMEOUT_MILLIS = 60_000;
-const ROLE = {
-  roleName: 'justus_web_m2_09_adv',
-  password: 'integration-only-password-9c1d',
-} as const;
+/** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
+const ROLE = perProcessTestWebLoginRole('justus_web_m2_09_adv', 'integration-only-password-9c1d');
 
 interface Reply {
   readonly status: number;
@@ -233,7 +232,8 @@ function expectNoLeak(label: string, text: string): void {
 }
 
 describe('adversarial: the lookup server (M2-09)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   let webDatabaseUrl = '';
   let outDirectory = '';
   let site: BuiltSite;
@@ -241,7 +241,7 @@ describe('adversarial: the lookup server (M2-09)', () => {
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       ROLE,
     );
     await mkdir(BUILDS, { recursive: true });

@@ -17,8 +17,7 @@ import {
   replaceTestBillActions,
   replaceTestBillVersions,
   replaceTestSponsorships,
-  resolveTestDatabaseConnectionString,
-  useTestDatabase,
+  useFreshTestDatabase,
 } from '@just-us/db/testing';
 import { eq } from 'drizzle-orm';
 import { JSDOM } from 'jsdom';
@@ -32,6 +31,7 @@ import { loadBillPageFixture } from './testing/representative-bill-pages.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
   TEST_WEB_LOGIN_ROLE,
 } from './testing/web-login-role-for-tests.js';
 
@@ -58,22 +58,23 @@ interface BuildOutcome {
  * This suite's own login role, named per process (as build.integration.test.ts does): roles are
  * cluster-wide, and the shared role name was dropped mid-build by the same suite in another worktree.
  */
-const ACCEPTANCE_TEST_ROLE = {
-  roleName: `justus_web_bill_acceptance_${process.pid}`,
-  password: TEST_WEB_LOGIN_ROLE.password,
-} as const;
+const ACCEPTANCE_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_web_bill_acceptance',
+  TEST_WEB_LOGIN_ROLE.password,
+);
 
 describe('the bill page, built (M2-07 acceptance)', () => {
   /** [error class named in the log, whether its stable code is also in the log]. */
   const stableCodeSeenInLog: [string, boolean][] = [];
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   const outDirectories: string[] = [];
   let webDatabaseUrl = '';
 
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       ACCEPTANCE_TEST_ROLE,
     );
   });

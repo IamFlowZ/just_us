@@ -10,11 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import {
-  resolveTestDatabaseConnectionString,
-  truncateAllTables,
-  useTestDatabase,
-} from '@just-us/db/testing';
+import { truncateAllTables, useFreshTestDatabase } from '@just-us/db/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,6 +32,7 @@ import {
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -49,11 +46,11 @@ const BUILD_TIMEOUT_MILLIS = 180_000;
 /** Inside the package (git-ignored), so server chunks resolve third-party packages (M2-04). */
 const INTEGRATION_BUILDS_DIRECTORY = join(WEB_PACKAGE_ROOT, '.integration-builds');
 
-/** This suite's own login role: roles are cluster-wide, so suites never share one. */
-const VOTE_BUILD_TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = {
-  roleName: 'justus_web_m2_08_integration',
-  password: 'integration-only-password-08b2',
-};
+/** This suite's own login role, per process: roles are cluster-wide, so no other run shares it. */
+const VOTE_BUILD_TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = perProcessTestWebLoginRole(
+  'justus_web_m2_08_integration',
+  'integration-only-password-08b2',
+);
 
 /** The gate the build itself uses (live PAGE_TYPES). */
 const BUILD_LINKS = publishedLinkBuilders();
@@ -97,13 +94,15 @@ function textOf(document: Document, selector: string): string {
 }
 
 describe('vote pages build from the database (M2-08)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   let outDirectory = '';
   let site: BuiltSite;
   let liveVoteCount = 0;
 
   beforeAll(async () => {
-    // useTestDatabase truncates before each test, not before beforeAll: rows a previous file left collide.
+    // useFreshTestDatabase truncates before each test, not before beforeAll; the database is new,
+    // so this only keeps beforeAll independent of that.
     await truncateAllTables(testDatabase.db);
     await seedAll(testDatabase.db);
     await insertReadModelScenario(testDatabase.db);
@@ -113,7 +112,7 @@ describe('vote pages build from the database (M2-08)', () => {
     liveVoteCount = Number(rows[0]?.live);
     const webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       VOTE_BUILD_TEST_WEB_LOGIN_ROLE,
     );
     await mkdir(INTEGRATION_BUILDS_DIRECTORY, { recursive: true });

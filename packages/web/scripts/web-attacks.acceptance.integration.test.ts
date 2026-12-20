@@ -12,9 +12,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { listTablesWithAccess, quotePostgresIdentifier, TABLE_ACCESS_LEVEL } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import { useFreshTestDatabase } from '@just-us/db/testing';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildPerProcessTestRoleName } from '../src/testing/web-login-role-for-tests.js';
 import { ensureWebLoginRole } from './web-login-role.js';
 
 const execFileAsync = promisify(execFile);
@@ -29,9 +30,10 @@ const BUILDS = join(WEB_PACKAGE_ROOT, '.integration-builds');
 const SCRIPT_TIMEOUT_MILLIS = 120_000;
 const BUILD_TIMEOUT_MILLIS = 180_000;
 
-const ATTACK_ROLE = 'justus_web_tester_m2_04';
+// Per process: roles are cluster-wide, so another worktree's run never drops these.
+const ATTACK_ROLE = buildPerProcessTestRoleName('justus_web_tester_m2_04', process.pid);
 const ATTACK_PASSWORD = 'Pw\'Sec$ret"x%40y'; // quote, dollar, double quote, percent
-const SCRATCH_ROLE = 'justus_web_tester_m2_04_cli';
+const SCRATCH_ROLE = buildPerProcessTestRoleName('justus_web_tester_m2_04_cli', process.pid);
 
 interface RunResult {
   readonly exitCode: number;
@@ -109,8 +111,10 @@ function urlAs(ownerUrl: string, user: string, password: string): string {
 }
 
 describe('M2-04 attacks (real commands, real Postgres)', () => {
-  const testDatabase = useTestDatabase();
-  const ownerUrl = resolveTestDatabaseConnectionString();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
+  /** The owner URL of this file's database; set first thing in beforeAll. */
+  let ownerUrl = '';
   let webUrl = '';
   let goodBuild = '';
   const scratchDirectories: string[] = [];
@@ -123,6 +127,7 @@ describe('M2-04 attacks (real commands, real Postgres)', () => {
   }
 
   beforeAll(async () => {
+    ownerUrl = testDatabase.connectionString;
     const client = await testDatabase.pool.connect();
     try {
       await ensureWebLoginRole(client, { roleName: ATTACK_ROLE, password: ATTACK_PASSWORD });

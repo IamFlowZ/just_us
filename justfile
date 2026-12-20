@@ -44,9 +44,46 @@ lint:
 fix:
     npx biome check --write .
 
-# Run tests (integration tests need `just up`)
+# The test runner; the recipe test swaps it (`--set vitest …`) for a stub that records its runs.
+vitest := "npx vitest"
+
+# Run tests (integration tests need `just up`). With arguments: one vitest run over every project.
+# Without: `node` first, alone (its CPU timing budgets, e.g. the redaction and logger costs, assume a
+# quiet machine), then `web` (parallel files) and `web-build` (the real-build suites, one file at a
+# time) as two concurrent runs. Vitest starts a single-worker project only after the parallel ones
+# finish, so in one process the minutes of builds would be appended to the run instead of overlapping
+# `web` (M2-19). web-build's output is buffered and printed after `web`'s; any run failing fails this.
 test *ARGS:
-    npx vitest run --passWithNoTests "$@"
+    #!/usr/bin/env bash
+    set -o pipefail
+    if [ "$#" -gt 0 ]; then
+      exec {{vitest}} run --passWithNoTests "$@"
+    fi
+    build_log="$(mktemp "${TMPDIR:-/tmp}/just-test-web-build.XXXXXX")"
+    build_pid=""
+    cleanup() {
+      if [ -n "$build_pid" ] && kill -0 "$build_pid" 2>/dev/null; then kill "$build_pid" 2>/dev/null; fi
+      rm -f "$build_log"
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
+    echo "===== vitest --project node ====="
+    {{vitest}} run --passWithNoTests --project node
+    node_status=$?
+    {{vitest}} run --passWithNoTests --project web-build >"$build_log" 2>&1 &
+    build_pid=$!
+    echo
+    echo "===== vitest --project web (web-build runs concurrently) ====="
+    {{vitest}} run --passWithNoTests --project web
+    web_status=$?
+    wait "$build_pid"
+    build_status=$?
+    build_pid=""
+    echo
+    echo "===== vitest --project web-build ====="
+    cat "$build_log"
+    echo "just test: node exit ${node_status}, web exit ${web_status}, web-build exit ${build_status}"
+    [ "$node_status" -eq 0 ] && [ "$web_status" -eq 0 ] && [ "$build_status" -eq 0 ]
 
 # Typecheck, lint, check migrations, test, web checks, browser checks. main must always pass this.
 check: typecheck lint db-check-migrations test web-check a11y-browser
