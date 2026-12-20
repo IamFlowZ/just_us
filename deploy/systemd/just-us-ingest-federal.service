@@ -1,0 +1,16 @@
+# M2-10 §7.4. Installed by deploy/install/install.sh.
+[Unit]
+Description=just us: incremental federal ingest
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+OnFailure=just-us-unit-failed@%n.service
+OnSuccess=just-us-site-release.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/just-us/host.env
+ExecStart=/srv/just-us/bin/just-us-job ingest federal --rate ${FEDERAL_RATE}
+TimeoutStartSec=2h
+TimeoutStopSec=90
+# 3 = item failures; their holds retry on the next run (M1-13).
+SuccessExitStatus=3

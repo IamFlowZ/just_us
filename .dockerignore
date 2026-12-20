@@ -1,0 +1,22 @@
+# Build context for deploy/Dockerfile (M2-10). Secrets, local state and build output never enter an image.
+.env
+.env.*
+**/.env
+**/.env.*
+.claude/
+**/.claude/
+**/*.dump
+**/dumps/
+.git
+.deploy-local/
+**/node_modules
+**/dist
+**/dist-types
+**/.astro
+**/.integration-builds
+**/coverage
+**/.vitest
+**/*.tsbuildinfo
+kanban/
+docs/
+.DS_Store

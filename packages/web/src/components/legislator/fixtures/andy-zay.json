@@ -1,0 +1,192 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:24:57.982Z"
+  },
+  "view": {
+    "displayName": "Andy Zay",
+    "level": "state",
+    "party": "Republican",
+    "recentVotes": [
+      {
+        "bill": {
+          "identifier": "SB 80",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 80,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-80-2026",
+          "title": "Code publication."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 80 - Freeman - 3rd Reading",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 15,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:15"
+        },
+        "votedOn": "2026-01-08"
+      },
+      {
+        "bill": {
+          "identifier": "SB 56",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 56,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-56-2026",
+          "title": "Veterinary licensing."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 56 - Leising - 3rd Reading",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 13,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:13"
+        },
+        "votedOn": "2026-01-06"
+      },
+      {
+        "bill": {
+          "identifier": "SB 14",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 14,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-14-2026",
+          "title": "Pension matters."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 14 - Rogers - 3rd Reading",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 12,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:12"
+        },
+        "votedOn": "2026-01-06"
+      },
+      {
+        "bill": {
+          "identifier": "SB 13",
+          "routeKey": {
+            "billType": "sb",
+            "level": "state",
+            "number": 13,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "sb-13-2026",
+          "title": "Motor vehicle equipment requirements."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "SB 13 - Doriot - 3rd Reading",
+        "rawOption": "yes",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 11,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:11"
+        },
+        "votedOn": "2026-01-06"
+      },
+      {
+        "bill": {
+          "identifier": "HB 1032",
+          "routeKey": {
+            "billType": "hb",
+            "level": "state",
+            "number": 1032,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "hb-1032-2026",
+          "title": "Redistricting."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "yes",
+        "passed": false,
+        "question": "HB 1032 - Gaskill - 3rd Reading",
+        "rawOption": "yes",
+        "result": "fail",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 8,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:8"
+        },
+        "votedOn": "2025-12-11"
+      },
+      {
+        "bill": {
+          "identifier": "SCR 1",
+          "routeKey": {
+            "billType": "scr",
+            "level": "state",
+            "number": 1,
+            "sessionIdentifier": "2026"
+          },
+          "slug": "scr-1-2026",
+          "title": "To allow the Senate and the House of Representatives of the 124th Indiana General Assembly to adjourn and recess separately throughout the Second Regular Session."
+        },
+        "chamber": "senate",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "SCR 1 - Bray",
+        "rawOption": "no",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 2,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:2"
+        },
+        "votedOn": "2025-11-18"
+      }
+    ],
+    "slug": "andy-zay",
+    "sponsorships": [],
+    "terms": [],
+    "voteTotal": 6,
+    "websiteUrl": "https://iga.in.gov/legislative/2022/legislators/legislator_andy_zay_1/"
+  }
+}

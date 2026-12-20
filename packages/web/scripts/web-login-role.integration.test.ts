@@ -4,9 +4,9 @@
  * a concurrent CREATE still applies the same refusals.
  */
 import { quotePostgresIdentifier, WEB_READER_ROLE } from '@just-us/db';
-import { useTestDatabase } from '@just-us/db/testing';
+import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
 import { hasErrorCode } from '@just-us/shared';
-import type pg from 'pg';
+import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { WEB_ERROR_CODES } from '../src/server/errors.js';
 import {
@@ -178,5 +178,43 @@ describe('ensureWebLoginRole refusals and atomicity', () => {
     expect(await withClient((client) => ensureWebLoginRole(client, credentials))).toBe('created');
     expect(await withClient((client) => ensureWebLoginRole(client, credentials))).toBe('updated');
     expect((await factsOf(credentials.roleName))?.isReaderMember).toBe(true);
+  });
+
+  it('stores a SCRAM verifier, logs in with the password, and never sends the password (M2-10)', async () => {
+    const credentials = credentialsFor('scram');
+    createdRoles.add(credentials.roleName);
+    await testDatabase.pool.query(
+      `drop role if exists ${quotePostgresIdentifier(credentials.roleName)}`,
+    );
+    const sent: string[] = [];
+    const recording = (client: pg.PoolClient): RoleStatementClient => ({
+      query: async (text, values) => {
+        sent.push(text, ...(values ?? []).map((value) => String(value)));
+        return client.query(text, values);
+      },
+    });
+    expect(await withClient((client) => ensureWebLoginRole(recording(client), credentials))).toBe(
+      'created',
+    );
+    expect(sent.some((entry) => entry.includes(credentials.password))).toBe(false);
+    expect(sent.some((entry) => entry.includes('SCRAM-SHA-256$4096:'))).toBe(true);
+
+    const stored = await testDatabase.pool.query<{ rolpassword: string }>(
+      'select rolpassword from pg_authid where rolname = $1',
+      [credentials.roleName],
+    );
+    expect(stored.rows[0]?.rolpassword).toMatch(/^SCRAM-SHA-256\$4096:/);
+
+    const loginUrl = new URL(resolveTestDatabaseConnectionString());
+    loginUrl.username = credentials.roleName;
+    loginUrl.password = encodeURIComponent(credentials.password);
+    const login = new pg.Client({ connectionString: loginUrl.toString() });
+    await login.connect();
+    try {
+      const whoAmI = await login.query<{ current_user: string }>('select current_user');
+      expect(whoAmI.rows[0]?.current_user).toBe(credentials.roleName);
+    } finally {
+      await login.end();
+    }
   });
 });

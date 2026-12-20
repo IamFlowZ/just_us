@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# One-shot job in the jobs image (M2-10 §3.9):
+#   just-us-job ingest federal --rate 2000 | ingest indiana [--full] | qa | migrate | web-role | release-site [--force]
+# Runs attached (-T: no TTY, so pino stays JSON); exit codes pass through (federal 3, Indiana 75).
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+[[ $# -ge 1 ]] || usage_exit "ingest <args> | qa <args> | migrate | web-role | release-site <args>"
+load_host_env
+load_image_tag
+status=0
+compose --profile jobs run --rm -T --no-deps jobs "$@" || status=$?
+exit "$status"

@@ -3,9 +3,15 @@
  * database owner, and made a member of the NOLOGIN group role `justus_web_reader` (migration 0004)
  * so it inherits read access and nothing else. No password ever lives in a migration.
  */
+import { randomBytes } from 'node:crypto';
 import { DatabaseConfigurationError, quotePostgresIdentifier, WEB_READER_ROLE } from '@just-us/db';
 import { z } from 'zod';
 import { WebRoleScriptInvalidUrlError } from '../src/server/errors.js';
+import {
+  computeScramSha256Verifier,
+  SCRAM_SALT_BYTES,
+  WEB_ROLE_PASSWORD_PATTERN,
+} from './scram-verifier.js';
 
 /** Unquoted Postgres identifiers we accept for the login role: lower case, digits, underscores. */
 const ROLE_NAME_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
@@ -37,7 +43,9 @@ function urlUser(connectionString: string, label: string): { user: string; passw
 /**
  * Pure: the login role and password named by WEB_DATABASE_URL. Throws
  * WebRoleScriptInvalidUrlError when the user or password is missing, the user is not a plain
- * lower-case identifier, or the user is the owner's (the site must never read as the owner).
+ * lower-case identifier, the password is not 12–128 printable ASCII characters (so the client-side
+ * SCRAM verifier equals the one Postgres would compute), or the user is the owner's (the site must
+ * never read as the owner).
  * Messages name the problem, never the password.
  */
 export function parseWebLoginRole(
@@ -65,6 +73,11 @@ export function parseWebLoginRole(
   if (web.user === owner.user) {
     throw new WebRoleScriptInvalidUrlError(
       `the user "${web.user}" is the owner in DATABASE_URL; the site must read through its own role`,
+    );
+  }
+  if (!WEB_ROLE_PASSWORD_PATTERN.test(web.password)) {
+    throw new WebRoleScriptInvalidUrlError(
+      'the password must be 12–128 printable ASCII characters',
     );
   }
   return { roleName: web.user, password: web.password };
@@ -162,16 +175,25 @@ async function readExistingRole(
 
 const formattedStatementSchema = z.object({ statement: z.string().min(1) });
 
+/** Produces a fresh SCRAM salt; injected so tests can pin it. */
+export type SaltGenerator = () => Uint8Array;
+
+const randomSalt: SaltGenerator = () => new Uint8Array(randomBytes(SCRAM_SALT_BYTES));
+
 async function formatStatement(
   client: RoleStatementClient,
   template: string,
   credentials: WebLoginRoleCredentials,
+  generateSalt: SaltGenerator,
 ): Promise<string> {
-  // format(%I, %L) quotes on the server, so the password never needs client-side escaping.
+  // The statement carries a client-computed SCRAM verifier, never the password: Postgres stores an
+  // already-encrypted string as-is, so a failed statement can only log the verifier (M2-10).
+  const verifier = computeScramSha256Verifier(credentials.password, generateSalt());
+  // format(%I, %L) quotes on the server, so nothing needs client-side escaping.
   const result = await client.query('select format($1, $2::text, $3::text) as statement', [
     template,
     credentials.roleName,
-    credentials.password,
+    verifier,
   ]);
   return formattedStatementSchema.parse(result.rows[0]).statement;
 }
@@ -194,23 +216,30 @@ async function alterExistingRole(
   client: RoleStatementClient,
   state: ExistingRoleState,
   credentials: WebLoginRoleCredentials,
+  generateSalt: SaltGenerator,
 ): Promise<void> {
   const refusal = findExistingRoleRefusal(state);
   if (refusal !== undefined) {
     throw new WebRoleScriptInvalidUrlError(refusal);
   }
   await client.query(
-    await formatStatement(client, `ALTER ROLE %I WITH ${ROLE_ATTRIBUTES} PASSWORD %L`, credentials),
+    await formatStatement(
+      client,
+      `ALTER ROLE %I WITH ${ROLE_ATTRIBUTES} PASSWORD %L`,
+      credentials,
+      generateSalt,
+    ),
   );
 }
 
 async function createOrAlterRole(
   client: RoleStatementClient,
   credentials: WebLoginRoleCredentials,
+  generateSalt: SaltGenerator,
 ): Promise<WebLoginRoleOutcome> {
   const existing = await readExistingRole(client, credentials.roleName);
   if (existing !== undefined) {
-    await alterExistingRole(client, existing, credentials);
+    await alterExistingRole(client, existing, credentials, generateSalt);
     return 'updated';
   }
   await client.query(`savepoint ${CREATE_SAVEPOINT}`);
@@ -220,6 +249,7 @@ async function createOrAlterRole(
         client,
         `CREATE ROLE %I WITH ${ROLE_ATTRIBUTES} PASSWORD %L`,
         credentials,
+        generateSalt,
       ),
     );
     return 'created';
@@ -233,7 +263,7 @@ async function createOrAlterRole(
     if (created === undefined) {
       throw error;
     }
-    await alterExistingRole(client, created, credentials);
+    await alterExistingRole(client, created, credentials, generateSalt);
     return 'updated';
   }
 }
@@ -242,11 +272,13 @@ async function createOrAlterRole(
  * Creates the login role, or updates the password and attributes of an existing unprivileged one,
  * then grants it the reader group, all in one transaction: any failure (a refusal, a failed GRANT)
  * rolls back everything, so no half-made role is left behind. Runs as the owner on `client`, which
- * must not be inside a transaction already. Never logs or returns the password.
+ * must not be inside a transaction already. Never logs or returns the password, and never sends it:
+ * the statements carry a SCRAM-SHA-256 verifier computed here from a fresh salt.
  */
 export async function ensureWebLoginRole(
   client: RoleStatementClient,
   credentials: WebLoginRoleCredentials,
+  generateSalt: SaltGenerator = randomSalt,
 ): Promise<WebLoginRoleOutcome> {
   if (credentials.roleName === WEB_READER_ROLE) {
     throw new WebRoleScriptInvalidUrlError(
@@ -263,7 +295,7 @@ export async function ensureWebLoginRole(
         `The group role ${WEB_READER_ROLE} does not exist yet; run \`just db-migrate\` first (migration 0004 creates it).`,
       );
     }
-    const outcome = await createOrAlterRole(client, credentials);
+    const outcome = await createOrAlterRole(client, credentials, generateSalt);
     await client.query(
       `GRANT ${quotePostgresIdentifier(WEB_READER_ROLE)} TO ${quotePostgresIdentifier(credentials.roleName)}`,
     );

@@ -15,10 +15,28 @@ describe('classifyBuiltPage', () => {
     expect(classifyBuiltPage('404.html')).toEqual({ kind: 'classified', pageType: 'notFound' });
   });
 
+  it('classifies a legislator page by its slug path (M2-06)', () => {
+    expect(classifyBuiltPage('legislators/todd-young/index.html')).toEqual({
+      kind: 'classified',
+      pageType: 'legislator',
+    });
+    expect(classifyBuiltPage('legislators/andy-zay/index.html').kind).toBe('classified');
+  });
+
+  it.each([
+    'legislators/index.html',
+    'legislators/a/b/index.html',
+    'legislators/Todd/index.html',
+    'legislators/todd--young/index.html',
+    'legislators/todd-young.html',
+  ])('leaves %s unclassified', (relativePath) => {
+    expect(classifyBuiltPage(relativePath)).toEqual({ kind: 'unclassified', relativePath });
+  });
+
   it('reports a page that matches no type, so no page escapes a budget', () => {
-    expect(classifyBuiltPage('legislators/jane-doe/index.html')).toEqual({
+    expect(classifyBuiltPage('bills/us/119/hr/1/index.html')).toEqual({
       kind: 'unclassified',
-      relativePath: 'legislators/jane-doe/index.html',
+      relativePath: 'bills/us/119/hr/1/index.html',
     });
     // Anchored patterns: a nested index.html is not the home page.
     expect(classifyBuiltPage('about/index.html').kind).toBe('unclassified');
@@ -63,8 +81,8 @@ describe('classifyBuiltPage on vote pages (M2-08)', () => {
 
 describe('PAGE_TYPES', () => {
   it('ships no JavaScript on the static page types, within the design budgets', () => {
-    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup', 'vote']);
-    for (const name of ['home', 'notFound', 'vote'] as const) {
+    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup', 'legislator', 'vote']);
+    for (const name of ['home', 'notFound', 'legislator', 'vote'] as const) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,
         documentBudgetKibibytes: 60,

@@ -1,0 +1,29 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:24:57.982Z"
+  },
+  "view": {
+    "displayName": "Allissa Impink",
+    "level": "state",
+    "party": "Democratic",
+    "recentVotes": [],
+    "slug": "allissa-impink",
+    "sponsorships": [],
+    "terms": [
+      {
+        "chamber": "senate",
+        "district": {
+          "code": "IN-SD-46",
+          "name": "Indiana Senate District 46",
+          "number": 46
+        },
+        "endOn": null,
+        "party": "Democratic",
+        "startOn": "2026-11-04"
+      }
+    ],
+    "voteTotal": 0,
+    "websiteUrl": "https://indianasenatedemocrats.org/senator/state-senator-allissa-impink/"
+  }
+}

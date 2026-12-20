@@ -1,0 +1,33 @@
+---
+/**
+ * One sponsorship role on the legislator page: its heading, what the role means, how many bills,
+ * and the most recent ones. Bill identifiers link to the bill page once that page type is built
+ * (item.href), and are plain text until then. Takes the model only; it never queries.
+ */
+import type { SponsorshipSection } from '@/server/legislator-page-model';
+
+export interface Props {
+  readonly section: SponsorshipSection;
+}
+
+const { section } = Astro.props;
+---
+
+<section class="mt-6">
+  <h3 class="text-xl font-semibold">{section.heading}</h3>
+  <p>{section.explanation}</p>
+  <p class="mt-1">{section.countSentence}</p>
+  {
+    section.items.length > 0 && (
+      <ul class="mt-2 list-disc space-y-2 pl-6">
+        {section.items.map((item) => (
+          <li class="wrap-anywhere">
+            {/* Inline on purpose: whitespace before ':' or '.' would show as a space. */}
+            {item.href === null ? <span class="font-semibold">{item.billIdentifier}</span> : <a class="font-semibold" href={item.href}>{item.billIdentifier}</a>}: {item.billTitle}
+            <span class="block text-muted-foreground">{item.sessionName}{item.dateLine !== null && <>. <time datetime={item.dateLine.isoDate}>{item.dateLine.label}</time></>}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</section>

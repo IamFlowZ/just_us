@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# just-us-restore <s3-key|path> [--database <name>]: turn a dump-production -Fc file into a running
+# database (M2-10 §4.4). Never drops or overwrites a database.
+#
+# With --database (the restore drill), the dump goes into that name and the jobs steps (migrate,
+# web-role, qa) are skipped: they read jobs.env, which names $JUST_US_DATABASE.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly USAGE="<s3-key|path> [--database <name>]"
+[[ $# -eq 1 || $# -eq 3 ]] || usage_exit "$USAGE"
+source_ref="$1"
+override_database=""
+if [[ $# -eq 3 ]]; then
+  [[ "$2" == "--database" ]] || usage_exit "$USAGE"
+  override_database="$3"
+fi
+
+load_host_env
+target_database="${override_database:-$JUST_US_DATABASE}"
+valid_database_name "$target_database" || die "\"$target_database\" is not a plain database name"
+started=$SECONDS
+
+# 1. Resolve the source: a readable path as is, otherwise an S3 key under seed/ or dumps/.
+if [[ -f "$source_ref" ]]; then
+  dump_file="$source_ref"
+elif [[ "$source_ref" =~ ^(seed|dumps)/[A-Za-z0-9._/-]+\.dump$ ]]; then
+  require_root
+  : "${DUMPS_BUCKET:?DUMPS_BUCKET must be set in host.env}"
+  mkdir -p "$JUST_US_DUMPS_DIR"
+  chmod 0700 "$JUST_US_DUMPS_DIR"
+  dump_file="$JUST_US_DUMPS_DIR/restore-$(date -u +%Y%m%dT%H%M%SZ).dump"
+  (umask 077 && aws s3 cp "s3://$DUMPS_BUCKET/$source_ref" "$dump_file" --only-show-errors)
+else
+  die "\"$source_ref\" is neither a file nor an s3 key under seed/ or dumps/ ending in .dump"
+fi
+
+# 2. Postgres up.
+compose up -d --wait postgres
+
+# 3. Refuse an existing database.
+if database_exists "$target_database"; then
+  die "database $target_database already exists; restore never overwrites. Deploy without --restore-from, or restore into a new name with --database."
+fi
+
+# 4. The reader group role first: roles are cluster-wide, and the dump's GRANTs need it (R§3.3).
+#    Same guarded statement as migration 0004.
+postgres_psql -d postgres <<'SQL'
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'justus_web_reader') THEN
+    CREATE ROLE justus_web_reader NOLOGIN;
+  END IF;
+END $$;
+SQL
+
+# 5. Create, 6. restore in one transaction: a failure leaves an empty database, which we never drop.
+docker exec "$POSTGRES_CONTAINER_NAME" createdb -U justus "$target_database"
+if ! docker exec -i "$POSTGRES_CONTAINER_NAME" pg_restore -U justus --no-owner --exit-on-error \
+  --single-transaction -d "$target_database" <"$dump_file"; then
+  log "pg_restore failed; $target_database is empty (the transaction rolled back)."
+  die "inspect, then drop it yourself: docker exec $POSTGRES_CONTAINER_NAME dropdb -U justus $target_database"
+fi
+restored_seconds=$((SECONDS - started))
+
+if [[ -z "$override_database" ]]; then
+  # 7. Migrations newer than the dump's journal; 8. the login role from WEB_DATABASE_URL (SCRAM verifier).
+  "$JUST_US_BIN_DIR/just-us-job" migrate
+  "$JUST_US_BIN_DIR/just-us-job" web-role
+  # 9. qa: 3 means findings, which the laptop's data has too; only 1 or 2 fail the restore.
+  qa_status=0
+  "$JUST_US_BIN_DIR/just-us-job" qa >/dev/null || qa_status=$?
+  case "$qa_status" in
+    0) log "qa: clean" ;;
+    3) log "qa: findings reported (exit 3); see just-us-job qa" ;;
+    *) die "qa failed with exit $qa_status" ;;
+  esac
+else
+  log "--database given: skipped migrate, web-role and qa (jobs.env names $JUST_US_DATABASE)"
+fi
+
+# 10. Counts and size (research saw 3,928 bills, 2,280 votes, 79 MB).
+printf "select (select count(*) from bills) as bills, (select count(*) from votes) as votes, pg_size_pretty(pg_database_size(current_database())) as size;\n" |
+  postgres_psql -d "$target_database" -tA -F ' ' |
+  while read -r bills votes size unit; do
+    log "restored $target_database: $bills bills, $votes votes, $size $unit (pg_restore done in ${restored_seconds}s, total $((SECONDS - started))s)"
+  done
