@@ -157,6 +157,7 @@ export function assembleLegislatorPageViews(
       return {
         slug: root.slug,
         displayName: root.displayName,
+        familyName: root.familyName,
         level: root.level,
         party: root.party,
         websiteUrl: root.websiteUrl,

@@ -23,8 +23,19 @@ describe('classifyBuiltPage', () => {
     expect(classifyBuiltPage('legislators/andy-zay/index.html').kind).toBe('classified');
   });
 
+  it('classifies the legislators index as its own type (M2-15), never as a legislator page', () => {
+    expect(classifyBuiltPage('legislators/index.html')).toEqual({
+      kind: 'classified',
+      pageType: 'legislatorIndex',
+    });
+    // A legislator whose slug is "index" is still a legislator page.
+    expect(classifyBuiltPage('legislators/index/index.html')).toEqual({
+      kind: 'classified',
+      pageType: 'legislator',
+    });
+  });
+
   it.each([
-    'legislators/index.html',
     'legislators/a/b/index.html',
     'legislators/Todd/index.html',
     'legislators/todd--young/index.html',
@@ -81,8 +92,16 @@ describe('classifyBuiltPage on vote pages (M2-08)', () => {
 
 describe('PAGE_TYPES', () => {
   it('ships no JavaScript on the static page types, within the design budgets', () => {
-    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup', 'legislator', 'bill', 'vote']);
-    for (const name of ['home', 'notFound', 'legislator', 'vote'] as const) {
+    expect(PAGE_TYPE_NAMES).toEqual([
+      'home',
+      'notFound',
+      'lookup',
+      'legislatorIndex',
+      'legislator',
+      'bill',
+      'vote',
+    ]);
+    for (const name of ['home', 'notFound', 'legislatorIndex', 'legislator', 'vote'] as const) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,
         documentBudgetKibibytes: 60,

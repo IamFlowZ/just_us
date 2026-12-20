@@ -60,6 +60,8 @@ describe('every template has an axe test (M2-04)', async () => {
         'components/legislator/legislator-profile.astro',
         'components/legislator/sponsorship-group.astro',
         'components/legislator/recent-votes-table.astro',
+        'pages/legislators/index.astro',
+        'components/legislator-index/legislator-index-body.astro',
       ]),
     );
   });

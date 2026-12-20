@@ -9,6 +9,7 @@ import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
 import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+import { LEGISLATOR_INDEX_PATH } from '@/server/site-routes';
 
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
@@ -22,6 +23,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
     Find out what your state and federal legislators have done: the bills they wrote or supported,
     and how they voted.
   </p>
+  <p class="mt-2">Or <a href={LEGISLATOR_INDEX_PATH}>see every Indiana legislator by chamber</a>.</p>
   <section aria-labelledby="home-lookup-heading" class="mt-8">
     <h2 id="home-lookup-heading" class="mb-2 text-2xl font-bold">{LOOKUP_COPY.home.formHeading}</h2>
     <p class="mb-4">{LOOKUP_COPY.formPage.intro}</p>

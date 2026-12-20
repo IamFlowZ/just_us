@@ -7,6 +7,7 @@
 import {
   BILL_BUILT_PATH_PATTERN,
   LEGISLATOR_BUILT_PATH_PATTERN,
+  LEGISLATOR_INDEX_BUILT_PATH_PATTERN,
   VOTE_BUILT_PATH_PATTERN,
 } from './route-patterns.js';
 
@@ -52,6 +53,13 @@ export const PAGE_TYPES = {
     builtPathPattern: /^lookup\/index\.html$/,
     javaScriptAllowed: true,
     documentBudgetKibibytes: LOOKUP_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  /** /legislators (M2-15): every legislator by chamber; about 8 KiB of 60 (M2-15 §0 C10). */
+  legislatorIndex: {
+    builtPathPattern: LEGISLATOR_INDEX_BUILT_PATH_PATTERN,
+    javaScriptAllowed: false,
+    documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
   /** /legislators/<slug> (M2-06). */

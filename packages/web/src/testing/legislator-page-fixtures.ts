@@ -63,6 +63,7 @@ const voteRouteKey = z.strictObject({
 export const legislatorPageViewSchema: z.ZodType<LegislatorPageView> = z.strictObject({
   slug: z.string(),
   displayName: z.string(),
+  familyName: z.string().nullable(),
   level: governmentLevel,
   party: z.string().nullable(),
   websiteUrl: z.string().nullable(),

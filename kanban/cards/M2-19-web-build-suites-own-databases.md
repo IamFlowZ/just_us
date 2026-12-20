@@ -2,7 +2,7 @@
 id: M2-19
 title: Web build test suites stop contending for the shared test database
 milestone: M2
-status: implementation
+status: final-approval
 depends_on: [M2-08]
 branch: card/M2-19-build-suites-db
 approvals:
@@ -29,3 +29,5 @@ Final check log 2026-12-20 (`main-check-final-slice.log`): 9,535 passed, 2 files
 
 ## Log
 - 2026-12-20 filed and started under the blanket approval; worktree `.claude/worktrees/M2-19-build-suites-db`, test db `justus_m2_19_test`.
+- 2026-12-20 implementation handed back (94aba1c `useFreshTestDatabase`, 56b59ae per-process test role names everywhere, 97499a9 nine build suites on fresh databases with no shared lock, 1a12426 `web-build` vitest project with a guard test). Two checks ran beside M2-15's build and suite: 0 lock timeouts in both; only shared timing budgets failed. AC3 risk: a single-worker project runs after the parallel ones, adding ≈ 165 s to the tail. Orchestrator chose option (a): `just test`/`check` run `web-build` as a second vitest process alongside node + web. Fix pass sent; idle re-check after M2-15 lands.
+- 2026-12-20 option (a) implemented (5209020) and refined (17d7be4): `just test` with no args runs `node` alone first, then `web-build` (background, buffered) concurrently with `web`, prints headers and one closing exit line, fails if any run fails; `tools/just-test-recipe.integration.test.ts` drives the real justfile with a stub runner. Five checks under M2-15's load: 0 lock timeouts; only CPU timing budgets failed. Ready to merge after M2-15; idle check on main then decides AC1/AC3.

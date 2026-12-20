@@ -80,7 +80,8 @@ up() {
     "$JUST_US_BIN_DIR/just-us-restore" "$dump"
   fi
   local restore_done=$SECONDS
-  "$JUST_US_BIN_DIR/just-us-site-release" --force
+  # The laptop has no public origin (host.env sets SITE_ORIGIN to the example.invalid fallback).
+  "$JUST_US_BIN_DIR/just-us-site-release" --force --allow-fallback-origin
   local release_done=$SECONDS
   compose up -d --wait caddy
   log "timings: restore $((restore_done - started))s, release $((release_done - restore_done))s, total $((SECONDS - started))s"

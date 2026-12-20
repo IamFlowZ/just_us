@@ -26,12 +26,16 @@ const FIXTURES_DIRECTORY = fileURLToPath(
   new URL('../src/server/read-models/fixtures/', import.meta.url),
 );
 
-/** M2-06's five cases: 931 sponsorships, statewide senator, all four Indiana roles, no votes, no terms with votes. */
+/**
+ * M2-06's five cases: 931 sponsorships, statewide senator, all four Indiana roles, no votes, no terms
+ * with votes. The no-votes case is allissa-impink since M2-15 (tyler-johnson's Senate votes were
+ * restored by M2-14, as in the legislator page fixtures).
+ */
 export const LEGISLATOR_FIXTURE_SLUGS = [
   'andre-carson',
   'todd-young',
   'mark-genda',
-  'tyler-johnson',
+  'allissa-impink',
   'andy-zay',
 ] as const;
 

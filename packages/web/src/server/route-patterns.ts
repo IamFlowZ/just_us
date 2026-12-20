@@ -18,6 +18,9 @@ export const BILL_TYPE_PATTERN_SOURCE = '[a-z]+';
 /** Built file of a legislator page, relative to dist/client. */
 export const LEGISLATOR_BUILT_PATH_PATTERN = /^legislators\/[a-z0-9]+(?:-[a-z0-9]+)*\/index\.html$/;
 
+/** Built file of the legislators index, relative to dist/client (M2-15). */
+export const LEGISLATOR_INDEX_BUILT_PATH_PATTERN = /^legislators\/index\.html$/;
+
 /** Built file of a bill page, relative to dist/client (M2-07 §3.2). */
 export const BILL_BUILT_PATH_PATTERN =
   /^bills\/(?:us|in)\/[a-z0-9]+\/[a-z]+\/[1-9]\d*\/index\.html$/;
