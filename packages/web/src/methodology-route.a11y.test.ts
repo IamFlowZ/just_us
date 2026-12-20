@@ -1,0 +1,168 @@
+/**
+ * The methodology route (pages/methodology.astro) through the Container API (M2-03 T1, T7, T8). The
+ * database edge is replaced: readDataFreshness returns the state under test. This file lives outside
+ * src/pages because Astro routes every .ts file there as an endpoint. The page as it will read with
+ * the placeholders filled is covered by methodology-route-filled.a11y.test.ts.
+ */
+import { JSDOM } from 'jsdom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import BaseLayout from '@/layouts/base-layout.astro';
+import type { DataFreshness } from '@/server/data-freshness';
+import {
+  listPlaceholders,
+  METHODOLOGY_SECTION_IDS,
+} from '@/server/methodology/methodology-content';
+import {
+  METHODOLOGY_NAV_LABEL,
+  METHODOLOGY_SECTIONS,
+  NO_COOKIES_SENTENCE,
+} from '@/server/methodology/methodology-copy';
+import {
+  METHODOLOGY_PLACEHOLDERS,
+  PLACEHOLDER_MARKER,
+} from '@/server/methodology/methodology-placeholders';
+import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
+import { renderAstroComponent } from '@/testing/render-astro';
+import { FRESHNESS_STATES, LOADED } from '@/testing/representative-data';
+import MethodologyInline from './components/methodology/methodology-inline.astro';
+import MethodologyRoute from './pages/methodology.astro';
+
+const freshnessUnderTest = vi.hoisted(() => ({ current: undefined as DataFreshness | undefined }));
+
+vi.mock('@/server/build-database', () => ({
+  getBuildDatabase: async () => ({ placeholder: 'no database in template tests' }),
+}));
+
+vi.mock('@/server/data-freshness', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/server/data-freshness')>();
+  return {
+    ...original,
+    readDataFreshness: async (): Promise<DataFreshness> => {
+      if (freshnessUnderTest.current === undefined) {
+        throw new Error('set freshnessUnderTest.current before rendering a page');
+      }
+      return freshnessUnderTest.current;
+    },
+  };
+});
+
+function parse(html: string): Document {
+  return new JSDOM(html).window.document;
+}
+
+describe('pages/methodology.astro', () => {
+  beforeEach(() => {
+    freshnessUnderTest.current = LOADED;
+  });
+
+  it('is a complete document with one h1, the title, no script and no inline handlers (T1)', async () => {
+    const html = await renderAstroComponent(MethodologyRoute, {});
+    // The container omits the doctype; the built pages carry it (build.integration.test.ts).
+    expect(html).toMatch(/^<html lang="en">/);
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(html).toMatch(/<h1[^>]*>How this site works<\/h1>/);
+    expect(html).toContain('<title>How this site works | just us</title>');
+    expect(html).not.toContain('<script');
+    expect(html).not.toMatch(/\son[a-z]+=/i);
+  });
+
+  it('has h2s in section order, each targeted by exactly one nav link, no deeper headings (T7)', async () => {
+    const document = parse(await renderAstroComponent(MethodologyRoute, {}));
+    const main = document.querySelector('main');
+    const headings = [...(main?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [])];
+    expect(headings.map((heading) => heading.tagName)).toEqual([
+      'H1',
+      ...METHODOLOGY_SECTION_IDS.map(() => 'H2'),
+    ]);
+    const h2s = [...(main?.querySelectorAll('h2') ?? [])];
+    expect(h2s.map((heading) => heading.id)).toEqual([...METHODOLOGY_SECTION_IDS]);
+    expect(h2s.map((heading) => heading.textContent?.trim())).toEqual(
+      METHODOLOGY_SECTIONS.map((section) => section.heading),
+    );
+    const nav = document.querySelector(`nav[aria-label="${METHODOLOGY_NAV_LABEL}"]`);
+    const fragments = [...(nav?.querySelectorAll('a') ?? [])].map((anchor) =>
+      anchor.getAttribute('href'),
+    );
+    expect(fragments).toEqual(METHODOLOGY_SECTION_IDS.map((id) => `#${id}`));
+    for (const id of METHODOLOGY_SECTION_IDS) {
+      expect(document.querySelectorAll(`[id="${id}"]`), id).toHaveLength(1);
+    }
+    const sections = [...(main?.querySelectorAll('section') ?? [])];
+    expect(sections.map((section) => section.getAttribute('aria-labelledby'))).toEqual([
+      ...METHODOLOGY_SECTION_IDS,
+    ]);
+  });
+
+  it.each(FRESHNESS_STATES)(
+    'has no axe findings with the placeholders present, data %s (T8)',
+    async (_state, freshness) => {
+      freshnessUnderTest.current = freshness;
+      const findings = await runAxeOnHtml(await renderAstroComponent(MethodologyRoute, {}));
+      expect(findings, describeAxeFindings(findings)).toEqual([]);
+    },
+  );
+
+  it('shows every placeholder as a visible mark naming what it needs', async () => {
+    const document = parse(await renderAstroComponent(MethodologyRoute, {}));
+    const marks = [...document.querySelectorAll('mark[data-placeholder]')];
+    expect(marks.map((mark) => mark.getAttribute('data-placeholder'))).toEqual(
+      listPlaceholders(METHODOLOGY_SECTIONS),
+    );
+    const descriptions: Readonly<Record<string, string>> = METHODOLOGY_PLACEHOLDERS;
+    for (const mark of marks) {
+      const id = mark.getAttribute('data-placeholder') ?? '';
+      expect(mark.textContent, id).toBe(`${PLACEHOLDER_MARKER} ${descriptions[id]}`);
+    }
+  });
+
+  it('links each official source and states the cookie claim pinned by T9', async () => {
+    const html = await renderAstroComponent(MethodologyRoute, {});
+    for (const href of [
+      'https://www.congress.gov/',
+      'https://www.senate.gov/',
+      'https://openstates.org/',
+      'https://iga.in.gov/',
+      'https://geocoding.geo.census.gov/',
+    ]) {
+      expect(html).toContain(`href="${href}"`);
+    }
+    // NO_COOKIES_SENTENCE exists only together with the no-Set-Cookie tests (lookup-response.test.ts,
+    // lookup-route.integration.test.ts); see its JSDoc.
+    expect(parse(html).body.textContent?.replace(/\s+/g, ' ')).toContain(NO_COOKIES_SENTENCE);
+  });
+
+  it('links the footer to this page (T13)', async () => {
+    const html = await renderAstroComponent(MethodologyRoute, {});
+    expect(html).toContain('<a href="/methodology">Read how this site works</a>');
+  });
+});
+
+describe('components/methodology/methodology-inline.astro', () => {
+  it('renders text, a link and a mark with no whitespace between parts', async () => {
+    const html = await renderAstroComponent(MethodologyInline, {
+      parts: [
+        'Before ',
+        { kind: 'link', text: 'a source', href: 'https://example.org/' },
+        ', then ',
+        { kind: 'placeholder', id: 'funding' },
+        '.',
+      ],
+    });
+    expect(html.trim()).toBe(
+      `Before <a href="https://example.org/">a source</a>, then <mark class="bg-destructive px-1 text-destructive-foreground" data-placeholder="funding">${PLACEHOLDER_MARKER} ${METHODOLOGY_PLACEHOLDERS.funding}</mark>.`,
+    );
+  });
+
+  it('escapes text: copy can never inject markup', async () => {
+    const html = await renderAstroComponent(MethodologyInline, { parts: ['<b>x</b> & y'] });
+    expect(html.trim()).toBe('&lt;b&gt;x&lt;/b&gt; &amp; y');
+    const findings = await runAxeOnHtml(
+      await renderAstroComponent(
+        BaseLayout,
+        { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED },
+        `<p>${html}</p>`,
+      ),
+    );
+    expect(findings, describeAxeFindings(findings)).toEqual([]);
+  });
+});

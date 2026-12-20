@@ -120,6 +120,7 @@ describe('sitemap endpoints', () => {
       `${ORIGIN}/`,
       `${ORIGIN}/legislators`,
       `${ORIGIN}/lookup`,
+      `${ORIGIN}/methodology`,
     ]);
   });
 

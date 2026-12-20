@@ -1,0 +1,60 @@
+---
+/**
+ * /methodology (M2-03): what the site shows and where each fact comes from, that summaries are
+ * official text only, how often data updates, what the lookup does with an address, known limits
+ * and how to report an error, the licence, and who runs the site. Copy is data
+ * (methodology-copy.ts); the page reads only the footer's freshness date. Headings go h1 → h2 only.
+ */
+import MethodologyInline from '@/components/methodology/methodology-inline.astro';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { getBuildDatabase } from '@/server/build-database';
+import { readDataFreshness } from '@/server/data-freshness';
+import {
+  METHODOLOGY_DESCRIPTION,
+  METHODOLOGY_INTRO,
+  METHODOLOGY_NAV_LABEL,
+  METHODOLOGY_PAGE_TITLE,
+  METHODOLOGY_SECTIONS,
+} from '@/server/methodology/methodology-copy';
+
+const freshness = await readDataFreshness(await getBuildDatabase());
+---
+
+<BaseLayout pageTitle={METHODOLOGY_PAGE_TITLE} description={METHODOLOGY_DESCRIPTION} freshness={freshness}>
+  <p>{METHODOLOGY_INTRO}</p>
+  <nav aria-label={METHODOLOGY_NAV_LABEL} class="mt-6" data-print="hide">
+    <ul class="flex flex-wrap gap-x-6 gap-y-2">
+      {
+        METHODOLOGY_SECTIONS.map((section) => (
+          <li>
+            <a href={`#${section.id}`}>{section.heading}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  {
+    METHODOLOGY_SECTIONS.map((section) => (
+      <section aria-labelledby={section.id} class="mt-8">
+        <h2 id={section.id} class="text-2xl font-bold">
+          {section.heading}
+        </h2>
+        {section.blocks.map((block) =>
+          block.kind === 'paragraph' ? (
+            <p class="mt-3">
+              <MethodologyInline parts={block.parts} />
+            </p>
+          ) : (
+            <ul class="mt-3 list-disc space-y-2 pl-6">
+              {block.items.map((item) => (
+                <li>
+                  <MethodologyInline parts={item} />
+                </li>
+              ))}
+            </ul>
+          ),
+        )}
+      </section>
+    ))
+  }
+</BaseLayout>

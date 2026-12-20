@@ -17,6 +17,7 @@ export const SITEMAP_GROUP_OF_PAGE_TYPE = {
   notFound: null,
   lookup: 'pages',
   legislatorIndex: 'pages',
+  methodology: 'pages',
   legislator: 'legislators',
   bill: 'bills',
   vote: 'votes',

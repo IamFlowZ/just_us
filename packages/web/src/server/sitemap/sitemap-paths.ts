@@ -5,17 +5,24 @@
  */
 import { LOOKUP_FORM_PATH } from '../lookup/lookup-paths.js';
 import type { SitePages } from '../read-models/read-site-pages.js';
-import { billPath, LEGISLATOR_INDEX_PATH, legislatorPath, votePath } from '../site-routes.js';
+import {
+  billPath,
+  LEGISLATOR_INDEX_PATH,
+  legislatorPath,
+  METHODOLOGY_PATH,
+  votePath,
+} from '../site-routes.js';
 import type { SitemapGroup } from './sitemap-groups.js';
 
 /** The home page's path. */
 export const HOME_PATH = '/' as const;
 
-/** The static pages, in this order: home, the lookup form, the legislators index. */
+/** The static pages, in this order: home, the lookup form, the legislators index, the methodology page. */
 export const STATIC_SITEMAP_PATHS: readonly `/${string}`[] = [
   HOME_PATH,
   LOOKUP_FORM_PATH,
   LEGISLATOR_INDEX_PATH,
+  METHODOLOGY_PATH,
 ];
 
 function compareCodeUnits(left: string, right: string): number {

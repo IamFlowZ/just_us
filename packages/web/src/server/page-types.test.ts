@@ -35,6 +35,16 @@ describe('classifyBuiltPage', () => {
     });
   });
 
+  it('classifies the methodology page as its own type (M2-03) and nothing near it', () => {
+    expect(classifyBuiltPage('methodology/index.html')).toEqual({
+      kind: 'classified',
+      pageType: 'methodology',
+    });
+    for (const path of ['methodology.html', 'methodology/x/index.html', 'Methodology/index.html']) {
+      expect(classifyBuiltPage(path).kind, path).toBe('unclassified');
+    }
+  });
+
   it.each([
     'legislators/a/b/index.html',
     'legislators/Todd/index.html',
@@ -97,11 +107,19 @@ describe('PAGE_TYPES', () => {
       'notFound',
       'lookup',
       'legislatorIndex',
+      'methodology',
       'legislator',
       'bill',
       'vote',
     ]);
-    for (const name of ['home', 'notFound', 'legislatorIndex', 'legislator', 'vote'] as const) {
+    for (const name of [
+      'home',
+      'notFound',
+      'legislatorIndex',
+      'methodology',
+      'legislator',
+      'vote',
+    ] as const) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,
         documentBudgetKibibytes: 60,
