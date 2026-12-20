@@ -6,7 +6,7 @@ import {
   REMOVED_INCLUDES_REKEYS_NOTE,
   renderQaReport,
 } from './render-qa-report.js';
-import { healthySections, scopeRuns } from './testing/qa-report-builders.js';
+import { digestCoverage, healthySections, scopeRuns } from './testing/qa-report-builders.js';
 
 function report(overrides: Partial<QaReport> = {}): QaReport {
   const sections = healthySections();
@@ -44,7 +44,7 @@ describe('renderQaReport', () => {
   it('prints digest coverage per session, its anomalies and summary provenance (M2-11)', () => {
     const text = renderQaReport(report());
     expect(text).toContain('summaries by generator: crs 1,386, lsa 871; not official text 0');
-    expect(text).toMatch(/2026\s+759\s+697\s+62\s+62\s+176\s+174\s+0\s+0/);
+    expect(text).toMatch(/2026\s+759\s+697\s+62\s+62\s+176\s+174\s+0\s+0\s+0\s*$/m);
     const withAnomaly = renderQaReport(
       report({
         digests: [
@@ -57,9 +57,11 @@ describe('renderQaReport', () => {
             resolutions: 176,
             resolutionsWithCurrentDigest: 174,
             sourceDigestNotCurrent: 1,
+            sourceDigestDeferred: 0,
             multipleCurrentDigests: 0,
             examples: {
               sourceDigestNotCurrent: ['HB 1001'],
+              sourceDigestDeferred: [],
               multipleCurrentDigests: [],
               nonVehicleWithoutSourceDigest: [],
             },
@@ -68,6 +70,34 @@ describe('renderQaReport', () => {
       }),
     );
     expect(withAnomaly).toContain('  2026 not current: HB 1001');
+  });
+
+  it('prints a deferred column and the deferred bills (M2-13)', () => {
+    const lines = renderQaReport(
+      report({
+        digests: [
+          digestCoverage({
+            sourceDigestNotCurrent: 1,
+            sourceDigestDeferred: 2,
+            examples: {
+              sourceDigestNotCurrent: ['HB 1001'],
+              sourceDigestDeferred: ['HB 1999', 'SB 9'],
+              multipleCurrentDigests: [],
+              nonVehicleWithoutSourceDigest: [],
+            },
+          }),
+        ],
+      }),
+    ).split('\n');
+    const header = lines.find((line) => line.includes('not current') && line.includes('session'));
+    expect(header).toMatch(/not current\s+deferred\s+several current\s*$/);
+    expect(
+      lines.some((line) => /^\s*2026\s+759\s+697\s+62\s+62\s+176\s+174\s+1\s+2\s+0\s*$/.test(line)),
+    ).toBe(true);
+    expect(lines).toContain('  2026 deferred (no version yet): HB 1999, SB 9');
+    expect(lines.indexOf('  2026 not current: HB 1001')).toBeLessThan(
+      lines.indexOf('  2026 deferred (no version yet): HB 1999, SB 9'),
+    );
   });
 
   it('prints the VOTER CHAMBER entries, or (none) (M2-14)', () => {

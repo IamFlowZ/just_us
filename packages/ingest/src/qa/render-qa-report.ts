@@ -207,6 +207,7 @@ function digestsSection(report: QaReport): readonly string[] {
             'resolutions',
             'with digest',
             'not current',
+            'deferred',
             'several current',
           ],
           report.digests.map((coverage) => [
@@ -218,14 +219,16 @@ function digestsSection(report: QaReport): readonly string[] {
             number(coverage.resolutions),
             number(coverage.resolutionsWithCurrentDigest),
             number(coverage.sourceDigestNotCurrent),
+            number(coverage.sourceDigestDeferred),
             number(coverage.multipleCurrentDigests),
           ]),
-          ['left', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
+          ['left', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right', 'right'],
         )),
     ...report.digests.flatMap((coverage) =>
       (
         [
           ['not current', coverage.examples.sourceDigestNotCurrent],
+          ['deferred (no version yet)', coverage.examples.sourceDigestDeferred],
           ['several current', coverage.examples.multipleCurrentDigests],
           [
             'no digest upstream, not a vehicle bill',

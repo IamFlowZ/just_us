@@ -632,7 +632,7 @@ describe('hasFailingCheck', () => {
 
 describe('LSA digests (M2-11 §7.1)', () => {
   const coverageExpectation =
-    'every bill with a digest upstream has one current digest on its latest version; ≥ 85.000% of bills and joint resolutions have one; only vehicle bills lack one upstream';
+    'every bill with a digest upstream and a live version has one current digest on its latest version; ≥ 85.000% of bills and joint resolutions have one; only vehicle bills lack one upstream';
 
   it('indiana-digest-coverage passes on the observed 2026 coverage', () => {
     expect(checkOf(healthySections(), 'indiana-digest-coverage')).toEqual({
@@ -691,6 +691,7 @@ describe('LSA digests (M2-11 §7.1)', () => {
       eligibleWithoutSourceDigest: 63,
       examples: {
         sourceDigestNotCurrent: [],
+        sourceDigestDeferred: [],
         multipleCurrentDigests: [],
         nonVehicleWithoutSourceDigest: ['HB 1500'],
       },
@@ -716,6 +717,7 @@ describe('LSA digests (M2-11 §7.1)', () => {
       sourceDigestNotCurrent: 2,
       examples: {
         sourceDigestNotCurrent: ['HB 1001', 'SR 4'],
+        sourceDigestDeferred: [],
         multipleCurrentDigests: [],
         nonVehicleWithoutSourceDigest: [],
       },
@@ -739,6 +741,7 @@ describe('LSA digests (M2-11 §7.1)', () => {
       multipleCurrentDigests: 1,
       examples: {
         sourceDigestNotCurrent: [],
+        sourceDigestDeferred: [],
         multipleCurrentDigests: ['SB 2'],
         nonVehicleWithoutSourceDigest: [],
       },
@@ -749,6 +752,123 @@ describe('LSA digests (M2-11 §7.1)', () => {
     );
     expect(result.status).toBe('fail');
     expect(result.observed).toContain('2026: 1 with several current digests (SB 2)');
+  });
+
+  describe('deferred digests: upstream digest, no live version yet (M2-13)', () => {
+    const healthySummary =
+      '2026: 697 of 759 bills and joint resolutions have a current digest (91.831%); 62 without one upstream (62 vehicle bills, 0 others); resolutions 174 of 176';
+    const deferredRemedy =
+      'upstream has a digest but no bill version yet; the next run that sees a version attaches it; if a bill stays listed after the weekly rescan, check its versions upstream';
+    const twoDeferred = {
+      sourceDigestDeferred: 2,
+      examples: {
+        sourceDigestNotCurrent: [],
+        sourceDigestDeferred: ['HB 1999', 'SB 9'],
+        multipleCurrentDigests: [],
+        nonVehicleWithoutSourceDigest: [],
+      },
+    } as const;
+
+    it('warns, names the bills and gives the deferred remedy; the summary is unchanged', () => {
+      const sections = { ...healthySections(), digests: [digestCoverage(twoDeferred)] };
+      const result = checkOf(sections, 'indiana-digest-coverage');
+      expect(result).toEqual({
+        id: 'indiana-digest-coverage',
+        status: 'warn',
+        observed: `${healthySummary}; 2026: 2 with a digest upstream but no version yet (HB 1999, SB 9); ${deferredRemedy}`,
+        expectation: coverageExpectation,
+      });
+      expect(result.observed).not.toContain('upstream has no digest yet');
+      expect(hasFailingCheck(evaluateQaChecks(sections))).toBe(false);
+    });
+
+    it('fails when a bill with a live version is also not current, without mentioning the deferred ones', () => {
+      const coverage = digestCoverage({
+        sourceDigestNotCurrent: 1,
+        sourceDigestDeferred: 2,
+        examples: { ...twoDeferred.examples, sourceDigestNotCurrent: ['HB 1001'] },
+      });
+      const result = checkOf(
+        { ...healthySections(), digests: [coverage] },
+        'indiana-digest-coverage',
+      );
+      expect(result.status).toBe('fail');
+      expect(result.observed).toContain(
+        '2026: 1 with a digest upstream but none current (HB 1001)',
+      );
+      expect(result.observed).not.toContain('no version yet');
+      expect(result.observed).not.toContain('HB 1999');
+    });
+
+    it('gives one warn listing both the deferred bills and the low ratio, with both remedies', () => {
+      const coverage = digestCoverage({ ...twoDeferred, eligibleWithCurrentDigest: 645 });
+      const result = checkOf(
+        { ...healthySections(), digests: [coverage] },
+        'indiana-digest-coverage',
+      );
+      expect(result.status).toBe('warn');
+      expect(result.observed).toContain('(84.980%)');
+      expect(result.observed).toContain(
+        '2026: 2 with a digest upstream but no version yet (HB 1999, SB 9)',
+      );
+      expect(result.observed).toContain('upstream has no digest yet');
+      expect(result.observed.endsWith(deferredRemedy)).toBe(true);
+    });
+
+    it('orders the observation: summary, deferred, non-vehicle lists, then remedies', () => {
+      const coverage = digestCoverage({
+        sourceDigestDeferred: 1,
+        eligibleWithoutSourceDigest: 63,
+        examples: {
+          sourceDigestNotCurrent: [],
+          sourceDigestDeferred: ['SB 9'],
+          multipleCurrentDigests: [],
+          nonVehicleWithoutSourceDigest: ['HB 1500'],
+        },
+      });
+      const { observed } = checkOf(
+        { ...healthySections(), digests: [coverage] },
+        'indiana-digest-coverage',
+      );
+      const positions = [
+        'have a current digest',
+        'no version yet (SB 9)',
+        '2026 without a digest upstream: HB 1500',
+        'upstream has no digest yet',
+        deferredRemedy,
+      ].map((fragment) => observed.indexOf(fragment));
+      expect(positions.every((position) => position >= 0)).toBe(true);
+      expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+    });
+
+    it('lists each session with deferred bills, and only those', () => {
+      const deferred2027 = digestCoverage({ ...twoDeferred, session: '2027' });
+      const { observed, status } = checkOf(
+        { ...healthySections(), digests: [digestCoverage(), deferred2027] },
+        'indiana-digest-coverage',
+      );
+      expect(status).toBe('warn');
+      expect(observed).toContain('2027: 2 with a digest upstream but no version yet');
+      expect(observed).not.toContain('2026: 2 with a digest upstream but no version yet');
+    });
+
+    it('does not move the coverage sentence (AC2): the summary text is identical with or without deferred bills', () => {
+      const plain = checkOf(healthySections(), 'indiana-digest-coverage').observed;
+      const withDeferred = checkOf(
+        {
+          ...healthySections(),
+          digests: [
+            digestCoverage({
+              sourceDigestDeferred: 3,
+              examples: { ...twoDeferred.examples, sourceDigestDeferred: ['HB 1', 'HB 2', 'HB 3'] },
+            }),
+          ],
+        },
+        'indiana-digest-coverage',
+      ).observed;
+      expect(plain).toBe(healthySummary);
+      expect(withDeferred.startsWith(`${healthySummary}; `)).toBe(true);
+    });
   });
 
   it('summaries-official-only passes on CRS and LSA rows', () => {
