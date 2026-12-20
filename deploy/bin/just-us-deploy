@@ -30,7 +30,7 @@ if ! git -C "$JUST_US_SRC_DIR" cat-file -e "$sha^{commit}" 2>/dev/null; then
   bundle="$(mktemp -d)/$sha.bundle"
   aws s3 cp "s3://$DUMPS_BUCKET/source/$sha.bundle" "$bundle" --only-show-errors
   git -C "$JUST_US_SRC_DIR" bundle verify "$bundle" >/dev/null
-  git -C "$JUST_US_SRC_DIR" fetch --quiet "$bundle" "$sha"
+  git -C "$JUST_US_SRC_DIR" fetch --quiet "$bundle" refs/just-us/source
 fi
 git -C "$JUST_US_SRC_DIR" checkout --quiet --detach "$sha"
 

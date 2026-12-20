@@ -31,7 +31,7 @@ if [ ! -d /srv/just-us/src/.git ]; then
   git init --quiet /srv/just-us/src
 fi
 git -C /srv/just-us/src bundle verify "$bundle" >/dev/null
-git -C /srv/just-us/src fetch --quiet "$bundle" "$sha"
+git -C /srv/just-us/src fetch --quiet "$bundle" refs/just-us/source
 git -C /srv/just-us/src checkout --quiet --detach "$sha"
 /srv/just-us/src/deploy/install/install.sh
 install -d -m 0755 /var/lib/just-us
