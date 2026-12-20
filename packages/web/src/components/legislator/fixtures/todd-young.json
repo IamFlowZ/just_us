@@ -1,0 +1,843 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:24:57.982Z"
+  },
+  "view": {
+    "displayName": "Todd Young",
+    "level": "federal",
+    "party": "Republican",
+    "recentVotes": [
+      {
+        "bill": null,
+        "chamber": "senate",
+        "description": "Keith Sonderling, of Florida, to be Secretary of Labor",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Nomination",
+        "rawOption": "Yea",
+        "result": "Nomination Confirmed",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 256,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00256"
+        },
+        "votedOn": "2026-09-30"
+      },
+      {
+        "bill": null,
+        "chamber": "senate",
+        "description": "Keith Sonderling, of Florida, to be Secretary of Labor",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Cloture Motion",
+        "rawOption": "Yea",
+        "result": "Cloture Motion Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 255,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00255"
+        },
+        "votedOn": "2026-09-30"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 9340",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 9340,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-9340-119",
+          "title": "Ratepayer Protection Act"
+        },
+        "chamber": "senate",
+        "description": "A bill to amend the Public Utility Regulatory Policies Act of 1978 to establish a Federal standard relating to the recovery of the full, incremental costs of upgrades that serve large-load customers, and for other purposes.",
+        "option": "yes",
+        "passed": false,
+        "question": "On Cloture on the Motion to Proceed",
+        "rawOption": "Yea",
+        "result": "Cloture on the Motion to Proceed Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 254,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00254"
+        },
+        "votedOn": "2026-09-30"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 7008",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 7008,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-7008-119",
+          "title": "Stop Insider Trading Act"
+        },
+        "chamber": "senate",
+        "description": "A bill to amend chapter 131 of title 5 to require certain restrictions on stocks for Members of Congress and their spouses and dependents, and for other purposes.",
+        "option": "yes",
+        "passed": false,
+        "question": "On Cloture on the Motion to Proceed",
+        "rawOption": "Yea",
+        "result": "Cloture on the Motion to Proceed Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 253,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00253"
+        },
+        "votedOn": "2026-09-30"
+      },
+      {
+        "bill": {
+          "identifier": "S.Res. 852",
+          "routeKey": {
+            "billType": "sres",
+            "level": "federal",
+            "number": 852,
+            "sessionIdentifier": "119"
+          },
+          "slug": "sres-852-119",
+          "title": "A resolution requesting information on Israel's human rights practices pursuant to section 502B(c) of the Foreign Assistance Act of 1961."
+        },
+        "chamber": "senate",
+        "description": "A resolution requesting information on Israel's human rights practices pursuant to section 502B(c) of the Foreign Assistance Act of 1961.",
+        "option": "no",
+        "passed": false,
+        "question": "On the Motion to Discharge",
+        "rawOption": "Nay",
+        "result": "Motion to Discharge Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 252,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00252"
+        },
+        "votedOn": "2026-09-29"
+      },
+      {
+        "bill": {
+          "identifier": "S.J.Res. 197",
+          "routeKey": {
+            "billType": "sjres",
+            "level": "federal",
+            "number": 197,
+            "sessionIdentifier": "119"
+          },
+          "slug": "sjres-197-119",
+          "title": "A joint resolution providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Centers for Medicare & Medicaid Services of the Department of Health and Human Services relating to \"Patient Protection and Affordable Care Act, HHS Notice of Benefit and Payment Parameters for 2027; and Basic Health Program\"."
+        },
+        "chamber": "senate",
+        "description": "A joint resolution providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Centers for Medicare &#38; Medicaid Services of the Department of Health and Human Services relating to \"Patient Protection and Affordable Care Act, HHS Notice of Benefit and Payment Parameters for 2027; and Basic Health Program\".",
+        "option": "no",
+        "passed": false,
+        "question": "On the Motion to Proceed",
+        "rawOption": "Nay",
+        "result": "Motion to Proceed Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 251,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00251"
+        },
+        "votedOn": "2026-09-29"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "A bill to protect the name, image, and likeness rights of, and provide protections for, student athletes and to promote fair competition among intercollegiate athletics, and for other purposes.",
+        "option": "yes",
+        "passed": true,
+        "question": "On Passage of the Bill",
+        "rawOption": "Yea",
+        "result": "Bill Passed",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 250,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00250"
+        },
+        "votedOn": "2026-09-28"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "To establish certain standards with respect to coaches of varsity sports teams.",
+        "option": "no",
+        "passed": false,
+        "question": "On the Amendment",
+        "rawOption": "Nay",
+        "result": "Amendment Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 249,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00249"
+        },
+        "votedOn": "2026-09-28"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "To increase the limitation on funding for post-eligibility insurance and catastrophic injury for student athletes.",
+        "option": "no",
+        "passed": false,
+        "question": "On the Amendment",
+        "rawOption": "Nay",
+        "result": "Amendment Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 248,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00248"
+        },
+        "votedOn": "2026-09-28"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "To limit price increases for college athletics tickets.",
+        "option": "no",
+        "passed": false,
+        "question": "On the Amendment",
+        "rawOption": "Nay",
+        "result": "Amendment Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 247,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00247"
+        },
+        "votedOn": "2026-09-28"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "To improve the bill.",
+        "option": "no",
+        "passed": false,
+        "question": "On the Amendment",
+        "rawOption": "Nay",
+        "result": "Amendment Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 246,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00246"
+        },
+        "votedOn": "2026-09-28"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "To modify the provision relating to the relationship of this Act to existing law.",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Amendment",
+        "rawOption": "Yea",
+        "result": "Amendment Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 245,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00245"
+        },
+        "votedOn": "2026-09-28"
+      },
+      {
+        "bill": {
+          "identifier": "H.Con.Res. 89",
+          "routeKey": {
+            "billType": "hconres",
+            "level": "federal",
+            "number": 89,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hconres-89-119",
+          "title": "Directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran."
+        },
+        "chamber": "senate",
+        "description": "A concurrent resolution directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran.",
+        "option": "no",
+        "passed": false,
+        "question": "On the Concurrent Resolution",
+        "rawOption": "Nay",
+        "result": "Concurrent Resolution Rejected",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 244,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00244"
+        },
+        "votedOn": "2026-09-24"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "A bill to protect the name, image, and likeness rights of, and provide protections for, student athletes and to promote fair competition among intercollegiate athletics, and for other purposes.",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Cloture Motion",
+        "rawOption": "Yea",
+        "result": "Cloture Motion Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 243,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00243"
+        },
+        "votedOn": "2026-09-24"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "In the nature of a substitute.",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Amendment",
+        "rawOption": "Yea",
+        "result": "Amendment Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 242,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00242"
+        },
+        "votedOn": "2026-09-24"
+      },
+      {
+        "bill": null,
+        "chamber": "senate",
+        "description": "Angela Veronica Colmenero, of Texas, to be United States District Judge for the Southern District of Texas",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Nomination",
+        "rawOption": "Yea",
+        "result": "Nomination Confirmed",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 241,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00241"
+        },
+        "votedOn": "2026-09-23"
+      },
+      {
+        "bill": {
+          "identifier": "S. 4668",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 4668,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-4668-119",
+          "title": "Protect College Sports Act of 2026"
+        },
+        "chamber": "senate",
+        "description": "In the nature of a substitute.",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Cloture Motion",
+        "rawOption": "Yea",
+        "result": "Cloture Motion Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 240,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00240"
+        },
+        "votedOn": "2026-09-22"
+      },
+      {
+        "bill": null,
+        "chamber": "senate",
+        "description": "Angela Veronica Colmenero, of Texas, to be United States District Judge for the Southern District of Texas",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Cloture Motion",
+        "rawOption": "Yea",
+        "result": "Cloture Motion Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 239,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00239"
+        },
+        "votedOn": "2026-09-22"
+      },
+      {
+        "bill": null,
+        "chamber": "senate",
+        "description": "Kasdin Miller Mitchell, of Texas, to be United States District Judge for the Northern District of Texas",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Nomination",
+        "rawOption": "Yea",
+        "result": "Nomination Confirmed",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 238,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00238"
+        },
+        "votedOn": "2026-09-17"
+      },
+      {
+        "bill": null,
+        "chamber": "senate",
+        "description": "Kasdin Miller Mitchell, of Texas, to be United States District Judge for the Northern District of Texas",
+        "option": "yes",
+        "passed": true,
+        "question": "On the Cloture Motion",
+        "rawOption": "Yea",
+        "result": "Cloture Motion Agreed to",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 237,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-00237"
+        },
+        "votedOn": "2026-09-17"
+      }
+    ],
+    "slug": "todd-young",
+    "sponsorships": [
+      {
+        "recent": [
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "S. 5522",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5522,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5522-119",
+            "billTitle": "A bill to amend the Homeland Security Act of 2002 to require the Cybersecurity and Infrastructure Security Agency of the Department of Homeland Security to protect genetic and other sensitive biometric data, and for other purposes.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-23",
+            "billIdentifier": "S. 5477",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5477,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5477-119",
+            "billTitle": "Federal Receivership Fairness Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-16",
+            "billIdentifier": "S. 5407",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5407,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5407-119",
+            "billTitle": "Visionary Intersections Modernization Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-08-06",
+            "billIdentifier": "S. 5346",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5346,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5346-119",
+            "billTitle": "EGG SAVE Act of 2026",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-07-30",
+            "billIdentifier": "S. 5198",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5198,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5198-119",
+            "billTitle": "Build to Scale Reauthorization Act of 2026",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-07-28",
+            "billIdentifier": "S. 5150",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5150,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5150-119",
+            "billTitle": "SAFE Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-07-23",
+            "billIdentifier": "S. 5116",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5116,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5116-119",
+            "billTitle": "MERIT Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-06-24",
+            "billIdentifier": "S. 4943",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 4943,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-4943-119",
+            "billTitle": "Outcomes-Based Financing (OBF) for Students Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-06-11",
+            "billIdentifier": "S. 4751",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 4751,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-4751-119",
+            "billTitle": "End Tuberculosis Now Act of 2026",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-06-11",
+            "billIdentifier": "S. 4770",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 4770,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-4770-119",
+            "billTitle": "Web of Biological Data Act of 2026",
+            "sessionName": "119th Congress"
+          }
+        ],
+        "role": "sponsor",
+        "total": 65
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-30",
+            "billIdentifier": "S.Res. 934",
+            "billRouteKey": {
+              "billType": "sres",
+              "level": "federal",
+              "number": 934,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "sres-934-119",
+            "billTitle": "A resolution designating October 10, 2026, as \"American Girls in Sports Day\".",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-30",
+            "billIdentifier": "S.Res. 940",
+            "billRouteKey": {
+              "billType": "sres",
+              "level": "federal",
+              "number": 940,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "sres-940-119",
+            "billTitle": "A resolution expressing support for the designation of September 2026 as \"Sickle Cell Disease Awareness Month\" in order to educate communities across the United States about sickle cell disease and the need for research, early detection methods, effective treatments, and preventative care programs with respect to complications from sickle cell disease and conditions related to sickle cell disease.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-28",
+            "billIdentifier": "S.Res. 913",
+            "billRouteKey": {
+              "billType": "sres",
+              "level": "federal",
+              "number": 913,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "sres-913-119",
+            "billTitle": "A resolution relating to the death of the Honorable Nancy Kassebaum, former United States Senator for the State of Kansas.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "S. 5502",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5502,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5502-119",
+            "billTitle": "Protecting Biotechnology and Biomanufacturing as Critical Infrastructure Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "S. 5535",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5535,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5535-119",
+            "billTitle": "A bill to require the Secretary of Housing and Urban Development to establish a national evictions database, and for other purposes.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "S. 5028",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 5028,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-5028-119",
+            "billTitle": "Ratepayer Protection Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "S. 3267",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 3267,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-3267-119",
+            "billTitle": "ASAP Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-23",
+            "billIdentifier": "S.Res. 891",
+            "billRouteKey": {
+              "billType": "sres",
+              "level": "federal",
+              "number": 891,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "sres-891-119",
+            "billTitle": "A resolution designating the week of September 27, 2026, through October 3, 2026, as \"Religious Education Week\" to celebrate religious education in the United States.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-23",
+            "billIdentifier": "S.Res. 897",
+            "billRouteKey": {
+              "billType": "sres",
+              "level": "federal",
+              "number": 897,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "sres-897-119",
+            "billTitle": "A resolution honoring the life, service, and legacy of the Honorable Jon Llewellyn Kyl, former Senator for the State of Arizona.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-23",
+            "billIdentifier": "S. 4429",
+            "billRouteKey": {
+              "billType": "s",
+              "level": "federal",
+              "number": 4429,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "s-4429-119",
+            "billTitle": "Connected Vehicle Security Act of 2026",
+            "sessionName": "119th Congress"
+          }
+        ],
+        "role": "cosponsor",
+        "total": 251
+      }
+    ],
+    "terms": [
+      {
+        "chamber": "senate",
+        "district": {
+          "code": "IN-US-SEN",
+          "name": "Indiana (statewide, U.S. Senate)",
+          "number": null
+        },
+        "endOn": null,
+        "party": "Republican",
+        "startOn": "2025-01-03"
+      }
+    ],
+    "voteTotal": 915,
+    "websiteUrl": "https://www.young.senate.gov"
+  }
+}

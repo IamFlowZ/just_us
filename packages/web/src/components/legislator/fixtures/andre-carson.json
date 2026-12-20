@@ -1,0 +1,903 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:24:57.982Z"
+  },
+  "view": {
+    "displayName": "André Carson",
+    "level": "federal",
+    "party": "Democratic",
+    "recentVotes": [
+      {
+        "bill": {
+          "identifier": "S. 2403",
+          "routeKey": {
+            "billType": "s",
+            "level": "federal",
+            "number": 2403,
+            "sessionIdentifier": "119"
+          },
+          "slug": "s-2403-119",
+          "title": "Retire through Ownership Act"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 314,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-314"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 9497",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 9497,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-9497-119",
+          "title": "Water Resources Development Act of 2026"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 313,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-313"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 9340",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 9340,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-9340-119",
+          "title": "Ratepayer Protection Act"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 312,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-312"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.J.Res. 213",
+          "routeKey": {
+            "billType": "hjres",
+            "level": "federal",
+            "number": 213,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hjres-213-119",
+          "title": "Providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule issued by the Environmental Protection Agency relating to the \"California State Nonroad Engine Pollution Control Standards; Commercial Harbor Craft Regulations; Notice of Decision\"."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Passage",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 311,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-311"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 10326",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 10326,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-10326-119",
+          "title": "PROOF Act"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Passage",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 310,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-310"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 9576",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 9576,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-9576-119",
+          "title": "National Fraud Enforcement Division Act of 2026"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Passage",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 309,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-309"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 5334",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 5334,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-5334-119",
+          "title": "Lindsey O. Graham Sanctioning Russia and Iran Act of 2026"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Motion to Concur in the Senate Amendments",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 308,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-308"
+        },
+        "votedOn": "2026-09-16"
+      },
+      {
+        "bill": {
+          "identifier": "H.Con.Res. 93",
+          "routeKey": {
+            "billType": "hconres",
+            "level": "federal",
+            "number": 93,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hconres-93-119",
+          "title": "Directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Agreeing to the Resolution",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 307,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-307"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.J.Res. 210",
+          "routeKey": {
+            "billType": "hjres",
+            "level": "federal",
+            "number": 210,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hjres-210-119",
+          "title": "Providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Environmental Protection Agency relating to \"California State Nonroad Engine Pollution Control Standards; Ocean-Going Vessels At-Berth; Notice of Decision\"."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Passage",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 306,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-306"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 9500",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 9500,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-9500-119",
+          "title": "Tax Relief for Fraud Victims Act"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 305,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-305"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 2140",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 2140,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-2140-119",
+          "title": "Diesel Emissions Reduction Act of 2025"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 304,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-304"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 4646",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 4646,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-4646-119",
+          "title": "Whistleblower Protection Act of 2025"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 303,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-303"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 8278",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 8278,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-8278-119",
+          "title": "Fostering the Use of Technology to Uphold Regulatory Effectiveness in Supervision Act"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 302,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-302"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 2978",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 2978,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-2978-119",
+          "title": "GUARD Act"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 301,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-301"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.Res. 1530",
+          "routeKey": {
+            "billType": "hres",
+            "level": "federal",
+            "number": 1530,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hres-1530-119",
+          "title": "Providing for consideration of the bill (H.R. 9576) to establish the National Fraud Enforcement Division of the Department of Justice; providing for consideration of the bill (H.R. 10326) to enhance information-sharing capabilities between Federal law enforcement and State agencies to detect, investigate, and prosecute fraud in certain Federal programs, and to protect individual privacy; providing for consideration of the joint resolution (H.J. Res. 210) providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Environmental Protection Agency relating to ‘‘California State Nonroad Engine Pollution Control Standards; Ocean-Going Vessels At-Berth; Notice of Decision''; providing for consideration of the joint resolution (H.J. Res. 213) providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule issued by the Environmental Protection Agency relating to the ‘‘California State Nonroad Engine Pollution Control Standards; Commercial Harbor Craft Regulations; Notice of Decision''; and providing for consideration of the Senate amendments to the bill (H.R. 5334) to amend the Internal Revenue Code of 1986 to allow early childhood educators to take the educator expense deduction, and for other purposes."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Agreeing to the Resolution",
+        "rawOption": "No",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 300,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-300"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.Res. 1530",
+          "routeKey": {
+            "billType": "hres",
+            "level": "federal",
+            "number": 1530,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hres-1530-119",
+          "title": "Providing for consideration of the bill (H.R. 9576) to establish the National Fraud Enforcement Division of the Department of Justice; providing for consideration of the bill (H.R. 10326) to enhance information-sharing capabilities between Federal law enforcement and State agencies to detect, investigate, and prosecute fraud in certain Federal programs, and to protect individual privacy; providing for consideration of the joint resolution (H.J. Res. 210) providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule submitted by the Environmental Protection Agency relating to ‘‘California State Nonroad Engine Pollution Control Standards; Ocean-Going Vessels At-Berth; Notice of Decision''; providing for consideration of the joint resolution (H.J. Res. 213) providing for congressional disapproval under chapter 8 of title 5, United States Code, of the rule issued by the Environmental Protection Agency relating to the ‘‘California State Nonroad Engine Pollution Control Standards; Commercial Harbor Craft Regulations; Notice of Decision''; and providing for consideration of the Senate amendments to the bill (H.R. 5334) to amend the Internal Revenue Code of 1986 to allow early childhood educators to take the educator expense deduction, and for other purposes."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Ordering the Previous Question",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 299,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-299"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.Res. 1486",
+          "routeKey": {
+            "billType": "hres",
+            "level": "federal",
+            "number": 1486,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hres-1486-119",
+          "title": "Impeaching Donald John Trump, President of the United States, for high crimes and misdemeanors."
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Motion to Table",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 298,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-298"
+        },
+        "votedOn": "2026-09-15"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 3276",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 3276,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-3276-119",
+          "title": "Local Communities & Bird Habitat Stewardship Act of 2026"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 297,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-297"
+        },
+        "votedOn": "2026-09-14"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 4219",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 4219,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-4219-119",
+          "title": "National Wildlife Refuge System Invasive Species Strike Team Act of 2025"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "yes",
+        "passed": true,
+        "question": "On Motion to Suspend the Rules and Pass, as Amended",
+        "rawOption": "Yea",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 296,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-296"
+        },
+        "votedOn": "2026-09-14"
+      },
+      {
+        "bill": {
+          "identifier": "H.R. 4795",
+          "routeKey": {
+            "billType": "hr",
+            "level": "federal",
+            "number": 4795,
+            "sessionIdentifier": "119"
+          },
+          "slug": "hr-4795-119",
+          "title": "Protect Economic and Academic Freedom Act of 2026"
+        },
+        "chamber": "house",
+        "description": null,
+        "option": "no",
+        "passed": true,
+        "question": "On Passage",
+        "rawOption": "Nay",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 295,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-295"
+        },
+        "votedOn": "2026-09-03"
+      }
+    ],
+    "slug": "andre-carson",
+    "sponsorships": [
+      {
+        "recent": [
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-06-11",
+            "billIdentifier": "H.R. 9265",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 9265,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-9265-119",
+            "billTitle": "To amend the Richard B. Russell National School Lunch Act to require participation in the summer EBT program as a condition of participating in the school lunch program, and for other purposes.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-01-30",
+            "billIdentifier": "H.R. 7281",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 7281,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-7281-119",
+            "billTitle": "Justice for Shireen Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-01-30",
+            "billIdentifier": "H.Res. 1025",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 1025,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-1025-119",
+            "billTitle": "Condemning all acts of violence, oppression, and abuse against ethnic minorities in the Democratic Republic of the Congo.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-10-31",
+            "billIdentifier": "H.J.Res. 132",
+            "billRouteKey": {
+              "billType": "hjres",
+              "level": "federal",
+              "number": 132,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hjres-132-119",
+            "billTitle": "Commemorating October 2025 as Head Start Awareness Month and recognizing its positive impact on more than 40,000,000 children and their families.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-09-15",
+            "billIdentifier": "H.Res. 708",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 708,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-708-119",
+            "billTitle": "Recognizing the contributions of medical research and observing \"Medical Research Week\" from September 15 through September 19, 2025.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-07-17",
+            "billIdentifier": "H.R. 4487",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 4487,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-4487-119",
+            "billTitle": "Gun Safety Incentive Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-06-26",
+            "billIdentifier": "H.Res. 547",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 547,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-547-119",
+            "billTitle": "Recognizing the significance of \"National Caribbean American Heritage Month\".",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-06-11",
+            "billIdentifier": "H.R. 3906",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 3906,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-3906-119",
+            "billTitle": "Medical Research for Our Troops Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-06-03",
+            "billIdentifier": "H.Res. 459",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 459,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-459-119",
+            "billTitle": "Supporting the goals and ideals of \"National Poppy Day\".",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2025-03-27",
+            "billIdentifier": "H.R. 2411",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 2411,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-2411-119",
+            "billTitle": "UNRWA Funding Emergency Restoration Act of 2025",
+            "sessionName": "119th Congress"
+          }
+        ],
+        "role": "sponsor",
+        "total": 16
+      },
+      {
+        "recent": [
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "H.R. 10557",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 10557,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-10557-119",
+            "billTitle": "Protection of Social Security Benefits Restoration Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "H.R. 10610",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 10610,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-10610-119",
+            "billTitle": "Stop Spam Calls Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "H.R. 9059",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 9059,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-9059-119",
+            "billTitle": "National Police Athletic/Activities League Youth Enrichment Reauthorization Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-24",
+            "billIdentifier": "H.R. 1810",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 1810,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-1810-119",
+            "billTitle": "Safe Schools Improvement Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-21",
+            "billIdentifier": "H.R. 10526",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 10526,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-10526-119",
+            "billTitle": "To designate the facility of the United States Postal Service located at 501 West Memorial Drive in Muncie, Indiana, as the \"Officer Blake A. Reynolds Post Office Building\".",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-21",
+            "billIdentifier": "H.Res. 1567",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 1567,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-1567-119",
+            "billTitle": "Expressing support for the designation of September 22, 2026, as \"National Hispanic Nurses Day\" and recognizing the National Association of Hispanic Nurses as the leading organization representing and advocating for Hispanic nurses.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-17",
+            "billIdentifier": "H.Res. 1562",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 1562,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-1562-119",
+            "billTitle": "Expressing support for \"Military Sexual Trauma Awareness Day\".",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-16",
+            "billIdentifier": "H.R. 10473",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 10473,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-10473-119",
+            "billTitle": "Justice for Ukrainian Children Act",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-16",
+            "billIdentifier": "H.Res. 1546",
+            "billRouteKey": {
+              "billType": "hres",
+              "level": "federal",
+              "number": 1546,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hres-1546-119",
+            "billTitle": "Expressing support for the recognition of Nigerian Heritage Month and celebrating the heritage, culture, and contributions of Nigerians and Nigerian Americans in the United States.",
+            "sessionName": "119th Congress"
+          },
+          {
+            "activityBasis": "sponsored",
+            "activityOn": "2026-09-16",
+            "billIdentifier": "H.R. 10401",
+            "billRouteKey": {
+              "billType": "hr",
+              "level": "federal",
+              "number": 10401,
+              "sessionIdentifier": "119"
+            },
+            "billSlug": "hr-10401-119",
+            "billTitle": "To require the Director of the U.S. Immigration and Customs Enforcement to carry out notification, review, reporting, and record preservation requirements relating to covered deaths involving U.S. Immigration and Customs Enforcement custody.",
+            "sessionName": "119th Congress"
+          }
+        ],
+        "role": "cosponsor",
+        "total": 915
+      }
+    ],
+    "terms": [
+      {
+        "chamber": "house",
+        "district": {
+          "code": "IN-CD-07",
+          "name": "Indiana's 7th congressional district",
+          "number": 7
+        },
+        "endOn": null,
+        "party": "Democratic",
+        "startOn": "2025-01-03"
+      }
+    ],
+    "voteTotal": 676,
+    "websiteUrl": "https://carson.house.gov/"
+  }
+}

@@ -50,9 +50,17 @@ describe('every template has an axe test (M2-04)', async () => {
     ).flat(),
   );
 
-  it('finds the templates of this card', () => {
+  it('finds the templates of the scaffold and the legislator page', () => {
     expect(templates).toEqual(
-      expect.arrayContaining(['layouts/base-layout.astro', 'pages/index.astro', 'pages/404.astro']),
+      expect.arrayContaining([
+        'layouts/base-layout.astro',
+        'pages/index.astro',
+        'pages/404.astro',
+        'pages/legislators/[slug].astro',
+        'components/legislator/legislator-profile.astro',
+        'components/legislator/sponsorship-group.astro',
+        'components/legislator/recent-votes-table.astro',
+      ]),
     );
   });
 

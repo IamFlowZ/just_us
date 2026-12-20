@@ -48,8 +48,8 @@ fix:
 test *ARGS:
     npx vitest run --passWithNoTests "$@"
 
-# Typecheck, lint, check migrations, test, web checks. main must always pass this.
-check: typecheck lint db-check-migrations test web-check
+# Typecheck, lint, check migrations, test, web checks, browser checks. main must always pass this.
+check: typecheck lint db-check-migrations test web-check a11y-browser
 
 # Generate a migration from the Drizzle schema
 db-generate:
@@ -191,6 +191,10 @@ web-enumeration:
 web-record-read-model-fixtures:
     {{node_ts}} packages/web/scripts/record-read-model-fixtures.ts
 
+# Re-record the legislator page's view fixtures from the dev database `justus` (read-only role; refuses any other database)
+web-record-legislator-fixtures:
+    {{node_ts}} packages/web/scripts/record-legislator-fixtures.ts
+
 # Browser-less accessibility, HTML and weight checks over the built site
 web-check: web-build
     npm run -w @just-us/web typecheck:templates
@@ -201,7 +205,7 @@ web-check: web-build
     {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
 
-# Optional (joins `check` from M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium
+# Part of `check` (M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium, first and largest page per type
 a11y-browser: web-build
     npx -w @just-us/web playwright install --only-shell chromium
     {{node_ts}} packages/web/scripts/a11y-browser.ts packages/web/dist/client
