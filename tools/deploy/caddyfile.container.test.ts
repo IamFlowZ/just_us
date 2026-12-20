@@ -264,7 +264,7 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(out[0]).toMatchObject({ status: 200, body: 'HOME' });
     expect(out[1]).toMatchObject({ status: 200, body: 'BILL-PAGE' });
     expect(out[2]?.status).toBe(308);
-    expect(out[2]?.headers['location']).toBe('/bills/us/119/hr/1');
+    expect(out[2]?.headers['location']).toBe(`https://${HOST_NAME}/bills/us/119/hr/1`);
     expect(out[3]).toMatchObject({ status: 200, body: 'LOOKUP-FORM' });
     expect(out[4]).toMatchObject({ status: 404 });
     expect(out[4]?.body).toBe('NOT-FOUND-PAGE');
@@ -275,7 +275,26 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     // Ruled intentional in the fix pass: a query is never carried forward to a canonical page URL.
     const { out } = ask([{ path: '/bills/us/119/hr/1/?utm=1' }]);
     expect(out[0]?.status).toBe(308);
-    expect(out[0]?.headers['location']).toBe('/bills/us/119/hr/1');
+    expect(out[0]?.headers['location']).toBe(`https://${HOST_NAME}/bills/us/119/hr/1`);
+  });
+
+  it('never redirects off the site: backslash and double-slash paths (M2-10 review open redirect)', () => {
+    const { out } = ask([
+      { path: '/%5Cevil.com/' },
+      { path: '/%5C%5Cevil.com/' },
+      { path: '//evil.com/' },
+      { path: '/bills/%5Cevil.com/' },
+    ]);
+    for (const answer of out) {
+      const location = answer.headers['location'];
+      if (location !== undefined) {
+        expect(location.startsWith(`https://${HOST_NAME}/`), location).toBe(true);
+        expect(location).not.toContain('\\');
+      }
+    }
+    expect(out[0]?.status).not.toBe(308);
+    expect(out[1]?.status).not.toBe(308);
+    expect(out[3]?.status).not.toBe(308);
   });
 
   it('answers TRACE and TRACK with 405 before any redirect or proxy', () => {

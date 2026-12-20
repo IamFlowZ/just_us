@@ -102,8 +102,8 @@ slash_target="/lookup"
 [[ -f "$client_dir/lookup/index.html" ]] || slash_target="/404"
 status="$(request slash "$base_url$slash_target/")"
 location="$(header slash Location)"
-if [[ "$status" == "308" && "$location" == "$slash_target" ]]; then
-  pass "trailing slash $slash_target/: 308 → $slash_target"
+if [[ "$status" == "308" && "$location" == "$base_url$slash_target" ]]; then
+  pass "trailing slash $slash_target/: 308 → $base_url$slash_target"
 else
   fail "trailing slash $slash_target/: status $status, location '$location'"
 fi

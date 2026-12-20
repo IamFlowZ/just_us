@@ -63,8 +63,11 @@
 	# directories, so /x/ and /x would both resolve. One canonical URL per page; 308 keeps a POST a POST.
 	# The redirect deliberately drops the query string: a query must never be carried forward to a
 	# canonical page URL (M2-09 privacy: an address typed into a query stays out of later requests).
-	@trailingSlash path_regexp trailing ^(.+)/$
-	redir @trailingSlash {re.trailing.1} 308
+	# Open-redirect guard (M2-10 review): the target is absolute on this site's own host, so a path like
+	# //evil.com/ or /\evil.com/ (which browsers read as //evil.com) can never leave the site, and a
+	# backslash anywhere in the path never matches. {hostport} is the Host this site block matched.
+	@trailingSlash path_regexp trailing ^(/[^\\]+)/$
+	redir @trailingSlash https://{hostport}{re.trailing.1} 308
 
 	handle /lookup/results {
 		reverse_proxy {$WEB_UPSTREAM:127.0.0.1:4321} {

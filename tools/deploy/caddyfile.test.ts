@@ -44,7 +44,8 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
   it('serves static pages from the current release with try_files for directory-format pages', () => {
     expect(withoutComments).toContain('root * {$SITE_DIR:/srv/just-us/site}/current/client');
     expect(withoutComments).toContain('try_files {path} {path}/index.html');
-    expect(withoutComments).toContain('redir @trailingSlash {re.trailing.1} 308');
+    expect(withoutComments).toContain('@trailingSlash path_regexp trailing ^(/[^\\\\]+)/$');
+    expect(withoutComments).toContain('redir @trailingSlash https://{hostport}{re.trailing.1} 308');
   });
 
   it('sets the security headers and drops Server', () => {
