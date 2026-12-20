@@ -1,0 +1,163 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2025-02-10",
+        "chamber": "senate",
+        "classification": [
+          "calendars"
+        ],
+        "description": "Placed on Senate Legislative Calendar under General Orders. Calendar No. 8.",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-02-10",
+        "chamber": "senate",
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee on Small Business and Entrepreneurship. Reported by Senator Ernst with amendments. Without written report.",
+        "sequence": 2
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-02-10",
+        "chamber": null,
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee on Small Business and Entrepreneurship. Reported by Senator Ernst with amendments. Without written report.",
+        "sequence": 3
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-02-05",
+        "chamber": "senate",
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee on Small Business and Entrepreneurship. Ordered to be reported with amendments favorably.",
+        "sequence": 4
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-01-09",
+        "chamber": "senate",
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Read twice and referred to the Committee on Small Business and Entrepreneurship.",
+        "sequence": 5
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-01-09",
+        "chamber": null,
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Introduced in Senate",
+        "sequence": 6
+      }
+    ],
+    "chamberOfOrigin": "senate",
+    "detailPending": false,
+    "federalCosponsorCount": 6,
+    "federalSponsor": {
+      "bioguideId": "E000295",
+      "district": null,
+      "firstName": "Joni",
+      "isHouseMember": false,
+      "lastName": "Ernst",
+      "legislatorSlug": null,
+      "middleName": null,
+      "partyCode": "R",
+      "stateCode": "IA"
+    },
+    "identifier": "S. 68",
+    "introducedOn": "2025-01-09",
+    "latestAction": {
+      "actedOn": "2025-02-10",
+      "description": "Placed on Senate Legislative Calendar under General Orders. Calendar No. 8."
+    },
+    "officialPageUrl": "https://www.congress.gov/bill/119th-congress/senate-bill/68",
+    "officialSummaryCandidates": [],
+    "officialTitle": null,
+    "rollCalls": [],
+    "routeKey": {
+      "billType": "s",
+      "level": "federal",
+      "number": 68,
+      "sessionIdentifier": "119"
+    },
+    "sessionName": "119th Congress",
+    "slug": "s-68-119",
+    "sponsorships": [
+      {
+        "chamber": null,
+        "isOriginalCosponsor": true,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Todd Young",
+          "familyName": "Young",
+          "party": "Republican",
+          "slug": "todd-young"
+        },
+        "role": "cosponsor",
+        "sponsorName": "Sen. Young, Todd [R-IN]",
+        "sponsoredOn": "2025-01-09",
+        "withdrawnOn": null
+      }
+    ],
+    "title": "Complete COVID Collections Act",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/s68/BILLS-119s68rs.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/s68/BILLS-119s68rs.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/s68/BILLS-119s68rs.xml"
+          }
+        ],
+        "name": "Reported to Senate",
+        "publishedOn": "2025-02-10",
+        "sequence": 1,
+        "sourceKey": "rs"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/s68/BILLS-119s68is.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/s68/BILLS-119s68is.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/s68/BILLS-119s68is.xml"
+          }
+        ],
+        "name": "Introduced in Senate",
+        "publishedOn": "2025-01-09",
+        "sequence": 2,
+        "sourceKey": "is"
+      }
+    ]
+  }
+}

@@ -34,7 +34,6 @@ const DESKTOP_VIEWPORT = { width: 1280, height: 900 } as const;
 const LOOPBACK_HOST = '127.0.0.1';
 /** Both token sets are checked with real compositing (the site follows the OS setting). */
 const COLOUR_SCHEMES = ['light', 'dark'] as const;
-
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',

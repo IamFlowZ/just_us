@@ -633,22 +633,21 @@ describe('(4) accessibility structure', () => {
 
 describe('(5) link gating', () => {
   it.each(LEGISLATOR_FIXTURE_SLUGS)(
-    '%s: with only the legislator page type built, bills and votes are plain text',
+    '%s: with the legislator and bill page types built, bills link and votes are plain text',
     async (slug) => {
       const model = modelOf(slug, DEFAULT_LINK_TARGETS);
       const document = await renderPage(model);
+      // Bill pages are built since M2-07; vote pages are not yet (M2-08).
       expect(
-        document.querySelectorAll(
-          'main a[href^="/bills"], main a[href^="/votes"], main a[href*="bill"], main a[href*="vote"]',
-        ),
+        document.querySelectorAll('main a[href^="/votes"], main a[href*="vote"]'),
       ).toHaveLength(0);
       for (const item of model.sponsorshipSections.flatMap((section) => section.items)) {
-        expect(item.href).toBeNull();
+        expect(item.href).toMatch(/^\/bills\/(?:us|in)\//);
       }
       for (const row of model.voteRows) expect(row.href).toBeNull();
-      // The names are still there as text.
+      // Every name is still there: a bill link or a plain-text vote name.
       for (const item of document.querySelectorAll('main li')) {
-        expect(item.querySelector('span.font-semibold')?.textContent?.length).toBeGreaterThan(0);
+        expect(item.querySelector('.font-semibold')?.textContent?.length).toBeGreaterThan(0);
       }
       for (const label of document.querySelectorAll('tbody th span.font-semibold')) {
         expect(label.textContent?.length).toBeGreaterThan(0);

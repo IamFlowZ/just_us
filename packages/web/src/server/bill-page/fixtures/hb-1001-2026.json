@@ -1,0 +1,532 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-08",
+        "chamber": "house",
+        "classification": [],
+        "description": "Coauthored by Representatives O'Brien, Isa",
+        "sequence": 0
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-08",
+        "chamber": "house",
+        "classification": [],
+        "description": "Authored by Representative Miller D",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-08",
+        "chamber": "house",
+        "classification": [
+          "reading-1",
+          "referral-committee"
+        ],
+        "description": "First reading: referred to Committee on Local Government",
+        "sequence": 2
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-20",
+        "chamber": "house",
+        "classification": [
+          "committee-passage"
+        ],
+        "description": "Committee report: amend do pass, adopted",
+        "sequence": 3
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-22",
+        "chamber": "house",
+        "classification": [
+          "amendment-passage"
+        ],
+        "description": "Amendment #1 (Johnson B) prevailed; voice vote",
+        "sequence": 4
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-22",
+        "chamber": "house",
+        "classification": [
+          "reading-2"
+        ],
+        "description": "Second reading: amended, ordered engrossed",
+        "sequence": 5
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-22",
+        "chamber": "house",
+        "classification": [
+          "amendment-passage"
+        ],
+        "description": "Amendment #2 (Miller D) prevailed; voice vote",
+        "sequence": 6
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-27",
+        "chamber": "house",
+        "classification": [],
+        "description": "Senate sponsor: Senator Garten",
+        "sequence": 7
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-27",
+        "chamber": "house",
+        "classification": [
+          "passage",
+          "reading-3",
+          "reading-3"
+        ],
+        "description": "Third reading: passed; Roll Call 107: yeas 76, nays 15",
+        "sequence": 8
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-28",
+        "chamber": "house",
+        "classification": [
+          "referral"
+        ],
+        "description": "Referred to the Senate",
+        "sequence": 9
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-05",
+        "chamber": "senate",
+        "classification": [
+          "reading-1",
+          "referral-committee"
+        ],
+        "description": "First reading: referred to Committee on Judiciary",
+        "sequence": 10
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-19",
+        "chamber": "senate",
+        "classification": [
+          "committee-passage"
+        ],
+        "description": "Committee report: amend do pass, adopted",
+        "sequence": 11
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-23",
+        "chamber": "senate",
+        "classification": [
+          "amendment-passage"
+        ],
+        "description": "Amendment #8 (Garten) prevailed; voice vote",
+        "sequence": 12
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-23",
+        "chamber": "senate",
+        "classification": [
+          "amendment-passage"
+        ],
+        "description": "Amendment #6 (Garten) prevailed; voice vote",
+        "sequence": 13
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-23",
+        "chamber": "senate",
+        "classification": [
+          "reading-2"
+        ],
+        "description": "Second reading: amended, ordered engrossed",
+        "sequence": 14
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-24",
+        "chamber": "senate",
+        "classification": [
+          "passage",
+          "reading-3",
+          "reading-3"
+        ],
+        "description": "Third reading: passed; Roll Call 223: yeas 35, nays 13",
+        "sequence": 15
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-24",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Doriot added as second sponsor",
+        "sequence": 16
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-24",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Niezgodski added as cosponsor",
+        "sequence": 17
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-24",
+        "chamber": "senate",
+        "classification": [
+          "receipt"
+        ],
+        "description": "Returned to the House with amendments",
+        "sequence": 18
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-25",
+        "chamber": "house",
+        "classification": [
+          "filing"
+        ],
+        "description": "Motion to concur filed",
+        "sequence": 19
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-25",
+        "chamber": "house",
+        "classification": [],
+        "description": "House concurred with Senate amendments; Roll Call 372: yeas 72, nays 21",
+        "sequence": 20
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "house",
+        "classification": [
+          "passage"
+        ],
+        "description": "Signed by the Speaker",
+        "sequence": 21
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-04",
+        "chamber": "house",
+        "classification": [
+          "became-law"
+        ],
+        "description": "Public Law 73",
+        "sequence": 22
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "senate",
+        "classification": [
+          "passage"
+        ],
+        "description": "Signed by the President of the Senate",
+        "sequence": 23
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-04",
+        "chamber": null,
+        "classification": [
+          "executive-signature"
+        ],
+        "description": "Signed by the Governor",
+        "sequence": 24
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "senate",
+        "classification": [
+          "passage"
+        ],
+        "description": "Signed by the President Pro Tempore",
+        "sequence": 25
+      }
+    ],
+    "chamberOfOrigin": "house",
+    "detailPending": false,
+    "federalCosponsorCount": null,
+    "federalSponsor": null,
+    "identifier": "HB 1001",
+    "introducedOn": "2026-01-08",
+    "latestAction": {
+      "actedOn": "2026-02-27",
+      "description": "Signed by the President Pro Tempore"
+    },
+    "officialPageUrl": "https://iga.in.gov/legislative/2026/bills/house/1001",
+    "officialSummaryCandidates": [
+      {
+        "bodyMarkdown": "Revises the allocation of money available for making loans from the residential housing infrastructure assistance revolving fund. Adds requirements regarding the location of impact zones designated by a county, city, or town (unit) after June 30, 2026. Requires a unit to approve a project that complies with the legal restrictions in effect on the date the project's permit application is submitted. After December 31, 2026, restricts a unit's ability to impose and increase fees related to building approvals and permits. Delays the implementation of building permit increases to 180 days after publication of the ordinance. Beginning January 1, 2027, requires a unit to annually report the unit's housing status to the Indiana housing and community development authority. Requires the department of environmental management to review and update its Indiana Storm Water Quality Manual not later than December 1, 2026. Prohibits the state or local government from requiring a person intending to fill land in a flood plain to provide compensatory storage at a ratio greater than three (mitigated land) to one (filled land). Requires a unit to forfeit or refund regulatory fees if the unit fails to meet statutory deadlines for issuing a Class 2 building permit. After June 30, 2026, prohibits a state agency or political subdivision from requiring the installation of the following: (1) An arc-fault circuit interrupter in Class 2 structure or structure classified as an R-2 building occupancy classification. (2) An emergency responder communications enhancement system in a Class 1 structure. Repeals a provision that would have reinstated on July 1, 2027, the statute in effect before its amendment in the 2023 regular session of the general assembly setting forth the authorization and procedures for establishing a residential housing development program (program). Amends the current statute for establishing a program to provide that a program terminates: (1) 25 years (instead of 20 years) after the date on which the first obligation was incurred to pay principal and interest on obligations payable from tax increment revenues from the program; or (2) on the date on which the bond obligations or lease rentals are satisfied. Requires a unit not later than January 1, 2027 to: (1) review its unified development ordinance in a public hearing with the purpose of increasing housing development; and (2) report to the executive director of legislative services agency. Urges assignment of the topic of housing developments by religious institutions to an interim study committee. Resolves conflicts for IC 36-2-4-8, which was amended by both P.L.22-2021 and P.L.152-2021. Increases the average construction cost allowable for certain housing projects to be completed by a housing authority. Provides that bonds, notes, or warrants of a housing authority may be sold at less than par value at a negotiated sale.",
+        "crsActionDate": null,
+        "generatedAt": "2026-12-11T22:24:51.762Z",
+        "generator": "lsa",
+        "headline": "Housing matters.",
+        "isCurrent": true,
+        "model": null,
+        "promptVersion": null,
+        "versionName": "Enrolled House Bill (H)",
+        "versionSequence": 6,
+        "versionSourceKey": "HB1001.06.ENRS"
+      }
+    ],
+    "officialTitle": null,
+    "rollCalls": [
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 21,
+        "notVotingCount": 7,
+        "passed": true,
+        "presentCount": 0,
+        "question": "HB 1001 - Miller D",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 372,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:372"
+        },
+        "votedAt": "2026-02-25T19:04:14.000Z",
+        "votedOn": "2026-02-25",
+        "yesCount": 72
+      },
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 13,
+        "notVotingCount": 2,
+        "passed": true,
+        "presentCount": 0,
+        "question": "HB 1001 - Garten - 3rd Reading",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 223,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:223"
+        },
+        "votedAt": "2026-02-24T15:49:31.000Z",
+        "votedOn": "2026-02-24",
+        "yesCount": 35
+      },
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 15,
+        "notVotingCount": 9,
+        "passed": true,
+        "presentCount": 0,
+        "question": "HB 1001 - Miller D - 3rd Reading",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 107,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:107"
+        },
+        "votedAt": "2026-01-27T23:48:42.000Z",
+        "votedOn": "2026-01-27",
+        "yesCount": 76
+      }
+    ],
+    "routeKey": {
+      "billType": "hb",
+      "level": "state",
+      "number": 1001,
+      "sessionIdentifier": "2026"
+    },
+    "sessionName": "2026 Regular Session",
+    "slug": "hb-1001-2026",
+    "sponsorships": [
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Doug Miller",
+          "familyName": "Miller",
+          "party": "Republican",
+          "slug": "doug-miller"
+        },
+        "role": "author",
+        "sponsorName": "Doug Miller",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Tim O'Brien",
+          "familyName": "O'Brien",
+          "party": "Republican",
+          "slug": "tim-obrien"
+        },
+        "role": "coauthor",
+        "sponsorName": "Timothy O'Brien",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Tony Isa",
+          "familyName": "Isa",
+          "party": "Republican",
+          "slug": "tony-isa"
+        },
+        "role": "coauthor",
+        "sponsorName": "Tony Isa",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "David Niezgodski",
+          "familyName": "Niezgodski",
+          "party": "Democratic",
+          "slug": "david-niezgodski"
+        },
+        "role": "cosponsor",
+        "sponsorName": "David Niezgodski",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Blake Doriot",
+          "familyName": "Doriot",
+          "party": "Republican",
+          "slug": "blake-doriot"
+        },
+        "role": "sponsor",
+        "sponsorName": "Blake Doriot",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Chris Garten",
+          "familyName": "Garten",
+          "party": "Republican",
+          "slug": "chris-garten"
+        },
+        "role": "sponsor",
+        "sponsorName": "Chris Garten",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      }
+    ],
+    "title": "Housing matters.",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.01.INTR.pdf"
+          }
+        ],
+        "name": "Introduced House Bill (H)",
+        "publishedOn": null,
+        "sequence": 1,
+        "sourceKey": "HB1001.01.INTR"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.02.COMH.pdf"
+          }
+        ],
+        "name": "House Bill (H)",
+        "publishedOn": null,
+        "sequence": 2,
+        "sourceKey": "HB1001.02.COMH"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.03.ENGH.pdf"
+          }
+        ],
+        "name": "Engrossed House Bill (S)",
+        "publishedOn": null,
+        "sequence": 3,
+        "sourceKey": "HB1001.03.ENGH"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.04.COMS.pdf"
+          }
+        ],
+        "name": "House Bill (S)",
+        "publishedOn": null,
+        "sequence": 4,
+        "sourceKey": "HB1001.04.COMS"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.05.ENGS.pdf"
+          }
+        ],
+        "name": "Engrossed House Bill (H)",
+        "publishedOn": null,
+        "sequence": 5,
+        "sourceKey": "HB1001.05.ENGS"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.06.ENRS.pdf"
+          }
+        ],
+        "name": "Enrolled House Bill (H)",
+        "publishedOn": null,
+        "sequence": 6,
+        "sourceKey": "HB1001.06.ENRS"
+      }
+    ]
+  }
+}

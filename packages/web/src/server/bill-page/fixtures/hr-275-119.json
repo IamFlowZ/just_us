@@ -1,0 +1,368 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": {
+      "actions": [
+        24,
+        20
+      ]
+    }
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2025-06-27",
+        "chamber": "senate",
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Received in the Senate and Read twice and referred to the Committee on Homeland Security and Governmental Affairs.",
+        "sequence": 1
+      },
+      {
+        "actedAt": "2025-06-26T19:36:49.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "CORRECTION TO ENGROSSMENT - Ms. Greene (GA) asked unanimous consent that in the engrossment of H.R. 275, the Clerk be directed to make corrections, which were placed at the desk. Agreed to without objection.",
+        "sequence": 2
+      },
+      {
+        "actedAt": "2025-06-26T19:36:48.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Motion to reconsider laid on the table Agreed to without objection.",
+        "sequence": 3
+      },
+      {
+        "actedAt": "2025-06-26T19:36:46.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "On passage Passed by the Yeas and Nays: 231 - 182 (Roll no. 184). (text of amendment in the nature of a substitute: CR H2989)",
+        "sequence": 4
+      },
+      {
+        "actedAt": "2025-06-26T19:36:46.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": null,
+        "classification": [
+          "floor"
+        ],
+        "description": "Passed/agreed to in House: On passage Passed by the Yeas and Nays: 231 - 182 (Roll no. 184). (text of amendment in the nature of a substitute: CR H2989)",
+        "sequence": 5
+      },
+      {
+        "actedAt": "2025-06-26T19:27:34.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Considered as unfinished business. (consideration: CR H2994-2995)",
+        "sequence": 6
+      },
+      {
+        "actedAt": "2025-06-26T17:42:52.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "POSTPONED PROCEEDINGS - At the conclusion of debate on H.R. 275, the Chair put the question on passage of the bill and by voice vote, announced that the ayes had prevailed. Mr. Correa demanded the yeas and nays and the Chair postponed further proceedings until a time to be announced.",
+        "sequence": 7
+      },
+      {
+        "actedAt": "2025-06-26T17:42:01.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The previous question was ordered pursuant to the rule.",
+        "sequence": 8
+      },
+      {
+        "actedAt": "2025-06-26T17:03:46.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "DEBATE - The House proceeded with one hour of debate on H.R. 275.",
+        "sequence": 9
+      },
+      {
+        "actedAt": "2025-06-26T17:02:41.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Rule provides for consideration of H.R. 3944, H.R. 275, H.R. 875 and H. Res. 516. The resolution provides for consideration of H.R. 3944 under a structured rule and H.R. 275, H.R. 875, and H.Res. 516 under a closed rule, with one hour of general debate on each measure. The resolution provides for one motion to recommit on H.R. 3944, H.R. 275, and H.R. 875.",
+        "sequence": 10
+      },
+      {
+        "actedAt": "2025-06-26T17:02:36.000Z",
+        "actedOn": "2025-06-26",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Considered under the provisions of rule H. Res. 530. (consideration: CR H2989-2993)",
+        "sequence": 11
+      },
+      {
+        "actedAt": "2025-06-24T00:24:48.000Z",
+        "actedOn": "2025-06-23",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Rules Committee Resolution H. Res. 530 Reported to House. Rule provides for consideration of H.R. 3944, H.R. 275, H.R. 875 and H. Res. 516. The resolution provides for consideration of H.R. 3944 under a structured rule and H.R. 275, H.R. 875, and H.Res. 516 under a closed rule, with one hour of general debate on each measure. The resolution provides for one motion to recommit on H.R. 3944, H.R. 275, and H.R. 875.",
+        "sequence": 12
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-06-17",
+        "chamber": "house",
+        "classification": [
+          "calendars"
+        ],
+        "description": "Placed on the Union Calendar, Calendar No. 130.",
+        "sequence": 13
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-06-17",
+        "chamber": "house",
+        "classification": [
+          "committee"
+        ],
+        "description": "Reported (Amended) by the Committee on Homeland Security. H. Rept. 119-163.",
+        "sequence": 14
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-06-17",
+        "chamber": null,
+        "classification": [
+          "committee"
+        ],
+        "description": "Reported (Amended) by the Committee on Homeland Security. H. Rept. 119-163.",
+        "sequence": 15
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-04-09",
+        "chamber": "house",
+        "classification": [
+          "committee"
+        ],
+        "description": "Ordered to be Reported (Amended) by the Yeas and Nays: 15 - 12.",
+        "sequence": 16
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-04-09",
+        "chamber": "house",
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee Consideration and Mark-up Session Held",
+        "sequence": 17
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-04-09",
+        "chamber": "house",
+        "classification": [
+          "committee"
+        ],
+        "description": "Subcommittee on Counterterrorism and Intelligence Discharged",
+        "sequence": 18
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-04-09",
+        "chamber": "house",
+        "classification": [
+          "committee"
+        ],
+        "description": "Subcommittee on Border Security and Enforcement Discharged",
+        "sequence": 19
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-01-19",
+        "chamber": "house",
+        "classification": [
+          "committee"
+        ],
+        "description": "Referred to the Subcommittee on Counterterrorism and Intelligence.",
+        "sequence": 20
+      }
+    ],
+    "chamberOfOrigin": "house",
+    "detailPending": false,
+    "federalCosponsorCount": 6,
+    "federalSponsor": {
+      "bioguideId": "G000596",
+      "district": 14,
+      "firstName": "Marjorie",
+      "isHouseMember": true,
+      "lastName": "Greene",
+      "legislatorSlug": null,
+      "middleName": "Taylor",
+      "partyCode": "R",
+      "stateCode": "GA"
+    },
+    "identifier": "H.R. 275",
+    "introducedOn": "2025-01-09",
+    "latestAction": {
+      "actedOn": "2025-06-27",
+      "description": "Received in the Senate and Read twice and referred to the Committee on Homeland Security and Governmental Affairs."
+    },
+    "officialPageUrl": "https://www.congress.gov/bill/119th-congress/house-bill/275",
+    "officialSummaryCandidates": [
+      {
+        "bodyMarkdown": "**Special Interest Alien Reporting Act of 2024 \\[ *sic* \\]**\n\nThis bill requires the Department of Homeland Security (DHS) to report every month on non-U.S. nationals ( *aliens* under federal law) who attempt to unlawfully enter the United States and who potentially pose a national security risk. DHS must report on (1) the number of individuals, (2) the nationalities or countries of last residence of these individuals, and (3) the location of the encounters.",
+        "crsActionDate": "2025-01-09",
+        "generatedAt": "2025-02-27T15:13:52.000Z",
+        "generator": "crs",
+        "headline": "Introduced in House",
+        "isCurrent": true,
+        "model": null,
+        "promptVersion": null,
+        "versionName": "Introduced in House",
+        "versionSequence": 4,
+        "versionSourceKey": "ih"
+      }
+    ],
+    "officialTitle": null,
+    "rollCalls": [
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 182,
+        "notVotingCount": 18,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Passage",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 1,
+          "level": "federal",
+          "rollCallNumber": 184,
+          "sessionIdentifier": "119",
+          "sourceId": "119-1-184"
+        },
+        "votedAt": "2025-06-26T19:36:00.000Z",
+        "votedOn": "2025-06-26",
+        "yesCount": 231
+      }
+    ],
+    "routeKey": {
+      "billType": "hr",
+      "level": "federal",
+      "number": 275,
+      "sessionIdentifier": "119"
+    },
+    "sessionName": "119th Congress",
+    "slug": "hr-275-119",
+    "sponsorships": [],
+    "title": "Special Interest Alien Reporting Act of 2025",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275rfs.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275rfs.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275rfs.xml"
+          }
+        ],
+        "name": "Referred in Senate",
+        "publishedOn": "2025-06-27",
+        "sequence": 1,
+        "sourceKey": "rfs"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275eh.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275eh.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275eh.xml"
+          }
+        ],
+        "name": "Engrossed in House",
+        "publishedOn": "2025-06-26",
+        "sequence": 2,
+        "sourceKey": "eh"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275rh.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275rh.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275rh.xml"
+          }
+        ],
+        "name": "Reported in House",
+        "publishedOn": "2025-06-17",
+        "sequence": 3,
+        "sourceKey": "rh"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275ih.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275ih.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr275/BILLS-119hr275ih.xml"
+          }
+        ],
+        "name": "Introduced in House",
+        "publishedOn": "2025-01-09",
+        "sequence": 4,
+        "sourceKey": "ih"
+      }
+    ]
+  }
+}

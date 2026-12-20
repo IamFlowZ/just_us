@@ -1,0 +1,767 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-28",
+        "chamber": "house",
+        "classification": [],
+        "description": "Authored by Representative O'Brien",
+        "sequence": 0
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-28",
+        "chamber": "house",
+        "classification": [],
+        "description": "Coauthored by Representatives Heaton, Lehman, Abbott, Aylesworth, Baird, Bartels, Bascom, Clere, Commons, Criswell, Culp, Gore, Goss-Reaves, Haggard, Hall, Hamilton, Heine, Isa, Judy, Karickhoff, Lauer, Ledbetter, Lindauer, Lucas, Manning, May, Mayfield, McNamara, Miller D, Miller K, Morris, Novak, Olthoff, Pfaff, Pressel, Pryor, Rowray, Shonkwiler, Smaltz, Teshka, Thompson, VanNatter, Wesco, Yocum, Zimmerman",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-28",
+        "chamber": "house",
+        "classification": [
+          "passage",
+          "reading-1"
+        ],
+        "description": "First reading: adopted",
+        "sequence": 2
+      }
+    ],
+    "chamberOfOrigin": "house",
+    "detailPending": false,
+    "federalCosponsorCount": null,
+    "federalSponsor": null,
+    "identifier": "HR 15",
+    "introducedOn": "2026-01-28",
+    "latestAction": {
+      "actedOn": "2026-01-28",
+      "description": "First reading: adopted"
+    },
+    "officialPageUrl": "https://iga.in.gov/legislative/2026/resolutions/house/simple/15",
+    "officialSummaryCandidates": [],
+    "officialTitle": null,
+    "rollCalls": [],
+    "routeKey": {
+      "billType": "hr",
+      "level": "state",
+      "number": 15,
+      "sessionIdentifier": "2026"
+    },
+    "sessionName": "2026 Regular Session",
+    "slug": "hr-15-2026",
+    "sponsorships": [
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Tim O'Brien",
+          "familyName": "O'Brien",
+          "party": "Republican",
+          "slug": "tim-obrien"
+        },
+        "role": "author",
+        "sponsorName": "Timothy O'Brien",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Craig Haggard",
+          "familyName": "Haggard",
+          "party": "Republican",
+          "slug": "craig-haggard"
+        },
+        "role": "coauthor",
+        "sponsorName": "Craig Haggard",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Peggy Mayfield",
+          "familyName": "Mayfield",
+          "party": "Republican",
+          "slug": "peggy-mayfield"
+        },
+        "role": "coauthor",
+        "sponsorName": "Peggy Mayfield",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Kendell Culp",
+          "familyName": "Culp",
+          "party": "Republican",
+          "slug": "kendell-culp"
+        },
+        "role": "coauthor",
+        "sponsorName": "Kendell Culp",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Tonya Pfaff",
+          "familyName": "Pfaff",
+          "party": "Democratic",
+          "slug": "tonya-pfaff"
+        },
+        "role": "coauthor",
+        "sponsorName": "Tonya Pfaff",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Heath VanNatter",
+          "familyName": "VanNatter",
+          "party": "Republican",
+          "slug": "heath-vannatter"
+        },
+        "role": "coauthor",
+        "sponsorName": "Heath VanNatter",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Matt Commons",
+          "familyName": "Commons",
+          "party": "Republican",
+          "slug": "matt-commons"
+        },
+        "role": "coauthor",
+        "sponsorName": "Matt Commons",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Bob Morris",
+          "familyName": "Morris",
+          "party": "Republican",
+          "slug": "bob-morris"
+        },
+        "role": "coauthor",
+        "sponsorName": "Robert Morris",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Shane Lindauer",
+          "familyName": "Lindauer",
+          "party": "Republican",
+          "slug": "shane-lindauer"
+        },
+        "role": "coauthor",
+        "sponsorName": "Shane Lindauer",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Mike Aylesworth",
+          "familyName": "Aylesworth",
+          "party": "Republican",
+          "slug": "mike-aylesworth"
+        },
+        "role": "coauthor",
+        "sponsorName": "Mike Aylesworth",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Mitch Gore",
+          "familyName": "Gore",
+          "party": "Democratic",
+          "slug": "mitch-gore"
+        },
+        "role": "coauthor",
+        "sponsorName": "Mitch Gore",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Mike Karickhoff",
+          "familyName": "Karickhoff",
+          "party": "Republican",
+          "slug": "mike-karickhoff"
+        },
+        "role": "coauthor",
+        "sponsorName": "Michael Karickhoff",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Alaina Shonkwiler",
+          "familyName": "Shonkwiler",
+          "party": "Republican",
+          "slug": "alaina-shonkwiler"
+        },
+        "role": "coauthor",
+        "sponsorName": "Alaina Shonkwiler",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Chris Judy",
+          "familyName": "Judy",
+          "party": "Republican",
+          "slug": "chris-judy"
+        },
+        "role": "coauthor",
+        "sponsorName": "Chris Judy",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Jim Pressel",
+          "familyName": "Pressel",
+          "party": "Republican",
+          "slug": "jim-pressel"
+        },
+        "role": "coauthor",
+        "sponsorName": "Jim Pressel",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Matt Lehman",
+          "familyName": "Lehman",
+          "party": "Republican",
+          "slug": "matt-lehman"
+        },
+        "role": "coauthor",
+        "sponsorName": "Matt Lehman",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Lori Goss-Reaves",
+          "familyName": "Goss-Reaves",
+          "party": "Republican",
+          "slug": "lori-goss-reaves"
+        },
+        "role": "coauthor",
+        "sponsorName": "Lori Goss-Reaves",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Garrett Bascom",
+          "familyName": "Bascom",
+          "party": "Republican",
+          "slug": "garrett-bascom"
+        },
+        "role": "coauthor",
+        "sponsorName": "Garrett Bascom",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Doug Miller",
+          "familyName": "Miller",
+          "party": "Republican",
+          "slug": "doug-miller"
+        },
+        "role": "coauthor",
+        "sponsorName": "Doug Miller",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Jeff Thompson",
+          "familyName": "Thompson",
+          "party": "Republican",
+          "slug": "jeff-thompson"
+        },
+        "role": "coauthor",
+        "sponsorName": "Jeffrey Thompson",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Jim Lucas",
+          "familyName": "Lucas",
+          "party": "Republican",
+          "slug": "jim-lucas"
+        },
+        "role": "coauthor",
+        "sponsorName": "Jim Lucas",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Randy Novak",
+          "familyName": "Novak",
+          "party": "Democratic",
+          "slug": "randy-novak"
+        },
+        "role": "coauthor",
+        "sponsorName": "Randy Novak",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Bob Heaton",
+          "familyName": "Heaton",
+          "party": "Republican",
+          "slug": "bob-heaton"
+        },
+        "role": "coauthor",
+        "sponsorName": "Robert Heaton",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Alex Zimmerman",
+          "familyName": "Zimmerman",
+          "party": "Republican",
+          "slug": "alex-zimmerman"
+        },
+        "role": "coauthor",
+        "sponsorName": "Alex Zimmerman",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Cherrish Pryor",
+          "familyName": "Pryor",
+          "party": "Democratic",
+          "slug": "cherrish-pryor"
+        },
+        "role": "coauthor",
+        "sponsorName": "Cherrish Pryor",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "David Abbott",
+          "familyName": "Abbott",
+          "party": "Republican",
+          "slug": "david-abbott"
+        },
+        "role": "coauthor",
+        "sponsorName": "David Abbott",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Kyle Miller",
+          "familyName": "Miller",
+          "party": "Democratic",
+          "slug": "kyle-miller"
+        },
+        "role": "coauthor",
+        "sponsorName": "Kyle Miller",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Beau Baird",
+          "familyName": "Baird",
+          "party": "Republican",
+          "slug": "beau-baird"
+        },
+        "role": "coauthor",
+        "sponsorName": "Beau Baird",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Wendy McNamara",
+          "familyName": "McNamara",
+          "party": "Republican",
+          "slug": "wendy-mcnamara"
+        },
+        "role": "coauthor",
+        "sponsorName": "Wendy McNamara",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Ethan Manning",
+          "familyName": "Manning",
+          "party": "Republican",
+          "slug": "ethan-manning"
+        },
+        "role": "coauthor",
+        "sponsorName": "Ethan Manning",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Ed Clere",
+          "familyName": "Clere",
+          "party": "Independent",
+          "slug": "ed-clere"
+        },
+        "role": "coauthor",
+        "sponsorName": "Edward Clere",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Jake Teshka",
+          "familyName": "Teshka",
+          "party": "Republican",
+          "slug": "jake-teshka"
+        },
+        "role": "coauthor",
+        "sponsorName": "Jake Teshka",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Ryan Lauer",
+          "familyName": "Lauer",
+          "party": "Republican",
+          "slug": "ryan-lauer"
+        },
+        "role": "coauthor",
+        "sponsorName": "Ryan Lauer",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Steve Bartels",
+          "familyName": "Bartels",
+          "party": "Republican",
+          "slug": "steve-bartels"
+        },
+        "role": "coauthor",
+        "sponsorName": "Steve Bartels",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Julie Olthoff",
+          "familyName": "Olthoff",
+          "party": "Republican",
+          "slug": "julie-olthoff"
+        },
+        "role": "coauthor",
+        "sponsorName": "Julie Olthoff",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Dave Hall",
+          "familyName": "Hall",
+          "party": "Republican",
+          "slug": "dave-hall"
+        },
+        "role": "coauthor",
+        "sponsorName": "Dave Hall",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Cindy Ledbetter",
+          "familyName": "Ledbetter",
+          "party": "Republican",
+          "slug": "cindy-ledbetter"
+        },
+        "role": "coauthor",
+        "sponsorName": "Cindy Ledbetter",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Cory Criswell",
+          "familyName": "Criswell",
+          "party": "Republican",
+          "slug": "cory-criswell"
+        },
+        "role": "coauthor",
+        "sponsorName": "Cory Criswell",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Tony Isa",
+          "familyName": "Isa",
+          "party": "Republican",
+          "slug": "tony-isa"
+        },
+        "role": "coauthor",
+        "sponsorName": "Tony Isa",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Ben Smaltz",
+          "familyName": "Smaltz",
+          "party": "Republican",
+          "slug": "ben-smaltz"
+        },
+        "role": "coauthor",
+        "sponsorName": "Ben Smaltz",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Carey Hamilton",
+          "familyName": "Hamilton",
+          "party": "Democratic",
+          "slug": "carey-hamilton"
+        },
+        "role": "coauthor",
+        "sponsorName": "Carey Hamilton",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Dave Heine",
+          "familyName": "Heine",
+          "party": "Republican",
+          "slug": "dave-heine"
+        },
+        "role": "coauthor",
+        "sponsorName": "Dave Heine",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Chris May",
+          "familyName": "May",
+          "party": "Republican",
+          "slug": "chris-may"
+        },
+        "role": "coauthor",
+        "sponsorName": "Chris May",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Elizabeth Rowray",
+          "familyName": "Rowray",
+          "party": "Republican",
+          "slug": "elizabeth-rowray"
+        },
+        "role": "coauthor",
+        "sponsorName": "Elizabeth Rowray",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Tim Yocum",
+          "familyName": "Yocum",
+          "party": "Republican",
+          "slug": "tim-yocum"
+        },
+        "role": "coauthor",
+        "sponsorName": "Tim Yocum",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Tim Wesco",
+          "familyName": "Wesco",
+          "party": "Republican",
+          "slug": "tim-wesco"
+        },
+        "role": "coauthor",
+        "sponsorName": "Timothy Wesco",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      }
+    ],
+    "title": "To commemorate the 250th Anniversary, or semiquincentennial, of the founding of the United States of America.",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/house/resolutions/HR0015/HR0015.01.INTR.pdf"
+          }
+        ],
+        "name": "Introduced House Resolution (H)",
+        "publishedOn": null,
+        "sequence": 1,
+        "sourceKey": "HR0015.01.INTR"
+      }
+    ]
+  }
+}

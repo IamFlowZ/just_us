@@ -49,3 +49,14 @@ describe('parseBillVersionLinks on recorded values', () => {
     expect(() => parseBillVersionLinks({}, 'hr-1-119 ih')).toThrow(WebStoredDataInvalidError);
   });
 });
+
+describe('parseBillVersionLinks refuses non-http URLs (M2-07)', () => {
+  it.each(['javascript:alert(1)', 'data:text/html,x', '/relative.pdf', 'ftp://example.gov/a.pdf'])(
+    '%j throws WebStoredDataInvalidError',
+    (url) => {
+      expect(() =>
+        parseBillVersionLinks([{ media_type: 'text/html', url }], 'hr-1-119 enr'),
+      ).toThrow(WebStoredDataInvalidError);
+    },
+  );
+});
