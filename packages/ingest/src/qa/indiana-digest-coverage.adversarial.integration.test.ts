@@ -11,6 +11,7 @@ import { loadBillBundle } from '../indiana/load/load-bill-bundle.js';
 import { mapDigest } from '../indiana/map/map-digest.js';
 import { bundleOf, readSession2026Id } from '../indiana/test-support/bill-bundles.js';
 import {
+  recordedBill,
   recordedBills,
   recordedDigestEdgeBill,
 } from '../indiana/test-support/recorded-fixtures.js';
@@ -93,5 +94,23 @@ describe('indiana-digest-coverage SQL versus mapDigest', () => {
   // Fixed: the SQL collapses the mapper's whitespace set (DIGEST_WHITESPACE_CLASS), U+00A0 included.
   it('SQL and mapper agree: "None" with a non-breaking space', async () => {
     expect(await agrees([{ abstract: 'None\u00a0', note: 'Digest' }])).toBe(true);
+  });
+
+  // M2-13 AC2: a deferred bill (digest upstream, no live version) joins the denominator only; every
+  // count for the bills that do have a live version stays as it was, and it is not "not current".
+  it('a deferred bill leaves the coverage of bills with a live version unchanged', async () => {
+    const before = (await collectQaReport({ db: database.db, clock: CLOCK })).digests[0];
+    const session = await readSession2026Id(database.db);
+    const hb1065 = recordedBill('HB 1065');
+    expect(hb1065.versions.length).toBeGreaterThan(0);
+    await loadBillBundle(database.db, bundleOf({ ...hb1065, versions: [] }, session), null);
+    const after = (await collectQaReport({ db: database.db, clock: CLOCK })).digests[0];
+    expect(before).toMatchObject({ sourceDigestNotCurrent: 0, sourceDigestDeferred: 0 });
+    expect(after).toEqual({
+      ...before,
+      eligibleBills: (before?.eligibleBills ?? 0) + 1,
+      sourceDigestDeferred: 1,
+      examples: { ...before?.examples, sourceDigestDeferred: ['HB 1065'] },
+    });
   });
 });
