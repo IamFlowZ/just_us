@@ -1,0 +1,143 @@
+# EC2 staging runbook (M2-10)
+
+Skeleton written by the implementer on 2026-12-19 from `docs/design/M2-10-deploy-slice-staging.md` §4 and §8.4. The
+operator fills in every `OBSERVED:` line on the first provisioning and records deviations inline. Nothing below has
+run against AWS yet; the local rehearsal (`just deploy-local-up`) exercises everything except S3, IMDS, systemd and
+public TLS.
+
+## 1. What this is
+
+One t4g.medium in one CloudFormation stack (`deploy/aws/staging-stack.yaml`): Postgres, the web server and every job
+run in Docker (`deploy/Dockerfile`, images `just-us-web` and `just-us-jobs`); Caddy, Docker, the AWS CLI and `just`
+are host packages. Caddy serves the static release from `/srv/just-us/site/current/client` and proxies only
+`/lookup/results` to Node on 127.0.0.1:4321. systemd timers run the ingests, `qa`, the site release and the nightly dump
+to S3. Logs stay in journald; `just-us-status` is the one command a human reads.
+
+### Blocking inputs
+
+Every placeholder lives in `deploy/inputs.env`. Change it there, commit, publish, deploy.
+
+| # | Input | Placeholder in use | Variable | OBSERVED (value actually used) |
+|---|---|---|---|---|
+| 1 | AWS account and a laptop identity that can create a stack | none: provisioning blocks | `AWS_PROFILE` (laptop shell) | |
+| 2 | Region | `us-east-2` | `AWS_REGION` | |
+| 3 | Domain, registrar, DNS | EC2 public DNS of the Elastic IP | `SITE_ADDRESS` | |
+| 4 | ACME contact e-mail | none, so `tls internal` | `ACME_EMAIL`, `CADDY_TLS` | |
+| 5 | SSH key or SSM only | SSM only | `KEY_PAIR_NAME`, `SSH_CIDR` (both empty) | |
+| 6 | API keys for the box | the laptop's keys; federal at 2,000/hour | typed into `just-us-write-secrets`; `FEDERAL_RATE` | |
+| 7 | Staging database name | `justus_production` | `JUST_US_DATABASE` | |
+| 8 | One box or two | one | `STACK_NAME` | |
+| 9 | Code delivery | git bundle in S3 | `DEPLOY_BUCKET` (empty = `just-us-staging-<account>`) | |
+| 10 | Budget alarm e-mail | none | `BUDGET_EMAIL` | |
+
+System of record (Dakota, 2026-12-19): once the box runs timers, it is the system of record. The laptop stops
+scheduled or production ingests and pulls `dumps/daily/` when it needs production data. Open States' 250/day is shared
+by any process using the same key.
+
+## 2. Laptop prerequisites
+
+- AWS CLI v2 and the Session Manager plugin (operator only), signed in: `aws configure sso`, then `export AWS_PROFILE=…`.
+- Docker (Colima here). `just deploy-check` must pass: shellcheck, cfn-lint, `caddy validate`, compose config.
+- Optional rehearsal: `just deploy-images`, then `just deploy-local-up` (restores the newest `.claude/dumps` file into
+  a separate local stack and runs the smoke check at https://localhost:8443); `just deploy-local-down --volumes` resets it.
+
+## 3. From nothing
+
+1. Laptop: `just deploy-check`.
+2. Laptop: `deploy/laptop/stack.sh` (no argument) creates the bucket, role, instance profile and security group, and no
+   instance. OBSERVED: stack outputs.
+3. Laptop: `just deploy-publish HEAD` prints the sha and uploads `source/<sha>.bundle`. Then upload the seed dump:
+   `aws s3 cp .claude/dumps/<newest>.dump s3://<bucket>/seed/ --sse AES256`.
+4. Laptop: `deploy/laptop/stack.sh source/<sha>.bundle` launches the instance and the Elastic IP. First boot
+   (`deploy/install/user-data.sh`) installs the aws-cli snap, verifies and clones the bundle into `/srv/just-us/src`, and
+   runs `deploy/install/install.sh` (Docker and Caddy apt repos with pinned key fingerprints, checksummed `just`, dirs,
+   units, swap, `systemd-analyze verify`, `caddy validate`; enables only `just-us-imds-guard` and `caddy`).
+   Wait for `/var/lib/just-us/first-boot.done` (`aws ssm start-session --target <instance-id>`, then
+   `sudo tail -f /var/log/just-us-first-boot.log`). OBSERVED: first-boot duration.
+5. SSM session: `sudo just-us-write-secrets` (prompts for the two API keys without echo, generates both database
+   passwords, writes `/etc/just-us/{jobs,web,postgres}.env` 0600).
+6. SSM session: `sudo just-us-set-site-address` (defaults to the instance's public hostname; install.sh already seeded
+   it when input 3 was empty).
+7. SSM session: `sudo just-us-deploy <sha> --restore-from seed/<file>.dump`. It converges, builds both images, restores
+   (`just-us-restore`: reader role first, refuses an existing database, `pg_restore --exit-on-error
+   --single-transaction`), migrates, creates the web role from a SCRAM verifier, forces a release, smoke-checks and
+   enables the six timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
+8. Acceptance: section 5.
+
+## 4. TLS
+
+Before a domain exists, staging serves the EC2 name with Caddy's internal CA (`CADDY_TLS=internal`; browsers warn; the
+smoke check and probe take `--insecure`).
+
+Let's Encrypt trial for the EC2 name (S10): in `/etc/just-us/host.env` set
+`ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory`, `ACME_EMAIL=<real address>`, `CADDY_TLS=<same
+address>`; `sudo systemctl reload caddy`; `journalctl -u caddy | grep -E 'certificate obtained|could not get
+certificate'`; `curl -kvI https://<name> 2>&1 | grep issuer`. Staging issuer → switch `ACME_CA` to production, reload,
+confirm a trusted issuer. Refused → record the error verbatim and return to `CADDY_TLS=internal`.
+OBSERVED: outcome.
+
+Adding a domain later: A record → Elastic IP; `sudo just-us-set-site-address <domain>`; staging CA first as above;
+then `sudo just-us-site-release --force` because the origin changed (`allowedDomains` and canonical URLs are built in).
+
+## 5. Acceptance checklist
+
+`$O` is `SITE_ORIGIN`. Add `--insecure` / `-k` while `CADDY_TLS=internal`.
+
+| # | Check | Pass | OBSERVED |
+|---|---|---|---|
+| S1 | `just-us-smoke "$O" /srv/just-us/site/current` | every page type 200 `text/html` `no-cache`; `/_astro/*` immutable | |
+| S2 | `curl -sI $O/legislators/<slug>/` and `curl -sI $O/legislators/<slug>` | 308 to the slashless URL; slashless 200, no redirect | |
+| S3 | `curl -s -o /dev/null -w '%{http_code}' $O/no-such-page` | 404 with the site's `404.html` | |
+| S4 | `curl -si -X POST "$O/lookup/results?address=1%20Nonexistent%20Fixture%20Way" -d x=` | 303 `Location: /lookup`; `just-us-logs --web --since -5min` shows no new line | |
+| S5 | headers on `/` | HSTS, nosniff, Referrer-Policy, X-Frame-Options, CSP, `X-Robots-Tag: noindex, nofollow`, no `Server` | |
+| S6 | `just-us-rate-limit-probe "$O" --count 1` | 200 and `Cache-Control: no-store`; one `address lookup request finished` line with `outcome`, no address | |
+| S7 | **Shared-bucket and spoofed X-Forwarded-For (M2-09 §6.1).** Source A = the laptop; source B = the instance itself (curl to its own public name: hairpin through the internet gateway, source = the Elastic IP) or CloudShell. From A `just-us-rate-limit-probe "$O" --count 11`; then from B `--count 1`; then from A `just-us-rate-limit-probe "$O" --count 1 --spoof <B's public IP>` (sends `X-Forwarded-For: <B's IP>`) | A: ten 200 then 429; B's first request 200; A's spoofed request 429 (Caddy replaced the header, so it counted against A); `just-us-logs --web` has no loopback warning | |
+| S8 | `sudo systemctl start just-us-ingest-indiana.service`, then wait for natural ticks (federal hourly :17, Indiana 06:30) | `just-us-status`: runs succeeded; `site release finished` with `decision` build or skip as data dictates; web restarted only on build | |
+| S9 | `sudo systemctl start just-us-dump.service`; `aws s3 ls s3://$DUMPS_BUCKET/dumps/daily/` | object listed, size equals the local file, `.uploaded` marker in `/var/lib/just-us/dumps` | |
+| S10 | TLS trial (section 4) | staging issuer, then production; or the refusal recorded | |
+| S11 | Caddy log privacy: from A, `sudo docker compose --project-directory /srv/just-us/compose -f /srv/just-us/compose/compose.yml -f /srv/just-us/compose/compose.staging.yml stop web`, POST `/lookup/results`, start web; `openssl s_client -connect <host>:443 </dev/null` | `journalctl -u caddy --since -10min` has neither A's IP nor `/lookup/results`; the 503 page came with `Retry-After` | |
+| S12 | `sudo just-us-site-rollback`, then `sudo just-us-site-release` | previous release served; the timer run logs `skip held`; `sudo just-us-deploy <same sha>` clears it | |
+| S13 | Sizing: `release-site`'s `durationMs`; `docker stats --no-stream` during a forced build; `free -m` | recorded (decides t4g.small vs medium for production) | |
+| S14 | IMDS guard: `sudo docker compose … --profile jobs run --rm --entrypoint node jobs -e "fetch('http://169.254.169.254/latest/api/token',{method:'PUT'}).then(()=>process.exit(1),()=>process.exit(0))"`; as root `aws sts get-caller-identity` | container refused (exit 0); host call succeeds | |
+
+## 6. Daily operation
+
+- `sudo just-us-status`: timers, failed units, operational events of the last 24 h, current release and `HOLD`, newest
+  S3 dumps, last ten `ingest_runs`, disk and swap.
+- `sudo just-us-logs --events --since -7d`; `--unit ingest-federal`; `--web`; `--postgres`; `--caddy`.
+- One-off jobs: `sudo just-us-job ingest indiana`, `sudo just-us-job qa`.
+- Unit failure meanings (each also writes a `unit-failed` operational event under `just-us-alert`):
+
+| Unit | Exit | Meaning | Action |
+|---|---|---|---|
+| ingest-federal | 3 | item failures (treated as success; holds retry next hour) | none unless repeated |
+| ingest-federal | 1, 2 | run failed / invalid usage | read `just-us-logs --unit ingest-federal` |
+| ingest-indiana(-full) | 75 | Open States daily quota stop | wait for the UTC day; check nothing else uses the key |
+| qa | 3 | data-quality findings | read `just-us-job qa` |
+| site-release | 1 | build failed, sanity check refused the release, or web unhealthy after 60 s | current release stays; read the unit log |
+| dump | 1 | upload failed or size mismatch; the local file is kept | rerun `sudo systemctl start just-us-dump.service` |
+
+## 7. Deploy a new revision, roll back, restore drill
+
+- Deploy: laptop `just deploy-publish <ref>` → box `sudo just-us-deploy <sha>`. It takes a predeploy dump first
+  (`dumps/predeploy/`), then migrates; migrations are additive within a milestone.
+- Rollback: `sudo just-us-site-rollback [<release-name>]` pins an older release and its image, writes `HOLD`; the next
+  `just-us-deploy` clears it. Data is never rolled back by this; restore a predeploy dump into a new name instead.
+- Restore drill: `sudo just-us-restore dumps/daily/<file>.dump --database justus_restore_check`, compare `bills`/`votes`
+  counts with `just-us-status`, then the operator drops `justus_restore_check` by hand. OBSERVED: drill date and counts.
+
+## 8. Disaster recovery
+
+Terminate the instance (or lose it), then `deploy/laptop/stack.sh source/<sha>.bundle` again (the bucket is retained),
+steps 5–7 of section 3 with `--restore-from dumps/daily/<newest>.dump` instead of `seed/`.
+
+## 9. Teardown
+
+Emptying the bucket is an operator decision (it holds the only off-box backups). Then
+`aws cloudformation delete-stack --stack-name just-us-staging --region us-east-2`; the bucket has `DeletionPolicy:
+Retain` and must be removed separately.
+
+## 10. Costs
+
+Design §8.6: about $30.6/month on-demand in us-east-2 (t4g.medium $24.53, gp3 30 GiB $2.40, public IPv4 $3.65, S3
+cents). OBSERVED: first month's bill.
