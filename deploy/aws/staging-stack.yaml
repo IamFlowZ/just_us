@@ -58,7 +58,8 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      BucketName: !If [UseDefaultBucketName, !Sub "just-us-staging-${AWS::AccountId}", !Ref BucketName]
+      BucketName:
+        !If [UseDefaultBucketName, !Sub "just-us-staging-${AWS::AccountId}", !Ref BucketName]
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -250,9 +251,11 @@ Resources:
         TimeUnit: MONTHLY
         BudgetLimit: { Amount: 40, Unit: USD }
       NotificationsWithSubscribers:
-        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+        - Notification:
+            { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
           Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
-        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+        - Notification:
+            { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
           Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
 
 Outputs:
