@@ -16,7 +16,9 @@ import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
 import { getLookupServices } from '@/server/lookup/lookup-services';
 import { headingOf } from '@/server/lookup/lookup-view-model';
 
-const plan = await handleLookupRequest(getLookupServices(), {
+// getLookupServices is passed, not called: building the services happens inside the handler's
+// never-throws boundary.
+const plan = await handleLookupRequest(getLookupServices, {
   request: Astro.request,
   clientAddress: readClientAddress(() => Astro.clientAddress),
 });

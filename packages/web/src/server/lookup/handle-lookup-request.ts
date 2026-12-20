@@ -6,7 +6,7 @@
 import { checkZipCorrection, lookupLegislatorsForAddress, parseAddressInput } from '@just-us/geo';
 import { readDataFreshness } from '../data-freshness.js';
 import { parseLookupForm } from './lookup-form-schema.js';
-import { toLookupLogRecord, writeLookupLog } from './lookup-log.js';
+import { toLookupLogRecord, writeLookupLog, writeServicesUnavailable } from './lookup-log.js';
 import { classifyLookupFailure, type LookupOutcome } from './lookup-outcome.js';
 import { type LookupResponsePlan, planLookupResponse } from './lookup-response.js';
 import type { LookupServices } from './lookup-services.js';
@@ -100,9 +100,10 @@ async function decideOutcome(
   // 7–8. The lookup under a deadline, then the result.
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(services.deadlineMs)]);
-    const db = await services.database();
+    // The database is acquired only once the address resolves: a miss needs none, so the no-match
+    // guidance still shows while the database is down.
     const result = await lookupLegislatorsForAddress(
-      { http: services.http, db, clock: services.clock },
+      { http: services.http, db: services.database, clock: services.clock },
       address.value,
       { signal },
     );
@@ -110,7 +111,7 @@ async function decideOutcome(
       return { kind: 'miss', miss: result.error };
     }
     const zipCheck = checkZipCorrection(address.value, result.value.resolution.matchedAddress);
-    const freshness = await readDataFreshness(db);
+    const freshness = await readDataFreshness(await services.database());
     return { kind: 'resolved', lookup: result.value, zipCheck, freshness };
   } catch (error) {
     return { kind: classifyLookupFailure(error, request.signal.aborted), error };
@@ -123,14 +124,28 @@ function plan(services: LookupServices, outcome: LookupOutcome): LookupResponseP
   return planLookupResponse(outcome, { now: services.clock.now() });
 }
 
+/** The services, or the function that builds them (results.astro passes getLookupServices). */
+export type LookupServicesSource = LookupServices | (() => LookupServices);
+
 /**
  * Never throws: every failure becomes an outcome, and a failure while planning the page (an invalid
- * legislator slug) becomes `failed`. Writes exactly one log line.
+ * legislator slug) becomes `failed`. Writes exactly one log line. Building the services happens
+ * inside this boundary too: a bad environment is a `failed` page (logged through the fallback
+ * logger), never an error the adapter would print with the request URL.
  */
 export async function handleLookupRequest(
-  services: LookupServices,
+  source: LookupServicesSource,
   input: LookupRequestInput,
 ): Promise<LookupResponsePlan> {
+  let services: LookupServices;
+  try {
+    services = typeof source === 'function' ? source() : source;
+  } catch (error) {
+    const failed: LookupOutcome = { kind: 'failed', error };
+    const failedPlan = planLookupResponse(failed, { now: Date.now() });
+    writeServicesUnavailable(toLookupLogRecord(failed, failedPlan.status, 0));
+    return failedPlan;
+  }
   const startedAt = services.clock.now();
   let outcome: LookupOutcome;
   let responsePlan: LookupResponsePlan;

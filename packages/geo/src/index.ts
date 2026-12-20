@@ -58,6 +58,7 @@ export {
   type AddressLookup,
   type AddressLookupDependencies,
   type AddressLookupOptions,
+  type DatabaseSource,
   type DistrictLookupOptions,
   lookupLegislatorsForAddress,
   lookupLegislatorsForDistricts,

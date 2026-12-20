@@ -295,6 +295,37 @@ describe('handleLookupRequest: limits', () => {
 });
 
 describe('handleLookupRequest: the lookup', () => {
+  it('shows the no-match guidance even while the database is down (it is acquired only on a match)', async () => {
+    let databaseCalls = 0;
+    const subject = createLookupHandlerHarness({
+      fetch: REPLAY,
+      database: () => {
+        databaseCalls += 1;
+        return Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:5433'));
+      },
+    });
+    const plan = await handle(subject, formPost({ address: NO_MATCH_FIXTURE.input }));
+    expect(plan).toMatchObject({ status: 200, view: { kind: 'miss', miss: { kind: 'no-match' } } });
+    expect(databaseCalls).toBe(0);
+  });
+
+  it('turns services that cannot be built into a failed page, without throwing', async () => {
+    const plan = await handleLookupRequest(
+      () => {
+        throw new Error('WEB_DATABASE_URL: missing');
+      },
+      {
+        request: formPost({ address: STATEHOUSE_FIXTURE.input }),
+        clientAddress: TEST_CLIENT_ADDRESS,
+      },
+    );
+    expect(plan).toMatchObject({
+      kind: 'page',
+      status: 500,
+      view: { problem: { kind: 'failed' } },
+    });
+  });
+
   it('answers the invented no-match address with 200, the guidance and the form, without the database', async () => {
     const subject = harness({ fetch: REPLAY });
     const plan = await handle(subject, formPost({ address: NO_MATCH_FIXTURE.input }));
