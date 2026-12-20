@@ -21,7 +21,7 @@ import type {
   RecentVoteView,
   SponsoredBillView,
 } from '@/server/read-models/legislator-page-view';
-import { billPath, votePath } from '@/server/site-routes';
+import { billPath, isPageTypeBuilt, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import {
   LEGISLATOR_FIXTURE_SLUGS,
@@ -37,6 +37,7 @@ const isWellFormedText = (text: string): boolean =>
 
 const AS_OF = '2026-12-19';
 const FAKE_BUILT: LinkTargets = { billHref: billPath, voteHref: votePath };
+const GATED: LinkTargets = { billHref: () => null, voteHref: () => null };
 const TITLE_SUFFIX_LENGTH = formatDocumentTitle('').length;
 
 function view(slug: LegislatorFixtureSlug): LegislatorPageView {
@@ -477,7 +478,7 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
 
 describe('(4) accessibility structure', () => {
   const VIEW_STATES = [
-    ['gated', DEFAULT_LINK_TARGETS],
+    ['gated', GATED],
     ['linked', FAKE_BUILT],
   ] as const;
 
@@ -633,25 +634,40 @@ describe('(4) accessibility structure', () => {
 
 describe('(5) link gating', () => {
   it.each(LEGISLATOR_FIXTURE_SLUGS)(
-    '%s: with the legislator and bill page types built, bills link and votes are plain text',
+    '%s: with bill and vote pages not built (an explicit gate), bills and votes are plain text',
     async (slug) => {
-      const model = modelOf(slug, DEFAULT_LINK_TARGETS);
+      // An explicit gate: live PAGE_TYPES changes as page cards merge.
+      const model = modelOf(slug, GATED);
       const document = await renderPage(model);
-      // Bill pages are built since M2-07; vote pages are not yet (M2-08).
       expect(
-        document.querySelectorAll('main a[href^="/votes"], main a[href*="vote"]'),
+        document.querySelectorAll(
+          'main a[href^="/bills"], main a[href^="/votes"], main a[href*="bill"], main a[href*="vote"]',
+        ),
       ).toHaveLength(0);
       for (const item of model.sponsorshipSections.flatMap((section) => section.items)) {
-        expect(item.href).toMatch(/^\/bills\/(?:us|in)\//);
+        expect(item.href).toBeNull();
       }
       for (const row of model.voteRows) expect(row.href).toBeNull();
-      // Every name is still there: a bill link or a plain-text vote name.
+      // Every name is still there as text.
       for (const item of document.querySelectorAll('main li')) {
         expect(item.querySelector('.font-semibold')?.textContent?.length).toBeGreaterThan(0);
       }
       for (const label of document.querySelectorAll('tbody th span.font-semibold')) {
         expect(label.textContent?.length).toBeGreaterThan(0);
       }
+    },
+  );
+
+  it.each(LEGISLATOR_FIXTURE_SLUGS)(
+    '%s: through the live gate (bill and vote pages built), bills and votes link to their exact paths',
+    async (slug) => {
+      expect(isPageTypeBuilt('bill') && isPageTypeBuilt('vote')).toBe(true);
+      const model = modelOf(slug, DEFAULT_LINK_TARGETS);
+      expect(model).toEqual(modelOf(slug, FAKE_BUILT));
+      for (const item of model.sponsorshipSections.flatMap((section) => section.items)) {
+        expect(item.href).toMatch(/^\/bills\/(?:us|in)\//);
+      }
+      for (const row of model.voteRows) expect(row.href).toMatch(/^\/votes\/(?:us|in)\//);
     },
   );
 

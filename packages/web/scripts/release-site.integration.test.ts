@@ -82,8 +82,8 @@ describe('runReleaseSite with the real build', () => {
   it(
     'builds, swaps, skips when unchanged, and rebuilds after a counted ingest run',
     async () => {
-      // The sanity rule needs one page of every type: legislator (M2-06) and bill (M2-07) pages
-      // come from the read-model scenario.
+      // useTestDatabase truncates before each test, so the scenario is seeded here. The sanity rule
+      // needs one page of every type: legislator, bill and vote pages come from the scenario.
       await seedAll(testDatabase.db);
       await insertReadModelScenario(testDatabase.db);
       expect(await release(), JSON.stringify(lastLog())).toBe(0);

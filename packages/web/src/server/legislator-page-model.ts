@@ -32,6 +32,7 @@ import {
   votesEmptySentence,
   votesIntro,
 } from './legislator-copy.js';
+import { type PublishedLinkBuilders, publishedLinkBuilders } from './published-link-builders.js';
 import { LEGISLATOR_PAGE_LIMITS } from './read-models/legislator-page-limits.js';
 import type {
   LegislatorPageView,
@@ -40,30 +41,24 @@ import type {
   SponsoredBillView,
   SponsorshipRoleView,
 } from './read-models/legislator-page-view.js';
-import type { BillRouteKey, VoteRouteKey } from './read-models/route-keys.js';
 import type { SponsorshipRole } from './read-models/sponsorship-roles.js';
 import type { IsoDate } from './read-models/view-primitives.js';
-import { billPath, isPageTypeBuilt, LINKABLE_PAGE_TYPES, votePath } from './site-routes.js';
 import { TRUNCATION_MARK, truncateAtWord } from './truncate-at-word.js';
 
 /** Vote descriptions (nominations, en bloc lists, D15) are cut at a word boundary; the vote page has the full text. */
 export const VOTE_DESCRIPTION_MAX_CHARACTERS = 240;
 
 /**
- * How the model forms link targets. Injected so tests cover the gated and the linked states.
- * Production passes DEFAULT_LINK_TARGETS: each function returns null while its page type is not
- * built (M2-06 §3.2 link gating), so the dist audit never sees a dangling link.
+ * How the model forms link targets: the bill and vote builders of the shared PublishedLinkBuilders
+ * (published-link-builders.ts, one gating mechanism for every page). Injected so tests cover the
+ * gated and the linked states. Production passes DEFAULT_LINK_TARGETS: each function returns null
+ * while its page type is not built (M2-06 §3.2 link gating), so the dist audit never sees a
+ * dangling link.
  */
-export interface LinkTargets {
-  readonly billHref: (key: BillRouteKey) => string | null;
-  readonly voteHref: (key: VoteRouteKey) => string | null;
-}
+export type LinkTargets = Pick<PublishedLinkBuilders, 'billHref' | 'voteHref'>;
 
-/** M2-05's billPath and votePath, gated on isPageTypeBuilt. */
-export const DEFAULT_LINK_TARGETS: LinkTargets = {
-  billHref: (key) => (isPageTypeBuilt(LINKABLE_PAGE_TYPES.bill) ? billPath(key) : null),
-  voteHref: (key) => (isPageTypeBuilt(LINKABLE_PAGE_TYPES.vote) ? votePath(key) : null),
-};
+/** M2-05's billPath and votePath, gated on isPageTypeBuilt (publishedLinkBuilders over PAGE_TYPES). */
+export const DEFAULT_LINK_TARGETS: LinkTargets = publishedLinkBuilders();
 
 /** Where the legislator stands relative to the build date. Derived from terms only (not is_active; §9). */
 export type SeatStatus =

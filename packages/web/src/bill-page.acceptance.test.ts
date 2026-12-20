@@ -16,15 +16,13 @@ import {
   crsOtherSummariesSentence,
   documentTitle,
 } from '@/server/bill-page/bill-page-copy';
+import type { BillPageLinkBuilders as PublishedLinkBuilders } from '@/server/bill-page/bill-page-model';
 import { toBillPageModel } from '@/server/bill-page/bill-page-model';
 import { selectOfficialSummary } from '@/server/bill-page/official-summary';
-import {
-  type PublishedLinkBuilders,
-  publishedLinkBuilders,
-} from '@/server/bill-page/published-link-builders';
 import { parseSummaryMarkdown } from '@/server/bill-page/summary-markdown';
 import { WEB_ERROR_CODES } from '@/server/errors';
 import { PAGE_TYPES } from '@/server/page-types';
+import { publishedLinkBuilders } from '@/server/published-link-builders';
 import type {
   BillActionView,
   BillPageView,
@@ -1061,10 +1059,21 @@ describe('roll calls and link gating', () => {
     }
   });
 
-  it('no builders: no vote or legislator link anywhere', async () => {
-    const html = await renderView(loadBillPageFixture('hr-1-119'));
-    expect(html).not.toMatch(/href="\/votes\//);
-    expect(html).not.toMatch(/href="\/legislators\//);
+  it('no builders: no vote or legislator link anywhere', () => {
+    const view = loadBillPageFixture('hr-1-119');
+    const model = toBillPageModel(view, NO_LINKS);
+    expect(model.rollCalls.every((row) => row.href === null)).toBe(true);
+    expect(JSON.stringify(model)).not.toMatch(/"\/(votes|legislators)\//);
+  });
+
+  it('the route links through the live gate: each roll call to its exact votePath', async () => {
+    // Vote pages are built since M2-08; the route uses the shared publishedLinkBuilders().
+    const view = loadBillPageFixture('hr-1-119');
+    const html = await renderView(view);
+    const linked = [...html.matchAll(/href="(\/votes\/[^"]+)"/g)].map((match) => match[1]);
+    expect(linked.toSorted()).toEqual(
+      view.rollCalls.map((rollCall) => votePath(rollCall.voteRouteKey)).toSorted(),
+    );
   });
 
   it('with builders for both families: exact paths, from the keys', () => {
@@ -1088,9 +1097,9 @@ describe('roll calls and link gating', () => {
   });
 
   it('only the family that is built is linked', () => {
-    // Legislator pages are built on main (M2-06), so the table without that row stands in.
-    const { legislator: _legislatorRow, ...withoutLegislators } = PAGE_TYPES;
-    const onlyVotes = publishedLinkBuilders({ ...withoutLegislators, vote: PAGE_TYPES.bill });
+    // Legislator (M2-06) and vote (M2-08) pages are built on main, so tables without those rows stand in.
+    const { legislator: _legislatorRow, vote: _voteRow, ...neither } = PAGE_TYPES;
+    const onlyVotes = publishedLinkBuilders({ ...neither, vote: PAGE_TYPES.bill });
     expect(onlyVotes.legislatorHref('a-b')).toBeNull();
     const view = loadBillPageFixture('hr-1-119');
     const key = view.rollCalls[0]?.voteRouteKey;
@@ -1098,7 +1107,7 @@ describe('roll calls and link gating', () => {
       throw new Error('fixture has a roll call');
     }
     expect(onlyVotes.voteHref(key)).toMatch(/^\/votes\//);
-    const onlyLegislators = publishedLinkBuilders({ ...PAGE_TYPES, legislator: PAGE_TYPES.bill });
+    const onlyLegislators = publishedLinkBuilders({ ...neither, legislator: PAGE_TYPES.bill });
     expect(onlyLegislators.voteHref(key)).toBeNull();
     expect(onlyLegislators.legislatorHref('a-b')).toBe(legislatorPath('a-b'));
   });

@@ -86,6 +86,142 @@
   }
 }
 
+/* Long unbroken strings in headings ('H.Con.Res. 89', nomination titles) wrap instead of
+ * widening the page at 320 px (1.4.10). */
+h1,
+h2 {
+  overflow-wrap: break-word;
+}
+
+/* Detail pages (M2-08 vote page first): one component class per block, not per-cell utilities, so
+ * a 100-row table stays small. */
+@layer components {
+  /* The table's own scroll region: padding keeps the focus ring of first-column links unclipped,
+   * and the region shows the global ring when it has focus (2.4.7). */
+  .table-scroll {
+    overflow-x: auto;
+    padding: 0.25rem;
+  }
+
+  .vote-page > * + * {
+    margin-top: 2rem;
+  }
+
+  .vote-page h2 {
+    margin-bottom: 0.75rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .vote-page p + p,
+  .vote-page p + dl,
+  .vote-page dl + p,
+  .vote-page p + .table-scroll,
+  .vote-page .table-scroll + p {
+    margin-top: 0.75rem;
+  }
+
+  .vote-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 0.5rem;
+  }
+
+  .vote-facts dt,
+  .vote-totals dt {
+    font-weight: 700;
+  }
+
+  .vote-facts dt::after,
+  .vote-totals dt::after {
+    content: ":";
+  }
+
+  .vote-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+  }
+
+  .vote-totals > div {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .vote-documents {
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+
+  .vote-documents li + li {
+    margin-top: 0.25rem;
+  }
+
+  .positions-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+  }
+
+  .positions-table caption {
+    padding-bottom: 0.5rem;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .positions-table th,
+  .positions-table td {
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .positions-table thead th {
+    border-bottom-width: 2px;
+  }
+
+  .positions-table tbody th {
+    font-weight: 400;
+  }
+
+  .column-label-short {
+    display: none;
+  }
+
+  /* 320 CSS px is 1280 px at 400 % zoom (1.4.10): four columns fit without sideways scrolling.
+   * Tighter cells and a slightly smaller table font; names wrap between words; the District header
+   * shows "Dist." while its full label stays readable to screen readers. */
+  @media (max-width: 30rem) {
+    .positions-table {
+      font-size: 0.875rem;
+    }
+
+    .positions-table th,
+    .positions-table td {
+      padding: 0.25rem;
+    }
+
+    .positions-table tbody th {
+      overflow-wrap: anywhere;
+    }
+
+    .column-label-short {
+      display: inline;
+    }
+
+    .column-label-full {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -139,6 +275,13 @@
   h2,
   h3 {
     break-inside: avoid;
+  }
+
+  /* Table scroll regions print whole (the header row repeats through the thead rule above). */
+  .table-scroll {
+    overflow: visible;
+    padding: 0;
+    outline: none;
   }
 
   h2,

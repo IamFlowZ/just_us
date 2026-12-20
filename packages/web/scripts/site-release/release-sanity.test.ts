@@ -13,7 +13,7 @@ const SAMPLE_PATHS: Readonly<Record<string, string>> = {
   notFound: '404.html',
   legislator: 'legislators/jane-doe/index.html',
   bill: 'bills/us/119/hr/1/index.html',
-  vote: 'votes/us/119/house/2025/1/index.html',
+  vote: 'votes/us/119/1/house/1/index.html',
   lookup: 'lookup/index.html',
 };
 

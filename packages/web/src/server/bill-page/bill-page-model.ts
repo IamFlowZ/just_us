@@ -6,6 +6,7 @@
 import type { GovernmentLevel } from '@just-us/db';
 import { type DisplayDate, toDisplayDate } from '../calendar-dates.js';
 import { WebStoredDataInvalidError } from '../errors.js';
+import type { PublishedLinkBuilders } from '../published-link-builders.js';
 import type {
   BillActionView,
   BillPageView,
@@ -39,7 +40,12 @@ import {
   stateName,
 } from './bill-vocabulary.js';
 import { type OfficialSummaryBlock, selectOfficialSummary } from './official-summary.js';
-import type { PublishedLinkBuilders } from './published-link-builders.js';
+
+/**
+ * The links the bill page forms: the legislator and vote builders of the shared PublishedLinkBuilders
+ * (server/published-link-builders.ts, one gating mechanism for every page family).
+ */
+export type BillPageLinkBuilders = Pick<PublishedLinkBuilders, 'legislatorHref' | 'voteHref'>;
 
 /** Search snippets stop around here; longer titles are cut at a word boundary (metadata only). */
 export const META_DESCRIPTION_MAX_CHARACTERS = 155;
@@ -237,7 +243,7 @@ function officialPage(url: string | null): BillPageModel['officialPage'] {
 
 function federalSponsorPerson(
   sponsor: FederalSponsorView,
-  links: PublishedLinkBuilders,
+  links: BillPageLinkBuilders,
 ): PersonLinkModel {
   const name = [
     federalMemberTitle(sponsor.isHouseMember, sponsor.stateCode),
@@ -261,7 +267,7 @@ function federalSponsorPerson(
 
 function sponsorshipPerson(
   sponsorship: BillSponsorshipView,
-  links: PublishedLinkBuilders,
+  links: BillPageLinkBuilders,
 ): PersonLinkModel {
   const notes = [
     sponsorship.sponsoredOn === null
@@ -307,7 +313,7 @@ function assertKnownRoles(view: BillPageView): void {
   }
 }
 
-function sponsorsModel(view: BillPageView, links: PublishedLinkBuilders): SponsorsModel {
+function sponsorsModel(view: BillPageView, links: BillPageLinkBuilders): SponsorsModel {
   assertKnownRoles(view);
   if (view.routeKey.level === 'state') {
     return {
@@ -362,7 +368,7 @@ function rollCallResultText(level: GovernmentLevel, rollCall: BillRollCallView):
 function rollCallRow(
   level: GovernmentLevel,
   rollCall: BillRollCallView,
-  links: PublishedLinkBuilders,
+  links: BillPageLinkBuilders,
 ): RollCallRowModel {
   return {
     date: toDisplayDate(rollCall.votedOn),
@@ -429,7 +435,7 @@ function latestActionOf(
  * Pure. Throws WebUnknownBillTypeError, WebUnofficialSummaryError, WebSummaryInvariantError, and
  * WebRouteKeyInvalidError (via billPath).
  */
-export function toBillPageModel(view: BillPageView, links: PublishedLinkBuilders): BillPageModel {
+export function toBillPageModel(view: BillPageView, links: BillPageLinkBuilders): BillPageModel {
   const level = view.routeKey.level;
   const isFederal = level === 'federal';
   const path = billPath(view.routeKey);

@@ -34,10 +34,9 @@ describe('classifyBuiltPage', () => {
   });
 
   it('reports a page that matches no type, so no page escapes a budget', () => {
-    // Vote pages have no row yet (M2-08); bill pages do since M2-07.
-    expect(classifyBuiltPage('votes/us/119/1/house/1/index.html')).toEqual({
+    expect(classifyBuiltPage('about/us/index.html')).toEqual({
       kind: 'unclassified',
-      relativePath: 'votes/us/119/1/house/1/index.html',
+      relativePath: 'about/us/index.html',
     });
     // Anchored patterns: a nested index.html is not the home page.
     expect(classifyBuiltPage('about/index.html').kind).toBe('unclassified');
@@ -56,10 +55,34 @@ describe('classifyBuiltPage', () => {
   });
 });
 
+describe('classifyBuiltPage on vote pages (M2-08)', () => {
+  it.each([
+    'votes/us/119/2/house/100/index.html',
+    'votes/us/119/2/senate/244/index.html',
+    'votes/in/2026/senate/231/index.html',
+    'votes/in/2026/house/h-0123456789abcdef/index.html',
+    'votes/in/2018ss1/house/3/index.html',
+  ])('classifies %s as a vote page', (relativePath) => {
+    expect(classifyBuiltPage(relativePath)).toEqual({ kind: 'classified', pageType: 'vote' });
+  });
+
+  it.each([
+    'votes/index.html',
+    'votes/us/119/3/house/100/index.html',
+    'votes/us/119/2/house/index.html',
+    'votes/in/2026/assembly/1/index.html',
+    'votes/in/2026/house/h-xyz/index.html',
+    'legislators/jane-doe/index.html',
+    'bills/us/119/hr/1/index.html',
+  ])('does not classify %s as a vote page', (relativePath) => {
+    expect(classifyBuiltPage(relativePath)).not.toEqual({ kind: 'classified', pageType: 'vote' });
+  });
+});
+
 describe('PAGE_TYPES', () => {
   it('ships no JavaScript on the static page types, within the design budgets', () => {
-    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup', 'legislator', 'bill']);
-    for (const name of ['home', 'notFound', 'legislator'] as const) {
+    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup', 'legislator', 'bill', 'vote']);
+    for (const name of ['home', 'notFound', 'legislator', 'vote'] as const) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,
         documentBudgetKibibytes: 60,

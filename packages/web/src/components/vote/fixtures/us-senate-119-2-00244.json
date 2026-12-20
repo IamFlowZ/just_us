@@ -1,0 +1,95 @@
+{
+  "header": {
+    "recordedAt": "2026-12-20T03:21:50.501Z",
+    "database": "justus",
+    "source": "senate_gov",
+    "sourceId": "119-2-00244"
+  },
+  "view": {
+    "routeKey": {
+      "level": "federal",
+      "chamber": "senate",
+      "sessionIdentifier": "119",
+      "congressSession": 2,
+      "rollCallNumber": 244,
+      "sourceId": "119-2-00244"
+    },
+    "source": "senate_gov",
+    "sessionName": "119th Congress",
+    "votedOn": "2026-09-24",
+    "votedAt": "2026-09-24T17:45:00.000Z",
+    "question": "On the Concurrent Resolution",
+    "motionKind": "passage",
+    "description": "A concurrent resolution directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran.",
+    "result": "Concurrent Resolution Rejected",
+    "passed": false,
+    "majorityRequirement": "1/2",
+    "counts": {
+      "yes": 49,
+      "no": 50,
+      "present": 0,
+      "notVoting": 1
+    },
+    "tieBreaker": null,
+    "bill": {
+      "routeKey": {
+        "level": "federal",
+        "sessionIdentifier": "119",
+        "billType": "hconres",
+        "number": 89
+      },
+      "slug": "hconres-89-119",
+      "identifier": "H.Con.Res. 89",
+      "title": "Directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran."
+    },
+    "amendmentNumber": null,
+    "documents": [
+      {
+        "type": "H.Con.Res.",
+        "number": "89",
+        "title": "A concurrent resolution directing the President, pursuant to section 5(c) of the War Powers Resolution, to remove United States Armed Forces from hostilities with Iran."
+      }
+    ],
+    "sourceUrl": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1192/vote_119_2_00244.xml",
+    "positions": [
+      {
+        "voterKey": "S391",
+        "voterName": "Young (R-IN)",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "todd-young",
+          "displayName": "Todd Young",
+          "givenName": "Todd",
+          "familyName": "Young",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": null,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "S429",
+        "voterName": "Banks (R-IN)",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "jim-banks",
+          "displayName": "Jim Banks",
+          "givenName": "Jim",
+          "familyName": "Banks",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": null,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      }
+    ]
+  }
+}

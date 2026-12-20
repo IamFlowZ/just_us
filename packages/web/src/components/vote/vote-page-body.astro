@@ -1,0 +1,37 @@
+---
+/**
+ * The vote page's main content from a VotePageModel (no query), in reading order: facts, what was
+ * voted on, result, positions, the en bloc document list, the official record. The h1 is the layout's.
+ */
+import VoteDocumentsList from '@/components/vote/vote-documents-list.astro';
+import VoteFacts from '@/components/vote/vote-facts.astro';
+import VotePositionsTable from '@/components/vote/vote-positions-table.astro';
+import VoteResult from '@/components/vote/vote-result.astro';
+import VoteSubject from '@/components/vote/vote-subject.astro';
+import { VOTE_SECTION_HEADINGS, type VotePageModel } from '@/server/vote-page/vote-page-model';
+
+export interface Props {
+  readonly model: VotePageModel;
+}
+
+const { model } = Astro.props;
+---
+
+<div class="vote-page">
+  <VoteFacts facts={model.facts} />
+  <VoteSubject heading={VOTE_SECTION_HEADINGS.subject} subject={model.subject} />
+  <VoteResult heading={VOTE_SECTION_HEADINGS.result} result={model.result} />
+  <VotePositionsTable positions={model.positions} />
+  {model.documentList !== null && <VoteDocumentsList documentList={model.documentList} />}
+  {
+    model.officialRecord !== null && (
+      <section>
+        <h2>{VOTE_SECTION_HEADINGS.officialRecord}</h2>
+        <p>
+          <a href={model.officialRecord.href}>{model.officialRecord.text}</a>
+        </p>
+        <p>{model.officialRecord.sourceText}</p>
+      </section>
+    )
+  }
+</div>

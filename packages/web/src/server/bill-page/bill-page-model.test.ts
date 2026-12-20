@@ -10,6 +10,7 @@ import { escapedLength } from '../escape-html-text.js';
 import type { BillActionView, BillPageView } from '../read-models/bill-page-view.js';
 import { BILL_BUILT_PATH_PATTERN } from '../route-patterns.js';
 import { billPath, legislatorPath, votePath } from '../site-routes.js';
+import type { BillPageLinkBuilders as PublishedLinkBuilders } from './bill-page-model.js';
 import {
   type BillPageModel,
   collapseDuplicateActions,
@@ -20,7 +21,6 @@ import {
   toBillPageModel,
   toMetaDescription,
 } from './bill-page-model.js';
-import type { PublishedLinkBuilders } from './published-link-builders.js';
 
 const NO_LINKS: PublishedLinkBuilders = { legislatorHref: () => null, voteHref: () => null };
 const ALL_LINKS: PublishedLinkBuilders = { legislatorHref: legislatorPath, voteHref: votePath };

@@ -6,9 +6,9 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import BaseLayout from '@/layouts/base-layout.astro';
+import type { BillPageLinkBuilders as PublishedLinkBuilders } from '@/server/bill-page/bill-page-model';
 import { type BillPageModel, toBillPageModel } from '@/server/bill-page/bill-page-model';
 import { selectOfficialSummary } from '@/server/bill-page/official-summary';
-import type { PublishedLinkBuilders } from '@/server/bill-page/published-link-builders';
 import { parseSummaryMarkdown } from '@/server/bill-page/summary-markdown';
 import { legislatorPath, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';

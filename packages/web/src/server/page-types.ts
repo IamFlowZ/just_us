@@ -4,7 +4,11 @@
  * M2-06..09 each add their row (legislator, bill, vote, lookup) as part of their acceptance criteria.
  * Adding a row also turns on links to that type (site-routes' isPageTypeBuilt).
  */
-import { BILL_BUILT_PATH_PATTERN, LEGISLATOR_BUILT_PATH_PATTERN } from './route-patterns.js';
+import {
+  BILL_BUILT_PATH_PATTERN,
+  LEGISLATOR_BUILT_PATH_PATTERN,
+  VOTE_BUILT_PATH_PATTERN,
+} from './route-patterns.js';
 
 /** Budgets are KiB (1,024 bytes) of gzip output at level 9 (what Caddy serves; M2-02). */
 export const BYTES_PER_KIBIBYTE = 1024;
@@ -61,6 +65,13 @@ export const PAGE_TYPES = {
     builtPathPattern: BILL_BUILT_PATH_PATTERN,
     javaScriptAllowed: false,
     documentBudgetKibibytes: BILL_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  /** One per live roll call (M2-08 §3.2); the worst real page is about 13 KiB (§0.3). */
+  vote: {
+    builtPathPattern: VOTE_BUILT_PATH_PATTERN,
+    javaScriptAllowed: false,
+    documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
 } as const satisfies Readonly<Record<string, PageTypeDefinition>>;

@@ -1,0 +1,17 @@
+---
+/** En bloc votes only: every document voted on, in the order the Senate lists them. */
+import type { VoteDocumentListView } from '@/server/vote-page/vote-page-model';
+
+export interface Props {
+  readonly documentList: VoteDocumentListView;
+}
+
+const { documentList } = Astro.props;
+---
+
+<section>
+  <h2>{documentList.heading}</h2>
+  <ul class="vote-documents">
+    {documentList.items.map((item) => <li>{item}</li>)}
+  </ul>
+</section>

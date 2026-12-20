@@ -1,0 +1,228 @@
+{
+  "header": {
+    "recordedAt": "2026-12-20T03:21:50.501Z",
+    "database": "justus",
+    "source": "congress_gov",
+    "sourceId": "119-2-100"
+  },
+  "view": {
+    "routeKey": {
+      "level": "federal",
+      "chamber": "house",
+      "sessionIdentifier": "119",
+      "congressSession": 2,
+      "rollCallNumber": 100,
+      "sourceId": "119-2-100"
+    },
+    "source": "congress_gov",
+    "sessionName": "119th Congress",
+    "votedOn": "2026-03-25",
+    "votedAt": "2026-03-25T19:22:00.000Z",
+    "question": "On Motion to Recommit",
+    "motionKind": null,
+    "description": null,
+    "result": "Failed",
+    "passed": false,
+    "majorityRequirement": "1/2",
+    "counts": {
+      "yes": 207,
+      "no": 214,
+      "present": 0,
+      "notVoting": 11
+    },
+    "tieBreaker": null,
+    "bill": {
+      "routeKey": {
+        "level": "federal",
+        "sessionIdentifier": "119",
+        "billType": "hr",
+        "number": 5103
+      },
+      "slug": "hr-5103-119",
+      "identifier": "H.R. 5103",
+      "title": "Make the District of Columbia Safe and Beautiful Act of 2025"
+    },
+    "amendmentNumber": null,
+    "documents": [
+      {
+        "type": "H.R.",
+        "number": "5103",
+        "title": null
+      }
+    ],
+    "sourceUrl": "https://clerk.house.gov/evs/2026/roll100.xml",
+    "positions": [
+      {
+        "voterKey": "B001307",
+        "voterName": "James Baird",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "james-r-baird",
+          "displayName": "James R. Baird",
+          "givenName": "James",
+          "familyName": "Baird",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 4,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "C001072",
+        "voterName": "André Carson",
+        "option": "yes",
+        "rawOption": "Yea",
+        "positionParty": "Democratic",
+        "legislator": {
+          "slug": "andre-carson",
+          "displayName": "André Carson",
+          "givenName": "André",
+          "familyName": "Carson",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 7,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "H001093",
+        "voterName": "Erin Houchin",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "erin-houchin",
+          "displayName": "Erin Houchin",
+          "givenName": "Erin",
+          "familyName": "Houchin",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 9,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "M001214",
+        "voterName": "Frank Mrvan",
+        "option": "yes",
+        "rawOption": "Yea",
+        "positionParty": "Democratic",
+        "legislator": {
+          "slug": "frank-j-mrvan",
+          "displayName": "Frank J. Mrvan",
+          "givenName": "Frank",
+          "familyName": "Mrvan",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 1,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "M001233",
+        "voterName": "Mark Messmer",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "mark-b-messmer",
+          "displayName": "Mark B. Messmer",
+          "givenName": "Mark",
+          "familyName": "Messmer",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 8,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "S000929",
+        "voterName": "Victoria Spartz",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "victoria-spartz",
+          "displayName": "Victoria Spartz",
+          "givenName": "Victoria",
+          "familyName": "Spartz",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 5,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "S001188",
+        "voterName": "Marlin Stutzman",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "marlin-a-stutzman",
+          "displayName": "Marlin A. Stutzman",
+          "givenName": "Marlin",
+          "familyName": "Stutzman",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 3,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "S001229",
+        "voterName": "Jefferson Shreve",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "jefferson-shreve",
+          "displayName": "Jefferson Shreve",
+          "givenName": "Jefferson",
+          "familyName": "Shreve",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 6,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "Y000067",
+        "voterName": "Rudy Yakym",
+        "option": "no",
+        "rawOption": "Nay",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "rudy-yakym-iii",
+          "displayName": "Rudy Yakym III",
+          "givenName": "Rudy",
+          "familyName": "Yakym",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 2,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      }
+    ]
+  }
+}
