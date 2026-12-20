@@ -43,6 +43,18 @@ const SECTION_HEADINGS = [
   'History',
 ] as const;
 
+/**
+ * The page re-throws project errors with the code at the start of the message (render-errors.ts),
+ * keeping the original as cause.
+ */
+function isUnofficialSummaryRejection(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.startsWith(`${WEB_ERROR_CODES.WEB_UNOFFICIAL_SUMMARY}: `) &&
+    hasErrorCode(error.cause, WEB_ERROR_CODES.WEB_UNOFFICIAL_SUMMARY)
+  );
+}
+
 const renderedBySlug = new Map<string, Promise<string>>();
 function renderBill(view: BillPageView): Promise<string> {
   const cached = renderedBySlug.get(view.slug);
@@ -200,7 +212,7 @@ describe('generated text never reaches the HTML (S4)', () => {
       thrown = error;
     }
     expect(html).toBeUndefined();
-    expect(hasErrorCode(thrown, WEB_ERROR_CODES.WEB_UNOFFICIAL_SUMMARY), String(thrown)).toBe(true);
+    expect(isUnofficialSummaryRejection(thrown), String(thrown)).toBe(true);
     expect(String(thrown)).not.toContain('GENERATED-TEXT-SENTINEL');
   });
 
@@ -225,7 +237,7 @@ describe('generated text never reaches the HTML (S4)', () => {
       );
       expect(outcome.kind).toBe('rejected');
       if (outcome.kind === 'rejected') {
-        expect(hasErrorCode(outcome.error, WEB_ERROR_CODES.WEB_UNOFFICIAL_SUMMARY)).toBe(true);
+        expect(isUnofficialSummaryRejection(outcome.error), String(outcome.error)).toBe(true);
       }
     },
   );

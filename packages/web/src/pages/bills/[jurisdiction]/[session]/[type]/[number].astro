@@ -16,6 +16,7 @@ import { publishedLinkBuilders } from '@/server/bill-page/published-link-builder
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
 import type { BillPageView } from '@/server/read-models/bill-page-view';
+import { withErrorCodeInRenderError } from '@/server/render-errors';
 import { getSitePages } from '@/server/site-pages';
 import {
   assertDistinctRoutePaths,
@@ -43,7 +44,8 @@ export interface Props {
 
 const { view } = Astro.props;
 const freshness = await readDataFreshness(await getBuildDatabase());
-const page = toBillPageModel(view, publishedLinkBuilders());
+// The summary guard and the stored-data checks throw here; keep their codes in the build log.
+const page = withErrorCodeInRenderError(() => toBillPageModel(view, publishedLinkBuilders()));
 ---
 
 <BaseLayout pageTitle={page.documentTitle} heading={page.heading} description={page.metaDescription} freshness={freshness}>
