@@ -6,6 +6,9 @@
  * the predicate. The statements are recorded from the readers in keyed mode with one key, which is the
  * exact SQL text the build sends for child queries (one text in both modes, `= any($ids::uuid[])`).
  *
+ * Each Index Cond must constrain its index's leading column (else the index is walked whole), and each
+ * statement must use the indexes the design names for it.
+ *
  * The only exemption: the 'all'-mode root queries (L1, B1, V1 without their key filter) read every
  * row once per build by definition. They are not EXPLAINed here; their keyed form is.
  */
@@ -15,8 +18,15 @@ import {
   type RecordedStatement,
   useTestDatabase,
 } from '@just-us/db/testing';
+import type pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import {
+  collectIndexNames,
+  explainResultSchema,
+  findUnindexedAccess,
+  type PlanNode,
+} from '../../testing/query-plan-walk.js';
 import {
   insertReadModelScenario,
   SCENARIO_BILL_SLUGS,
@@ -28,9 +38,6 @@ import { readBillPages } from './read-bill-pages.js';
 import { readLegislatorPages } from './read-legislator-pages.js';
 import { readVotePages } from './read-vote-pages.js';
 
-/** The root queries whose 'all' form is exempt (documented above); their keyed form is checked. */
-export const ALL_MODE_EXEMPT_QUERIES = ['L1', 'B1', 'V1'] as const;
-
 /** The statements per reader, in the order they are sent (design §5). */
 const STATEMENT_NAMES = {
   legislator: ['L1', 'L2', 'L3', 'L4'],
@@ -38,54 +45,53 @@ const STATEMENT_NAMES = {
   vote: ['V1', 'V2'],
 } as const;
 
-/** One node of `explain (format json)` output; only the fields the walk reads. */
-interface PlanNode {
-  readonly 'Node Type': string;
-  readonly 'Relation Name'?: string | undefined;
-  readonly 'Index Name'?: string | undefined;
-  readonly 'Index Cond'?: string | undefined;
-  readonly Plans?: readonly PlanNode[] | undefined;
-}
+/**
+ * The indexes each statement must use (design §5 "Index used (keyed)"); a plan may use more. An
+ * array entry means any one of those indexes: every one is led by the same column, so each serves
+ * the access with a real Index Cond and the planner picks among them by cost.
+ */
+const EXPECTED_INDEXES: Readonly<Record<string, readonly (string | readonly string[])[]>> = {
+  L1: ['legislators_slug_unique'],
+  L2: ['terms_legislator_id_district_id_start_on_unique', 'districts_pkey'],
+  L3: ['sponsorships_legislator_idx', 'bills_pkey', 'legislative_sessions_pkey'],
+  L4: ['vote_positions_legislator_idx', 'votes_pkey', 'bills_pkey', 'legislative_sessions_pkey'],
+  B1: ['bills_slug_unique', 'legislative_sessions_pkey', 'legislators_source_source_id_unique'],
+  B2: ['bill_actions_bill_id_source_key_unique'],
+  B3: ['bill_versions_bill_id_source_key_unique'],
+  B4: [
+    'bill_versions_bill_id_source_key_unique',
+    ['summaries_current_bv_idx', 'summaries_cache_idx', 'summaries_official_idx'],
+  ],
+  B5: ['sponsorships_bill_id_source_key_unique', 'legislators_pkey'],
+  B6: ['votes_bill_idx', 'legislative_sessions_pkey'],
+  V1: ['votes_source_source_id_unique', 'legislative_sessions_pkey', 'bills_pkey'],
+  V2: [
+    'vote_positions_vote_id_voter_key_unique',
+    'votes_pkey',
+    'legislators_pkey',
+    'terms_legislator_id_district_id_start_on_unique',
+    'districts_pkey',
+  ],
+};
 
-const planNodeSchema: z.ZodType<PlanNode> = z.lazy(() =>
-  z
-    .object({
-      'Node Type': z.string(),
-      'Relation Name': z.string().optional(),
-      'Index Name': z.string().optional(),
-      'Index Cond': z.string().optional(),
-      Plans: z.array(planNodeSchema).optional(),
-    })
-    .loose(),
-);
-const explainResultSchema = z.array(z.object({ Plan: planNodeSchema }));
+const leadingColumnRowSchema = z.object({ index_name: z.string(), leading_column: z.string() });
 
-/** Every node that shows a query without an index to use, described for the failure message. */
-export function findUnindexedAccess(node: PlanNode): readonly string[] {
-  const here: string[] = [];
-  const nodeType = node['Node Type'];
-  const relation = node['Relation Name'] ?? '?';
-  if (nodeType === 'Seq Scan') {
-    here.push(`Seq Scan on ${relation}`);
-  }
-  if (
-    (nodeType === 'Index Scan' || nodeType === 'Index Only Scan') &&
-    node['Index Cond'] === undefined
-  ) {
-    here.push(
-      `${nodeType} on ${relation} using ${node['Index Name'] ?? '?'} without an Index Cond`,
-    );
-  }
-  if (nodeType === 'Bitmap Heap Scan') {
-    for (const child of node.Plans ?? []) {
-      if (child['Node Type'] === 'Bitmap Index Scan' && child['Index Cond'] === undefined) {
-        here.push(
-          `Bitmap Index Scan using ${child['Index Name'] ?? '?'} on ${relation} without an Index Cond`,
-        );
-      }
-    }
-  }
-  return [...here, ...(node.Plans ?? []).flatMap(findUnindexedAccess)];
+/** Index name → its first column, for every index in the public schema. */
+async function readLeadingColumns(pool: pg.Pool): Promise<ReadonlyMap<string, string>> {
+  const result = await pool.query(`
+    select index_class.relname as index_name, attribute.attname as leading_column
+    from pg_index index_entry
+    join pg_class index_class on index_class.oid = index_entry.indexrelid
+    join pg_namespace namespace on namespace.oid = index_class.relnamespace
+    join pg_attribute attribute
+      on attribute.attrelid = index_entry.indrelid and attribute.attnum = index_entry.indkey[0]
+    where namespace.nspname = 'public'`);
+  return new Map(
+    result.rows.map((row) => {
+      const parsed = leadingColumnRowSchema.parse(row);
+      return [parsed.index_name, parsed.leading_column];
+    }),
+  );
 }
 
 describe('every read-model query has an index to use', () => {
@@ -133,8 +139,8 @@ describe('every read-model query has an index to use', () => {
     ]);
   });
 
-  /** EXPLAINs one recorded statement with seq scans, hash and merge joins off; returns the problems. */
-  async function explainForcingIndexes(statement: RecordedStatement): Promise<readonly string[]> {
+  /** EXPLAINs one recorded statement with seq scans, hash and merge joins off; returns its plan. */
+  async function explainForcingIndexes(statement: RecordedStatement): Promise<PlanNode> {
     const client = await testDatabase.pool.connect();
     try {
       await client.query('begin');
@@ -150,7 +156,7 @@ describe('every read-model query has an index to use', () => {
         if (explained === undefined) {
           throw new Error('EXPLAIN returned no plan');
         }
-        return findUnindexedAccess(explained.Plan);
+        return explained.Plan;
       } finally {
         await client.query('rollback');
       }
@@ -166,45 +172,30 @@ describe('every read-model query has an index to use', () => {
     if (allModeRoot === undefined) {
       throw new Error('readVotePages sent no statement');
     }
-    expect(await explainForcingIndexes(allModeRoot)).not.toEqual([]);
+    const leadingColumns = await readLeadingColumns(testDatabase.pool);
+    expect(
+      findUnindexedAccess(await explainForcingIndexes(allModeRoot), leadingColumns),
+    ).not.toEqual([]);
   });
 
-  it('plans every statement without a Seq Scan or an unconditioned index walk', async () => {
+  it('plans every statement on its design indexes, each constrained on its leading column', async () => {
+    const leadingColumns = await readLeadingColumns(testDatabase.pool);
     const failures: string[] = [];
     for (const { name, statement } of statements) {
+      const plan = await explainForcingIndexes(statement);
       failures.push(
-        ...(await explainForcingIndexes(statement)).map((problem) => `${name}: ${problem}`),
+        ...findUnindexedAccess(plan, leadingColumns).map((problem) => `${name}: ${problem}`),
       );
+      const used = collectIndexNames(plan);
+      for (const expected of EXPECTED_INDEXES[name] ?? []) {
+        const acceptable = typeof expected === 'string' ? [expected] : expected;
+        if (!acceptable.some((indexName) => used.includes(indexName))) {
+          failures.push(
+            `${name}: does not use ${acceptable.join(' or ')} (uses ${used.join(', ')})`,
+          );
+        }
+      }
     }
     expect(failures).toEqual([]);
-  });
-});
-
-describe('findUnindexedAccess', () => {
-  it('flags Seq Scans, conditionless index walks and conditionless bitmap scans, recursively', () => {
-    expect(
-      findUnindexedAccess({
-        'Node Type': 'Nested Loop',
-        Plans: [
-          { 'Node Type': 'Seq Scan', 'Relation Name': 'votes' },
-          { 'Node Type': 'Index Scan', 'Relation Name': 'bills', 'Index Name': 'bills_pkey' },
-          {
-            'Node Type': 'Bitmap Heap Scan',
-            'Relation Name': 'terms',
-            Plans: [{ 'Node Type': 'Bitmap Index Scan', 'Index Name': 'terms_unique' }],
-          },
-          {
-            'Node Type': 'Index Only Scan',
-            'Relation Name': 'legislators',
-            'Index Name': 'legislators_slug_unique',
-            'Index Cond': '(slug = ANY ($1))',
-          },
-        ],
-      }),
-    ).toEqual([
-      'Seq Scan on votes',
-      'Index Scan on bills using bills_pkey without an Index Cond',
-      'Bitmap Index Scan using terms_unique on terms without an Index Cond',
-    ]);
   });
 });
