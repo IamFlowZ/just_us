@@ -67,7 +67,7 @@ function normalisationCases(): readonly BenchCase[] {
   const mixed = repeatedTo(filler, QUARTER_MEBIBYTE);
   const shapes: readonly (readonly [string, string])[] = [
     ['a run of backslashes', '\\'.repeat(QUARTER_MEBIBYTE)],
-    ['backslash runs ending in a letter', `${'\\'.repeat(999)}x`.repeat(262)],
+    ['backslash runs ending in a letter', `${'\\'.repeat(8_191)}x`.repeat(32)],
     ['JSON escapes only', '\\n'.repeat(QUARTER_MEBIBYTE / 2)],
     ['an unterminated reference', `&${'a'.repeat(QUARTER_MEBIBYTE - 1)}`],
     ['unterminated numeric references', quarterMebibyteOf(`&#${'1'.repeat(30)}`.repeat(8_192))],
@@ -220,15 +220,20 @@ function elapsedMs(run: () => unknown): number {
   return performance.now() - startedAt;
 }
 
-/** The fastest of {@link TIMED_RUNS} wall-clock runs of a case, and its calibrated CPU ratio. */
+/**
+ * The fastest of {@link TIMED_RUNS} wall-clock runs of a case, and the lowest of
+ * {@link TIMED_RUNS} calibrated CPU ratios, each taken within one timing (work and calibration
+ * measured side by side, never a fast run of one against a slow run of the other).
+ */
 function measure(benchCase: BenchCase): BenchRow {
   const fastestMs = Math.min(...Array.from({ length: TIMED_RUNS }, () => elapsedMs(benchCase.run)));
-  const timing = timeAgainstLinearCalibration(benchCase.run, benchCase.inputLength);
-  return {
-    benchCase,
-    fastestMs,
-    calibrationRatio: timing.fastestWorkCpuMs / timing.fastestCalibrationCpuMs,
-  };
+  const calibrationRatio = Math.min(
+    ...Array.from({ length: TIMED_RUNS }, () => {
+      const timing = timeAgainstLinearCalibration(benchCase.run, benchCase.inputLength);
+      return timing.fastestWorkCpuMs / timing.fastestCalibrationCpuMs;
+    }),
+  );
+  return { benchCase, fastestMs, calibrationRatio };
 }
 
 const COLUMNS = [
