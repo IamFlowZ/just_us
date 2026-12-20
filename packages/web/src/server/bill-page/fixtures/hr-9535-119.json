@@ -1,0 +1,157 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-06-30",
+        "chamber": "house",
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Referred to the House Committee on the Judiciary.",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-06-30",
+        "chamber": null,
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Introduced in House",
+        "sequence": 2
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-06-30",
+        "chamber": null,
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Introduced in House",
+        "sequence": 3
+      }
+    ],
+    "chamberOfOrigin": "house",
+    "detailPending": false,
+    "federalCosponsorCount": 60,
+    "federalSponsor": {
+      "bioguideId": "T000467",
+      "district": 15,
+      "firstName": "Glenn",
+      "isHouseMember": true,
+      "lastName": "Thompson",
+      "legislatorSlug": null,
+      "middleName": null,
+      "partyCode": "R",
+      "stateCode": "PA"
+    },
+    "identifier": "H.R. 9535",
+    "introducedOn": "2026-06-30",
+    "latestAction": {
+      "actedOn": "2026-06-30",
+      "description": "Referred to the House Committee on the Judiciary."
+    },
+    "officialPageUrl": "https://www.congress.gov/bill/119th-congress/house-bill/9535",
+    "officialSummaryCandidates": [
+      {
+        "bodyMarkdown": "**Securing Agriculture's Workforce Act of 2026**\n\nThis bill expands the H-2A agricultural visa program; creates online platforms for H-2A employers, workers, and agencies; and codifies certain wage calculations.\n\nUnder current law, workers on H-2A visas are only allowed to perform agricultural work of a seasonal or temporary nature. Under the bill, the seasonal work requirement is removed, thus allowing H-2A workers to qualify for agricultural work that occurs year-round. The bill also expands the type of agricultural work that qualifies, including reforestation, aquaculture, and livestock work. The Department of Agriculture must issue rules to define *agricultural labor or services* for purposes of the H-2A program.\n\nThe bill also establishes an H-2A visa pathway for current unauthorized agricultural workers who otherwise meet requirements.\n\nThe Department of Labor must maintain a national, publicly accessible online job registry and database of all job offers submitted by employers seeking a labor certification required to employ H-2A workers. The Department of Homeland Security must establish an online platform for employers to submit information and documentation for review by federal agencies in the course of admitting H-2A workers.\n\nThe H-2A program requires employers to provide workers with wage rates at or above those set in regulations and such wages must not adversely affect the wages and working conditions of workers similarly employed in the United States. The bill codifies the current calculation method for the adverse effect wage rate as set in regulation.",
+        "crsActionDate": "2026-06-30",
+        "generatedAt": "2026-07-28T22:17:20.000Z",
+        "generator": "crs",
+        "headline": "Introduced in House",
+        "isCurrent": true,
+        "model": null,
+        "promptVersion": null,
+        "versionName": "Introduced in House",
+        "versionSequence": 1,
+        "versionSourceKey": "ih"
+      }
+    ],
+    "officialTitle": null,
+    "rollCalls": [],
+    "routeKey": {
+      "billType": "hr",
+      "level": "federal",
+      "number": 9535,
+      "sessionIdentifier": "119"
+    },
+    "sessionName": "119th Congress",
+    "slug": "hr-9535-119",
+    "sponsorships": [
+      {
+        "chamber": null,
+        "isOriginalCosponsor": true,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "James R. Baird",
+          "familyName": "Baird",
+          "party": "Republican",
+          "slug": "james-r-baird"
+        },
+        "role": "cosponsor",
+        "sponsorName": "Rep. Baird, James R. [R-IN-4]",
+        "sponsoredOn": "2026-06-30",
+        "withdrawnOn": null
+      },
+      {
+        "chamber": null,
+        "isOriginalCosponsor": true,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Mark B. Messmer",
+          "familyName": "Messmer",
+          "party": "Republican",
+          "slug": "mark-b-messmer"
+        },
+        "role": "cosponsor",
+        "sponsorName": "Rep. Messmer, Mark B. [R-IN-8]",
+        "sponsoredOn": "2026-06-30",
+        "withdrawnOn": "2026-07-22"
+      },
+      {
+        "chamber": null,
+        "isOriginalCosponsor": false,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Marlin A. Stutzman",
+          "familyName": "Stutzman",
+          "party": "Republican",
+          "slug": "marlin-a-stutzman"
+        },
+        "role": "cosponsor",
+        "sponsorName": "Rep. Stutzman, Marlin A. [R-IN-3]",
+        "sponsoredOn": "2026-07-27",
+        "withdrawnOn": null
+      }
+    ],
+    "title": "Securing Agriculture's Workforce Act of 2026",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr9535/BILLS-119hr9535ih.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr9535/BILLS-119hr9535ih.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr9535/BILLS-119hr9535ih.xml"
+          }
+        ],
+        "name": "Introduced in House",
+        "publishedOn": "2026-06-30",
+        "sequence": 1,
+        "sourceKey": "ih"
+      }
+    ]
+  }
+}

@@ -14,6 +14,9 @@ export const WEB_ERROR_CODES = {
   WEB_ROUTE_KEY_INVALID: 'WEB_ROUTE_KEY_INVALID',
   WEB_SITE_READ_FAILED: 'WEB_SITE_READ_FAILED',
   WEB_ENUMERATION_MISMATCH: 'WEB_ENUMERATION_MISMATCH',
+  WEB_UNOFFICIAL_SUMMARY: 'WEB_UNOFFICIAL_SUMMARY',
+  WEB_SUMMARY_INVARIANT: 'WEB_SUMMARY_INVARIANT',
+  WEB_UNKNOWN_BILL_TYPE: 'WEB_UNKNOWN_BILL_TYPE',
 } as const;
 
 export type WebErrorCode = (typeof WEB_ERROR_CODES)[keyof typeof WEB_ERROR_CODES];
@@ -151,5 +154,62 @@ export class WebEnumerationMismatchError extends JustUsError<
       message: `page counts differ from table counts for: ${pageTypes.join(', ')}`,
       context: { pageTypes },
     });
+  }
+}
+
+/**
+ * A summary candidate reached the bill page that is not official text for the bill's level: a
+ * generated generator (llm, human), a model or prompt version set, not current, or crs on an Indiana
+ * bill / lsa on a federal one (M2-07 §4.4). The read model should have excluded it, so the build
+ * stops rather than render it. Names the bill and the provenance, never the body.
+ */
+export class WebUnofficialSummaryError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_UNOFFICIAL_SUMMARY
+> {
+  readonly billPath: string;
+  readonly generator: string;
+
+  constructor(billPath: string, generator: string, problem: string) {
+    super({
+      code: WEB_ERROR_CODES.WEB_UNOFFICIAL_SUMMARY,
+      message: `Refusing to render the ${generator} summary on ${billPath}: ${problem}. Only official text (crs for federal bills, lsa for Indiana bills) may appear on a bill page.`,
+      context: { billPath, generator, problem },
+    });
+    this.billPath = billPath;
+    this.generator = generator;
+  }
+}
+
+/** A bill has more than one current LSA digest (M2-11 keeps at most one per bill). */
+export class WebSummaryInvariantError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_SUMMARY_INVARIANT
+> {
+  readonly billPath: string;
+
+  constructor(billPath: string, problem: string) {
+    super({
+      code: WEB_ERROR_CODES.WEB_SUMMARY_INVARIANT,
+      message: `The official summaries of ${billPath} break an invariant: ${problem}`,
+      context: { billPath, problem },
+    });
+    this.billPath = billPath;
+  }
+}
+
+/** A bill type outside the page's closed vocabulary for its level (our own ingest mappers close it). */
+export class WebUnknownBillTypeError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_UNKNOWN_BILL_TYPE
+> {
+  readonly level: string;
+  readonly billType: string;
+
+  constructor(level: string, billType: string, slug: string) {
+    super({
+      code: WEB_ERROR_CODES.WEB_UNKNOWN_BILL_TYPE,
+      message: `The ${level} bill ${slug} has the bill type ${JSON.stringify(billType)}, which the bill page has no name for. Add it to bill-vocabulary.ts.`,
+      context: { level, billType, slug },
+    });
+    this.level = level;
+    this.billType = billType;
   }
 }

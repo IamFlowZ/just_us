@@ -74,3 +74,17 @@ export function formatCalendarDate(value: IsoDate | IsoInstant): string {
 export function formatDisplayTime(instant: IsoInstant): string {
   return INSTANT_TIME_FORMAT.format(parseInstant(instant)).replace(NARROW_NO_BREAK_SPACE, ' ');
 }
+
+/** A legislative date ready for `<time datetime={iso}>{text}</time>`. */
+export interface DisplayDate {
+  readonly iso: IsoDate;
+  readonly text: string;
+}
+
+/** `{ iso: '2025-07-04', text: 'July 4, 2025' }`. Throws RangeError on a string that is not a calendar date. */
+export function toDisplayDate(isoDate: IsoDate): DisplayDate {
+  if (!ISO_DATE_PATTERN.test(isoDate)) {
+    throw new RangeError(`Not a calendar date (YYYY-MM-DD): ${JSON.stringify(isoDate)}`);
+  }
+  return { iso: isoDate, text: formatCalendarDate(isoDate) };
+}
