@@ -1,0 +1,31 @@
+---
+id: M2-19
+title: Web build test suites stop contending for the shared test database
+milestone: M2
+status: implementation
+depends_on: [M2-08]
+branch: card/M2-19-build-suites-db
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19); inline spec by the orchestrator after the first full check on the merged slice."
+  final: null
+created: 2026-12-20
+updated: 2026-12-20
+---
+## Goal
+Six web integration files each run one or more real `astro build`s (20–60 s) while holding the shared per-worktree test-database advisory lock: `build.integration`, `legislator-build.acceptance.integration`, `votes-build.integration`, `bill-page.acceptance.integration`, `release-site.integration`, `lookup-route(.adversarial).integration`. Vitest runs files in parallel, so on an idle machine the queue behind the lock exceeds the 100 s budget and two files fail (`AdvisoryLockTimeoutError`, final check 2026-12-20). `main` must pass `just check` deterministically.
+
+Design (inline): give every build-running suite its own throwaway database via the existing `withFreshDatabase`/`justus_test_fresh_*` helper (migrated per suite, dropped after; `just db-clean-test` already sweeps strays), so they take no shared lock at all; keep the shared-lock path for cheap integration files. Put the build suites in a dedicated vitest project (`web-build`) with `fileParallelism: false` and a longer per-test timeout so they never run concurrently with each other (Postgres on the 2-CPU Colima VM cannot serve four concurrent builds well). Record the per-process login-role pattern the cards adopted so attack tests from different worktrees stop dropping each other's roles. No change to what the suites assert.
+
+## Acceptance criteria
+- [ ] `just check` on main passes on an idle machine twice in a row with zero lock timeouts.
+- [ ] No build suite acquires the shared test-database lock; each creates and drops its own database; `just db-clean-test --dry-run` is clean after a run.
+- [ ] Wall time of `just check` does not grow by more than 10% versus the 2026-12-20 run (462 s).
+
+## Research
+Final check log 2026-12-20 (`main-check-final-slice.log`): 9,535 passed, 2 files failed on the lock. `packages/db/src/testing/fresh-database.ts`, `use-test-database.ts`, `advisory-lock.ts`.
+
+## Log
+- 2026-12-20 filed and started under the blanket approval; worktree `.claude/worktrees/M2-19-build-suites-db`, test db `justus_m2_19_test`.
