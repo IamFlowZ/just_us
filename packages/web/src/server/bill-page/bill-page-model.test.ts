@@ -12,6 +12,7 @@ import { billPath, legislatorPath, votePath } from '../site-routes.js';
 import {
   type BillPageModel,
   collapseDuplicateActions,
+  isReaderUrl,
   META_DESCRIPTION_MAX_CHARACTERS,
   orderActionsNewestFirst,
   orderVersions,
@@ -446,5 +447,41 @@ describe('roll calls', () => {
     const [first] = HR_1.rollCalls;
     expect(first).toBeDefined();
     expect(rows[0]?.href).toBe(first === undefined ? undefined : votePath(first.voteRouteKey));
+  });
+});
+
+describe('stored links and roles the page refuses', () => {
+  it.each([
+    ['https://www.congress.gov/a.htm', true],
+    ['http://iga.in.gov/a.pdf', true],
+    ['javascript:alert(1)', false],
+    ['data:text/html,x', false],
+    ['/relative/path', false],
+    ['not a url', false],
+  ] as const)('isReaderUrl(%j) is %s', (url, expected) => {
+    expect(isReaderUrl(url)).toBe(expected);
+  });
+
+  it('never selects a non-http link, and never links a non-http official page', () => {
+    expect(selectReaderLinks([{ mediaType: 'text/html', url: 'javascript:alert(1)' }])).toEqual([]);
+    expect(model({ ...HR_1, officialPageUrl: 'javascript:alert(1)' }).officialPage).toBeNull();
+  });
+
+  it.each([
+    ['an Indiana bill', HB_1001, 'frobnicator'],
+    ['a federal bill', loadBillPageFixture('hr-9535-119'), 'author'],
+  ] as const)('a role %s does not store throws WEB_STORED_DATA_INVALID', (_case, view, role) => {
+    const [first] = view.sponsorships;
+    if (first === undefined) {
+      throw new Error('expected a sponsorship');
+    }
+    const rogue = { ...first, role: role as typeof first.role };
+    let thrown: unknown;
+    try {
+      model({ ...view, sponsorships: [rogue] });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(hasErrorCode(thrown, WEB_ERROR_CODES.WEB_STORED_DATA_INVALID)).toBe(true);
   });
 });
