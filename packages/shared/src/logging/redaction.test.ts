@@ -9,7 +9,8 @@ import {
   STREET_ADDRESS_PATTERN,
   scrubStreetAddresses,
 } from './redaction.js';
-import { assertLinearScrub } from './testing/linear-work.js';
+import { assertLinearScrub, measureWork } from './testing/linear-work.js';
+import { normalisedViews } from './text-normalisation.js';
 
 /** Real strings the system will see (docs/research), per the design's §3.4 vector table. */
 const FULLY_REDACTED = [
@@ -661,6 +662,38 @@ describe('scrubStreetAddresses — quarter-mebibyte encoded lines', () => {
     const result = scrubInLinearWork(text);
     expect(result).not.toContain('Washington');
     expect(result).toContain(REDACTED_ADDRESS_PLACEHOLDER);
+  });
+});
+
+describe('work meter (exact counts)', () => {
+  it('counts one pattern pass over the original and one over each normalised view', () => {
+    const text = 'GET /?q=200%2520W%2520Washington%2520St&page=2';
+    const views = normalisedViews(text);
+    expect(views).toHaveLength(2);
+    const work = measureWork((meter) => scrubStreetAddresses(text, meter));
+    expect(work['pattern-pass']).toBe(1 + views.length);
+    expect(work['pattern-pass-code-unit']).toBe(
+      text.length + views.reduce((total, view) => total + view.text.length, 0),
+    );
+    expect(work['normalisation-round']).toBe(views.length);
+  });
+
+  it('counts one pattern pass and no normalisation for plain text', () => {
+    const text = 'roll call 119-2-00244 recorded 57-41';
+    const work = measureWork((meter) => scrubStreetAddresses(text, meter));
+    expect(work['pattern-pass']).toBe(1);
+    expect(work['pattern-pass-code-unit']).toBe(text.length);
+    expect(work['normalisation-round']).toBe(0);
+  });
+
+  it('counts every value of a record once, keys scrubbed and location keys skipped', () => {
+    const record = { a: 'x', b: { c: 1 }, d: [1, 2], address: 'dropped' };
+    const work = measureWork((meter) => redactLogRecord(record, meter));
+    // The record, 'x', { c: 1 }, 1, [1, 2], 1 and 2; `address` is dropped unvisited.
+    expect(work['record-value']).toBe(7);
+    // Strings scanned: the keys a, b, c, d and the value 'x', one pass each.
+    expect(work['pattern-pass']).toBe(5);
+    expect(work['duplicate-key-probe']).toBe(0);
   });
 });
 
