@@ -17,8 +17,11 @@ import { auditBuiltSite, formatAuditFailures } from '../scripts/audit-dist.js';
 import { listBuiltPages, readBuiltSite, readText } from '../scripts/built-site.js';
 import { checkPageWeights } from '../scripts/check-page-weight.js';
 import { classifyBuiltPage, PAGE_TYPES } from './server/page-types.js';
+import { publishedLinkBuilders } from './server/published-link-builders.js';
+import type { VoteRouteKey } from './server/read-models/route-keys.js';
 import {
   insertReadModelScenario,
+  SCENARIO_BILL_ROUTE_KEYS,
   SCENARIO_LEGISLATOR_SLUGS,
 } from './testing/read-model-scenario.js';
 import {
@@ -37,6 +40,15 @@ const BUILD_TEST_ROLE = {
 } as const;
 
 const execFileAsync = promisify(execFile);
+/** The scenario's House vote (SCENARIO_VOTE_KEYS.houseVote), on which the federal representative voted. */
+const SCENARIO_HOUSE_VOTE_ROUTE_KEY: VoteRouteKey = {
+  level: 'federal',
+  chamber: 'house',
+  sessionIdentifier: '119',
+  congressSession: 1,
+  rollCallNumber: 17,
+  sourceId: '119-1-17',
+};
 /** Example connection strings in @just-us/db's parser (database-admin.ts), bundled since M2-09. */
 const DOCUMENTED_CONNECTION_STRING_TEMPLATES = [
   'postgres://user:password@host:port/database',
@@ -210,10 +222,19 @@ describe('the built site passes every web check (M2-04)', () => {
       expect(page(SCENARIO_LEGISLATOR_SLUGS.federalSenator)).toContain(
         '<title>Test Senator Class I, U.S. Senator for Indiana | just us</title>',
       );
-      // Bill and vote pages are not built yet, so their names are plain text (M2-06 §3.2).
-      expect(page(SCENARIO_LEGISLATOR_SLUGS.federalRepresentative)).not.toMatch(
-        /href="\/(bills|votes)\//,
-      );
+      // Links follow the live gate (M2-06 §3.2): a bill or vote links to its exact path once its
+      // page type is built, and is plain text before. Vote pages are built since M2-08.
+      const representative = page(SCENARIO_LEGISLATOR_SLUGS.federalRepresentative);
+      const links = publishedLinkBuilders();
+      const billHref = links.billHref(SCENARIO_BILL_ROUTE_KEYS.federalHouseBill);
+      if (billHref === null) {
+        expect(representative).not.toMatch(/href="\/bills\//);
+      } else {
+        expect(representative).toContain(`href="${billHref}"`);
+      }
+      const houseVotePath = '/votes/us/119/1/house/17';
+      expect(links.voteHref(SCENARIO_HOUSE_VOTE_ROUTE_KEY)).toBe(houseVotePath);
+      expect(representative).toContain(`href="${houseVotePath}"`);
     },
     BUILD_TIMEOUT_MILLIS,
   );
