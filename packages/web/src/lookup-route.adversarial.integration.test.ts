@@ -462,12 +462,11 @@ describe('adversarial: the lookup server (M2-09)', () => {
     SCENARIO_TIMEOUT_MILLIS,
   );
 
-  // KNOWN DEFECT D2: the Node adapter's trailing-slash redirect (trailingSlash: 'never') answers
-  // POST /lookup/results/?address=... with 308 and Location: /lookup/results?address=..., echoing the
-  // query (the address) in a response header, before any of our code runs. `it.fails` keeps the suite
-  // green; remove `.fails` once the redirect cannot carry a query.
-  it.fails(
-    'a trailing-slash POST with an address in the query is not echoed in Location (known defect D2)',
+  // Was KNOWN DEFECT D2: Astro's trailing-slash redirect (trailingSlash: 'never') answered
+  // POST /lookup/results/?address=... with 308 and Location: /lookup/results?address=..., before any
+  // of our code ran. Fixed by trailingSlash 'ignore' and src/fetch.ts (server/no-echo-fetch.ts).
+  it(
+    'a trailing-slash POST with an address in the query is not echoed in Location (was defect D2)',
     async () => {
       const server = await startServer(outDirectory, 'normal', webDatabaseUrl);
       try {
@@ -484,6 +483,74 @@ describe('adversarial: the lookup server (M2-09)', () => {
       }
     },
     SCENARIO_TIMEOUT_MILLIS,
+  );
+
+  it(
+    'no response header, and no redirect body, ever echoes the request URL (any path, any method)',
+    async () => {
+      const server = await startServer(outDirectory, 'normal', webDatabaseUrl);
+      try {
+        const query = `?address=${encodeURIComponent(STATEHOUSE_FIXTURE.input)}`;
+        const twoFields = `${query}&next=${encodeURIComponent(NO_MATCH_FIXTURE.input)}`;
+        // Every path shape this suite requests, plus every trailing-slash and duplicate-slash variant
+        // of the real routes, static and on demand, and of paths that do not exist.
+        const paths = [
+          '/lookup/results',
+          '/lookup/results/',
+          '/lookup/results//',
+          '//lookup/results',
+          '//lookup//results/',
+          '/lookup/resultsx',
+          '/lookup/results/%E0%A4%A',
+          '/lookup',
+          '/lookup/',
+          '/lookup//',
+          '/',
+          '//',
+          '/404',
+          '/nope',
+          '/nope/',
+          '/nope//',
+          '/_astro/',
+          `/${encodeURIComponent(STATEHOUSE_FIXTURE.input)}/`,
+        ];
+        const failures: string[] = [];
+        for (const path of paths) {
+          for (const suffix of [query, twoFields]) {
+            for (const method of ['GET', 'HEAD', 'POST', 'PUT', 'OPTIONS']) {
+              const reply = expectReply(
+                await send(server, {
+                  method,
+                  path: `${path}${suffix}`,
+                  headers: FORM,
+                  ...(method === 'POST' || method === 'PUT'
+                    ? { body: formBody(STATEHOUSE_FIXTURE.input) }
+                    : {}),
+                }),
+              );
+              const label = `${method} ${path}${suffix}`;
+              const leaked = findForbiddenFragments(reply.rawHeaders, FORBIDDEN_FRAGMENTS);
+              if (leaked.length > 0) {
+                failures.push(`${label} → ${reply.status} headers carry ${leaked.join(', ')}`);
+              }
+              if (reply.status >= 300 && reply.status < 400 && reply.body !== '') {
+                failures.push(`${label} → ${reply.status} redirect has a body`);
+              }
+              const location = reply.headers['location'];
+              if (typeof location === 'string' && /[?#]/.test(location)) {
+                failures.push(`${label} → Location ${location.split(/[?#]/)[0]} carries a query`);
+              }
+            }
+          }
+        }
+        expect(failures).toEqual([]);
+        await server.stop();
+        expectNoLeak('server output', server.output());
+      } finally {
+        await server.stop();
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS * 2,
   );
 
   it(
@@ -651,9 +718,8 @@ describe('adversarial: the lookup server (M2-09)', () => {
       expect(failures.length, planted).toBeGreaterThan(0);
     });
 
-    // KNOWN DEFECT D1 (minor): the audit only inspects scripts; a third-party stylesheet or font on a
-    // page passes. `it.fails` so the suite stays green; remove `.fails` when the audit covers it.
-    it.fails.each([
+    // Was KNOWN DEFECT D1: the audit inspected scripts only. It now fails third-party links and CSS.
+    it.each([
       [
         'a third-party stylesheet',
         '<link rel="stylesheet" href="https://fonts.example/css?family=X">',
@@ -662,7 +728,7 @@ describe('adversarial: the lookup server (M2-09)', () => {
         'a third-party preloaded font',
         '<link rel="preload" as="font" href="https://fonts.example/x.woff2" crossorigin>',
       ],
-    ])('audit fails on %s (known defect D1)', (_label, planted) => {
+    ])('audit fails on %s (was defect D1)', (_label, planted) => {
       const html = lookupHtml().replace('</head>', `${planted}</head>`);
       // Recorded as a defect if this passes: AC 5 says fonts are self-hosted, no third-party scripts.
       expect(checks(withLookupHtml(html)).length).toBeGreaterThan(0);

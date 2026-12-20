@@ -46,7 +46,12 @@ export default defineConfig({
   integrations: [vue()],
   // Replaced by the real origin in M2-10; needed for canonical URLs only.
   site: 'https://example.invalid',
-  trailingSlash: 'never',
+  // 'ignore', not 'never' (M2-09 D2): both trailing-slash redirects (Astro's, and the Node adapter's
+  // for static directories) copy the request's query string into Location, before any of our code
+  // runs, so an address typed into a URL could come back in a header. src/fetch.ts strips any other
+  // redirect. Canonical slash-less URLs are left to the proxy (M2-10), which can redirect without
+  // the query.
+  trailingSlash: 'ignore',
   // One cached CSS file per build; the weight script counts it once per page.
   build: { format: 'directory', inlineStylesheets: 'never' },
   // Astro 7's default ('jsx') can drop the space between inline elements, which changes how screen
