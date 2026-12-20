@@ -77,7 +77,7 @@ async function start(
 ): Promise<{ child: ChildProcess; exited: Promise<number | null>; stderr: () => string }> {
   const child = spawn(process.execPath, [SERVE_RELEASE], {
     env: {
-      PATH: process.env.PATH ?? '',
+      PATH: process.env['PATH'] ?? '',
       SITE_CURRENT: siteCurrent,
       PORT: String(port),
       HOST: '127.0.0.1',
