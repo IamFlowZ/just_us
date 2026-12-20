@@ -543,3 +543,17 @@ Operational changes that supersede lines above:
   command and the off-laptop reminder printed), replacing the plain-SQL gzip commands in §9.
 - **Two `ingest indiana` runs** on the same database: the second fails fast with `IngestAlreadyRunningError` (exit 1)
   under run-level advisory lock 0x4a55_0106 (M1-09 R1).
+
+## Addendum — M2-14 merged (2026-12-19)
+
+Open States attaches the wrong person id to some printed voters (seen: Rep. Blake Johnson's id on every 2026 Senate
+"Johnson" row since the 2026-12-11 refresh). Ingest now rejects an upstream id whose legislator held no seat in the
+vote's chamber on the vote date (a legislator's earliest known term counts as open-ended backwards) and re-resolves
+the printed name within the chamber. Operator notes:
+
+- A `--full` Indiana run re-reports `positionsChamberCorrected` and one warn line per correction for as long as
+  upstream stays wrong (301 today); this is expected, not a regression.
+- `just qa` has `indiana-voter-chamber-mismatch`: fail on a cross-chamber attribution, warn on a voter whose
+  legislator has no terms on record (Andy Zay, 6 positions: a hydrated former member).
+- **Never rebuild production from a fresh post-election sync**; restore from a dump. Fresh-sync term dates cannot
+  distinguish a wrong-chamber id from a legislator who moved chambers (design §3.2a; follow-up M2-17).
