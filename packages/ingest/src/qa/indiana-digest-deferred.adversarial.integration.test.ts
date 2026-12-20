@@ -159,14 +159,11 @@ describe('deferred digests, adversarial (M2-13)', () => {
       throw new Error('SB 2 has several versions');
     }
     const { id: _id, ...rest } = template;
-    await database.db
-      .insert(summaries)
-      .values({
-        ...rest,
-        billVersionId: otherVersion.id,
-        isCurrent: true,
-        sourceKey: `${rest.sourceKey ?? 'k'}-dup`,
-      } as never);
+    await database.db.insert(summaries).values({
+      ...rest,
+      billVersionId: otherVersion.id,
+      isCurrent: true,
+    });
     expect(await coverage()).toMatchObject({ multipleCurrentDigests: 1 });
     expect((await checkStatus()).status).toBe('fail');
   });
