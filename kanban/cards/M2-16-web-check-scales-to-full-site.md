@@ -2,7 +2,7 @@
 id: M2-16
 title: Make web-check scale to the full site (streaming audit and weight checks)
 milestone: M2
-status: implementation
+status: review
 depends_on: [M2-04]
 branch: card/M2-16-web-check-scale
 approvals:
@@ -34,3 +34,4 @@ M2-05 hand-back 2026-12-19 (spike timings); `packages/web/scripts/*`, `packages/
 - 2026-12-19 implementer started (a slot freed when the M2-14 tester finished).
 - 2026-12-19 implementation handed back (4 commits, 5cd56f8..ebd63cc): `readBuiltSite` lists once and reads lazily (pages never cached), new `page-facts.ts` (`extractPageFacts`, one parse5 walk per page replacing JSDOM), audit and weight stream one page at a time, `validate-html.ts` runs the html-validate CLI in 4 parallel batches of 400 with `long-title` on; synthetic-dist generator + harness; `web-checks-at-scale.integration.test.ts` (2,000 pages, planted defects, RSS < 512 MiB). Measured (default heap): audit 2,000 pages OOM@99 s → 2.2 s/138 MB; weight OOM@60 s → 2.0 s/196 MB; 6,372 pages: audit 5.7 s/161 MB, weight 11.2 s/166 MB (load 6), html-validate 270 s serial → 141 s batched at load 13–28 (idle estimate ≈ 30 s). Output byte-identical to main on 10 planted-defect comparisons. New dev dependency `parse5` 8.1.1 (already jsdom's exact version; parity by construction) accepted under the blanket approval. Island modules counted one import level (M2-09's transitive closure replaces it). AC1 idle timings still to be taken. Merge order: M2-16 before M2-09; M2-09 then moves its script-src/inline-text checks onto `PageFacts`. Moved to testing (tester agent).
 - 2026-12-19 tester: AC2/AC3 pass, AC1 partly (audit 6.6 s/152 MB, weight 8.6 s/178 MB at load 3.5; both finish under a 256 MB heap; html-validate 150 s at load 7–15, idle not measured). Parity byte-identical vs main except the documented island row; main on 400 pages 84 s/763 MB vs branch 7 s/122 MB. Defects: MAJOR parse5 default scripting mode treats `<noscript>` content as text, hiding planted scripts/links/stylesheets inside it (fix `scriptingEnabled: false`); MINOR no per-batch timeout in `validate-html.ts`; MINOR a failed/killed batch is not named; MINOR an empty dist passes with 0 pages (old CLI exited 1). Check unusable under load (Postgres connection timeouts). Fix pass sent; then review.
+- 2026-12-19 fix pass done (9affa87 `scriptingEnabled: false`, 68/68 jsdom-oracle cases; e84c0c3 per-batch timeout 20 s + 1 s/page, failed batches named with first/last page, empty dist exits 1). Parity: 12 comparisons on the two-page build byte-identical incl. `<noscript>` variants. Moved to review (reviewer agent).
