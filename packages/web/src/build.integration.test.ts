@@ -30,6 +30,9 @@ import {
   formatSitemapFailures,
   type SitemapReport,
 } from '../scripts/check-sitemap.js';
+import { listPlaceholders } from './server/methodology/methodology-content.js';
+import { METHODOLOGY_SECTIONS } from './server/methodology/methodology-copy.js';
+import { PLACEHOLDER_MARKER } from './server/methodology/methodology-placeholders.js';
 import { classifyBuiltPage, PAGE_TYPES } from './server/page-types.js';
 import { publishedLinkBuilders } from './server/published-link-builders.js';
 import type { VoteRouteKey } from './server/read-models/route-keys.js';
@@ -124,6 +127,23 @@ function checkBuiltSitemap(site: BuiltSite): SitemapReport {
   return report;
 }
 
+/**
+ * M2-03: every built page links the methodology page from its footer (T13), and no page sets a
+ * cookie through a meta element or touches document.cookie (the page says "no cookies", T9).
+ */
+function expectFooterLinkAndNoCookieOnEveryPage(site: BuiltSite): void {
+  for (const { relativePath, html } of listBuiltPages(site)) {
+    expect(html, relativePath).toContain('<a href="/methodology">Read how this site works</a>');
+    expect(html, relativePath).not.toMatch(/http-equiv\s*=\s*["']?set-cookie/i);
+    expect(html, relativePath).not.toMatch(/document\.cookie|cookieStore/);
+  }
+  for (const path of site.files.keys()) {
+    if (path.endsWith('.js')) {
+      expect(readText(site, path), path).not.toMatch(/document\.cookie|cookieStore/);
+    }
+  }
+}
+
 function parseHtml(html: string): Document {
   return new JSDOM(html).window.document;
 }
@@ -178,6 +198,13 @@ describe('the built site passes every web check (M2-04)', () => {
     expect(checkPageWeights(site, PAGE_TYPES).failures).toEqual([]);
     expect(await validateHtml(clientDirectory)).toEqual([]);
     const sitemap = checkBuiltSitemap(site);
+    expectFooterLinkAndNoCookieOnEveryPage(site);
+    // M2-03: the methodology page is built, in sitemap-pages.xml, and shows every placeholder mark
+    // (check-placeholders fails web-check on them until Dakota's facts land).
+    expect(readText(site, 'sitemap-pages.xml')).toContain(`${UNSET_SITE_ORIGIN}/methodology</loc>`);
+    expect(readText(site, 'methodology/index.html')?.split(PLACEHOLDER_MARKER)).toHaveLength(
+      listPlaceholders(METHODOLOGY_SECTIONS).length + 1,
+    );
     expect(readText(site, 'robots.txt')).toBe(
       `User-agent: *\nDisallow: /lookup/results\n\nSitemap: ${UNSET_SITE_ORIGIN}/sitemap.xml\n`,
     );
@@ -203,7 +230,7 @@ describe('the built site passes every web check (M2-04)', () => {
         'sitemap-pages.xml',
         'sitemap.xml',
       ]);
-      expect([...sitemap.urlCountByGroup]).toEqual([['pages', 3]]);
+      expect([...sitemap.urlCountByGroup]).toEqual([['pages', 4]]);
       expect(readText(site, 'sitemap.xml')).not.toContain('<lastmod>');
     },
     BUILD_TIMEOUT_MILLIS,
@@ -230,7 +257,7 @@ describe('the built site passes every web check (M2-04)', () => {
         readText(site, 'sitemap-pages.xml')?.match(
           /<lastmod>2026-11-15T14:30:00\.000Z<\/lastmod>/g,
         ),
-      ).toHaveLength(3);
+      ).toHaveLength(4);
       const everyFile = await readBuiltSite(outDirectory);
       for (const path of everyFile.files.keys()) {
         const text = readText(everyFile, path) ?? '';
@@ -296,7 +323,7 @@ describe('the built site passes every web check (M2-04)', () => {
       // M2-15 AC 2: the sitemap groups match the database's counts.
       const liveVoteCount = await testDatabase.db.$count(votes, notRemoved(votes));
       expect([...sitemap.urlCountByGroup]).toEqual([
-        ['pages', 3],
+        ['pages', 4],
         ['legislators', legislatorCount],
         ['bills', await testDatabase.db.$count(bills)],
         ['votes', liveVoteCount],

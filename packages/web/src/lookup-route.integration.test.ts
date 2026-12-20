@@ -258,6 +258,10 @@ describe('the lookup route on the built server (M2-09)', () => {
   async function expectWellFormedPage(page: PostedPage, label: string): Promise<void> {
     expect(page.headers.get('cache-control'), label).toBe('no-store');
     expect(page.headers.get('x-robots-tag'), label).toBe('noindex');
+    // M2-03 T9: the methodology page says the site uses no cookies.
+    expect(page.headers.get('set-cookie'), label).toBeNull();
+    // M2-03 T13: the on-demand pages carry the footer link too.
+    expect(page.html, label).toContain('<a href="/methodology">Read how this site works</a>');
     // Only the 303s carry a Location, and only the bare form path (asserted where they are sent).
     expect(page.headers.get('location'), label).toBeNull();
     expect(page.html, label).toMatch(/^<!DOCTYPE html>/);
@@ -374,6 +378,7 @@ describe('the lookup route on the built server (M2-09)', () => {
           path: `/lookup/results${statehouseQuery}`,
         });
         expect([queried.status, queried.headers.get('location')]).toEqual([303, '/lookup']);
+        expect(queried.headers.get('set-cookie')).toBeNull();
         for (const method of ['GET', 'HEAD']) {
           const response = await fetch(`${server.origin}/lookup/results`, {
             method,
@@ -383,6 +388,7 @@ describe('the lookup route on the built server (M2-09)', () => {
             303,
             '/lookup',
           ]);
+          expect(response.headers.get('set-cookie'), method).toBeNull();
         }
         const unsupported = await postForm(
           server,
@@ -498,6 +504,40 @@ describe('the lookup route on the built server (M2-09)', () => {
         expect(requestLines(server.output())).toEqual([
           expect.objectContaining({ outcome: 'census-unavailable', httpStatus: 503 }),
         ]);
+      } finally {
+        await server.stop();
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS,
+  );
+
+  it(
+    'sets no cookie on any static page, asset or unknown path the built server serves (M2-03 T9)',
+    async () => {
+      const server = await startServer(outDirectory, 'normal', webDatabaseUrl);
+      try {
+        const assetPaths = [...site.files.keys()].filter((path) => path.startsWith('_astro/'));
+        const paths = [
+          '/',
+          '/lookup',
+          '/methodology',
+          '/legislators',
+          '/robots.txt',
+          '/sitemap.xml',
+          '/no-such-page',
+          ...assetPaths.slice(0, 5).map((path) => `/${path}`),
+        ];
+        for (const path of paths) {
+          for (const method of ['GET', 'HEAD']) {
+            const response = await fetch(`${server.origin}${path}`, { method, redirect: 'manual' });
+            await response.arrayBuffer();
+            expect(response.status, `${method} ${path}`).toBeLessThan(500);
+            expect(response.headers.get('set-cookie'), `${method} ${path}`).toBeNull();
+          }
+        }
+        const methodology = await fetch(`${server.origin}/methodology`);
+        expect(methodology.status).toBe(200);
+        expect(await methodology.text()).toContain('<h1');
       } finally {
         await server.stop();
       }
