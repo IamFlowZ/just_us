@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { listTablesWithAccess, quotePostgresIdentifier, TABLE_ACCESS_LEVEL } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import { useFreshTestDatabase } from '@just-us/db/testing';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildPerProcessTestRoleName } from '../src/testing/web-login-role-for-tests.js';
@@ -111,8 +111,10 @@ function urlAs(ownerUrl: string, user: string, password: string): string {
 }
 
 describe('M2-04 attacks (real commands, real Postgres)', () => {
-  const testDatabase = useTestDatabase();
-  const ownerUrl = resolveTestDatabaseConnectionString();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
+  /** The owner URL of this file's database; set first thing in beforeAll. */
+  let ownerUrl = '';
   let webUrl = '';
   let goodBuild = '';
   const scratchDirectories: string[] = [];
@@ -125,6 +127,7 @@ describe('M2-04 attacks (real commands, real Postgres)', () => {
   }
 
   beforeAll(async () => {
+    ownerUrl = testDatabase.connectionString;
     const client = await testDatabase.pool.connect();
     try {
       await ensureWebLoginRole(client, { roleName: ATTACK_ROLE, password: ATTACK_PASSWORD });

@@ -8,7 +8,7 @@ import { mkdir, mkdtemp, readdir, readFile, readlink, rm } from 'node:fs/promise
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDatabase, ingestRuns, seedAll } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import { useFreshTestDatabase } from '@just-us/db/testing';
 import { type Clock, createLogger } from '@just-us/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { insertReadModelScenario } from '../src/testing/read-model-scenario.js';
@@ -29,7 +29,8 @@ const SHA = 'd'.repeat(40);
 const ORIGIN = 'https://staging.example.org';
 
 describe('runReleaseSite with the real build', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   let siteRoot = '';
   let webDatabaseUrl = '';
   let nowMillis = Date.parse('2026-12-19T15:00:00.000Z');
@@ -38,10 +39,7 @@ describe('runReleaseSite with the real build', () => {
   const previousWebDatabaseUrl = process.env['WEB_DATABASE_URL'];
 
   beforeAll(async () => {
-    webDatabaseUrl = await createTestWebLoginRole(
-      testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
-    );
+    webDatabaseUrl = await createTestWebLoginRole(testDatabase.pool, testDatabase.connectionString);
     // buildSiteWithAstro passes WEB_DATABASE_URL from this process to the build.
     process.env['WEB_DATABASE_URL'] = webDatabaseUrl;
     await mkdir(INTEGRATION_BUILDS_DIRECTORY, { recursive: true });
@@ -82,7 +80,7 @@ describe('runReleaseSite with the real build', () => {
   it(
     'builds, swaps, skips when unchanged, and rebuilds after a counted ingest run',
     async () => {
-      // useTestDatabase truncates before each test, so the scenario is seeded here. The sanity rule
+      // useFreshTestDatabase truncates before each test, so the scenario is seeded here. The sanity rule
       // needs one page of every type: legislator, bill and vote pages come from the scenario.
       await seedAll(testDatabase.db);
       await insertReadModelScenario(testDatabase.db);

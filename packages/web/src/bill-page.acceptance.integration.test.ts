@@ -17,8 +17,7 @@ import {
   replaceTestBillActions,
   replaceTestBillVersions,
   replaceTestSponsorships,
-  resolveTestDatabaseConnectionString,
-  useTestDatabase,
+  useFreshTestDatabase,
 } from '@just-us/db/testing';
 import { eq } from 'drizzle-orm';
 import { JSDOM } from 'jsdom';
@@ -67,14 +66,15 @@ const ACCEPTANCE_TEST_ROLE = perProcessTestWebLoginRole(
 describe('the bill page, built (M2-07 acceptance)', () => {
   /** [error class named in the log, whether its stable code is also in the log]. */
   const stableCodeSeenInLog: [string, boolean][] = [];
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   const outDirectories: string[] = [];
   let webDatabaseUrl = '';
 
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       ACCEPTANCE_TEST_ROLE,
     );
   });

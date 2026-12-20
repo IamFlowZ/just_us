@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import { useFreshTestDatabase } from '@just-us/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { WebLoginRoleCredentials } from '../scripts/web-login-role.js';
 import { insertReadModelScenario, SCENARIO_VOTE_KEYS } from './testing/read-model-scenario.js';
@@ -71,7 +71,8 @@ async function htmlFilesUnder(directory: string): Promise<readonly string[]> {
 }
 
 describe('vote pages: build-level attacks (M2-08)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   let webDatabaseUrl = '';
   const scratch: string[] = [];
 
@@ -85,12 +86,12 @@ describe('vote pages: build-level attacks (M2-08)', () => {
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       ATTACK_ROLE,
     );
   }, BUILD_TIMEOUT_MILLIS);
 
-  // useTestDatabase truncates before every test, so each test seeds its own copy of the scenario.
+  // useFreshTestDatabase truncates before every test, so each test seeds its own copy of the scenario.
   beforeEach(async () => {
     await seedAll(testDatabase.db);
     await insertReadModelScenario(testDatabase.db);

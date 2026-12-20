@@ -13,11 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import {
-  resolveTestDatabaseConnectionString,
-  truncateAllTables,
-  useTestDatabase,
-} from '@just-us/db/testing';
+import { truncateAllTables, useFreshTestDatabase } from '@just-us/db/testing';
 import {
   ALLEN_COUNTY_COURTHOUSE_FIXTURE,
   BROWN_COUNTY_COURTHOUSE_FIXTURE,
@@ -196,7 +192,8 @@ const requestLines = (output: string) =>
   parseLogLines(output).filter((record) => record['msg'] === LOOKUP_REQUEST_FINISHED_MESSAGE);
 
 describe('the lookup route on the built server (M2-09)', () => {
-  const testDatabase = useTestDatabase();
+  // Its own throwaway database, no shared lock: this suite runs real builds (M2-19).
+  const testDatabase = useFreshTestDatabase();
   let webDatabaseUrl = '';
   let outDirectory = '';
   let site: BuiltSite;
@@ -206,7 +203,7 @@ describe('the lookup route on the built server (M2-09)', () => {
   beforeAll(async () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
-      resolveTestDatabaseConnectionString(),
+      testDatabase.connectionString,
       ROUTE_TEST_ROLE,
     );
     // The roster is in the database the build reads, so the build emits the legislator pages the
