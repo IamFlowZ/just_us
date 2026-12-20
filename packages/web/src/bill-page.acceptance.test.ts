@@ -8,6 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isJustUsError } from '@just-us/shared';
+import { assertWithinCalibratedLinearTime } from '@just-us/shared/testing';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 import SummaryBody from '@/components/bill/summary-body.astro';
@@ -416,22 +417,21 @@ describe('summary markdown: hostile and malformed input', () => {
     expect(await renderBody(windows)).not.toContain('\r');
   });
 
-  it('a very long paragraph with no breaks parses in linear-looking time', async () => {
+  // Linear time on large inputs, asserted relative to a linear calibration pass over the same length
+  // in this process's CPU time, not as an absolute wall-clock budget, which failed under machine
+  // load (M2-20). The inputs stay large (review: no ratio of tiny timings): linear parsing costs a
+  // few calibration passes; a quadratic parser costs tens of thousands at these sizes.
+  it('a very long paragraph with no breaks parses in linear time', () => {
     const body = `${'word '.repeat(300_000)}end`;
-    const started = performance.now();
     const document = parseSummaryMarkdown(body);
-    expect(performance.now() - started).toBeLessThan(3000);
     expect(document.blocks).toHaveLength(1);
+    assertWithinCalibratedLinearTime(() => parseSummaryMarkdown(body), body.length);
   });
 
   it('many stray markers do not make parsing quadratic', () => {
-    // An absolute bound on a large input (review): 160k repeats of each marker pattern parse well
-    // inside 2 s when linear; a quadratic parser takes minutes. No ratio of tiny timings.
     for (const unit of ['*', '**', '* ', '** ', '*a**b', '\\*', '*\n']) {
-      const started = performance.now();
-      parseSummaryMarkdown(unit.repeat(160_000));
-      const elapsed = performance.now() - started;
-      expect(elapsed, `${JSON.stringify(unit)} ${elapsed}ms`).toBeLessThan(2000);
+      const body = unit.repeat(160_000);
+      assertWithinCalibratedLinearTime(() => parseSummaryMarkdown(body), body.length);
     }
   });
 
