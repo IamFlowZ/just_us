@@ -96,7 +96,9 @@ describe('readBuiltSite listing versus reading', () => {
     ]);
     expect([...files.values()].map((v) => v.byteLength)).toEqual([2, 3]);
     const seen: string[] = [];
-    files.forEach((_value, key) => seen.push(key));
+    files.forEach((_value, key) => {
+      seen.push(key);
+    });
     expect(seen).toEqual(['a.css', 'b.html']);
     expect([...files].length).toBe(2);
     expect(files.get('missing')).toBeUndefined();
