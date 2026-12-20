@@ -3,6 +3,7 @@ import { createLogger, hasErrorCode, instantClock } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import { ReleaseBuildFailedError, WEB_ERROR_CODES } from '../src/server/errors.js';
 import {
+  FALLBACK_ORIGIN_PROBLEM,
   parseReleaseSiteInvocation,
   RELEASE_SITE_EXIT_CODES,
   type ReleaseSiteDependencies,
@@ -17,12 +18,13 @@ const SHA = 'c'.repeat(40);
 const SITE_ROOT = '/site';
 const RELEASES = join(SITE_ROOT, 'releases');
 const NOW = Date.parse('2026-12-19T20:00:00.000Z');
-/** Every page type: home, 404, lookup (M2-09), legislator (M2-06), bill (M2-07), vote (M2-08). */
+/** Every page type: home, 404, lookup (M2-09), legislators index (M2-15), legislator (M2-06), bill (M2-07), vote (M2-08). */
 const GOOD_LISTING: BuiltReleaseListing = {
   htmlPaths: [
     '404.html',
     'index.html',
     'lookup/index.html',
+    'legislators/index.html',
     'legislators/jane-doe/index.html',
     'bills/us/119/hr/1/index.html',
     'votes/us/119/1/house/1/index.html',
@@ -228,8 +230,8 @@ describe('runReleaseSite', () => {
 describe('parseReleaseSiteInvocation', () => {
   const environment = { JUST_US_GIT_REVISION: SHA, JUST_US_SITE_ROOT: '/app/site' };
 
-  it('reads the defaults from the environment', () => {
-    expect(parseReleaseSiteInvocation([], environment)).toEqual({
+  it('reads the defaults from the environment (the fallback origin allowed by flag)', () => {
+    expect(parseReleaseSiteInvocation(['--allow-fallback-origin'], environment)).toEqual({
       kind: 'ok',
       options: {
         siteRoot: '/app/site',
@@ -242,8 +244,42 @@ describe('parseReleaseSiteInvocation', () => {
     });
   });
 
+  it('refuses an unset or blank SITE_ORIGIN without --allow-fallback-origin (M2-15)', () => {
+    for (const siteOrigin of [undefined, '', '  ']) {
+      expect(
+        parseReleaseSiteInvocation(['--force'], { ...environment, SITE_ORIGIN: siteOrigin }),
+      ).toEqual({ kind: 'invalid-usage', problem: FALLBACK_ORIGIN_PROBLEM });
+    }
+    expect(FALLBACK_ORIGIN_PROBLEM).toContain('https://example.invalid');
+  });
+
+  it('refuses SITE_ORIGIN set to the fallback itself, which resolves the same way', () => {
+    expect(
+      parseReleaseSiteInvocation([], { ...environment, SITE_ORIGIN: 'https://example.invalid' }),
+    ).toEqual({ kind: 'invalid-usage', problem: FALLBACK_ORIGIN_PROBLEM });
+    expect(
+      parseReleaseSiteInvocation(['--allow-fallback-origin'], {
+        ...environment,
+        SITE_ORIGIN: 'https://example.invalid',
+      }),
+    ).toMatchObject({ kind: 'ok', options: { siteOrigin: 'https://example.invalid' } });
+  });
+
+  it('accepts a real SITE_ORIGIN with or without the flag', () => {
+    const real = { ...environment, SITE_ORIGIN: 'https://staging.example.org' };
+    for (const argv of [[], ['--allow-fallback-origin']]) {
+      expect(parseReleaseSiteInvocation(argv, real)).toMatchObject({
+        kind: 'ok',
+        options: { siteOrigin: 'https://staging.example.org' },
+      });
+    }
+  });
+
   it('resolves a relative --site-root against the working directory', () => {
-    const parsed = parseReleaseSiteInvocation(['--site-root', 'relative/site'], environment);
+    const parsed = parseReleaseSiteInvocation(
+      ['--site-root', 'relative/site', '--allow-fallback-origin'],
+      environment,
+    );
     expect(parsed.kind === 'ok' && parsed.options.siteRoot).toBe(
       join(process.cwd(), 'relative/site'),
     );

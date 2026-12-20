@@ -3,23 +3,38 @@
  * read-only login role, then html-validate, the dist audit and the weight budgets over the output,
  * with no data, with one succeeded ingest run, and with the read-model scenario (one legislator page
  * per `legislators` row, M2-06; one bill page per `bills` row, M2-07). Also checks that no
- * credential reaches dist/.
+ * credential reaches dist/, and that the legislators index and the sitemap list exactly the built
+ * pages (M2-15).
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { ingestRuns, legislators, seedAll } from '@just-us/db';
+import { bills, ingestRuns, legislators, notRemoved, seedAll, votes } from '@just-us/db';
 import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
+import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditBuiltSite, formatAuditFailures } from '../scripts/audit-dist.js';
-import { listBuiltPages, readBuiltSite, readText } from '../scripts/built-site.js';
+import {
+  type BuiltSite,
+  listBuiltPagePaths,
+  listBuiltPages,
+  readBuiltSite,
+  readText,
+} from '../scripts/built-site.js';
 import { checkPageWeights } from '../scripts/check-page-weight.js';
+import {
+  checkSitemap,
+  formatSitemapFailures,
+  type SitemapReport,
+} from '../scripts/check-sitemap.js';
 import { classifyBuiltPage, PAGE_TYPES } from './server/page-types.js';
 import { publishedLinkBuilders } from './server/published-link-builders.js';
 import type { VoteRouteKey } from './server/read-models/route-keys.js';
+import { UNSET_SITE_ORIGIN } from './server/site-origin.js';
+import { SITEMAP_GROUP_OF_PAGE_TYPE } from './server/sitemap/sitemap-groups.js';
 import {
   insertReadModelScenario,
   SCENARIO_BILL_ROUTE_KEYS,
@@ -89,6 +104,29 @@ async function buildInto(outDirectory: string, webDatabaseUrl: string): Promise<
   });
 }
 
+/** The five index headings in page order (M2-15 §3.3). */
+const INDEX_HEADINGS = [
+  'U.S. Senate',
+  'U.S. House',
+  'Indiana Senate',
+  'Indiana House',
+  'Former members',
+] as const;
+
+/** check-sitemap over a build with SITE_ORIGIN unset, as web-check runs it. */
+function checkBuiltSitemap(site: BuiltSite): SitemapReport {
+  const report = checkSitemap(site, UNSET_SITE_ORIGIN, PAGE_TYPES, SITEMAP_GROUP_OF_PAGE_TYPE);
+  expect(report.failures, formatSitemapFailures(report.failures)).toEqual([]);
+  // Every built HTML page but the 404 page is listed exactly once.
+  expect(report.listedUrlCount).toBe(listBuiltPagePaths(site).length - 1);
+  expect(report.listablePageCount).toBe(report.listedUrlCount);
+  return report;
+}
+
+function parseHtml(html: string): Document {
+  return new JSDOM(html).window.document;
+}
+
 async function validateHtml(clientDirectory: string): Promise<readonly string[]> {
   const config = JSON.parse(
     await readFile(join(WEB_PACKAGE_ROOT, '.htmlvalidate.json'), 'utf8'),
@@ -137,13 +175,17 @@ describe('the built site passes every web check (M2-04)', () => {
     expect(auditFailures, formatAuditFailures(auditFailures)).toEqual([]);
     expect(checkPageWeights(site, PAGE_TYPES).failures).toEqual([]);
     expect(await validateHtml(clientDirectory)).toEqual([]);
-    return { outDirectory, site };
+    const sitemap = checkBuiltSitemap(site);
+    expect(readText(site, 'robots.txt')).toBe(
+      `User-agent: *\nDisallow: /lookup/results\n\nSitemap: ${UNSET_SITE_ORIGIN}/sitemap.xml\n`,
+    );
+    return { outDirectory, site, sitemap };
   }
 
   it(
     'with no data: the home page says nothing has been loaded',
     async () => {
-      const { site } = await buildAndCheck();
+      const { site, sitemap } = await buildAndCheck();
       const home = readText(site, 'index.html') ?? '';
       expect(home).toMatch(/^<!DOCTYPE html>/);
       expect(home).toContain('We have not loaded any data yet.');
@@ -151,6 +193,16 @@ describe('the built site passes every web check (M2-04)', () => {
       expect(readText(site, 'lookup/index.html')).toMatch(
         /<form method="post" action="\/lookup\/results"/,
       );
+      // M2-15: the index builds with its empty sentence; only the pages group has a sitemap file.
+      expect(readText(site, 'legislators/index.html')).toContain(
+        'We have no legislators in our records yet.',
+      );
+      expect([...site.files.keys()].filter((path) => /^sitemap.*\.xml$/.test(path))).toEqual([
+        'sitemap-pages.xml',
+        'sitemap.xml',
+      ]);
+      expect([...sitemap.urlCountByGroup]).toEqual([['pages', 3]]);
+      expect(readText(site, 'sitemap.xml')).not.toContain('<lastmod>');
     },
     BUILD_TIMEOUT_MILLIS,
   );
@@ -168,6 +220,15 @@ describe('the built site passes every web check (M2-04)', () => {
       expect(readText(site, 'index.html')).toMatch(
         /Data last updated\s+<time datetime="2026-11-15T14:30:00\.000Z">November 15, 2026<\/time>\./,
       );
+      // lastmod is the data's freshness (M2-15 Q3), on the index and on every URL.
+      expect(readText(site, 'sitemap.xml')).toContain(
+        '<lastmod>2026-11-15T14:30:00.000Z</lastmod>',
+      );
+      expect(
+        readText(site, 'sitemap-pages.xml')?.match(
+          /<lastmod>2026-11-15T14:30:00\.000Z<\/lastmod>/g,
+        ),
+      ).toHaveLength(3);
       const everyFile = await readBuiltSite(outDirectory);
       for (const path of everyFile.files.keys()) {
         const text = readText(everyFile, path) ?? '';
@@ -197,18 +258,46 @@ describe('the built site passes every web check (M2-04)', () => {
       await seedAll(testDatabase.db);
       await insertReadModelScenario(testDatabase.db);
       const legislatorCount = await testDatabase.db.$count(legislators);
-      const { site } = await buildAndCheck();
-      const legislatorPages = listBuiltPages(site).filter(
-        ({ relativePath }) =>
-          classifyBuiltPage(relativePath).kind === 'classified' &&
-          relativePath.startsWith('legislators/'),
-      );
+      const { site, sitemap } = await buildAndCheck();
+      const legislatorPages = listBuiltPages(site).filter(({ relativePath }) => {
+        const classified = classifyBuiltPage(relativePath);
+        return classified.kind === 'classified' && classified.pageType === 'legislator';
+      });
       expect(legislatorPages.map(({ relativePath }) => relativePath).toSorted()).toEqual(
         Object.values(SCENARIO_LEGISLATOR_SLUGS)
           .toSorted()
           .map((slug) => `legislators/${slug}/index.html`),
       );
       expect(legislatorPages).toHaveLength(legislatorCount);
+
+      // M2-15 AC 1: the index lists every legislators row (inactive included), each with a party.
+      const index = parseHtml(readText(site, 'legislators/index.html') ?? '');
+      const slugRows = await testDatabase.db.select({ slug: legislators.slug }).from(legislators);
+      const indexLinks = [...index.querySelectorAll('main section li > a')];
+      expect(indexLinks.map((link) => link.getAttribute('href')).toSorted()).toEqual(
+        slugRows.map(({ slug }) => `/legislators/${slug}`).toSorted(),
+      );
+      for (const link of indexLinks) {
+        expect(link.nextElementSibling?.textContent, link.textContent ?? '').toMatch(
+          /^(Republican|Democratic|Independent|Party not in our records), /,
+        );
+      }
+      const headings = [...index.querySelectorAll('main h2')].map((heading) => heading.textContent);
+      expect(headings).toEqual(INDEX_HEADINGS.filter((heading) => headings.includes(heading)));
+      expect(
+        index.querySelector(
+          `section#former-members a[href="/legislators/${SCENARIO_LEGISLATOR_SLUGS.inactiveLegislator}"]`,
+        ),
+      ).not.toBeNull();
+
+      // M2-15 AC 2: the sitemap groups match the database's counts.
+      const liveVoteCount = await testDatabase.db.$count(votes, notRemoved(votes));
+      expect([...sitemap.urlCountByGroup]).toEqual([
+        ['pages', 3],
+        ['legislators', legislatorCount],
+        ['bills', await testDatabase.db.$count(bills)],
+        ['votes', liveVoteCount],
+      ]);
 
       const page = (slug: string): string => readText(site, `legislators/${slug}/index.html`) ?? '';
       const inactive = page(SCENARIO_LEGISLATOR_SLUGS.inactiveLegislator);

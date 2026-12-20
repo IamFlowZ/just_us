@@ -24,11 +24,21 @@ function view(slug: string): LegislatorPageView {
 describe('assembleLegislatorPageViews on recorded rows', () => {
   it('gives one view per legislator row, in slug order', () => {
     expect(views.map((entry) => entry.slug)).toEqual([
+      'allissa-impink',
       'andre-carson',
       'andy-zay',
       'mark-genda',
       'todd-young',
-      'tyler-johnson',
+    ]);
+  });
+
+  it('carries the family name as stored (M2-15 name order)', () => {
+    expect(views.map((entry) => [entry.slug, entry.familyName])).toEqual([
+      ['allissa-impink', 'Impink'],
+      ['andre-carson', 'Carson'],
+      ['andy-zay', 'Zay'],
+      ['mark-genda', 'Genda'],
+      ['todd-young', 'Young'],
     ]);
   });
 
@@ -61,10 +71,10 @@ describe('assembleLegislatorPageViews on recorded rows', () => {
     ]);
   });
 
-  it('tyler-johnson: no votes gives voteTotal 0 and an empty list', () => {
-    const johnson = view('tyler-johnson');
-    expect(johnson.voteTotal).toBe(0);
-    expect(johnson.recentVotes).toEqual([]);
+  it('allissa-impink: no votes gives voteTotal 0 and an empty list', () => {
+    const impink = view('allissa-impink');
+    expect(impink.voteTotal).toBe(0);
+    expect(impink.recentVotes).toEqual([]);
   });
 
   it('andy-zay: no terms, no sponsorships, and 6 votes (research §3.1 corrected)', () => {
@@ -147,6 +157,27 @@ describe('assembleLegislatorPageViews on edited rows', () => {
   it('throws an impossible-state Error on a child row whose parent was not read', () => {
     const edited: LegislatorPageRows = { ...rows, legislators: rows.legislators.slice(1) };
     expect(() => assembleLegislatorPageViews(edited)).toThrow(/^impossible:/);
+  });
+
+  it('a legislator with sponsorships but no votes keeps the sponsorships, voteTotal 0 and an empty list', () => {
+    // Recorded rows no longer hold this combination (the no-votes fixture, allissa-impink, has no
+    // bills either), so mark-genda's vote rows are dropped.
+    const genda = rows.legislators.find((root) => root.slug === 'mark-genda');
+    if (genda === undefined) {
+      throw new Error('recorded rows hold no mark-genda');
+    }
+    const edited: LegislatorPageRows = {
+      ...rows,
+      votes: rows.votes.filter((row) => row.legislatorId !== genda.id),
+    };
+    expect(rows.votes.some((row) => row.legislatorId === genda.id)).toBe(true);
+    const editedGenda = assembleLegislatorPageViews(edited).find(
+      (candidate) => candidate.slug === 'mark-genda',
+    );
+    expect(editedGenda?.voteTotal).toBe(0);
+    expect(editedGenda?.recentVotes).toEqual([]);
+    expect(editedGenda?.sponsorships.map((group) => group.role)).toEqual([...SPONSORSHIP_ROLES]);
+    expect(editedGenda?.sponsorships).toEqual(view('mark-genda').sponsorships);
   });
 
   it('gives no views for no rows', () => {

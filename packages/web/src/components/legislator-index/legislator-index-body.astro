@@ -1,0 +1,51 @@
+---
+/**
+ * The body of /legislators (M2-15 §4), below the layout's h1: the intro, an "On this page" nav of
+ * fragment links, and one section per group (h2, a count or explanation, a list of names). Sections
+ * carry an id only, so they add no region landmarks; the headings carry the structure. Takes the
+ * model only. Each row's detail span stays on one line: whitespace between its parts would show
+ * as spaces around the date.
+ */
+import type { LegislatorIndexModel } from '@/server/legislator-index/legislator-index-model';
+
+export interface Props {
+  readonly model: LegislatorIndexModel;
+}
+
+const { model } = Astro.props;
+const { lookupPrompt } = model;
+---
+
+<p>{model.intro}</p>
+<p class="mt-2">{lookupPrompt.beforeLink}<a href={lookupPrompt.href}>{lookupPrompt.linkText}</a>{lookupPrompt.afterLink}</p>
+{
+  model.emptySentence !== null ? (
+    <p class="mt-8">{model.emptySentence}</p>
+  ) : (
+    <nav aria-label={model.navLabel} class="mt-6" data-print="hide">
+      <ul class="flex flex-wrap gap-x-6 gap-y-2">
+        {model.groups.map((group) => (
+          <li>
+            <a href={`#${group.id}`}>{group.heading}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+{
+  model.groups.map((group) => (
+    <section id={group.id} class="mt-8">
+      <h2 class="text-2xl font-bold">{group.heading}</h2>
+      <p>{group.intro}</p>
+      <ul class="mt-2 space-y-2">
+        {group.rows.map((row) => (
+          <li>
+            <a href={row.href}>{row.displayName}</a>
+            <span class="block text-muted-foreground">{row.detail.beforeDate}{row.detail.date !== null && <time datetime={row.detail.date.isoDate}>{row.detail.date.label}</time>}{row.detail.afterDate}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))
+}

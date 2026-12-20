@@ -11,6 +11,7 @@ import { type BuiltReleaseListing, checkReleaseSanity } from './release-sanity.j
 const SAMPLE_PATHS: Readonly<Record<string, string>> = {
   home: 'index.html',
   notFound: '404.html',
+  legislatorIndex: 'legislators/index.html',
   legislator: 'legislators/jane-doe/index.html',
   bill: 'bills/us/119/hr/1/index.html',
   vote: 'votes/us/119/1/house/1/index.html',
@@ -67,6 +68,18 @@ describe('checkReleaseSanity', () => {
         undefined,
       ),
     ).toContain('client/404.html is missing');
+  });
+
+  it('refuses a release without the legislators index (M2-15)', () => {
+    expect(
+      checkReleaseSanity(
+        {
+          ...completeListing,
+          htmlPaths: completeListing.htmlPaths.filter((p) => p !== 'legislators/index.html'),
+        },
+        undefined,
+      ),
+    ).toEqual(['no page of type "legislatorIndex" was built']);
   });
 
   it('reports a missing server entry', () => {

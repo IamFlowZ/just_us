@@ -24,6 +24,18 @@ describe('site-header.astro', () => {
     const findings = await runAxeOnHtml(await inLayout('<p>Body.</p>'));
     expect(findings, describeAxeFindings(findings)).toEqual([]);
   });
+
+  it('links Home, the lookup and the legislators index (M2-15), in that order', async () => {
+    const fragment = await renderAstroComponent(SiteHeader, { siteName: 'just us' });
+    const links = [...fragment.matchAll(/<li><a href="([^"]+)">([^<]+)<\/a><\/li>/g)].map(
+      ([, href, text]) => [href, text],
+    );
+    expect(links).toEqual([
+      ['/', 'Home'],
+      ['/lookup', 'Find your legislators'],
+      ['/legislators', 'All legislators'],
+    ]);
+  });
 });
 
 describe.each(FRESHNESS_STATES)('with data %s', (_state, freshness) => {

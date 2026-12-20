@@ -38,6 +38,9 @@ const BILL_TYPE_PATTERN = new RegExp(`^${BILL_TYPE_PATTERN_SOURCE}$`);
 /** Indiana's fallback vote id when Open States gives no roll-call number (M1-06): session, chamber, 16 hex. */
 const INDIANA_HASH_SOURCE_ID = /^in:([a-z0-9]+):(house|senate):h:([0-9a-f]{16})$/;
 
+/** The legislators index (M2-15). Always built, so links to it need no gating. */
+export const LEGISLATOR_INDEX_PATH = '/legislators' as const;
+
 const LEGISLATORS_PREFIX = '/legislators/';
 const BILLS_PREFIX = '/bills/';
 const VOTES_PREFIX = '/votes/';

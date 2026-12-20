@@ -1,0 +1,26 @@
+---
+/**
+ * /legislators (M2-15): every row of `legislators`, grouped by chamber with former members last.
+ * The views come from the build's one snapshot (getSitePages, M2-05), so the index lists exactly
+ * the legislator pages the build emits; no new read. The build's Indiana date decides serving,
+ * incoming and former, as on the legislator pages.
+ */
+import LegislatorIndexBody from '@/components/legislator-index/legislator-index-body.astro';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { getBuildDatabase } from '@/server/build-database';
+import { todayInIndiana } from '@/server/build-date';
+import { readDataFreshness } from '@/server/data-freshness';
+import { toLegislatorIndexModel } from '@/server/legislator-index/legislator-index-model';
+import { getSitePages } from '@/server/site-pages';
+import { withErrorCodeInMessage } from '@/server/static-paths-errors';
+
+const model = await withErrorCodeInMessage(async () => {
+  const { legislators } = await getSitePages();
+  return toLegislatorIndexModel(legislators, todayInIndiana(new Date()));
+});
+const freshness = await readDataFreshness(await getBuildDatabase());
+---
+
+<BaseLayout pageTitle={model.pageTitle} description={model.description} freshness={freshness}>
+  <LegislatorIndexBody model={model} />
+</BaseLayout>

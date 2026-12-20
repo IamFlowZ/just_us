@@ -37,6 +37,17 @@ const PAGES = [
   ['404.astro', NotFoundPage],
 ] as const;
 
+describe('index.astro links', () => {
+  it('links the legislators index from the body as well as the header (M2-15)', async () => {
+    freshnessUnderTest.current = NEVER_LOADED;
+    const html = await renderAstroComponent(HomePage, {});
+    expect(html).toContain(
+      'Or <a href="/legislators">see every Indiana legislator by chamber</a>.',
+    );
+    expect(html.match(/href="\/legislators"/g)).toHaveLength(2);
+  });
+});
+
 describe.each(PAGES)('%s', (_name, page) => {
   beforeEach(() => {
     freshnessUnderTest.current = undefined;
