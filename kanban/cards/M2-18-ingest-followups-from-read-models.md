@@ -2,11 +2,14 @@
 id: M2-18
 title: Ingest follow-ups from the read-model review
 milestone: M2
-status: design
+status: implementation
 depends_on: [M2-05]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19), all recommendations: keep the SQL re-check; add bare --hydrate to the hourly federal service; N 12/24 keeping federal-partial-bills; drift check fails (repair runs right after deploy); introduced_on out of scope; URL guards in mappers incl. image_url; exported withTransaction helper (commit-time gap accepted); merged error-code wrapper, Name min-width 6em, Chromium in test setup, no CRS policy."
   final: null
 created: 2026-12-19
 updated: 2026-12-19
@@ -21,6 +24,9 @@ Process: Full pipeline (small).
 - [ ] After an action is marked removed, the bill's `latest_action_text`/date reflect the newest live action; an integration test proves it.
 - [ ] A simulated connection error inside a transaction surfaces the original error code and message; test covers it.
 
+## Design
+`docs/design/M2-18-ingest-followups-from-read-models.md` (2026-12-20). Latest action per source: Indiana newest `acted_on` then highest `sequence`; federal newest `acted_on` then lowest `sequence`; ties lowest `source_key`; recomputed in the mapper and re-checked in SQL inside the transaction; `just ingest repair-latest-actions [--source] [--dry-run]` backfill under the run locks (dev: 62 Indiana, 0 federal); QA `latest-action-drift` (fail) and `federal-detail-pending` (warn 12 runs, fail 24); shared `httpUrlSchema`/`parseHttpUrl`, `rejectedUrls` count; `withTransaction` in `@just-us/db` with `DB_TRANSACTION_ROLLBACK_FAILED`, pool `connect` error listener, 17 call sites, convention test; web: `error-code-in-message.ts`, Name column min-width, Chromium in `test` setup. Counts keys `rejectedUrls`, `latestActionsCorrected` (schema.md at merge).
+
 ## Research
 `docs/research/ingest-followups-from-read-models.md` (2026-12-20).
 
@@ -32,3 +38,4 @@ M2-05 review 2026-12-19 (findings 1, 3 and follow-ups).
 - 2026-12-20 added from the M2-08 review: Name column breaks mid-word at 320 px (`overflow-wrap: anywhere`); give it a `min-width` or wrap the other columns first. Consider installing Chromium in the `test` recipe's setup rather than lazily in the reflow helper.
 - 2026-12-20 moved to research (researcher agent) under the blanket approval: the data-quality items (latest-action drift, unfetched federal bills, URL schemes at ingest) affect what launch pages show.
 - 2026-12-20 research handed back. Latest-action drift has two causes: Indiana `map-bill.ts:385-386` takes `actions.at(-1)` by upstream order (137 bills not date-ordered, 62 end on an older date); federal copies the API's `latestAction` and sequence is newest-first, so the recompute rule must be per source ("date desc, sequence asc" matches all 2,993 federal rows; "newest then highest sequence" would rewrite 2,439). 0 removed actions and 0 unfetched federal bills on dev (`federal-partial-bills` warn check already exists; hydration budget 250 in `hydration-queue.ts`). All stored URLs are https, but zod 4 `z.url()` accepts `javascript:`/`data:`; Indiana link fields are bare strings. Drizzle masking confirmed live (`Failed query: rollback`); 18 `.transaction(` sites, nested savepoints. Web: truncators already one; two error-code wrappers; no Name `min-width`; Chromium lazy; no CRS body breaches 80 KiB. Moved to design (designer agent).
+- 2026-12-20 design handed back and approved with all recommendations; worktree `.claude/worktrees/M2-18-ingest-followups`, test db `justus_m2_18_test`; moved to implementation.
