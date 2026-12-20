@@ -20,6 +20,12 @@ import {
   useTestDatabase,
 } from '@just-us/db/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  PLANNING_TEST_TIMEOUT_MILLIS,
+  prepareForPlanning,
+  readIndexFacts,
+} from '../../testing/query-plan-database.js';
+import { type IndexFacts, isPredicateImpliedBy } from '../../testing/query-plan-walk.js';
 import { readBillPages } from './read-bill-pages.js';
 import { readLegislatorPages } from './read-legislator-pages.js';
 import { readVotePages } from './read-vote-pages.js';
@@ -27,11 +33,16 @@ import { readVotePages } from './read-vote-pages.js';
 interface Node {
   readonly 'Node Type': string;
   readonly 'Relation Name'?: string;
+  readonly 'Index Name'?: string;
   readonly 'Index Cond'?: string;
   readonly Plans?: readonly Node[];
 }
 
-function offences(node: Node): string[] {
+/**
+ * A scan of a partial index whose predicate the statement implies needs no Index Cond: the predicate
+ * is the condition (M2-05 plan-test fix). Any other index walk without one is an offence.
+ */
+function offences(node: Node, indexes: ReadonlyMap<string, IndexFacts>, sql: string): string[] {
   const own: string[] = [];
   const type = node['Node Type'];
   if (type === 'Seq Scan') {
@@ -41,9 +52,14 @@ function offences(node: Node): string[] {
     (type === 'Index Scan' || type === 'Index Only Scan' || type === 'Bitmap Index Scan') &&
     node['Index Cond'] === undefined
   ) {
-    own.push(`${type} without Index Cond`);
+    const predicate = indexes.get(node['Index Name'] ?? '')?.predicate ?? null;
+    const scansImpliedPartialIndex =
+      type !== 'Bitmap Index Scan' && predicate !== null && isPredicateImpliedBy(predicate, sql);
+    if (!scansImpliedPartialIndex) {
+      own.push(`${type} without Index Cond`);
+    }
   }
-  return [...own, ...(node.Plans ?? []).flatMap(offences)];
+  return [...own, ...(node.Plans ?? []).flatMap((child) => offences(child, indexes, sql))];
 }
 
 describe('index plans (planted)', () => {
@@ -59,7 +75,11 @@ describe('index plans (planted)', () => {
       const result = await client.query(`explain (format json) ${sql}`, [...params]);
       await client.query('rollback');
       const row = result.rows[0] as { 'QUERY PLAN': readonly { Plan: Node }[] };
-      return offences(row['QUERY PLAN'][0]?.Plan as Node);
+      return offences(
+        row['QUERY PLAN'][0]?.Plan as Node,
+        await readIndexFacts(testDatabase.pool),
+        sql,
+      );
     } finally {
       client.release();
     }
@@ -81,11 +101,40 @@ describe('index plans (planted)', () => {
     expect(await plan('select * from bill_actions', [])).toContain('Seq Scan on bill_actions');
   });
 
+  it('flags a full walk of a partial index the statement does not imply, passes one it does', async () => {
+    const partialScan = async (sql: string): Promise<string[]> => {
+      const client = await testDatabase.pool.connect();
+      try {
+        await client.query('begin');
+        await client.query('set local enable_seqscan = off');
+        await client.query('set local enable_bitmapscan = off');
+        const result = await client.query(`explain (format json) ${sql}`);
+        await client.query('rollback');
+        const row = result.rows[0] as { 'QUERY PLAN': readonly { Plan: Node }[] };
+        return offences(
+          row['QUERY PLAN'][0]?.Plan as Node,
+          await readIndexFacts(testDatabase.pool),
+          sql,
+        );
+      } finally {
+        client.release();
+      }
+    };
+    // terms_current_idx is (district_id) where end_on is null: implied, so a bare scan is the condition.
+    expect(await partialScan('select id from "terms" where "terms"."end_on" is null')).toEqual([]);
+    // Ordering by votes_date_idx (not partial) without a filter walks the whole index.
+    expect(
+      await partialScan('select id from "votes" order by "votes"."voted_on" desc limit 1'),
+    ).toContain('Index Scan without Index Cond');
+  });
+
   it('passes an indexed lookup (the control: the walker is not flagging everything)', async () => {
     expect(await plan('select * from legislators where slug = $1', ['x'])).toEqual([]);
   });
 
-  it('plans none of the 12 statements the readers send with a Seq Scan or an unconditioned index walk', async () => {
+  it('plans none of the 12 statements the readers send with a Seq Scan or an unconditioned index walk', {
+    timeout: PLANNING_TEST_TIMEOUT_MILLIS,
+  }, async () => {
     const db = testDatabase.db;
     const federal = await findSessionId(db, 'federal', '119');
     const member = await insertTestLegislator(db, {
@@ -150,6 +199,9 @@ describe('index plans (planted)', () => {
       { voterKey: 'k', voterName: 'P', legislatorId: member, option: 'yes' },
     ]);
 
+    // Production proportions, then fresh statistics: the plan must depend neither on the scenario's
+    // tiny row counts nor on when autovacuum last ran.
+    await prepareForPlanning(testDatabase.pool);
     const recording = createRecordingDatabase(testDatabase.pool);
     await readLegislatorPages(
       recording.db,
