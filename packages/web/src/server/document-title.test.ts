@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  escapedLength,
   fitsDocumentTitle,
   formatDocumentTitle,
   MAX_DOCUMENT_TITLE_CHARACTERS,
@@ -24,13 +23,7 @@ describe('fitsDocumentTitle', () => {
   });
 });
 
-describe('escapedLength', () => {
-  it('counts the characters html-validate sees after Astro escapes the text', () => {
-    expect(escapedLength("O'Brien")).toBe(11);
-    expect(escapedLength('A & B <C> "D"')).toBe(33);
-    expect(escapedLength('André')).toBe(5);
-  });
-
+describe('fitsDocumentTitle with escaped characters', () => {
   it('makes an apostrophe cost five characters against the limit', () => {
     const suffixLength = formatDocumentTitle('').length;
     const room = MAX_DOCUMENT_TITLE_CHARACTERS - suffixLength;
