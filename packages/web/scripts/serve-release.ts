@@ -15,6 +15,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const DRAIN_TIMEOUT_MS = 20_000;
 /** Where compose mounts the site; `current` is the symlink release-site swaps. */
 export const DEFAULT_SITE_CURRENT = '/app/site/current';
+/** Logged when the cap cut requests off, whichever of stop() and close() finishes first. */
+export const DRAIN_TIMED_OUT_MESSAGE =
+  'web server drain timed out; remaining connections closed' as const;
 export const SERVE_RELEASE_EXIT_CODES = { ok: 0, failure: 1 } as const;
 
 /** pino's numeric levels, so these lines read like every other line in the journal. */
@@ -49,6 +52,9 @@ export function createGracefulShutdown(
 ): (signal: NodeJS.Signals) => void {
   let draining = false;
   let finished = false;
+  // Set when the cap fires: stop() destroys the sockets and the server's own close callback may then
+  // win the race, but the line must still say the drain was cut off.
+  let timedOut = false;
   const finish = (code: number, record: LogRecord): void => {
     if (finished) {
       return;
@@ -74,29 +80,35 @@ export function createGracefulShutdown(
       drainTimeoutMs: options.drainTimeoutMs,
     });
     options.server.close((error) => {
-      finish(SERVE_RELEASE_EXIT_CODES.ok, {
-        level: LOG_LEVEL_NUMBERS.info,
-        msg: 'web server drained',
-        ...(error === undefined ? {} : { closeError: error.message }),
-      });
+      finish(
+        SERVE_RELEASE_EXIT_CODES.ok,
+        timedOut
+          ? { level: LOG_LEVEL_NUMBERS.warn, msg: DRAIN_TIMED_OUT_MESSAGE }
+          : {
+              level: LOG_LEVEL_NUMBERS.info,
+              msg: 'web server drained',
+              ...(error === undefined ? {} : { closeError: error.message }),
+            },
+      );
     });
     options.server.closeIdleConnections();
     options.schedule(() => {
       if (finished) {
         return;
       }
+      timedOut = true;
       options.server.stop().then(
         () =>
           finish(SERVE_RELEASE_EXIT_CODES.ok, {
             level: LOG_LEVEL_NUMBERS.warn,
-            msg: 'web server drain timed out; remaining connections closed',
+            msg: DRAIN_TIMED_OUT_MESSAGE,
           }),
         (error: unknown) =>
           // stop() calls close() a second time, which reports "not running"; its sockets are
           // destroyed regardless, so this is still a clean exit, logged with the reason.
           finish(SERVE_RELEASE_EXIT_CODES.ok, {
             level: LOG_LEVEL_NUMBERS.warn,
-            msg: 'web server drain timed out; remaining connections closed',
+            msg: DRAIN_TIMED_OUT_MESSAGE,
             stopError: error instanceof Error ? error.message : String(error),
           }),
       );

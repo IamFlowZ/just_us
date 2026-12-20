@@ -91,6 +91,15 @@ describe('createGracefulShutdown', () => {
     expect(h.logs.at(-1)).toMatchObject({ stopError: 'Server is not running.' });
   });
 
+  it('on the deadline, a close callback that wins the race still logs the time-out', () => {
+    const h = harness();
+    h.handler('SIGTERM');
+    h.scheduled[0]?.callback();
+    h.closeNow();
+    expect(h.exits).toEqual([0]);
+    expect(h.logs.at(-1)).toMatchObject({ msg: expect.stringContaining('drain timed out') });
+  });
+
   it('a second signal exits 1 at once, and a later close does not exit again', () => {
     const h = harness();
     h.handler('SIGTERM');

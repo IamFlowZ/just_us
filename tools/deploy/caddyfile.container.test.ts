@@ -58,6 +58,45 @@ const specs = JSON.parse(process.argv[1]);
 })().catch((e) => { console.log(JSON.stringify({ error: String(e) })); process.exit(1); });
 `;
 
+/** fetch refuses TRACE/TRACK, so these go through node:https. Prints one JSON array of statuses. */
+const RAW_METHOD_SCRIPT = `
+const https = require('https');
+const specs = JSON.parse(process.argv[1]);
+(async () => {
+  const statuses = [];
+  for (const spec of specs) {
+    statuses.push(await new Promise((resolve) => {
+      const req = https.request({ host: '${HOST_NAME}', port: 443, path: spec.path, method: spec.method, rejectUnauthorized: false }, (res) => { res.resume(); resolve(res.statusCode); });
+      req.on('error', (e) => resolve(String(e)));
+      req.end();
+    }));
+  }
+  const hits = await (await fetch('http://${UPSTREAM}:4321/__hits')).json();
+  console.log(JSON.stringify({ statuses, hits }));
+})();
+`;
+
+function askRawMethods(probes: readonly { path: string; method: string }[]): {
+  readonly statuses: readonly (number | string)[];
+  readonly hits: readonly unknown[];
+} {
+  const result = docker([
+    'run',
+    '--rm',
+    '--network',
+    NETWORK,
+    NODE_IMAGE,
+    'node',
+    '-e',
+    RAW_METHOD_SCRIPT,
+    JSON.stringify(probes),
+  ]);
+  return JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}') as {
+    statuses: (number | string)[];
+    hits: unknown[];
+  };
+}
+
 interface Probe {
   readonly path: string;
   readonly method?: string;
@@ -186,9 +225,6 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
       `SITE_ADDRESS=${HOST_NAME}`,
       '-e',
       'CADDY_TLS=internal',
-      // The shipped default is empty (blocking input 4), which does not parse: see the validate test.
-      '-e',
-      'ACME_EMAIL=ops@example.invalid',
       '-e',
       'JUST_US_ENVIRONMENT=staging',
       '-e',
@@ -235,10 +271,23 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits).toEqual([]);
   });
 
-  it('a trailing-slash redirect keeps the query string', () => {
-    // DEFECT (minor): `redir {re.trailing.1} 308` drops the query, so /bills/x/?a=1 loses a=1.
+  it('a trailing-slash redirect drops the query string (intentional: M2-09 privacy)', () => {
+    // Ruled intentional in the fix pass: a query is never carried forward to a canonical page URL.
     const { out } = ask([{ path: '/bills/us/119/hr/1/?utm=1' }]);
-    expect.soft(out[0]?.headers['location']).toBe('/bills/us/119/hr/1?utm=1');
+    expect(out[0]?.status).toBe(308);
+    expect(out[0]?.headers['location']).toBe('/bills/us/119/hr/1');
+  });
+
+  it('answers TRACE and TRACK with 405 before any redirect or proxy', () => {
+    const before = askRawMethods([]).hits.length;
+    const { statuses, hits } = askRawMethods([
+      { path: '/lookup/results', method: 'TRACE' },
+      { path: '/lookup/results?x=PROBE', method: 'TRACE' },
+      { path: '/bills/us/119/hr/1/', method: 'TRACE' },
+      { path: '/lookup/results', method: 'TRACK' },
+    ]);
+    expect(statuses).toEqual([405, 405, 405, 405]);
+    expect(hits.length).toBe(before);
   });
 
   it('caches hashed assets forever and pages not at all; sets the staging and security headers', () => {

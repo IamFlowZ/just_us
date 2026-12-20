@@ -137,9 +137,8 @@ describe('serve-release edge cases with a real process', () => {
     expect(elapsed).toBeLessThan(COMPOSE_STOP_GRACE_MS);
     // The client sees a reset or an aborted response, not a hang.
     expect(await hung).toBeDefined();
-    // DEFECT (minor): stop() destroys the sockets, the server's own close callback then wins the
-    // race and the line says "drained", so operators cannot tell a cut-off request from a clean drain.
-    expect.soft(running.stderr()).toContain('drain timed out');
+    // Fixed in the fix pass: the time-out is logged even when the close callback wins the race.
+    expect(running.stderr()).toContain('drain timed out');
   }, 40_000);
 
   it('swapping current after start does not move the running server; a restart picks it up', async () => {

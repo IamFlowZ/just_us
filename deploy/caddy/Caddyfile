@@ -1,10 +1,16 @@
 # M2-10 §7.3. Static pages from the current release; only the on-demand route reaches Node.
 # Environment (host.env through the caddy.service drop-in, or compose.local.yml): SITE_ADDRESS,
-# CADDY_TLS (internal | <acme e-mail>), ACME_EMAIL, ACME_CA, HSTS_MAX_AGE, JUST_US_ENVIRONMENT,
-# optional WEB_UPSTREAM and SITE_DIR.
+# CADDY_TLS (internal | <acme e-mail>), ACME_CA, HSTS_MAX_AGE, JUST_US_ENVIRONMENT, optional
+# WEB_UPSTREAM and SITE_DIR.
+#
+# No global `email`: with input 4 unanswered it would have no argument and Caddy refuses the file.
+# The ACME contact travels in `tls {$CADDY_TLS}` instead (`tls <e-mail>` = automatic HTTPS with that
+# contact; `tls internal` = Caddy's own CA until a domain and an e-mail exist).
 {
-	email {$ACME_EMAIL:}
 	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	# `error` (the TRACE/TRACK 405 below) normally runs after `redir` and `handle`; move it ahead of
+	# both so those methods are refused before any redirect or proxy.
+	order error before redir
 	servers {
 		# No trusted_proxies: Caddy replaces any incoming X-Forwarded-For with the TCP peer (R§3.1), so the first
 		# value Astro reads is the visitor. Add trusted_proxies + trusted_proxies_strict only behind CloudFront.
@@ -41,6 +47,11 @@
 	@staging expression `{env.JUST_US_ENVIRONMENT} == "staging"`
 	header @staging X-Robots-Tag "noindex, nofollow"
 
+	# TRACE/TRACK echo the request (headers, possibly an address in a body) and are never needed:
+	# 405 before any redirect or proxy (M2-09 review; `order error before redir` above).
+	@badMethods method TRACE TRACK
+	error @badMethods 405
+
 	# The address travels only in a POST body; a query on the results route never reaches Node (M2-09 F4), same 303 as the app.
 	@resultsWithQuery {
 		path /lookup/results
@@ -48,7 +59,10 @@
 	}
 	redir @resultsWithQuery /lookup 303
 
-	# trailingSlash: 'never': one canonical URL per page; 308 keeps a POST a POST.
+	# Caddy owns the canonical URL: Astro's trailingSlash is 'ignore' (M2-09), and pages are built as
+	# directories, so /x/ and /x would both resolve. One canonical URL per page; 308 keeps a POST a POST.
+	# The redirect deliberately drops the query string: a query must never be carried forward to a
+	# canonical page URL (M2-09 privacy: an address typed into a query stays out of later requests).
 	@trailingSlash path_regexp trailing ^(.+)/$
 	redir @trailingSlash {re.trailing.1} 308
 

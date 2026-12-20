@@ -88,7 +88,11 @@ asset="$(grep -o '/_astro/[^"]*' "$client_dir/index.html" | head -n 1 || true)"
 if [[ -n "$asset" ]]; then
   request asset "$base_url$asset" >/dev/null
   cache="$(header asset Cache-Control)"
-  [[ "$cache" == *immutable* ]] && pass "asset $asset: immutable" || fail "asset $asset: cache-control '$cache'"
+  if [[ "$cache" == *immutable* ]]; then
+    pass "asset $asset: immutable"
+  else
+    fail "asset $asset: cache-control '$cache'"
+  fi
 else
   fail "no /_astro/ asset referenced from index.html"
 fi
@@ -106,10 +110,14 @@ fi
 
 # S3: unknown path → 404 with the site's own 404 page.
 status="$(request missing "$base_url/no-such-page-smoke-check")"
-if [[ "$status" == "404" ]] && cmp -s "$scratch/missing.b" "$client_dir/404.html"; then
+body_matches=no
+if cmp -s "$scratch/missing.b" "$client_dir/404.html"; then
+  body_matches=yes
+fi
+if [[ "$status" == "404" && "$body_matches" == yes ]]; then
   pass "404: the site's 404.html"
 else
-  fail "404: status $status (body matches 404.html: $(cmp -s "$scratch/missing.b" "$client_dir/404.html" && echo yes || echo no))"
+  fail "404: status $status (body matches 404.html: $body_matches)"
 fi
 
 # S4: a query on the results route never reaches Node.
@@ -121,16 +129,49 @@ else
   fail "query on /lookup/results: status $status, location '$location'"
 fi
 
+# S4b: TRACE never reaches Node (M2-09 review): 405 from Caddy, and on the box the web journal
+# carries no trace of the probe marker.
+trace_started="$(date +%s)"
+status="$(request trace -X TRACE "$base_url/lookup/results?x=PROBE")"
+if [[ "$status" == "405" ]]; then
+  pass "TRACE /lookup/results: 405"
+else
+  fail "TRACE /lookup/results: status $status"
+fi
+if command -v journalctl >/dev/null 2>&1; then
+  sleep 1
+  if journalctl --no-pager -o cat --since "@$trace_started" SYSLOG_IDENTIFIER=just-us-web 2>/dev/null | grep -q PROBE; then
+    fail "TRACE probe marker found in the web journal"
+  else
+    pass "TRACE probe marker absent from the web journal"
+  fi
+else
+  printf 'SKIP  journal scan for the TRACE probe (no journalctl here)\n'
+fi
+
 # S5: security headers on a static page.
 request headers "$base_url/" >/dev/null
 for expected in Strict-Transport-Security X-Content-Type-Options Referrer-Policy X-Frame-Options \
   Content-Security-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
-  [[ -n "$(header headers "$expected")" ]] && pass "header $expected" || fail "header $expected missing"
+  if [[ -n "$(header headers "$expected")" ]]; then
+    pass "header $expected"
+  else
+    fail "header $expected missing"
+  fi
 done
-[[ -z "$(header headers Server)" ]] && pass "no Server header" || fail "Server header present: $(header headers Server)"
+server_header="$(header headers Server)"
+if [[ -z "$server_header" ]]; then
+  pass "no Server header"
+else
+  fail "Server header present: $server_header"
+fi
 if [[ "${JUST_US_ENVIRONMENT:-staging}" == "staging" ]]; then
-  [[ "$(header headers X-Robots-Tag)" == "noindex, nofollow" ]] && pass "X-Robots-Tag noindex" ||
-    fail "X-Robots-Tag '$(header headers X-Robots-Tag)'"
+  robots="$(header headers X-Robots-Tag)"
+  if [[ "$robots" == "noindex, nofollow" ]]; then
+    pass "X-Robots-Tag noindex"
+  else
+    fail "X-Robots-Tag '$robots'"
+  fi
 fi
 
 # S6: one lookup with the invented no-match address.

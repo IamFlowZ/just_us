@@ -63,6 +63,13 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     expect(withoutComments).toContain('header @staging X-Robots-Tag "noindex, nofollow"');
   });
 
+  it('answers TRACE and TRACK with 405, and has no global email directive', () => {
+    expect(withoutComments).toContain('@badMethods method TRACE TRACK');
+    expect(withoutComments).toContain('error @badMethods 405');
+    expect(withoutComments).toContain('order error before redir');
+    expect(withoutComments).not.toMatch(/^\s*email\b/m);
+  });
+
   it('falls back to tls internal until an ACME e-mail exists', () => {
     expect(withoutComments).toContain('tls {$CADDY_TLS:internal}');
   });

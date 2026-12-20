@@ -6,7 +6,8 @@
 # Environment (first boot only): JUST_US_DUMPS_BUCKET, the stack's bucket, seeded into host.env.
 set -euo pipefail
 
-readonly SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+readonly SRC
 readonly DEPLOY="$SRC/deploy"
 readonly ROOT=/srv/just-us
 readonly CONFIG=/etc/just-us
@@ -171,6 +172,8 @@ ensure_swap() {
 verify_and_reload() {
   # systemd-analyze needs the executables the units name, which exist only here (not on laptops).
   systemd-analyze verify /etc/systemd/system/just-us-*.service /etc/systemd/system/just-us-*.timer
+  # host.env exists only on the box (seeded above), so shellcheck cannot follow it.
+  # shellcheck source=/dev/null
   (set -a && . "$CONFIG/host.env" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null)
   [[ -z "$UNITS_CHANGED" ]] || systemctl daemon-reload
   systemctl enable --now just-us-imds-guard.service caddy.service >/dev/null
