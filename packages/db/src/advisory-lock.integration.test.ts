@@ -79,6 +79,8 @@ describe('acquireSessionAdvisoryLock against Postgres (M1-09 A14)', () => {
     try {
       await holder.query('select pg_advisory_lock($1)', [PROBE_LOCK_KEY]);
       const waiter = await pool().connect();
+      // Wall-clock by nature (M2-20): asserts when a timeout or deadline fires, not how fast code
+      // runs, so it cannot be calibrated; the bounds sit well clear of the configured time.
       const startedAt = performance.now();
 
       const failure: unknown = await acquireSessionAdvisoryLock(waiter, PROBE_LOCK_KEY, {
@@ -131,6 +133,8 @@ describe('acquireSessionAdvisoryLock against Postgres (M1-09 A14)', () => {
       let holderReleased = false;
       try {
         const waiter = await pool().connect();
+        // Wall-clock by nature (M2-20): asserts when a timeout or deadline fires, not how fast code
+        // runs, so it cannot be calibrated; the bounds sit well clear of the configured time.
         const startedAt = performance.now();
         const abandoned = acquireSessionAdvisoryLock(waiter, PROBE_LOCK_KEY, {
           ...WAIT_TEXT,

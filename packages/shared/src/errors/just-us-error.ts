@@ -13,6 +13,8 @@ export const SHARED_ERROR_CODES = {
   HTTP_UNEXPECTED_MISS: 'HTTP_UNEXPECTED_MISS',
   HTTP_FIXTURE_MISSING: 'HTTP_FIXTURE_MISSING',
   HTTP_FIXTURE_INVALID: 'HTTP_FIXTURE_INVALID',
+  /** Test helpers only (`@just-us/shared/testing`): work exceeded its linear bound (M2-20). */
+  TEST_LINEAR_BOUND_EXCEEDED: 'TEST_LINEAR_BOUND_EXCEEDED',
 } as const;
 
 /** Union of every code in {@link SHARED_ERROR_CODES}. */

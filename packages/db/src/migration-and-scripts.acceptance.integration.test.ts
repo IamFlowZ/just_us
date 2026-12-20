@@ -252,6 +252,9 @@ describe('migration and scripts: acceptance (M1-02)', () => {
     // Port 1 is a reserved, unlisted port: connections to it refuse immediately rather than hang.
     // Injected, never written to process.env: sibling files in this worker read it (M1-09 A18).
     const unreachable = { connectionString: 'postgres://justus:justus@localhost:1/justus_test' };
+    // Wall-clock by nature (M2-20): a hang guard, asserting the failure arrives at once rather than
+    // after a timeout; the bound is orders of magnitude above the expected cost, not a performance
+    // budget.
     const startedAt = Date.now();
     await expect(connectTestDatabase(unreachable)).rejects.toBeInstanceOf(
       TestDatabaseUnavailableError,

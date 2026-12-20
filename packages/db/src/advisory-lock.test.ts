@@ -178,6 +178,8 @@ describe('acquireSessionAdvisoryLock (M1-09 A14)', () => {
   it('abandons a wait the server never answers at timeout + grace: terminates the backend and destroys the client', async () => {
     const client = fakeClient({ lockNeverAnswers: true });
     const control = fakeControl();
+    // Wall-clock by nature (M2-20): asserts when a timeout or deadline fires, not how fast code
+    // runs, so it cannot be calibrated; the bounds sit well clear of the configured time.
     const startedAt = Date.now();
 
     const failure: unknown = await acquireSessionAdvisoryLock(client, LOCK_KEY, {

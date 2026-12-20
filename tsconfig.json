@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "packages/shared" },
+    { "path": "packages/shared/scripts" },
     { "path": "packages/db" },
     { "path": "packages/ingest" },
     { "path": "packages/geo" },

@@ -125,6 +125,9 @@ describe('runWritersBehindLocks', () => {
   it('a failing later stage surfaces at once and frees earlier holders (M1-09 A3)', async () => {
     const sessionId = await createSession('2026');
     const stageFailure = new Error('stage 2 could not take its locks');
+    // Wall-clock by nature (M2-20): a hang guard, asserting the failure arrives at once rather than
+    // after a timeout; the bound is orders of magnitude above the expected cost, not a performance
+    // budget.
     const startedAt = Date.now();
 
     const failure: unknown = await runWritersBehindLocks({

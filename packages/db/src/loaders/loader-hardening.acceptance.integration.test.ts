@@ -100,6 +100,8 @@ describe('M1-09 loader acceptance', () => {
     return testDatabase.db.transaction(async (transaction) => {
       await hold(transaction);
       await client.query('begin');
+      // Wall-clock by nature (M2-20): tells a lock wait from no wait; the bounds sit well clear of
+      // the configured lock timeout, not a performance budget.
       const startedAt = Date.now();
       try {
         await client.query(`set local lock_timeout = '${CHILD_INSERT_WAIT_MILLIS}ms'`);

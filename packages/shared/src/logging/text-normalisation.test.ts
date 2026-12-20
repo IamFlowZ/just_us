@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { assertLinearNormalisation } from './testing/linear-work.js';
 import {
   ESCAPED_WHITESPACE_STAND_IN,
   MAX_NORMALISATION_ROUNDS,
@@ -50,20 +51,6 @@ function expectConsistentWithOriginal(original: string, view: NormalisedView): v
     );
   });
   expect(spansInOrder).toBe(true);
-}
-
-/** Timed calls per measurement: the fastest is the cost of the work, not of a busy test machine. */
-const TIMED_RUNS = 3;
-
-/** The fastest of {@link TIMED_RUNS} timed calls of `work`. */
-function fastestRunMs(work: () => unknown): number {
-  return Math.min(
-    ...Array.from({ length: TIMED_RUNS }, () => {
-      const startedAt = performance.now();
-      work();
-      return performance.now() - startedAt;
-    }),
-  );
 }
 
 /** Deterministic pseudo-random strings (a linear congruential generator; no Math.random in tests). */
@@ -337,10 +324,14 @@ describe('normalisedViews — every kind of sequence together', () => {
   });
 });
 
+/**
+ * Linear work on quarter-mebibyte lines, asserted without wall-clock budgets (M2-20): the rounds,
+ * code units and sequences are counted exactly; the decoding pattern's own scan, which cannot be
+ * counted, is timed against a linear calibration pass in this process. `just bench-logging` prints
+ * the milliseconds.
+ */
 describe('normalisedViews — bounded work', () => {
   const QUARTER_MEBIBYTE = 256 * 1_024;
-  /** The cap on normalising a 256 KiB line (the whole scrub of one is held to the same budget). */
-  const NORMALISATION_BUDGET_MS = 100;
   const filler =
     'Processed HB 1001 - roll call 119-2-00244 recorded 57-41; GEOID 18097; ' +
     'ingest federal:bills:119 at 2026-09-26T00:00:00Z. 200 W Washington St, Indianapolis. ';
@@ -350,7 +341,9 @@ describe('normalisedViews — bounded work', () => {
 
   it.each([
     ['a run of backslashes', '\\'.repeat(QUARTER_MEBIBYTE)],
-    ['runs of backslashes that end in another letter', `${'\\'.repeat(999)}x`.repeat(262)],
+    // Runs long enough that a pattern rescanning each run from every position inside it (no
+    // `(?<!\\)` guard) costs about five times the calibrated allowance (M2-20 review).
+    ['runs of backslashes that end in another letter', `${'\\'.repeat(8_191)}x`.repeat(32)],
     ['JSON escapes only', '\\n'.repeat(QUARTER_MEBIBYTE / 2)],
     ['an unterminated reference', `&${'a'.repeat(QUARTER_MEBIBYTE - 1)}`],
     ['unterminated numeric references', quarterMebibyteOf(`&#${'1'.repeat(30)}`.repeat(8_192))],
@@ -368,13 +361,12 @@ describe('normalisedViews — bounded work', () => {
       'a line with JSON-escaped line breaks for every space',
       quarterMebibyteOf(mixed.replaceAll(' ', '\\n')),
     ],
-  ])('normalises %s within budget', (_shape, text) => {
-    const views = normalisedViews(text);
+  ])('normalises %s in linear work', (_shape, text) => {
+    const views = assertLinearNormalisation(normalisedViews, text);
     expect(views.length).toBeLessThanOrEqual(MAX_NORMALISATION_ROUNDS);
     for (const view of views) {
       expect(view.text.length).toBeLessThanOrEqual(text.length);
     }
-    expect(fastestRunMs(() => normalisedViews(text))).toBeLessThan(NORMALISATION_BUDGET_MS);
   });
 });
 

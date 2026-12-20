@@ -183,6 +183,7 @@ export {
   STREET_ADDRESS_PATTERN,
   scrubStreetAddresses,
 } from './logging/redaction.js';
+export type { WorkMeter, WorkOperation, WorkTotals } from './logging/work-meter.js';
 export {
   createOperationalEvent,
   OPERATIONAL_EVENT_KIND_PATTERN,
