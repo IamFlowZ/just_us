@@ -24,9 +24,11 @@ export const getStaticPaths = (() =>
 
 export const GET: APIRoute = (context) =>
   withErrorCodeInMessage(async () => {
-    const group = parseSitemapGroup(context.params.group);
+    const group = parseSitemapGroup(context.params['group']);
     if (group === undefined) {
-      throw new Error(`impossible: unknown sitemap group ${JSON.stringify(context.params.group)}`);
+      throw new Error(
+        `impossible: unknown sitemap group ${JSON.stringify(context.params['group'])}`,
+      );
     }
     const inputs = await readSitemapInputs(context);
     return xmlResponse(
