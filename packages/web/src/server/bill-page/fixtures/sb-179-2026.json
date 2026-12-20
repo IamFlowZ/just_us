@@ -1,0 +1,639 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-05",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Authored by Senator Crider",
+        "sequence": 0
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-05",
+        "chamber": "senate",
+        "classification": [
+          "reading-1",
+          "referral-committee"
+        ],
+        "description": "First reading: referred to Committee on Homeland Security and Transportation",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-15",
+        "chamber": "senate",
+        "classification": [
+          "committee-passage",
+          "referral-committee"
+        ],
+        "description": "Committee report: amend do pass adopted; reassigned to Committee on Appropriations",
+        "sequence": 2
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-22",
+        "chamber": "senate",
+        "classification": [
+          "committee-passage"
+        ],
+        "description": "Committee report: amend do pass, adopted",
+        "sequence": 3
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-22",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Randolph added as coauthor",
+        "sequence": 4
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-26",
+        "chamber": "senate",
+        "classification": [
+          "amendment-passage"
+        ],
+        "description": "Amendment #2 (Holdman) prevailed; voice vote",
+        "sequence": 5
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-26",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Holdman added as coauthor",
+        "sequence": 6
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-26",
+        "chamber": "senate",
+        "classification": [
+          "reading-2"
+        ],
+        "description": "Second reading: amended, ordered engrossed",
+        "sequence": 7
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-27",
+        "chamber": "senate",
+        "classification": [
+          "passage",
+          "reading-3",
+          "reading-3"
+        ],
+        "description": "Third reading: passed; Roll Call 99: yeas 41, nays 5",
+        "sequence": 8
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-27",
+        "chamber": "senate",
+        "classification": [],
+        "description": "House sponsor: Representative Pressel",
+        "sequence": 9
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-27",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Doriot added as second author",
+        "sequence": 10
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-28",
+        "chamber": "senate",
+        "classification": [
+          "referral"
+        ],
+        "description": "Referred to the House",
+        "sequence": 11
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-01-29",
+        "chamber": "house",
+        "classification": [
+          "reading-1",
+          "referral-committee"
+        ],
+        "description": "First reading: referred to Committee on Roads and Transportation",
+        "sequence": 12
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-16",
+        "chamber": "house",
+        "classification": [],
+        "description": "Recommitted to Committee on Ways and Means pursuant to House Rule 126.3",
+        "sequence": 13
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-16",
+        "chamber": "house",
+        "classification": [
+          "committee-passage"
+        ],
+        "description": "Committee report: amend do pass, adopted",
+        "sequence": 14
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-18",
+        "chamber": "house",
+        "classification": [
+          "committee-passage"
+        ],
+        "description": "Committee report: amend do pass, adopted",
+        "sequence": 15
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-23",
+        "chamber": "house",
+        "classification": [
+          "reading-2"
+        ],
+        "description": "Second reading: amended, ordered engrossed",
+        "sequence": 16
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-23",
+        "chamber": "house",
+        "classification": [
+          "amendment-passage"
+        ],
+        "description": "Amendment #1 (Pressel) prevailed; voice vote",
+        "sequence": 17
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-24",
+        "chamber": "house",
+        "classification": [
+          "passage",
+          "reading-3",
+          "reading-3"
+        ],
+        "description": "Third reading: passed; Roll Call 345: yeas 72, nays 23",
+        "sequence": 18
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-25",
+        "chamber": "house",
+        "classification": [
+          "receipt"
+        ],
+        "description": "Returned to the Senate with amendments",
+        "sequence": 19
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "house",
+        "classification": [],
+        "description": "House advisors appointed: Lawson, Haggard, Patterson, Hamilton, Dant Chesser",
+        "sequence": 20
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senate dissented from House amendments",
+        "sequence": 21
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "senate",
+        "classification": [
+          "filing"
+        ],
+        "description": "Motion to dissent filed",
+        "sequence": 22
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "house",
+        "classification": [],
+        "description": "House conferees appointed: Pressel, Harris",
+        "sequence": 23
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senate advisors appointed: Doriot, Spencer, Holdman",
+        "sequence": 24
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-26",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senate conferees appointed: Crider, Ford J.D.",
+        "sequence": 25
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Qaddoura added as conferee",
+        "sequence": 26
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-12",
+        "chamber": "senate",
+        "classification": [
+          "became-law"
+        ],
+        "description": "Public Law 147",
+        "sequence": 27
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-12",
+        "chamber": null,
+        "classification": [
+          "executive-signature"
+        ],
+        "description": "Signed by the Governor",
+        "sequence": 28
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-05",
+        "chamber": "senate",
+        "classification": [
+          "passage"
+        ],
+        "description": "Signed by the President Pro Tempore",
+        "sequence": 29
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "senate",
+        "classification": [
+          "filing"
+        ],
+        "description": "CCR # 1 filed in the Senate",
+        "sequence": 30
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "house",
+        "classification": [
+          "filing"
+        ],
+        "description": "CCR # 1 filed in the House",
+        "sequence": 31
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Rules Suspended. Conference Committee Report 1: adopted by the Senate; Roll Call 321: yeas 45, nays 5",
+        "sequence": 32
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "house",
+        "classification": [],
+        "description": "Rules Suspended. Conference Committee Report 1: adopted by the House; Roll Call 428: yeas 94, nays 0",
+        "sequence": 33
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-02",
+        "chamber": "senate",
+        "classification": [
+          "passage"
+        ],
+        "description": "Signed by the President of the Senate",
+        "sequence": 34
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-03-03",
+        "chamber": "house",
+        "classification": [
+          "passage"
+        ],
+        "description": "Signed by the Speaker",
+        "sequence": 35
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-02-27",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Senator Ford J.D. removed as conferee",
+        "sequence": 36
+      }
+    ],
+    "chamberOfOrigin": "senate",
+    "detailPending": false,
+    "federalCosponsorCount": null,
+    "federalSponsor": null,
+    "identifier": "SB 179",
+    "introducedOn": "2026-01-05",
+    "latestAction": {
+      "actedOn": "2026-02-27",
+      "description": "Senator Ford J.D. removed as conferee"
+    },
+    "officialPageUrl": "https://iga.in.gov/legislative/2026/bills/senate/179",
+    "officialSummaryCandidates": [
+      {
+        "bodyMarkdown": "Allows the Indiana department of transportation (department) to assume the responsibilities and duties of the United States Department of Transportation with respect to certain federal environmental laws. Provides that the department waives its civil immunity and consents to the jurisdiction of the federal courts for responsibilities and duties assumed under certain federal environmental laws. Amends language regarding a local unit's eligibility for: (1) a grant from the local road and bridge matching grant fund (fund); and (2) a distribution from the fund based on the local unit's share of total lane mileage. Provides limitations for an overweight truck permit that is issued for a single trip. Provides for the use of the Indiana Plane Coordinate System as a means to describe real property. Provides that the department may give preference in awarding grants from the fund to local units that have adopted an enhanced asset management plan. Provides that a county may impose a vehicle excise tax or wheel tax on a vehicle that is registered in the county and not registered in a municipality in the county where a vehicle excise tax or wheel tax went into effect after December 31, 2026. Amends certain requirements for township capital improvement plans.",
+        "crsActionDate": null,
+        "generatedAt": "2026-12-11T22:24:52.074Z",
+        "generator": "lsa",
+        "headline": "Indiana department of transportation.",
+        "isCurrent": true,
+        "model": null,
+        "promptVersion": null,
+        "versionName": "Enrolled Senate Bill (S)",
+        "versionSequence": 6,
+        "versionSourceKey": "SB0179.08.ENRH"
+      }
+    ],
+    "officialTitle": null,
+    "rollCalls": [
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 0,
+        "notVotingCount": 6,
+        "passed": true,
+        "presentCount": 0,
+        "question": "SB 179 - Pressel",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 428,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:428"
+        },
+        "votedAt": "2026-02-27T23:04:28.000Z",
+        "votedOn": "2026-02-27",
+        "yesCount": 94
+      },
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 5,
+        "notVotingCount": 0,
+        "passed": true,
+        "presentCount": 0,
+        "question": "SB 179 - Crider",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 321,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:321"
+        },
+        "votedAt": "2026-02-27T20:51:38.000Z",
+        "votedOn": "2026-02-27",
+        "yesCount": 45
+      },
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 23,
+        "notVotingCount": 5,
+        "passed": true,
+        "presentCount": 0,
+        "question": "SB 179 - Pressel - 3rd Reading",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 345,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:house:rc:345"
+        },
+        "votedAt": "2026-02-24T20:01:36.000Z",
+        "votedOn": "2026-02-24",
+        "yesCount": 72
+      },
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 5,
+        "notVotingCount": 3,
+        "passed": true,
+        "presentCount": 0,
+        "question": "SB 179 - Crider - 3rd Reading",
+        "result": "pass",
+        "voteRouteKey": {
+          "chamber": "senate",
+          "congressSession": null,
+          "level": "state",
+          "rollCallNumber": 99,
+          "sessionIdentifier": "2026",
+          "sourceId": "in:2026:senate:rc:99"
+        },
+        "votedAt": "2026-01-27T21:29:12.000Z",
+        "votedOn": "2026-01-27",
+        "yesCount": 41
+      }
+    ],
+    "routeKey": {
+      "billType": "sb",
+      "level": "state",
+      "number": 179,
+      "sessionIdentifier": "2026"
+    },
+    "sessionName": "2026 Regular Session",
+    "slug": "sb-179-2026",
+    "sponsorships": [
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Michael Crider",
+          "familyName": "Crider",
+          "party": "Republican",
+          "slug": "michael-crider"
+        },
+        "role": "author",
+        "sponsorName": "Michael Crider",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Blake Doriot",
+          "familyName": "Doriot",
+          "party": "Republican",
+          "slug": "blake-doriot"
+        },
+        "role": "author",
+        "sponsorName": "Blake Doriot",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Lonnie Randolph",
+          "familyName": "Randolph",
+          "party": "Democratic",
+          "slug": "lonnie-randolph"
+        },
+        "role": "coauthor",
+        "sponsorName": "Lonnie Randolph",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Travis Holdman",
+          "familyName": "Holdman",
+          "party": "Republican",
+          "slug": "travis-holdman"
+        },
+        "role": "coauthor",
+        "sponsorName": "Travis Holdman",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      },
+      {
+        "chamber": "house",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Jim Pressel",
+          "familyName": "Pressel",
+          "party": "Republican",
+          "slug": "jim-pressel"
+        },
+        "role": "sponsor",
+        "sponsorName": "Jim Pressel",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      }
+    ],
+    "title": "Indiana department of transportation.",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.01.INTR.pdf"
+          }
+        ],
+        "name": "Introduced Senate Bill (S)",
+        "publishedOn": null,
+        "sequence": 1,
+        "sourceKey": "SB0179.01.INTR"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.03.COMS.pdf"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.02.COMS.pdf"
+          }
+        ],
+        "name": "Senate Bill (S)",
+        "publishedOn": null,
+        "sequence": 2,
+        "sourceKey": "SB0179.02.COMS"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.04.ENGS.pdf"
+          }
+        ],
+        "name": "Engrossed Senate Bill (H)",
+        "publishedOn": null,
+        "sequence": 3,
+        "sourceKey": "SB0179.04.ENGS"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.06.COMH.pdf"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.05.COMH.pdf"
+          }
+        ],
+        "name": "Senate Bill (H)",
+        "publishedOn": null,
+        "sequence": 4,
+        "sourceKey": "SB0179.05.COMH"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.07.ENGH.pdf"
+          }
+        ],
+        "name": "Engrossed Senate Bill (S)",
+        "publishedOn": null,
+        "sequence": 5,
+        "sourceKey": "SB0179.07.ENGH"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0179/SB0179.08.ENRH.pdf"
+          }
+        ],
+        "name": "Enrolled Senate Bill (S)",
+        "publishedOn": null,
+        "sequence": 6,
+        "sourceKey": "SB0179.08.ENRH"
+      }
+    ]
+  }
+}

@@ -5,7 +5,7 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
 
 ## Design rules
 
-1. **Surrogate keys + natural keys.** Every table has `id uuid primary key default gen_random_uuid()`.
+1. **Surrogate keys + natural keys.** Every table has `id uuid primary key default gen_random_uuid()`. Bill pages use the natural key path `(level, session, type, number)` (M2-07).
    Every ingested entity also has a unique **stable source key** (`source`, `source_id`) used by
    `insert … on conflict (source, source_id) do update`. Internal ids never appear in URLs; `slug` does.
 2. **Two kinds of idempotency.** Root entities (legislators, bills, votes) are *upserted* by source key.

@@ -261,6 +261,11 @@ h2 {
     font-size: 0.875em;
   }
 
+  /* Paper cannot scroll: wide tables print whole instead of clipped (M2-07 W7). */
+  .scrollable-table {
+    overflow: visible;
+  }
+
   /* A table that breaks across pages repeats its column headers. */
   thead {
     display: table-header-group;

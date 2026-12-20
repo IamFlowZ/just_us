@@ -1,0 +1,84 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2025-12-08",
+        "chamber": "senate",
+        "classification": [
+          "reading-1",
+          "referral-committee"
+        ],
+        "description": "First reading: referred to Committee on Rules and Legislative Procedure",
+        "sequence": 0
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-12-08",
+        "chamber": "senate",
+        "classification": [],
+        "description": "Authored by Senator Bray",
+        "sequence": 1
+      }
+    ],
+    "chamberOfOrigin": "senate",
+    "detailPending": false,
+    "federalCosponsorCount": null,
+    "federalSponsor": null,
+    "identifier": "SB 40",
+    "introducedOn": "2025-12-08",
+    "latestAction": {
+      "actedOn": "2025-12-08",
+      "description": "Authored by Senator Bray"
+    },
+    "officialPageUrl": "https://iga.in.gov/legislative/2026/bills/senate/40",
+    "officialSummaryCandidates": [],
+    "officialTitle": null,
+    "rollCalls": [],
+    "routeKey": {
+      "billType": "sb",
+      "level": "state",
+      "number": 40,
+      "sessionIdentifier": "2026"
+    },
+    "sessionName": "2026 Regular Session",
+    "slug": "sb-40-2026",
+    "sponsorships": [
+      {
+        "chamber": "senate",
+        "isOriginalCosponsor": null,
+        "isPrimary": true,
+        "legislator": {
+          "displayName": "Rod Bray",
+          "familyName": "Bray",
+          "party": "Republican",
+          "slug": "rod-bray"
+        },
+        "role": "author",
+        "sponsorName": "Rodric Bray",
+        "sponsoredOn": null,
+        "withdrawnOn": null
+      }
+    ],
+    "title": "Vehicle Bill.",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "application/pdf",
+            "url": "https://iga.in.gov/pdf-documents/124/2026/senate/bills/SB0040/SB0040.01.INTR.pdf"
+          }
+        ],
+        "name": "Introduced Senate Bill (S)",
+        "publishedOn": null,
+        "sequence": 1,
+        "sourceKey": "SB0040.01.INTR"
+      }
+    ]
+  }
+}

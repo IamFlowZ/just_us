@@ -1,0 +1,38 @@
+---
+/** Every version of the bill, oldest first, each with links to the official text (HTML, then PDF). */
+import {
+  BILL_PAGE_COPY,
+  BILL_PAGE_SECTION_HEADINGS,
+  BILL_PAGE_SECTION_IDS,
+} from '@/server/bill-page/bill-page-copy';
+import type { VersionItemModel } from '@/server/bill-page/bill-page-model';
+
+export interface Props {
+  readonly versions: readonly VersionItemModel[];
+}
+
+const { versions } = Astro.props;
+const headingId = `${BILL_PAGE_SECTION_IDS.versions}-heading`;
+---
+
+<section class="mt-8" aria-labelledby={headingId}>
+  <h2 id={headingId} class="mb-3 text-2xl font-bold">{BILL_PAGE_SECTION_HEADINGS.versions}</h2>
+  {
+    versions.length === 0 ? (
+      <p>{BILL_PAGE_COPY.noVersions}</p>
+    ) : (
+      <ol class="list-decimal pl-6">
+        {versions.map((version) => (
+          <li class="mb-3">
+            <span class="font-bold">{version.name}</span>{version.date !== null && <>, <time datetime={version.date.iso}>{version.date.text}</time></>}{version.isLatest && ` (${BILL_PAGE_COPY.latestVersionNote})`}
+            {version.links.length === 0 ? (
+              <p class="text-muted-foreground">{BILL_PAGE_COPY.noVersionLink}</p>
+            ) : (
+              <ul class="mt-1 flex flex-wrap gap-x-6 gap-y-2">{version.links.map((link) => <li><a href={link.url}>{link.label}</a></li>)}</ul>
+            )}
+          </li>
+        ))}
+      </ol>
+    )
+  }
+</section>

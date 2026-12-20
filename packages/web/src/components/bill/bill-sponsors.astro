@@ -1,0 +1,54 @@
+---
+/**
+ * Sponsors. Federal: the sponsor, the cosponsor count, and Indiana's members among the cosponsors
+ * (only they are stored); or the not-loaded-yet state while the bill's detail is pending. Indiana:
+ * authors, coauthors, sponsors and cosponsors, one h3 group per role present.
+ */
+import SponsorPerson from '@/components/bill/sponsor-person.astro';
+import {
+  BILL_PAGE_COPY,
+  BILL_PAGE_SECTION_HEADINGS,
+  BILL_PAGE_SECTION_IDS,
+} from '@/server/bill-page/bill-page-copy';
+import type { SponsorsModel } from '@/server/bill-page/bill-page-model';
+
+export interface Props {
+  readonly sponsors: SponsorsModel;
+}
+
+const { sponsors } = Astro.props;
+const headingId = `${BILL_PAGE_SECTION_IDS.sponsors}-heading`;
+---
+
+<section class="mt-8" aria-labelledby={headingId}>
+  <h2 id={headingId} class="mb-3 text-2xl font-bold">{BILL_PAGE_SECTION_HEADINGS.sponsors}</h2>
+  {
+    sponsors.kind === 'federalPending' ? (
+      <p>{BILL_PAGE_COPY.sponsorDetailsPending}</p>
+    ) : sponsors.kind === 'federal' ? (
+      <>
+        <dl class="mb-4">
+          <dt class="font-bold">{BILL_PAGE_COPY.sponsorLabel}</dt>
+          <dd class="mb-2"><SponsorPerson person={sponsors.sponsor} /></dd>
+          <dt class="font-bold">{BILL_PAGE_COPY.cosponsorsLabel}</dt>
+          <dd>{sponsors.cosponsorCount === 0 ? BILL_PAGE_COPY.noCosponsors : sponsors.cosponsorCountText}</dd>
+        </dl>
+        {sponsors.indianaCosponsors.length > 0 && (
+          <>
+            <h3 class="mb-2 text-xl font-bold">{BILL_PAGE_COPY.indianaCosponsorsHeading}</h3>
+            <ul class="list-disc pl-6">{sponsors.indianaCosponsors.map((person) => <li class="mb-1"><SponsorPerson person={person} /></li>)}</ul>
+          </>
+        )}
+      </>
+    ) : sponsors.groups.length === 0 ? (
+      <p>{BILL_PAGE_COPY.noIndianaSponsors}</p>
+    ) : (
+      sponsors.groups.map((group) => (
+        <>
+          <h3 class="mb-2 mt-4 text-xl font-bold">{group.heading}</h3>
+          <ul class="list-disc pl-6">{group.people.map((person) => <li class="mb-1"><SponsorPerson person={person} /></li>)}</ul>
+        </>
+      ))
+    )
+  }
+</section>

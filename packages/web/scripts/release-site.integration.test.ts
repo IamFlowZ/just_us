@@ -1,7 +1,8 @@
 /**
  * A real release end to end (M2-10 §8.1 AC1): runReleaseSite with the real `astro build` into a
- * site root, against the test database through a read-only login role, seeded with M2-05's
- * read-model scenario so every page type the sanity rule requires (legislator, vote, …) is built.
+ * site root, against the test database through a read-only login role, over the read-model
+ * scenario, so the release holds a page of every type page-types.ts lists (the sanity rule grows
+ * with it).
  */
 import { mkdir, mkdtemp, readdir, readFile, readlink, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -81,7 +82,8 @@ describe('runReleaseSite with the real build', () => {
   it(
     'builds, swaps, skips when unchanged, and rebuilds after a counted ingest run',
     async () => {
-      // Seeded here, not in beforeAll: useTestDatabase truncates before each test.
+      // useTestDatabase truncates before each test, so the scenario is seeded here. The sanity rule
+      // needs one page of every type: legislator, bill and vote pages come from the scenario.
       await seedAll(testDatabase.db);
       await insertReadModelScenario(testDatabase.db);
       expect(await release(), JSON.stringify(lastLog())).toBe(0);

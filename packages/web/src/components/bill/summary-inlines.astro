@@ -1,0 +1,15 @@
+---
+/**
+ * Inline nodes of an official summary: text by interpolation (Astro escapes it), strong, emphasis
+ * and line breaks. Recursive through Astro.self; the parser nests at most two deep.
+ */
+import type { SummaryInline } from '@/server/bill-page/summary-markdown';
+
+export interface Props {
+  readonly inlines: readonly SummaryInline[];
+}
+
+const { inlines } = Astro.props;
+---
+
+{inlines.map((inline) => inline.kind === 'text' ? inline.text : inline.kind === 'lineBreak' ? <br /> : inline.kind === 'strong' ? <strong><Astro.self inlines={inline.children} /></strong> : <em><Astro.self inlines={inline.children} /></em>)}

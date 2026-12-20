@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DISPLAY_TIME_ZONE, formatCalendarDate, formatDisplayTime } from './calendar-dates.js';
+import {
+  DISPLAY_TIME_ZONE,
+  formatCalendarDate,
+  formatDisplayTime,
+  toDisplayDate,
+} from './calendar-dates.js';
 import { formatDisplayDate } from './data-freshness.js';
 
 /** Host zones at both ends of the UTC offset range: the formatted day must not move with them. */
@@ -95,5 +100,16 @@ describe('the footer formatter delegates to the shared module', () => {
 
   it('shows instants in Indiana time', () => {
     expect(DISPLAY_TIME_ZONE).toBe('America/Indiana/Indianapolis');
+  });
+});
+
+describe('toDisplayDate', () => {
+  it('pairs the stored day with its reading text (M2-07: H.R. 1 became law July 4, not July 3)', () => {
+    vi.stubEnv('TZ', DISPLAY_TIME_ZONE);
+    expect(toDisplayDate('2025-07-04')).toEqual({ iso: '2025-07-04', text: 'July 4, 2025' });
+  });
+
+  it('refuses an instant: a display date is a calendar day', () => {
+    expect(() => toDisplayDate('2025-07-04T00:00:00.000Z')).toThrow(RangeError);
   });
 });

@@ -1,0 +1,398 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-30",
+        "chamber": null,
+        "classification": [
+          "president"
+        ],
+        "description": "Became Public Law No: 119-118.",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-30",
+        "chamber": null,
+        "classification": [
+          "became-law"
+        ],
+        "description": "Became Public Law No: 119-118.",
+        "sequence": 2
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-30",
+        "chamber": null,
+        "classification": [
+          "president"
+        ],
+        "description": "Signed by President.",
+        "sequence": 3
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-30",
+        "chamber": null,
+        "classification": [
+          "became-law"
+        ],
+        "description": "Signed by President.",
+        "sequence": 4
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-29",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Presented to President.",
+        "sequence": 5
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-29",
+        "chamber": null,
+        "classification": [
+          "president"
+        ],
+        "description": "Presented to President.",
+        "sequence": 6
+      },
+      {
+        "actedAt": "2026-09-15T23:13:55.000Z",
+        "actedOn": "2026-09-15",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Motion to reconsider laid on the table Agreed to without objection.",
+        "sequence": 7
+      },
+      {
+        "actedAt": "2026-09-15T23:13:51.000Z",
+        "actedOn": "2026-09-15",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "On motion to suspend the rules and pass the bill Agreed to by voice vote. (text: CR H5670)",
+        "sequence": 8
+      },
+      {
+        "actedAt": "2026-09-15T23:13:51.000Z",
+        "actedOn": "2026-09-15",
+        "chamber": null,
+        "classification": [
+          "floor"
+        ],
+        "description": "Passed/agreed to in House: On motion to suspend the rules and pass the bill Agreed to by voice vote. (text: CR H5670)",
+        "sequence": 9
+      },
+      {
+        "actedAt": "2026-09-15T23:06:24.000Z",
+        "actedOn": "2026-09-15",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "DEBATE - The House proceeded with forty minutes of debate on S. 2398.",
+        "sequence": 10
+      },
+      {
+        "actedAt": "2026-09-15T23:06:22.000Z",
+        "actedOn": "2026-09-15",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Considered under suspension of the rules. (consideration: CR H5670-5671)",
+        "sequence": 11
+      },
+      {
+        "actedAt": "2026-09-15T23:06:13.000Z",
+        "actedOn": "2026-09-15",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Mr. Guthrie moved to suspend the rules and pass the bill.",
+        "sequence": 12
+      },
+      {
+        "actedAt": "2026-08-10T15:10:48.000Z",
+        "actedOn": "2026-08-10",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Held at the desk.",
+        "sequence": 13
+      },
+      {
+        "actedAt": "2026-08-10T15:02:24.000Z",
+        "actedOn": "2026-08-10",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Received in the House.",
+        "sequence": 14
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-08-10",
+        "chamber": "senate",
+        "classification": [
+          "floor"
+        ],
+        "description": "Message on Senate action sent to the House.",
+        "sequence": 15
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-08-06",
+        "chamber": "senate",
+        "classification": [
+          "floor"
+        ],
+        "description": "Passed Senate with an amendment by Voice Vote. (consideration: CR S4494-4495; text: CR S4494-4495)",
+        "sequence": 16
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-08-06",
+        "chamber": null,
+        "classification": [
+          "floor"
+        ],
+        "description": "Passed/agreed to in Senate: Passed Senate with an amendment by Voice Vote. (consideration: CR S4494-4495; text: CR S4494-4495)",
+        "sequence": 17
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-09-08",
+        "chamber": "senate",
+        "classification": [
+          "calendars"
+        ],
+        "description": "Placed on Senate Legislative Calendar under General Orders. Calendar No. 154.",
+        "sequence": 18
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-09-08",
+        "chamber": "senate",
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee on Health, Education, Labor, and Pensions. Reported by Senator Cassidy with an amendment in the nature of a substitute. Without written report.",
+        "sequence": 19
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-09-08",
+        "chamber": null,
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee on Health, Education, Labor, and Pensions. Reported by Senator Cassidy with an amendment in the nature of a substitute. Without written report.",
+        "sequence": 20
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-07-30",
+        "chamber": "senate",
+        "classification": [
+          "committee"
+        ],
+        "description": "Committee on Health, Education, Labor, and Pensions. Ordered to be reported with an amendment in the nature of a substitute favorably.",
+        "sequence": 21
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-07-23",
+        "chamber": "senate",
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Read twice and referred to the Committee on Health, Education, Labor, and Pensions.",
+        "sequence": 22
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2025-07-23",
+        "chamber": null,
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Introduced in Senate",
+        "sequence": 23
+      }
+    ],
+    "chamberOfOrigin": "senate",
+    "detailPending": false,
+    "federalCosponsorCount": 23,
+    "federalSponsor": {
+      "bioguideId": "C001035",
+      "district": null,
+      "firstName": "Susan",
+      "isHouseMember": false,
+      "lastName": "Collins",
+      "legislatorSlug": null,
+      "middleName": "M.",
+      "partyCode": "R",
+      "stateCode": "ME"
+    },
+    "identifier": "S. 2398",
+    "introducedOn": "2025-07-23",
+    "latestAction": {
+      "actedOn": "2026-09-30",
+      "description": "Became Public Law No: 119-118."
+    },
+    "officialPageUrl": "https://www.congress.gov/bill/119th-congress/senate-bill/2398",
+    "officialSummaryCandidates": [
+      {
+        "bodyMarkdown": "**Kay Hagan Tick Reauthorization Act**\n\nThis bill reauthorizes through FY2030 activities of the Centers for Disease Control and Prevention to address vector-borne diseases (e.g., diseases spread by bites from ticks or mosquitoes). These activities include (1) a national strategy, (2) grants for regional centers of excellence, and (3) cooperative agreements with state, local, and tribal health departments to increase capacity for preventing and responding to vector-borne diseases.",
+        "crsActionDate": "2026-08-06",
+        "generatedAt": "2026-09-09T19:15:02.000Z",
+        "generator": "crs",
+        "headline": "Passed Senate",
+        "isCurrent": true,
+        "model": null,
+        "promptVersion": null,
+        "versionName": "Engrossed in Senate",
+        "versionSequence": 2,
+        "versionSourceKey": "es"
+      }
+    ],
+    "officialTitle": null,
+    "rollCalls": [],
+    "routeKey": {
+      "billType": "s",
+      "level": "federal",
+      "number": 2398,
+      "sessionIdentifier": "119"
+    },
+    "sessionName": "119th Congress",
+    "slug": "s-2398-119",
+    "sponsorships": [
+      {
+        "chamber": null,
+        "isOriginalCosponsor": false,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "Jim Banks",
+          "familyName": "Banks",
+          "party": "Republican",
+          "slug": "jim-banks"
+        },
+        "role": "cosponsor",
+        "sponsorName": "Sen. Banks, Jim [R-IN]",
+        "sponsoredOn": "2025-07-29",
+        "withdrawnOn": null
+      }
+    ],
+    "title": "Kay Hagan Tick Reauthorization Act",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398enr.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398enr.pdf"
+          },
+          {
+            "mediaType": "application/uslm+xml",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398enr_uslm.xml"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398enr.xml"
+          }
+        ],
+        "name": "Enrolled Bill",
+        "publishedOn": null,
+        "sequence": 1,
+        "sourceKey": "enr"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398es.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398es.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398es.xml"
+          }
+        ],
+        "name": "Engrossed in Senate",
+        "publishedOn": "2026-08-06",
+        "sequence": 2,
+        "sourceKey": "es"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398rs.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398rs.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398rs.xml"
+          }
+        ],
+        "name": "Reported to Senate",
+        "publishedOn": "2025-09-08",
+        "sequence": 3,
+        "sourceKey": "rs"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398is.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398is.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/s2398/BILLS-119s2398is.xml"
+          }
+        ],
+        "name": "Introduced in Senate",
+        "publishedOn": "2025-07-23",
+        "sequence": 4,
+        "sourceKey": "is"
+      },
+      {
+        "links": [],
+        "name": "Public Law",
+        "publishedOn": "2026-09-30",
+        "sequence": 5,
+        "sourceKey": "type:public-law"
+      }
+    ]
+  }
+}

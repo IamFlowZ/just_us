@@ -1,0 +1,558 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": {
+      "actions": [
+        70,
+        20
+      ]
+    }
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-05-19",
+        "chamber": "senate",
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Received in the Senate.",
+        "sequence": 1
+      },
+      {
+        "actedAt": "2026-04-30T15:15:02.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The Clerk was authorized to correct section numbers, punctuation, and cross references, and to make other necessary technical and conforming corrections in the engrossment of H.R. 7567.",
+        "sequence": 2
+      },
+      {
+        "actedAt": "2026-04-30T15:15:01.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Motion to reconsider laid on the table Agreed to without objection.",
+        "sequence": 3
+      },
+      {
+        "actedAt": "2026-04-30T15:14:59.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "On passage Passed by the Yeas and Nays: 224 - 200 (Roll no. 154).",
+        "sequence": 4
+      },
+      {
+        "actedAt": "2026-04-30T15:14:59.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": null,
+        "classification": [
+          "floor"
+        ],
+        "description": "Passed/agreed to in House: On passage Passed by the Yeas and Nays: 224 - 200 (Roll no. 154).",
+        "sequence": 5
+      },
+      {
+        "actedAt": "2026-04-30T15:08:33.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "On motion to recommit Failed by the Yeas and Nays: 211 - 214 (Roll no. 153).",
+        "sequence": 6
+      },
+      {
+        "actedAt": "2026-04-30T15:02:37.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The previous question on the motion to recommit was ordered pursuant to clause 2(b) of rule XIX.",
+        "sequence": 7
+      },
+      {
+        "actedAt": "2026-04-30T15:02:22.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Ms. Craig moved to recommit to the Committee on Agriculture. (text: CR H3310)",
+        "sequence": 8
+      },
+      {
+        "actedAt": "2026-04-30T15:01:44.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The House adopted the amendments en gros as agreed to by the Committee of the Whole House on the state of the Union.",
+        "sequence": 9
+      },
+      {
+        "actedAt": "2026-04-30T15:01:30.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The previous question was ordered pursuant to the rule.",
+        "sequence": 10
+      },
+      {
+        "actedAt": "2026-04-30T15:00:32.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The House rose from the Committee of the Whole House on the state of the Union to report H.R. 7567.",
+        "sequence": 11
+      },
+      {
+        "actedAt": "2026-04-30T13:42:35.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "DEBATE - Pursuant to the provisions of H.Res. 1224, the Committee of the Whole proceeded with 10 minutes of debate on the Steube amendment No. 51.",
+        "sequence": 12
+      },
+      {
+        "actedAt": "2026-04-30T13:31:14.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "DEBATE - Pursuant to the provisions of H.Res. 1224, the Committee of the Whole proceeded with 10 minutes of debate on the Steube amendment No. 50.",
+        "sequence": 13
+      },
+      {
+        "actedAt": "2026-04-30T13:30:32.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "POSTPONED PROCEEDINGS - At the conclusion of debate on the Spartz amendment No. 49, the Chair put the question on agreeing to the amendment and by voice vote, announced the ayes had prevailed. Ms. Craig demanded a recorded vote, and the Chair postponed further proceedings until a time to be announced.",
+        "sequence": 14
+      },
+      {
+        "actedAt": "2026-04-30T13:19:25.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "DEBATE - Pursuant to the provisions of H.Res. 1224, the Committee of the Whole proceeded with 10 minutes of debate on the Spartz amendment No. 49.",
+        "sequence": 15
+      },
+      {
+        "actedAt": "2026-04-30T13:17:56.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "The House resolved into Committee of the Whole House on the state of the Union for further consideration.",
+        "sequence": 16
+      },
+      {
+        "actedAt": "2026-04-30T13:17:20.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Considered as unfinished business. (consideration: CR H3299-3311)",
+        "sequence": 17
+      },
+      {
+        "actedAt": "2026-04-30T06:25:56.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Committee of the Whole House on the state of the Union rises leaving H.R. 7567 as unfinished business.",
+        "sequence": 18
+      },
+      {
+        "actedAt": "2026-04-30T06:25:44.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "On motion that the committee rise Agreed to by voice vote.",
+        "sequence": 19
+      },
+      {
+        "actedAt": "2026-04-30T06:25:27.000Z",
+        "actedOn": "2026-04-30",
+        "chamber": "house",
+        "classification": [
+          "floor"
+        ],
+        "description": "Mr. Thompson (PA) moved that the committee rise.",
+        "sequence": 20
+      }
+    ],
+    "chamberOfOrigin": "house",
+    "detailPending": false,
+    "federalCosponsorCount": 0,
+    "federalSponsor": {
+      "bioguideId": "T000467",
+      "district": 15,
+      "firstName": "Glenn",
+      "isHouseMember": true,
+      "lastName": "Thompson",
+      "legislatorSlug": null,
+      "middleName": null,
+      "partyCode": "R",
+      "stateCode": "PA"
+    },
+    "identifier": "H.R. 7567",
+    "introducedOn": "2026-02-13",
+    "latestAction": {
+      "actedOn": "2026-05-19",
+      "description": "Received in the Senate."
+    },
+    "officialPageUrl": "https://www.congress.gov/bill/119th-congress/house-bill/7567",
+    "officialSummaryCandidates": [
+      {
+        "bodyMarkdown": "**Farm, Food, and National Security Act of 2026**\n\nThis bill (commonly known as the farm bill) reauthorizes through FY2031 and modifies Department of Agriculture programs that address\n\n- commodity support,\n- conservation,\n- trade and international food aid,\n- nutrition assistance,\n- farm credit,\n- rural development,\n- research and extension activities,\n- forestry,\n- energy,\n- horticulture,\n- crop insurance,\n- livestock and other animals, and\n- foreign investments in U.S. agricultural land.",
+        "crsActionDate": "2026-02-13",
+        "generatedAt": "2026-03-03T15:47:49.000Z",
+        "generator": "crs",
+        "headline": "Introduced in House",
+        "isCurrent": true,
+        "model": null,
+        "promptVersion": null,
+        "versionName": "Introduced in House",
+        "versionSequence": 3,
+        "versionSourceKey": "ih"
+      }
+    ],
+    "officialTitle": null,
+    "rollCalls": [
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 200,
+        "notVotingCount": 6,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Passage",
+        "result": "Passed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 154,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-154"
+        },
+        "votedAt": "2026-04-30T15:14:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 224
+      },
+      {
+        "amendmentNumber": null,
+        "description": null,
+        "noCount": 214,
+        "notVotingCount": 5,
+        "passed": false,
+        "presentCount": 0,
+        "question": "On Motion to Recommit",
+        "result": "Failed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 153,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-153"
+        },
+        "votedAt": "2026-04-30T15:07:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 211
+      },
+      {
+        "amendmentNumber": "207",
+        "description": null,
+        "noCount": 213,
+        "notVotingCount": 8,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Agreed to",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 152,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-152"
+        },
+        "votedAt": "2026-04-30T14:59:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 215
+      },
+      {
+        "amendmentNumber": "206",
+        "description": null,
+        "noCount": 238,
+        "notVotingCount": 11,
+        "passed": false,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Failed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 151,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-151"
+        },
+        "votedAt": "2026-04-30T14:55:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 186
+      },
+      {
+        "amendmentNumber": "202",
+        "description": null,
+        "noCount": 194,
+        "notVotingCount": 8,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment, as Modified",
+        "result": "Agreed to",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 150,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-150"
+        },
+        "votedAt": "2026-04-30T14:52:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 233
+      },
+      {
+        "amendmentNumber": "200",
+        "description": null,
+        "noCount": 239,
+        "notVotingCount": 10,
+        "passed": false,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Failed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 149,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-149"
+        },
+        "votedAt": "2026-04-30T14:48:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 187
+      },
+      {
+        "amendmentNumber": "196",
+        "description": null,
+        "noCount": 142,
+        "notVotingCount": 13,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Agreed to",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 148,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-148"
+        },
+        "votedAt": "2026-04-30T14:44:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 280
+      },
+      {
+        "amendmentNumber": "193",
+        "description": null,
+        "noCount": 355,
+        "notVotingCount": 11,
+        "passed": false,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Failed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 147,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-147"
+        },
+        "votedAt": "2026-04-30T14:41:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 69
+      },
+      {
+        "amendmentNumber": "191",
+        "description": null,
+        "noCount": 8,
+        "notVotingCount": 11,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Agreed to",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 146,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-146"
+        },
+        "votedAt": "2026-04-30T14:38:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 416
+      },
+      {
+        "amendmentNumber": "186",
+        "description": null,
+        "noCount": 35,
+        "notVotingCount": 17,
+        "passed": true,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Agreed to",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 145,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-145"
+        },
+        "votedAt": "2026-04-30T14:34:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 384
+      },
+      {
+        "amendmentNumber": "181",
+        "description": null,
+        "noCount": 216,
+        "notVotingCount": 9,
+        "passed": false,
+        "presentCount": 0,
+        "question": "On Agreeing to the Amendment",
+        "result": "Failed",
+        "voteRouteKey": {
+          "chamber": "house",
+          "congressSession": 2,
+          "level": "federal",
+          "rollCallNumber": 144,
+          "sessionIdentifier": "119",
+          "sourceId": "119-2-144"
+        },
+        "votedAt": "2026-04-30T14:30:00.000Z",
+        "votedOn": "2026-04-30",
+        "yesCount": 210
+      }
+    ],
+    "routeKey": {
+      "billType": "hr",
+      "level": "federal",
+      "number": 7567,
+      "sessionIdentifier": "119"
+    },
+    "sessionName": "119th Congress",
+    "slug": "hr-7567-119",
+    "sponsorships": [],
+    "title": "Farm, Food, and National Security Act of 2026",
+    "versions": [
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567eh.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567eh.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567eh.xml"
+          }
+        ],
+        "name": "Engrossed in House",
+        "publishedOn": "2026-04-30",
+        "sequence": 1,
+        "sourceKey": "eh"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567rh.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567rh.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567rh.xml"
+          }
+        ],
+        "name": "Reported in House",
+        "publishedOn": "2026-04-21",
+        "sequence": 2,
+        "sourceKey": "rh"
+      },
+      {
+        "links": [
+          {
+            "mediaType": "text/html",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567ih.htm"
+          },
+          {
+            "mediaType": "application/pdf",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567ih.pdf"
+          },
+          {
+            "mediaType": "application/xml",
+            "url": "https://www.congress.gov/119/bills/hr7567/BILLS-119hr7567ih.xml"
+          }
+        ],
+        "name": "Introduced in House",
+        "publishedOn": "2026-02-13",
+        "sequence": 3,
+        "sourceKey": "ih"
+      }
+    ]
+  }
+}

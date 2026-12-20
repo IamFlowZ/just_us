@@ -1,0 +1,92 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T03:27:53.299Z",
+    "trimmed": null
+  },
+  "view": {
+    "actions": [
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-15",
+        "chamber": "house",
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Referred to the House Committee on the Judiciary.",
+        "sequence": 1
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-15",
+        "chamber": null,
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Introduced in House",
+        "sequence": 2
+      },
+      {
+        "actedAt": null,
+        "actedOn": "2026-09-15",
+        "chamber": null,
+        "classification": [
+          "intro-referral"
+        ],
+        "description": "Introduced in House",
+        "sequence": 3
+      }
+    ],
+    "chamberOfOrigin": "house",
+    "detailPending": false,
+    "federalCosponsorCount": 23,
+    "federalSponsor": {
+      "bioguideId": "T000488",
+      "district": 13,
+      "firstName": "Shri",
+      "isHouseMember": true,
+      "lastName": "Thanedar",
+      "legislatorSlug": null,
+      "middleName": null,
+      "partyCode": "D",
+      "stateCode": "MI"
+    },
+    "identifier": "H.R. 10401",
+    "introducedOn": "2026-09-15",
+    "latestAction": {
+      "actedOn": "2026-09-15",
+      "description": "Referred to the House Committee on the Judiciary."
+    },
+    "officialPageUrl": "https://www.congress.gov/bill/119th-congress/house-bill/10401",
+    "officialSummaryCandidates": [],
+    "officialTitle": null,
+    "rollCalls": [],
+    "routeKey": {
+      "billType": "hr",
+      "level": "federal",
+      "number": 10401,
+      "sessionIdentifier": "119"
+    },
+    "sessionName": "119th Congress",
+    "slug": "hr-10401-119",
+    "sponsorships": [
+      {
+        "chamber": null,
+        "isOriginalCosponsor": false,
+        "isPrimary": false,
+        "legislator": {
+          "displayName": "André Carson",
+          "familyName": "Carson",
+          "party": "Democratic",
+          "slug": "andre-carson"
+        },
+        "role": "cosponsor",
+        "sponsorName": "Rep. Carson, André [D-IN-7]",
+        "sponsoredOn": "2026-09-16",
+        "withdrawnOn": null
+      }
+    ],
+    "title": "To require the Director of the U.S. Immigration and Customs Enforcement to carry out notification, review, reporting, and record preservation requirements relating to covered deaths involving U.S. Immigration and Customs Enforcement custody.",
+    "versions": []
+  }
+}

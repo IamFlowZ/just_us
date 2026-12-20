@@ -21,7 +21,7 @@ import type {
   RecentVoteView,
   SponsoredBillView,
 } from '@/server/read-models/legislator-page-view';
-import { billPath, votePath } from '@/server/site-routes';
+import { billPath, isPageTypeBuilt, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import {
   LEGISLATOR_FIXTURE_SLUGS,
@@ -634,9 +634,9 @@ describe('(4) accessibility structure', () => {
 
 describe('(5) link gating', () => {
   it.each(LEGISLATOR_FIXTURE_SLUGS)(
-    '%s: with bill and vote pages not built (gated), bills and votes are plain text',
+    '%s: with bill and vote pages not built (an explicit gate), bills and votes are plain text',
     async (slug) => {
-      // An explicit gate: live PAGE_TYPES changes as page cards merge (vote pages are built now).
+      // An explicit gate: live PAGE_TYPES changes as page cards merge.
       const model = modelOf(slug, GATED);
       const document = await renderPage(model);
       expect(
@@ -648,13 +648,26 @@ describe('(5) link gating', () => {
         expect(item.href).toBeNull();
       }
       for (const row of model.voteRows) expect(row.href).toBeNull();
-      // The names are still there as text.
+      // Every name is still there as text.
       for (const item of document.querySelectorAll('main li')) {
-        expect(item.querySelector('span.font-semibold')?.textContent?.length).toBeGreaterThan(0);
+        expect(item.querySelector('.font-semibold')?.textContent?.length).toBeGreaterThan(0);
       }
       for (const label of document.querySelectorAll('tbody th span.font-semibold')) {
         expect(label.textContent?.length).toBeGreaterThan(0);
       }
+    },
+  );
+
+  it.each(LEGISLATOR_FIXTURE_SLUGS)(
+    '%s: through the live gate (bill and vote pages built), bills and votes link to their exact paths',
+    async (slug) => {
+      expect(isPageTypeBuilt('bill') && isPageTypeBuilt('vote')).toBe(true);
+      const model = modelOf(slug, DEFAULT_LINK_TARGETS);
+      expect(model).toEqual(modelOf(slug, FAKE_BUILT));
+      for (const item of model.sponsorshipSections.flatMap((section) => section.items)) {
+        expect(item.href).toMatch(/^\/bills\/(?:us|in)\//);
+      }
+      for (const row of model.voteRows) expect(row.href).toMatch(/^\/votes\/(?:us|in)\//);
     },
   );
 

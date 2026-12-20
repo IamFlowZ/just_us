@@ -1,0 +1,18 @@
+---
+/**
+ * A wide table's scroll container (M2-07 §3.6, shared with M2-06 and M2-08): at 400% zoom only this
+ * region scrolls sideways, never the page (WCAG 1.4.10). It is focusable and named by the table's
+ * caption, so keyboard users can scroll it and screen readers announce what it holds.
+ */
+export interface Props {
+  /** The id of the slotted table's <caption>. */
+  readonly captionId: string;
+}
+
+const { captionId } = Astro.props;
+---
+
+<!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus so keyboard users can scroll it (axe scrollable-region-focusable) -->
+<section class="scrollable-table overflow-x-auto" aria-labelledby={captionId} tabindex="0">
+  <slot />
+</section>

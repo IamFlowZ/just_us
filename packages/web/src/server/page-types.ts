@@ -4,7 +4,11 @@
  * M2-06..09 each add their row (legislator, bill, vote, lookup) as part of their acceptance criteria.
  * Adding a row also turns on links to that type (site-routes' isPageTypeBuilt).
  */
-import { LEGISLATOR_BUILT_PATH_PATTERN, VOTE_BUILT_PATH_PATTERN } from './route-patterns.js';
+import {
+  BILL_BUILT_PATH_PATTERN,
+  LEGISLATOR_BUILT_PATH_PATTERN,
+  VOTE_BUILT_PATH_PATTERN,
+} from './route-patterns.js';
 
 /** Budgets are KiB (1,024 bytes) of gzip output at level 9 (what Caddy serves; M2-02). */
 export const BYTES_PER_KIBIBYTE = 1024;
@@ -23,6 +27,8 @@ export interface PageTypeDefinition {
 /** Budgets shared by every static page type of Milestone 2 (design §3.1). */
 const STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 60;
 const FONT_BUDGET_KIBIBYTES = 40;
+/** Bill pages carry official text whole; H.R. 1's CRS summary alone is 46 KiB gzip (M2-07 §0.6). Approved 2026-12-19 (Q2). */
+export const BILL_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 80;
 /**
  * The lookup's budget (M2-09 §3.7): its form island loads the Vue runtime. The on-demand result
  * states are measured against the same row by the route integration test.
@@ -53,6 +59,12 @@ export const PAGE_TYPES = {
     builtPathPattern: LEGISLATOR_BUILT_PATH_PATTERN,
     javaScriptAllowed: false,
     documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  bill: {
+    builtPathPattern: BILL_BUILT_PATH_PATTERN,
+    javaScriptAllowed: false,
+    documentBudgetKibibytes: BILL_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
   /** One per live roll call (M2-08 §3.2); the worst real page is about 13 KiB (§0.3). */

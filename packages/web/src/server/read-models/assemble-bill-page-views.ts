@@ -29,6 +29,7 @@ import type {
   BillSummaryRow,
   BillVersionRow,
 } from './query-bill-page-rows.js';
+import { parseNullableReaderUrl } from './reader-url.js';
 import { parseSponsorshipRole } from './sponsorship-roles.js';
 import { toIsoInstant, toNullableIsoInstant } from './view-primitives.js';
 
@@ -146,7 +147,11 @@ function toBillPageView(root: BillRootRow, children: BillChildren): BillPageView
       root.latestActionOn === null || root.latestActionText === null
         ? null
         : { actedOn: root.latestActionOn, description: root.latestActionText },
-    officialPageUrl: root.sourceUrl,
+    officialPageUrl: parseNullableReaderUrl(root.sourceUrl, {
+      table: 'bills',
+      naturalKey: root.slug,
+      column: 'source_url',
+    }),
     detailPending: !root.detailFetched,
     federalSponsor: readsFederalDetail
       ? parseFederalSponsor(root.rawSponsor, {

@@ -1,0 +1,23 @@
+---
+/** An official summary's blocks: paragraphs and lists. Never raw HTML: every word is interpolated. */
+import SummaryInlines from '@/components/bill/summary-inlines.astro';
+import type { SummaryDocument } from '@/server/bill-page/summary-markdown';
+
+export interface Props {
+  readonly document: SummaryDocument;
+}
+
+const { document } = Astro.props;
+---
+
+{
+  document.blocks.map((block) =>
+    block.kind === 'paragraph' ? (
+      <p class="mb-4"><SummaryInlines inlines={block.inlines} /></p>
+    ) : block.ordered ? (
+      <ol class="mb-4 list-decimal pl-6">{block.items.map((item, index) => <li value={block.numbers[index] ?? undefined}><SummaryInlines inlines={item} /></li>)}</ol>
+    ) : (
+      <ul class="mb-4 list-disc pl-6">{block.items.map((item) => <li><SummaryInlines inlines={item} /></li>)}</ul>
+    ),
+  )
+}

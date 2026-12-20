@@ -2,7 +2,8 @@
  * The empty site end to end: `astro build` as a child process against the test database through a
  * read-only login role, then html-validate, the dist audit and the weight budgets over the output,
  * with no data, with one succeeded ingest run, and with the read-model scenario (one legislator page
- * per `legislators` row, M2-06). Also checks that no credential reaches dist/.
+ * per `legislators` row, M2-06; one bill page per `bills` row, M2-07). Also checks that no
+ * credential reaches dist/.
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -222,19 +223,59 @@ describe('the built site passes every web check (M2-04)', () => {
       expect(page(SCENARIO_LEGISLATOR_SLUGS.federalSenator)).toContain(
         '<title>Test Senator Class I, U.S. Senator for Indiana | just us</title>',
       );
-      // Links follow the live gate (M2-06 §3.2): a bill or vote links to its exact path once its
-      // page type is built, and is plain text before. Vote pages are built since M2-08.
+      // Links follow the live gate (M2-06 §3.2): with bill (M2-07) and vote (M2-08) pages built, the
+      // representative's bill and roll call link to their exact paths.
       const representative = page(SCENARIO_LEGISLATOR_SLUGS.federalRepresentative);
       const links = publishedLinkBuilders();
       const billHref = links.billHref(SCENARIO_BILL_ROUTE_KEYS.federalHouseBill);
-      if (billHref === null) {
-        expect(representative).not.toMatch(/href="\/bills\//);
-      } else {
-        expect(representative).toContain(`href="${billHref}"`);
-      }
+      expect(billHref).toBe('/bills/us/119/hr/5');
+      expect(representative).toContain(`href="${billHref}"`);
       const houseVotePath = '/votes/us/119/1/house/17';
       expect(links.voteHref(SCENARIO_HOUSE_VOTE_ROUTE_KEY)).toBe(houseVotePath);
       expect(representative).toContain(`href="${houseVotePath}"`);
+      const billPages = listBuiltPages(site)
+        .map((page) => page.relativePath)
+        .filter((path) => path.startsWith('bills/'))
+        .sort();
+      expect(billPages).toEqual([
+        'bills/in/2026/hb/1001/index.html',
+        'bills/in/2026/hb/1002/index.html',
+        'bills/in/2026/sjr/1/index.html',
+        'bills/us/119/hr/5/index.html',
+        'bills/us/119/s/3257/index.html',
+        'bills/us/119/s/7/index.html',
+      ]);
+      const federal = readText(site, 'bills/us/119/hr/5/index.html') ?? '';
+      // The latest current CRS summary on a live version (rh), and a count of the other (ih).
+      expect(federal).toContain('The reported text summary.');
+      expect(federal).toContain('has written 1 other summary of an earlier version');
+      expect(federal).toContain('Official title: To test the read models.');
+      // Generated, superseded and removed-version text never reaches any page.
+      for (const path of billPages) {
+        const html = readText(site, path) ?? '';
+        expect(html, path).not.toContain('Generated text must never be a candidate.');
+        expect(html, path).not.toContain('Human text is not official text.');
+        expect(html, path).not.toContain('A superseded summary.');
+        expect(html, path).not.toContain('A summary on a version that is later removed.');
+        expect(html, path).not.toContain('api.govinfo.gov');
+        // Every legislator and vote link resolves (the audit in buildAndCheck fails on a link to
+        // an unbuilt page).
+      }
+      const indiana = readText(site, 'bills/in/2026/hb/1001/index.html') ?? '';
+      expect(indiana).toContain('The digest of the introduced bill.');
+      expect(indiana).toContain('Unresolved Coauthor');
+      expect(indiana).toContain(
+        `href="/legislators/${SCENARIO_LEGISLATOR_SLUGS.stateRepresentative}"`,
+      );
+      expect(readText(site, 'bills/in/2026/sjr/1/index.html')).toContain(
+        'There is no official digest of this bill yet.',
+      );
+      expect(readText(site, 'bills/us/119/s/3257/index.html')).toContain(
+        'Sponsor details not loaded yet.',
+      );
+      // The federal bill's roll call links to its vote page, which links back to the bill.
+      expect(federal).toContain(`href="${houseVotePath}"`);
+      expect(readText(site, 'votes/us/119/1/house/17/index.html')).toContain(`href="${billHref}"`);
     },
     BUILD_TIMEOUT_MILLIS,
   );
