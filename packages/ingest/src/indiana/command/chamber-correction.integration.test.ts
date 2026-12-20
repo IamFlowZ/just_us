@@ -8,11 +8,12 @@
  */
 import { legislators, seedAll, votePositions, votes } from '@just-us/db';
 import { useTestDatabase } from '@just-us/db/testing';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createCapturingLogger } from '../../federal/senate/testing/database-fixtures.js';
 import { collectQaReport } from '../../qa/collect-qa-report.js';
 import type { QaReport } from '../../qa/qa-report.js';
+import type { OpenStatesBillDto } from '../client/dtos.js';
 import { VOTER_CHAMBER_CORRECTED_LOG_MESSAGE } from '../constants.js';
 import { createFakeOpenStates } from '../test-support/fake-open-states.js';
 import { runHarnessedIngest } from '../test-support/ingest-harness.js';
@@ -42,10 +43,13 @@ describe('ingest indiana: the chamber rule end to end (M2-14)', () => {
   });
 
   /** A `--full` (or dry) run serving SCR 1 from the fixture; the full recorded roster, Zay by id. */
-  function run(flags: Readonly<Record<string, unknown>>) {
+  function run(
+    flags: Readonly<Record<string, unknown>>,
+    edit: (bill: OpenStatesBillDto) => OpenStatesBillDto = (bill) => bill,
+  ) {
     runNumber += 1;
     const capturing = createCapturingLogger();
-    const { bill } = recordedStoredSenateVoteBill();
+    const bill = edit(recordedStoredSenateVoteBill().bill);
     return runHarnessedIngest(database.db, {
       now: new Date(START + runNumber * 60_000).toISOString(),
       flags,
@@ -258,5 +262,62 @@ describe('ingest indiana: the chamber rule end to end (M2-14)', () => {
       .from(votePositions)
       .where(eq(votePositions.voterKey, RECORDED_FORMER_MEMBER_ID));
     expect(zay?.legislatorId).toBe(await legislatorIdOf(RECORDED_FORMER_MEMBER_ID));
+  });
+
+  it('a correction that collides keys the rejected-id row by name, and a re-run moves nothing', async () => {
+    // Synthetic: upstream also prints the senator as "Johnson, T" with his own id on SCR 1's roll
+    // call, so the corrected "Johnson" collides with it ('duplicate-legislator').
+    const withTylerAlsoPrinted = (bill: OpenStatesBillDto): OpenStatesBillDto => ({
+      ...bill,
+      votes: bill.votes.map((vote) => {
+        const johnson = vote.votes.find((position) => position.voter_name === 'Johnson');
+        return johnson === undefined
+          ? vote
+          : {
+              ...vote,
+              votes: [
+                ...vote.votes,
+                {
+                  ...johnson,
+                  id: `${johnson.id}-t`,
+                  voter_name: 'Johnson, T',
+                  voter: {
+                    id: RECORDED_TYLER_JOHNSON_ID,
+                    name: 'Tyler Johnson',
+                    party: 'Republican',
+                  },
+                },
+              ],
+            };
+      }),
+    });
+    await run({ full: true }, withTylerAlsoPrinted);
+    const keys = async () =>
+      (
+        await database.db
+          .select({
+            voterKey: votePositions.voterKey,
+            legislatorId: votePositions.legislatorId,
+            live: isNull(votePositions.removedAt),
+          })
+          .from(votePositions)
+          .innerJoin(votes, eq(votes.id, votePositions.voteId))
+          .where(
+            and(
+              eq(votes.sourceId, STORED_SENATE_VOTE_KEY),
+              inArray(votePositions.voterName, ['Johnson', 'Johnson, T']),
+            ),
+          )
+          .orderBy(asc(votePositions.voterKey))
+      ).map((row) => ({ ...row }));
+    const first = await keys();
+    expect(first).toEqual([
+      { voterKey: 'name:johnson', legislatorId: null, live: true },
+      { voterKey: RECORDED_TYLER_JOHNSON_ID, legislatorId: null, live: true },
+    ]);
+    const digest = await positionDigest();
+    const again = await run({ full: true }, withTylerAlsoPrinted);
+    expect(again.counts).toMatchObject({ removed: 0, restored: 0 });
+    expect(await positionDigest()).toBe(digest);
   });
 });

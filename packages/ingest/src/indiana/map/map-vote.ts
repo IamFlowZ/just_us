@@ -18,6 +18,7 @@ import {
 } from '../constants.js';
 import type { OpenStatesActionRecord, OpenStatesVoteRecord } from '../records/bill-record.js';
 import {
+  isPersonIdRejectedInChamber,
   type PositionResolution,
   type PreviousPositionResolutions,
   resolveVotePositions,
@@ -283,8 +284,9 @@ function describeUnresolved(resolution: PositionResolution): string {
  * `buildVoteKey`, `motion_kind` per `classifyMotionKind`, counts per `summarizeVoteCounts`,
  * positions resolved per `resolveVotePositions` with `voter_key` = the resolved legislator's
  * canonical person id; for an unresolved position the given person id, else `name:<key>`, except a
- * position whose id the chamber rule rejected ('not-seated-in-chamber'), which keys `name:<key>`
- * (never on an id we rejected). Two positions with one voter key and one option → one is dropped; with
+ * position whose id the chamber rule rejected (`isPersonIdRejectedInChamber`: 'not-seated-in-chamber',
+ * or a correction that then collided as 'duplicate-legislator'), which keys `name:<key>` (never on an
+ * id we rejected). Two positions with one voter key and one option → one is dropped; with
  * different options → 'conflicting-duplicate-position'.
  */
 export function mapVoteRecord(
@@ -384,10 +386,13 @@ export function mapVoteRecord(
       chamberCorrections.push(correction);
     }
     const nameKey = `name:${normalizeNameKey(position.voterName)}`;
+    // A rejected upstream id never becomes a key, whatever the final reason (a corrected position
+    // that then collides ends 'duplicate-legislator' but its id was still rejected).
     const voterKey =
       resolution.kind === 'resolved'
         ? resolution.personId
-        : resolution.reason === 'not-seated-in-chamber'
+        : resolution.reason === 'not-seated-in-chamber' ||
+            isPersonIdRejectedInChamber(context.directory, position, chamber, votedOn)
           ? nameKey
           : (position.voterPersonId ?? nameKey);
     const row: IndianaVotePositionRow = {

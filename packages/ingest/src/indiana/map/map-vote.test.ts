@@ -351,6 +351,42 @@ describe('mapVoteRecord: the chamber rule (M2-14), synthetic edits of roll call 
     expect(mapped.referencedPersonIds).toEqual([]);
   });
 
+  it('a correction that then collides keys the rejected-id row by name, deterministically', () => {
+    // Synthetic: upstream also prints the senator as "Johnson, T" with his own id on the same roll
+    // call, so the corrected "Johnson" collides with it and both end 'duplicate-legislator'.
+    const tylerJohnson = rollCall231.positions.find((position) => position.voterName === 'Johnson');
+    if (tylerJohnson === undefined) {
+      throw new Error('roll call 231 prints "Johnson"');
+    }
+    const vote = {
+      ...rollCall231,
+      positions: [
+        ...rollCall231.positions.map((position) =>
+          position.voterName === 'Johnson'
+            ? { ...position, voterPersonId: BLAKE_JOHNSON_ID }
+            : position,
+        ),
+        { ...tylerJohnson, voterName: 'Johnson, T', voterPersonId: TYLER_JOHNSON_ID },
+      ],
+    };
+    const mapOnce = () => {
+      const mapped = mapVoteRecord(vote, { ...contextFor(hb1065), directory: sluggedDirectory });
+      if (!mapped.ok) {
+        throw new Error(mapped.error.message);
+      }
+      return mapped.value;
+    };
+    const mapped = mapOnce();
+    const byName = new Map(mapped.bundle.positions.map((row) => [row.voterName, row]));
+    expect(byName.get('Johnson')).toMatchObject({ legislatorId: null, voterKey: 'name:johnson' });
+    expect(byName.get('Johnson, T')).toMatchObject({
+      legislatorId: null,
+      voterKey: TYLER_JOHNSON_ID,
+    });
+    expect(mapped.bundle.positions.some((row) => row.voterKey === BLAKE_JOHNSON_ID)).toBe(false);
+    expect(mapOnce().bundle.positions).toEqual(mapped.bundle.positions);
+  });
+
   it('labels a legislator without a slug by display name', () => {
     const mapped = mapVoteRecord(
       {

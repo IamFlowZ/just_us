@@ -159,6 +159,33 @@ function resolvePersonIdInChamber(
   return entry.terms.length === 0 ? resolvedAsPersonId(entry) : NOT_SEATED_IN_CHAMBER;
 }
 
+/**
+ * True when the chamber rule rejects the upstream person id of this position: its legislator is
+ * known but was not seated in the vote's chamber that day, and the printed name did not name that
+ * same legislator (the rule's outcome is 'chamber-name' or 'not-seated-in-chamber'). The mapper keys
+ * such a position by name whatever its final resolution (a later 'duplicate-legislator' included),
+ * so a rejected id never becomes a `voter_key`.
+ */
+export function isPersonIdRejectedInChamber(
+  directory: VoterDirectory,
+  position: { readonly voterName: string; readonly voterPersonId: string | null },
+  chamber: Chamber,
+  votedOn: string,
+): boolean {
+  if (position.voterPersonId === null) {
+    return false;
+  }
+  const resolution = resolvePersonIdInChamber(
+    directory,
+    { voterName: position.voterName, voterPersonId: position.voterPersonId },
+    chamber,
+    votedOn,
+  );
+  return resolution.kind === 'resolved'
+    ? resolution.method === 'chamber-name'
+    : resolution.reason === 'not-seated-in-chamber';
+}
+
 function resolveByNameInChamber(
   directory: VoterDirectory,
   name: string,

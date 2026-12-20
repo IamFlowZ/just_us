@@ -8,6 +8,7 @@ import {
   recordedLegislatorId,
 } from '../test-support/recorded-fixtures.js';
 import {
+  isPersonIdRejectedInChamber,
   isPresidingOfficerName,
   NO_PREVIOUS_RESOLUTIONS,
   type PositionResolution,
@@ -621,6 +622,31 @@ describe('chamber rule (M2-14): an upstream id not seated in the vote chamber th
       { kind: 'unresolved', reason: 'duplicate-legislator' },
       { kind: 'unresolved', reason: 'duplicate-legislator' },
     ]);
+    // Blake's id was still rejected (the mapper keys that row by name); Tyler's was not.
+    expect(
+      isPersonIdRejectedInChamber(
+        directory,
+        { voterName: 'Johnson', voterPersonId: idOf(BLAKE) },
+        'senate',
+        '2026-01-08',
+      ),
+    ).toBe(true);
+    expect(
+      isPersonIdRejectedInChamber(
+        directory,
+        { voterName: 'Johnson, T', voterPersonId: idOf(TYLER) },
+        'senate',
+        '2026-01-08',
+      ),
+    ).toBe(false);
+    expect(
+      isPersonIdRejectedInChamber(
+        directory,
+        { voterName: 'Johnson', voterPersonId: null },
+        'senate',
+        '2026-01-08',
+      ),
+    ).toBe(false);
   });
 
   it('(k) an unknown id is still unknown-person-id, never re-resolved by name', () => {
