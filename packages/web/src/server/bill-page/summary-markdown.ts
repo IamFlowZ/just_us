@@ -38,12 +38,20 @@ const DECODED_ENTITIES = [
   ['&gt;', '>'],
 ] as const;
 
+/** The next character that can start an escape, entity, marker or break. */
+const PLAIN_RUN_END = /[\\&*\n]/g;
+
 type MarkerKind = 'strong' | 'emphasis';
 
 type InlineToken =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'lineBreak' }
   | { readonly kind: 'marker'; readonly marker: MarkerKind };
+
+// Shared, frozen token values: markers and breaks carry no data, so none is allocated per token.
+const STRONG_MARKER: InlineToken = Object.freeze({ kind: 'marker', marker: 'strong' });
+const EMPHASIS_MARKER: InlineToken = Object.freeze({ kind: 'marker', marker: 'emphasis' });
+const LINE_BREAK: InlineToken & SummaryInline = Object.freeze({ kind: 'lineBreak' });
 
 /** Splits one paragraph's or item's text (lines joined by '\n') into text, breaks and markers. */
 function tokenizeInlines(text: string): readonly InlineToken[] {
@@ -75,44 +83,64 @@ function tokenizeInlines(text: string): readonly InlineToken[] {
     if (character === '*') {
       flushText();
       const isStrong = next === '*';
-      tokens.push({ kind: 'marker', marker: isStrong ? 'strong' : 'emphasis' });
+      tokens.push(isStrong ? STRONG_MARKER : EMPHASIS_MARKER);
       index += isStrong ? 2 : 1;
       continue;
     }
     if (character === '\n') {
       flushText();
-      tokens.push({ kind: 'lineBreak' });
+      tokens.push(LINE_BREAK);
       index += 1;
       continue;
     }
-    pendingText += character;
-    index += 1;
+    // A run of ordinary characters is copied in one slice, not character by character.
+    PLAIN_RUN_END.lastIndex = index + 1;
+    const runEnd = PLAIN_RUN_END.exec(text)?.index ?? text.length;
+    pendingText += text.slice(index, runEnd);
+    index = runEnd;
   }
   flushText();
   return tokens;
 }
 
-/** Appends an inline, merging adjacent text nodes. */
-function appendInline(inlines: readonly SummaryInline[], inline: SummaryInline): SummaryInline[] {
+/** Appends an inline to a local accumulator, merging adjacent text nodes. Linear overall. */
+function pushInline(inlines: SummaryInline[], inline: SummaryInline): void {
   const last = inlines.at(-1);
   if (inline.kind === 'text' && last?.kind === 'text') {
-    return [...inlines.slice(0, -1), { kind: 'text', text: last.text + inline.text }];
+    inlines[inlines.length - 1] = { kind: 'text', text: last.text + inline.text };
+    return;
   }
-  return [...inlines, inline];
+  inlines.push(inline);
+}
+
+/** For each token, the index of the next marker of the same kind (or -1). One linear pass. */
+function nextSameMarkerIndexes(tokens: readonly InlineToken[]): readonly number[] {
+  const next: number[] = new Array<number>(tokens.length).fill(-1);
+  const following: Record<MarkerKind, number> = { strong: -1, emphasis: -1 };
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    const token = tokens[index];
+    if (token?.kind === 'marker') {
+      next[index] = following[token.marker];
+      following[token.marker] = index;
+    }
+  }
+  return next;
 }
 
 /**
  * Builds inlines from tokens[start, end). A marker pairs with the next marker of the same kind in
  * range, and what lies between is parsed the same way; a marker with no partner is dropped (every
  * unescaped '*' is one our mapper wrote, so dropping it loses no words). The inside of a pair
- * cannot contain its own kind, so nesting is at most two deep.
+ * cannot contain its own kind, so nesting is at most two deep. Each token is visited a bounded
+ * number of times, so parsing is linear in the input.
  */
 function buildInlines(
   tokens: readonly InlineToken[],
+  nextSameMarker: readonly number[],
   start: number,
   end: number,
 ): readonly SummaryInline[] {
-  let inlines: SummaryInline[] = [];
+  const inlines: SummaryInline[] = [];
   let index = start;
   while (index < end) {
     const token = tokens[index];
@@ -120,34 +148,27 @@ function buildInlines(
       break;
     }
     if (token.kind !== 'marker') {
-      inlines = appendInline(inlines, token);
+      pushInline(inlines, token);
       index += 1;
       continue;
     }
-    let partner = -1;
-    for (let candidate = index + 1; candidate < end; candidate += 1) {
-      const other = tokens[candidate];
-      if (other?.kind === 'marker' && other.marker === token.marker) {
-        partner = candidate;
-        break;
-      }
-    }
-    if (partner === -1) {
+    const partner = nextSameMarker[index] ?? -1;
+    if (partner === -1 || partner >= end) {
       index += 1;
       continue;
     }
-    const children = buildInlines(tokens, index + 1, partner);
+    const children = buildInlines(tokens, nextSameMarker, index + 1, partner);
     if (children.length > 0) {
-      inlines = [...inlines, { kind: token.marker, children }];
+      inlines.push({ kind: token.marker, children });
     }
     index = partner + 1;
   }
-  return inlines;
+  return Object.freeze(inlines);
 }
 
 function parseInlines(text: string): readonly SummaryInline[] {
   const tokens = tokenizeInlines(text);
-  return buildInlines(tokens, 0, tokens.length);
+  return buildInlines(tokens, nextSameMarkerIndexes(tokens), 0, tokens.length);
 }
 
 /** Splits text into runs of non-blank lines (whitespace-only lines separate blocks). */
