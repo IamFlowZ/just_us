@@ -2,11 +2,14 @@
 id: M2-15
 title: Legislators index page and sitemap
 milestone: M2
-status: design
+status: implementation
 depends_on: [M2-06, M2-07, M2-08]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19), all six recommendations: every row listed with a final Former members group; no changefreq/priority; lastmod = data-freshness time for launch (per-page lastmod as a follow-up if crawl budget suffers); /bills and /votes indexes deferred; 'All legislators' in the primary nav; last-name order in every group."
   final: null
 created: 2026-12-19
 updated: 2026-12-19
@@ -17,7 +20,7 @@ How readers and search engines reach the pages: a plain `/legislators` index gro
 Process: Page card (lighter process).
 
 ## Acceptance criteria
-- [ ] `/legislators` lists all 162 legislators grouped by chamber with district and party, built from the M2-05 read.
+- [ ] `/legislators` lists every legislator (198 today) grouped by chamber with district and party, built from the M2-05 read.
 - [ ] `sitemap.xml` and `robots.txt` are emitted by the build and list every page the build produced; a test counts them against the built output.
 - [ ] Complete HTML with no JavaScript; WCAG 2.2 AA via the toolchain; weight under budget.
 
@@ -27,3 +30,4 @@ M2-06 design note Q5 (2026-12-11).
 ## Log
 - 2026-12-19 filed from M2-06 Q5 under Dakota's blanket approval.
 - 2026-12-20 all three page cards merged; moved to design (combined note, designer agent) under the blanket approval: readers and search engines need a way in besides the lookup form before launch.
+- 2026-12-20 combined note handed back: `docs/design/M2-15-legislators-index-and-sitemap.md`. `legislatorIndex` page type (≈ 8 KiB), groups U.S. Senate/House, Indiana Senate/House, Former members; `Intl.Collator` family-name order (`LegislatorPageView` gains `familyName`, fixtures re-recorded); prerendered endpoints `sitemap.xml.ts` (index) + `sitemap-[group].xml.ts` + `robots.txt.ts` from the same `getSitePages()` snapshot and path functions; `check-sitemap.ts` web-check step (both-direction match with built pages, page-type → group table enforced by the compiler); "All legislators" nav link. Gate 1 approved with all recommendations; worktree `.claude/worktrees/M2-15-index-sitemap`, test db `justus_m2_15_test`; moved to implementation.
