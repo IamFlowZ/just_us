@@ -48,9 +48,9 @@ fix:
 vitest := "npx vitest"
 
 # Run tests (integration tests need `just up`). With arguments: one vitest run over every project.
-# Without: `node` first, alone (its CPU timing budgets, e.g. the redaction and logger costs, assume a
-# quiet machine), then `web` (parallel files) and `web-build` (the real-build suites, one file at a
-# time) as two concurrent runs. Vitest starts a single-worker project only after the parallel ones
+# Without: `node` first, alone (its lock-timeout integration tests are wall-clock by nature; its cost
+# checks are counted or CPU-calibrated since M2-20), then `web` (parallel files) and `web-build` (the
+# real-build suites, one file at a time) as two concurrent runs. Vitest starts a single-worker project only after the parallel ones
 # finish, so in one process the minutes of builds would be appended to the run instead of overlapping
 # `web` (M2-19). web-build's output is buffered and printed after `web`'s; any run failing fails this.
 test *ARGS:
@@ -87,6 +87,11 @@ test *ARGS:
 
 # Typecheck, lint, check migrations, test, web checks, browser checks. main must always pass this.
 check: typecheck lint db-check-migrations test web-check a11y-browser
+
+# Wall-clock cost of the log redaction safety net against its former test budgets (M2-20). Not in check:
+# the tests assert linear work and calibrated time instead; run this on a quiet machine to see milliseconds.
+bench-logging:
+    {{node_ts}} packages/shared/scripts/bench-logging.ts
 
 # Generate a migration from the Drizzle schema
 db-generate:
