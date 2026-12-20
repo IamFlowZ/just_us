@@ -1,11 +1,12 @@
 /**
  * The legislator route (pages/legislators/[slug].astro) through the Container API, with the props
- * getStaticPaths gives it. This file lives outside src/pages because Astro routes every .ts file
+ * getStaticPaths gives it (the model). This file lives outside src/pages because Astro routes every .ts file
  * there as an endpoint. As in pages.a11y.test.ts, the database edge is replaced; the real read
  * path and getStaticPaths are covered by build.integration.test.ts.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataFreshness } from '@/server/data-freshness';
+import { toLegislatorPageModel } from '@/server/legislator-page-model';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import {
   LEGISLATOR_FIXTURE_SLUGS,
@@ -37,8 +38,7 @@ vi.mock('@/server/data-freshness', async (importOriginal) => {
 
 async function renderRoute(slug: (typeof LEGISLATOR_FIXTURE_SLUGS)[number]): Promise<string> {
   return renderAstroComponent(LegislatorRoute, {
-    view: loadLegislatorFixture(slug),
-    asOfDate: AS_OF,
+    model: toLegislatorPageModel(loadLegislatorFixture(slug), AS_OF),
   });
 }
 

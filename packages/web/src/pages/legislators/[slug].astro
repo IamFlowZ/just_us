@@ -3,7 +3,8 @@
  * /legislators/<slug>: one static page per row of `legislators` (M2-06), active or not, with or
  * without terms. The views come from the build's one snapshot (getSitePages, M2-05). The build's
  * Indiana date is fixed once in getStaticPaths so every page agrees on who is serving, incoming
- * or former; the model is pure, so any stored-data error stops the build naming the slug.
+ * or former. The models are built there too (M2-06 §3.7), so a stored-data error stops the build
+ * before any page is written, naming the slug and the error code.
  */
 import type { GetStaticPaths } from 'astro';
 import LegislatorProfile from '@/components/legislator/legislator-profile.astro';
@@ -11,33 +12,30 @@ import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { todayInIndiana } from '@/server/build-date';
 import { readDataFreshness } from '@/server/data-freshness';
-import { toLegislatorPageModel } from '@/server/legislator-page-model';
-import type { LegislatorPageView } from '@/server/read-models/legislator-page-view';
-import type { IsoDate } from '@/server/read-models/view-primitives';
+import { type LegislatorPageModel, toLegislatorPageModel } from '@/server/legislator-page-model';
 import { getSitePages } from '@/server/site-pages';
 import { assertDistinctRoutePaths, LINKABLE_PAGE_TYPES, legislatorPath } from '@/server/site-routes';
+import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 
-export const getStaticPaths = (async () => {
-  const { legislators } = await getSitePages();
-  const asOfDate = todayInIndiana(new Date());
-  assertDistinctRoutePaths(
-    LINKABLE_PAGE_TYPES.legislator,
-    legislators.map((view) => ({ path: legislatorPath(view.slug), describe: view.slug })),
-  );
-  return legislators.map((view) => ({
-    params: { slug: view.slug },
-    props: { view, asOfDate },
-  }));
-}) satisfies GetStaticPaths;
+export const getStaticPaths = (() =>
+  withErrorCodeInMessage(async () => {
+    const { legislators } = await getSitePages();
+    const asOfDate = todayInIndiana(new Date());
+    assertDistinctRoutePaths(
+      LINKABLE_PAGE_TYPES.legislator,
+      legislators.map((view) => ({ path: legislatorPath(view.slug), describe: view.slug })),
+    );
+    return legislators.map((view) => ({
+      params: { slug: view.slug },
+      props: { model: toLegislatorPageModel(view, asOfDate) },
+    }));
+  })) satisfies GetStaticPaths;
 
 export interface Props {
-  readonly view: LegislatorPageView;
-  /** The build's Indiana calendar date, the same for every page of the build. */
-  readonly asOfDate: IsoDate;
+  readonly model: LegislatorPageModel;
 }
 
-const { view, asOfDate } = Astro.props;
-const model = toLegislatorPageModel(view, asOfDate);
+const { model } = Astro.props;
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
