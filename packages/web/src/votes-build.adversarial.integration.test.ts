@@ -16,6 +16,7 @@ import { insertReadModelScenario, SCENARIO_VOTE_KEYS } from './testing/read-mode
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -27,10 +28,11 @@ const ASTRO_CLI = join(
 );
 const BUILD_TIMEOUT_MILLIS = 180_000;
 const BUILDS_DIRECTORY = join(WEB_PACKAGE_ROOT, '.integration-builds');
-const ATTACK_ROLE: WebLoginRoleCredentials = {
-  roleName: 'justus_web_m2_08_attack',
-  password: 'integration-only-password-08c3',
-};
+/** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
+const ATTACK_ROLE: WebLoginRoleCredentials = perProcessTestWebLoginRole(
+  'justus_web_m2_08_attack',
+  'integration-only-password-08c3',
+);
 
 interface BuildResult {
   readonly exitCode: number;

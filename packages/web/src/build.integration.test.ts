@@ -28,6 +28,7 @@ import {
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
   TEST_WEB_LOGIN_ROLE,
 } from './testing/web-login-role-for-tests.js';
 
@@ -35,10 +36,10 @@ import {
  * This suite's own login role, named per process: roles are cluster-wide, and the same file running
  * in another worktree drops its role in afterAll, which failed this build mid-run (2026-12-20).
  */
-const BUILD_TEST_ROLE = {
-  roleName: `justus_web_build_${process.pid}`,
-  password: TEST_WEB_LOGIN_ROLE.password,
-} as const;
+const BUILD_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_web_build',
+  TEST_WEB_LOGIN_ROLE.password,
+);
 
 const execFileAsync = promisify(execFile);
 /** The scenario's House vote (SCENARIO_VOTE_KEYS.houseVote), on which the federal representative voted. */

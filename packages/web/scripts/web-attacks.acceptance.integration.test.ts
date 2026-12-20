@@ -15,6 +15,7 @@ import { listTablesWithAccess, quotePostgresIdentifier, TABLE_ACCESS_LEVEL } fro
 import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { buildPerProcessTestRoleName } from '../src/testing/web-login-role-for-tests.js';
 import { ensureWebLoginRole } from './web-login-role.js';
 
 const execFileAsync = promisify(execFile);
@@ -29,9 +30,10 @@ const BUILDS = join(WEB_PACKAGE_ROOT, '.integration-builds');
 const SCRIPT_TIMEOUT_MILLIS = 120_000;
 const BUILD_TIMEOUT_MILLIS = 180_000;
 
-const ATTACK_ROLE = 'justus_web_tester_m2_04';
+// Per process: roles are cluster-wide, so another worktree's run never drops these.
+const ATTACK_ROLE = buildPerProcessTestRoleName('justus_web_tester_m2_04', process.pid);
 const ATTACK_PASSWORD = 'Pw\'Sec$ret"x%40y'; // quote, dollar, double quote, percent
-const SCRATCH_ROLE = 'justus_web_tester_m2_04_cli';
+const SCRATCH_ROLE = buildPerProcessTestRoleName('justus_web_tester_m2_04_cli', process.pid);
 
 interface RunResult {
   readonly exitCode: number;

@@ -36,6 +36,7 @@ import {
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -49,11 +50,11 @@ const BUILD_TIMEOUT_MILLIS = 180_000;
 /** Inside the package (git-ignored), so server chunks resolve third-party packages (M2-04). */
 const INTEGRATION_BUILDS_DIRECTORY = join(WEB_PACKAGE_ROOT, '.integration-builds');
 
-/** This suite's own login role: roles are cluster-wide, so suites never share one. */
-const VOTE_BUILD_TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = {
-  roleName: 'justus_web_m2_08_integration',
-  password: 'integration-only-password-08b2',
-};
+/** This suite's own login role, per process: roles are cluster-wide, so no other run shares it. */
+const VOTE_BUILD_TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = perProcessTestWebLoginRole(
+  'justus_web_m2_08_integration',
+  'integration-only-password-08b2',
+);
 
 /** The gate the build itself uses (live PAGE_TYPES). */
 const BUILD_LINKS = publishedLinkBuilders();

@@ -36,6 +36,7 @@ import type { LookupFixtureScenario } from './testing/fixture-lookup-services.js
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -51,10 +52,8 @@ const BUILDS = join(WEB_PACKAGE_ROOT, '.integration-builds');
 const LOOPBACK = '127.0.0.1';
 const BUILD_TIMEOUT_MILLIS = 180_000;
 const SCENARIO_TIMEOUT_MILLIS = 60_000;
-const ROLE = {
-  roleName: 'justus_web_m2_09_adv',
-  password: 'integration-only-password-9c1d',
-} as const;
+/** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
+const ROLE = perProcessTestWebLoginRole('justus_web_m2_09_adv', 'integration-only-password-9c1d');
 
 interface Reply {
   readonly status: number;

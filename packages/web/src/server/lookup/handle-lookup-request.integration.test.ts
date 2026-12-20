@@ -29,6 +29,7 @@ import {
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from '../../testing/web-login-role-for-tests.js';
 import { createServerDatabase } from '../server-database.js';
 import { webEnvironmentSchema } from '../web-environment.js';
@@ -40,10 +41,11 @@ const FAIL_ON_POOL_ERROR = (error: unknown): never => {
   throw error;
 };
 
-const HANDLER_TEST_ROLE = {
-  roleName: 'justus_web_m2_09_handler',
-  password: 'integration-only-password-9c41',
-} as const;
+/** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
+const HANDLER_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_web_m2_09_handler',
+  'integration-only-password-9c41',
+);
 
 describe('handleLookupRequest against Postgres', () => {
   const testDatabase = useTestDatabase();

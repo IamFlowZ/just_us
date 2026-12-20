@@ -44,6 +44,7 @@ import type { LookupFixtureScenario } from './testing/fixture-lookup-services.js
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  perProcessTestWebLoginRole,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -63,10 +64,11 @@ const SCENARIO_TIMEOUT_MILLIS = 60_000;
 const LOOPBACK = '127.0.0.1';
 const LISTENING_LINE = /Server listening on/;
 
-const ROUTE_TEST_ROLE = {
-  roleName: 'justus_web_m2_09_route',
-  password: 'integration-only-password-4be7',
-} as const;
+/** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
+const ROUTE_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_web_m2_09_route',
+  'integration-only-password-4be7',
+);
 
 /** One character over the Census's 100, as the form would send it. */
 const ONE_HUNDRED_ONE_CHARACTERS = `${'9'.repeat(4)} Long Street ${'x'.repeat(84)}`;
