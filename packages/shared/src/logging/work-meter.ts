@@ -64,9 +64,17 @@ export function createWorkTally(): WorkTally {
         totalsByOperation.set(operation, (totalsByOperation.get(operation) ?? 0) + amount);
       },
     },
-    totals: () =>
-      Object.fromEntries(
-        WORK_OPERATIONS.map((operation) => [operation, totalsByOperation.get(operation) ?? 0]),
-      ) as Record<WorkOperation, number>,
+    totals: () => {
+      const totalOf = (operation: WorkOperation): number => totalsByOperation.get(operation) ?? 0;
+      return {
+        'normalisation-round': totalOf('normalisation-round'),
+        'normalisation-code-unit': totalOf('normalisation-code-unit'),
+        'normalisation-sequence': totalOf('normalisation-sequence'),
+        'pattern-pass': totalOf('pattern-pass'),
+        'pattern-pass-code-unit': totalOf('pattern-pass-code-unit'),
+        'record-value': totalOf('record-value'),
+        'duplicate-key-probe': totalOf('duplicate-key-probe'),
+      };
+    },
   };
 }
