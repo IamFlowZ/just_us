@@ -32,6 +32,7 @@ import { loadBillPageFixture } from './testing/representative-bill-pages.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
+  TEST_WEB_LOGIN_ROLE,
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
@@ -53,6 +54,15 @@ interface BuildOutcome {
   readonly outDirectory: string;
 }
 
+/**
+ * This suite's own login role, named per process (as build.integration.test.ts does): roles are
+ * cluster-wide, and the shared role name was dropped mid-build by the same suite in another worktree.
+ */
+const ACCEPTANCE_TEST_ROLE = {
+  roleName: `justus_web_bill_acceptance_${process.pid}`,
+  password: TEST_WEB_LOGIN_ROLE.password,
+} as const;
+
 describe('the bill page, built (M2-07 acceptance)', () => {
   /** [error class named in the log, whether its stable code is also in the log]. */
   const stableCodeSeenInLog: [string, boolean][] = [];
@@ -64,12 +74,13 @@ describe('the bill page, built (M2-07 acceptance)', () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
       resolveTestDatabaseConnectionString(),
+      ACCEPTANCE_TEST_ROLE,
     );
   });
 
   afterAll(async () => {
     await Promise.all(outDirectories.map((path) => rm(path, { recursive: true, force: true })));
-    await dropTestWebLoginRole(testDatabase.pool);
+    await dropTestWebLoginRole(testDatabase.pool, ACCEPTANCE_TEST_ROLE);
   });
 
   async function build(): Promise<BuildOutcome> {

@@ -34,9 +34,10 @@ describe('classifyBuiltPage', () => {
   });
 
   it('reports a page that matches no type, so no page escapes a budget', () => {
-    expect(classifyBuiltPage('bills/us/119/hr/1/index.html')).toEqual({
+    // Vote pages have no row yet (M2-08); bill pages do since M2-07.
+    expect(classifyBuiltPage('votes/us/119/1/house/1/index.html')).toEqual({
       kind: 'unclassified',
-      relativePath: 'bills/us/119/hr/1/index.html',
+      relativePath: 'votes/us/119/1/house/1/index.html',
     });
     // Anchored patterns: a nested index.html is not the home page.
     expect(classifyBuiltPage('about/index.html').kind).toBe('unclassified');
