@@ -44,8 +44,12 @@ COPY tsconfig.base.json ./
 COPY packages/ packages/
 COPY deploy/jobs/entrypoint.sh deploy/jobs/entrypoint.sh
 # astro build writes its generated types and Vite's caches; everything else stays root-owned.
+# Astro and Vite write under the root and the web package's own node_modules (Vite's dep optimizer
+# uses packages/web/node_modules/.astro/vite-sync; found by the local stack rehearsal).
 RUN mkdir -p packages/web/.astro node_modules/.vite node_modules/.astro \
-  && chown -R node:node packages/web/.astro node_modules/.vite node_modules/.astro
+    packages/web/node_modules/.astro packages/web/node_modules/.vite \
+  && chown -R node:node packages/web/.astro node_modules/.vite node_modules/.astro \
+    packages/web/node_modules/.astro packages/web/node_modules/.vite
 ARG JUST_US_GIT_REVISION
 ENV JUST_US_GIT_REVISION=${JUST_US_GIT_REVISION}
 USER node

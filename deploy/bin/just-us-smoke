@@ -51,8 +51,11 @@ page_url() {
   printf '%s' "${relative:-/}"
 }
 
+# The first built page under client/$1, or nothing when the release has no such directory (find on a
+# missing directory exits non-zero, which pipefail would turn into a silent exit of the script).
 first_page() {
-  find "$client_dir/$1" -name index.html -type f 2>/dev/null | sort | head -n 1
+  [[ -d "$client_dir/$1" ]] || return 0
+  find "$client_dir/$1" -name index.html -type f | sort | head -n 1
 }
 
 check_page() {

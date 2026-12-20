@@ -48,9 +48,16 @@ write_local_config() {
   printf 'local\n' >"$JUST_US_STATE_DIR/image-tag"
 }
 
+# The newest dump in the main checkout's .claude/dumps (from a worktree) or this checkout's. Only
+# existing directories are searched: find exits non-zero on a missing one, which pipefail would turn
+# into a silent exit of the whole script.
 newest_dump() {
-  find "$repo/../../dumps" "$repo/.claude/dumps" -maxdepth 1 -name 'justus_production-*.dump' 2>/dev/null |
-    sort | tail -n 1
+  local directory directories=()
+  for directory in "$repo/../../dumps" "$repo/.claude/dumps"; do
+    [[ -d "$directory" ]] && directories+=("$directory")
+  done
+  [[ ${#directories[@]} -gt 0 ]] || return 0
+  find "${directories[@]}" -maxdepth 1 -name 'justus_production-*.dump' | sort | tail -n 1
 }
 
 up() {
