@@ -44,9 +44,37 @@ lint:
 fix:
     npx biome check --write .
 
-# Run tests (integration tests need `just up`)
+# Run tests (integration tests need `just up`). With arguments: one vitest run over every project.
+# Without: two concurrent runs, `node`+`web` (parallel files) and `web-build` (the real-build suites,
+# one file at a time). Vitest runs a single-worker project only after the parallel ones finish, so in
+# one process the ~3 min of builds would be added to the end of the run instead of overlapping it
+# (M2-19). web-build's output is buffered and printed after the main run; either failing fails this.
 test *ARGS:
-    npx vitest run --passWithNoTests "$@"
+    #!/usr/bin/env bash
+    set -o pipefail
+    if [ "$#" -gt 0 ]; then
+      exec npx vitest run --passWithNoTests "$@"
+    fi
+    build_log="$(mktemp "${TMPDIR:-/tmp}/just-test-web-build.XXXXXX")"
+    build_pid=""
+    cleanup() {
+      if [ -n "$build_pid" ] && kill -0 "$build_pid" 2>/dev/null; then kill "$build_pid" 2>/dev/null; fi
+      rm -f "$build_log"
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
+    npx vitest run --passWithNoTests --project web-build >"$build_log" 2>&1 &
+    build_pid=$!
+    npx vitest run --passWithNoTests --project node --project web
+    parallel_status=$?
+    wait "$build_pid"
+    build_status=$?
+    build_pid=""
+    echo
+    echo "===== vitest --project web-build (ran concurrently with node + web) ====="
+    cat "$build_log"
+    echo "just test: node+web exit ${parallel_status}, web-build exit ${build_status}"
+    [ "$parallel_status" -eq 0 ] && [ "$build_status" -eq 0 ]
 
 # Typecheck, lint, check migrations, test, web checks, browser checks. main must always pass this.
 check: typecheck lint db-check-migrations test web-check a11y-browser

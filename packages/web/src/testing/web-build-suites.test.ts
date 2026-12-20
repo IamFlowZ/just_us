@@ -9,6 +9,37 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { WEB_BUILD_SUITES } from './web-build-suites.js';
 
+/** The root Vitest config, imported at run time (outside this package's TypeScript project). */
+const ROOT_VITEST_CONFIG = new URL('../../../../vitest.config.ts', import.meta.url).href;
+const WEB_BUILD_PROJECT_NAME = 'web-build';
+
+/** The parts of an inline project entry this test reads. */
+interface InlineProjectEntry {
+  readonly test?: {
+    readonly name?: unknown;
+    readonly include?: unknown;
+    readonly fileParallelism?: unknown;
+    readonly maxWorkers?: unknown;
+  };
+}
+
+async function findRootProject(name: string): Promise<InlineProjectEntry | undefined> {
+  const loaded: unknown = await import(/* @vite-ignore */ ROOT_VITEST_CONFIG);
+  const config = (
+    loaded as { readonly default?: { readonly test?: { readonly projects?: unknown } } }
+  ).default;
+  const projects = config?.test?.projects;
+  if (!Array.isArray(projects)) {
+    throw new Error('the root vitest.config.ts declares no test.projects array');
+  }
+  return projects.find(
+    (entry: unknown): entry is InlineProjectEntry =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      (entry as InlineProjectEntry).test?.name === name,
+  );
+}
+
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SEARCHED_DIRECTORIES = ['src', 'scripts'] as const;
 const INTEGRATION_TEST_SUFFIX = '.integration.test.ts';
@@ -56,5 +87,16 @@ describe('the web-build project lists exactly the build suites (M2-19)', async (
     expect(source, `${path} is listed but missing`).toBeDefined();
     expect(source).toMatch(FRESH_DATABASE_HELPER);
     expect(source).not.toMatch(SHARED_DATABASE_HELPER);
+  });
+});
+
+describe('the web-build project stays single-worker (M2-19)', () => {
+  it('runs only the build suites, one file at a time', async () => {
+    const project = await findRootProject(WEB_BUILD_PROJECT_NAME);
+    expect(project, 'root vitest.config.ts has no web-build project').toBeDefined();
+    expect(project?.test?.fileParallelism).toBe(false);
+    // maxWorkers above 1 would let two builds run at once even without file parallelism.
+    expect(project?.test?.maxWorkers ?? 1).toBe(1);
+    expect(project?.test?.include).toEqual([...WEB_BUILD_SUITES]);
   });
 });
