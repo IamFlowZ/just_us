@@ -24,7 +24,7 @@
 	}
 }
 
-{$SITE_ADDRESS} {
+{$SITE_ADDRESS:localhost} {
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip
 	# No `log` directive: no access log (M2-09 §7.3).

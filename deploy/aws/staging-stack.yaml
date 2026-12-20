@@ -1,0 +1,267 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  just us staging (M2-10 §7.7): S3 bucket with lifecycle rules, instance role (no DeleteObject),
+  SSM-only access by default, security group 80/443, one t4g instance with an Elastic IP. The
+  instance resources exist only when SourceBundleKey is set (first deploy creates bucket and role).
+
+Parameters:
+  BucketName:
+    Type: String
+    Default: ""
+    Description: Empty = just-us-staging-<account id>.
+  InstanceType:
+    Type: String
+    Default: t4g.medium
+    AllowedValues: [t4g.small, t4g.medium, t4g.large]
+  VolumeSizeGiB:
+    Type: Number
+    Default: 30
+    MinValue: 20
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+  SourceBundleKey:
+    Type: String
+    Default: ""
+    AllowedPattern: "^(source/[0-9a-f]{40}\\.bundle)?$"
+    Description: Empty = no instance yet. Otherwise source/<sha>.bundle, uploaded by `just deploy-publish`.
+  KeyPairName:
+    Type: String
+    Default: ""
+    Description: Empty = no key pair (SSM Session Manager only).
+  SshCidr:
+    Type: String
+    Default: ""
+    AllowedPattern: "^([0-9.]+/[0-9]{1,2})?$"
+    Description: Empty = no port 22 rule.
+  CpuCredits:
+    Type: String
+    Default: standard
+    AllowedValues: [standard, unlimited]
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: Empty = no AWS Budget. Otherwise $40/month with 80% and 100% notifications.
+
+Conditions:
+  UseDefaultBucketName: !Equals [!Ref BucketName, ""]
+  CreateInstance: !Not [!Equals [!Ref SourceBundleKey, ""]]
+  AllowSsh: !And
+    - !Condition CreateInstance
+    - !Not [!Equals [!Ref SshCidr, ""]]
+  UseKeyPair: !Not [!Equals [!Ref KeyPairName, ""]]
+  CreateBudget: !Not [!Equals [!Ref BudgetEmail, ""]]
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !If [UseDefaultBucketName, !Sub "just-us-staging-${AWS::AccountId}", !Ref BucketName]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: daily-dumps
+            Status: Enabled
+            Prefix: dumps/daily/
+            ExpirationInDays: 35
+          - Id: predeploy-dumps
+            Status: Enabled
+            Prefix: dumps/predeploy/
+            ExpirationInDays: 35
+          - Id: monthly-dumps
+            Status: Enabled
+            Prefix: dumps/monthly/
+            ExpirationInDays: 400
+          - Id: seed-dumps
+            Status: Enabled
+            Prefix: seed/
+            ExpirationInDays: 30
+          - Id: source-bundles
+            Status: Enabled
+            Prefix: source/
+            ExpirationInDays: 90
+          - Id: abort-incomplete-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: just-us-bucket
+          PolicyDocument:
+            Version: "2012-10-17"
+            # No s3:DeleteObject: lifecycle rules expire objects without it, and a compromised box
+            # cannot erase the backups.
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${Bucket.Arn}/dumps/*"
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${Bucket.Arn}/dumps/*"
+                  - !Sub "${Bucket.Arn}/seed/*"
+                  - !Sub "${Bucket.Arn}/source/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: [dumps/*, seed/*, source/*]
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: just us staging - HTTP and HTTPS only (SSM needs no inbound port)
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIpv6: "::/0" }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: "::/0" }
+
+  SshIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: AllowSsh
+    Properties:
+      GroupId: !GetAtt WebSecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      CidrIp: !Ref SshCidr
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Condition: CreateInstance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      KeyName: !If [UseKeyPair, !Ref KeyPairName, !Ref AWS::NoValue]
+      SecurityGroupIds: [!GetAtt WebSecurityGroup.GroupId]
+      CreditSpecification:
+        CPUCredits: !Ref CpuCredits
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: !Ref VolumeSizeGiB
+            Encrypted: true
+            # Recovery is restore-from-S3, not the volume.
+            DeleteOnTermination: true
+      Tags:
+        - { Key: Name, Value: just-us-staging }
+      UserData:
+        Fn::Base64: !Join
+          - ""
+          - - !Sub |
+              #!/usr/bin/env bash
+              export JUST_US_DUMPS_BUCKET='${Bucket}'
+              export JUST_US_SOURCE_KEY='${SourceBundleKey}'
+              export AWS_REGION='${AWS::Region}'
+            - |
+              set -euo pipefail
+              exec > >(tee -a /var/log/just-us-first-boot.log) 2>&1
+              : "$JUST_US_DUMPS_BUCKET" "$JUST_US_SOURCE_KEY" "$AWS_REGION"
+              export AWS_DEFAULT_REGION="$AWS_REGION"
+              marker=/var/lib/just-us/first-boot.done
+              if [ -e "$marker" ]; then
+                echo "first boot already done"
+                exit 0
+              fi
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get -o DPkg::Lock::Timeout=300 -y -q update
+              apt-get -o DPkg::Lock::Timeout=300 -y -q install git ca-certificates curl gnupg jq
+              command -v aws >/dev/null || snap install aws-cli --classic
+              export PATH="$PATH:/snap/bin"
+              scratch="$(mktemp -d)"
+              bundle="$scratch/source.bundle"
+              aws s3 cp "s3://$JUST_US_DUMPS_BUCKET/$JUST_US_SOURCE_KEY" "$bundle" --only-show-errors
+              sha="$(basename "$JUST_US_SOURCE_KEY" .bundle)"
+              case "$sha" in
+                *[!0-9a-f]*) echo "source key does not name a sha: $JUST_US_SOURCE_KEY"; exit 1 ;;
+              esac
+              [ "${#sha}" -eq 40 ] || { echo "source key does not name a 40-digit sha"; exit 1; }
+              install -d -m 0755 /srv/just-us
+              if [ ! -d /srv/just-us/src/.git ]; then
+                git init --quiet /srv/just-us/src
+              fi
+              git -C /srv/just-us/src bundle verify "$bundle" >/dev/null
+              git -C /srv/just-us/src fetch --quiet "$bundle" "$sha"
+              git -C /srv/just-us/src checkout --quiet --detach "$sha"
+              /srv/just-us/src/deploy/install/install.sh
+              install -d -m 0755 /var/lib/just-us
+              date -u +%Y-%m-%dT%H:%M:%SZ >"$marker"
+              echo "first boot done at $sha; next: sudo just-us-write-secrets"
+
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    Condition: CreateInstance
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: just-us-staging }
+
+  ElasticIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Condition: CreateInstance
+    Properties:
+      AllocationId: !GetAtt ElasticIp.AllocationId
+      InstanceId: !Ref Instance
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: CreateBudget
+    Properties:
+      Budget:
+        BudgetName: just-us-staging-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: 40, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref BudgetEmail }]
+
+Outputs:
+  BucketName:
+    Value: !Ref Bucket
+  InstanceId:
+    Condition: CreateInstance
+    Value: !Ref Instance
+  PublicDnsName:
+    Condition: CreateInstance
+    # The EIP's name; the instance reports it once the association completes.
+    Value: !GetAtt Instance.PublicDnsName
