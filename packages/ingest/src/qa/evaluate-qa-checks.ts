@@ -1,5 +1,5 @@
 /**
- * The 19 QA checks of M1-08 §1.6 plus the two of M2-11 §7.1, evaluated over a collected report. Pure: the same report and
+ * The QA checks of M1-08 §1.6, M2-11 §7.1 and later cards (M2-14: indiana-voter-chamber-mismatch), evaluated over a collected report. Pure: the same report and
  * thresholds always give the same checks, in `QA_CHECK_IDS` order.
  */
 import { CHAMBERS, type Chamber } from '@just-us/db';
@@ -340,6 +340,32 @@ function indianaVoterNameConcentration(
   );
 }
 
+/**
+ * M2-14: live Indiana positions credited to a legislator not seated in the vote's chamber that day.
+ * Fail on any legislator with terms elsewhere; warn on one with no terms at all (seat unknown).
+ */
+function indianaVoterChamberMismatch(report: QaReportSections): QaCheck {
+  const mismatches = report.voterChamberMismatches;
+  const status: QaCheckStatus = mismatches.some((mismatch) => mismatch.kind === 'not-seated')
+    ? 'fail'
+    : mismatches.length > 0
+      ? 'warn'
+      : 'pass';
+  return check(
+    'indiana-voter-chamber-mismatch',
+    status,
+    mismatches.length === 0
+      ? "every live Indiana position is credited to a member seated in the vote's chamber that day"
+      : listed(
+          mismatches.map(
+            (mismatch) =>
+              `${mismatch.session} ${mismatch.chamber} '${mismatch.voterName}' → ${mismatch.legislatorSlug}${mismatch.kind === 'no-terms' ? ' (no terms)' : ''}: ${count(mismatch.positions)} positions on ${count(mismatch.votes)} votes`,
+          ),
+        ),
+    "no live Indiana position credited to a legislator without a live term in the vote's chamber on the vote date (fail); none credited to a legislator with no terms at all (warn)",
+  );
+}
+
 function presidingOfficer(report: QaReportSections, thresholds: QaThresholds): QaCheck {
   const crowded = report.presidingOfficer.filter(
     (group) => group.legislators.length > thresholds.presidingOfficerLegislatorsMax,
@@ -510,7 +536,7 @@ function identifierConflicts(report: QaReportSections): QaCheck {
   );
 }
 
-/** Pure: the 19 checks of §1.6, in QA_CHECK_IDS order. */
+/** Pure: every check of `QA_CHECK_IDS`, in that order. */
 export function evaluateQaChecks(
   report: QaReportSections,
   thresholds: QaThresholds = QA_THRESHOLDS,
@@ -530,6 +556,7 @@ export function evaluateQaChecks(
         'positions',
       ),
     'indiana-voter-name-concentration': () => indianaVoterNameConcentration(report, thresholds),
+    'indiana-voter-chamber-mismatch': () => indianaVoterChamberMismatch(report),
     'indiana-sponsors-resolved': () =>
       rateCheck(
         'indiana-sponsors-resolved',

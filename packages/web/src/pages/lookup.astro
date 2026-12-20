@@ -1,0 +1,22 @@
+---
+/**
+ * The address form page: static (prerendered), so it passes the dist audit and the weight check like
+ * every other page. The form works as plain HTML; the island enhances it once the browser is idle.
+ */
+import LookupForm from '@/components/lookup/lookup-form.vue';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { getBuildDatabase } from '@/server/build-database';
+import { readDataFreshness } from '@/server/data-freshness';
+import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+
+const freshness = await readDataFreshness(await getBuildDatabase());
+---
+
+<BaseLayout
+  pageTitle={LOOKUP_COPY.formPage.title}
+  description={LOOKUP_COPY.site.description}
+  freshness={freshness}
+>
+  <p class="mb-6">{LOOKUP_COPY.formPage.intro}</p>
+  <LookupForm client:idle />
+</BaseLayout>

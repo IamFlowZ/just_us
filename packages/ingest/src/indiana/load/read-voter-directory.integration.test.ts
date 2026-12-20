@@ -49,10 +49,11 @@ describe('readVoterDirectoryEntries', () => {
     });
   });
 
-  it('reads aliases from raw, chambers from live terms, and the open term', async () => {
+  it('reads aliases from raw, chambers from live terms, the open term and the slug', async () => {
     const entries = await readVoterDirectoryEntries(database.db);
     const hunley = entries.find((entry) => entry.personIds[0] === HUNLEY_ID);
     expect(hunley).toMatchObject({
+      slug: 'andrea-hunley',
       displayName: 'Andrea Hunley',
       givenName: 'Andrea',
       familyName: 'Hunley',

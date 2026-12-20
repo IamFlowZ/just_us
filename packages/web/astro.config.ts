@@ -3,6 +3,7 @@ import vue from '@astrojs/vue';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { defaultServerConditions, type Plugin } from 'vite';
+import { LOOKUP_REQUEST_BODY_LIMIT_BYTES } from './src/server/lookup/lookup-request-body-limit';
 import {
   describeSiteOriginProblem,
   resolveSiteConfiguration,
@@ -65,10 +66,20 @@ const siteSettings = siteSettingsFromEnvironment();
 
 export default defineConfig({
   output: 'static',
-  adapter: node({ mode: 'standalone' }),
+  // The lookup form's body is one short field; a larger body is refused (413) when it is read.
+  // Middleware mode: nothing starts on import. scripts/serve-web.ts is the server; it refuses
+  // methods `new Request` cannot take (TRACE, TRACK, CONNECT) before the adapter, which would
+  // otherwise print the request URL to the console (M2-09 review, MAJOR 1).
+  adapter: node({ mode: 'middleware', bodySizeLimit: LOOKUP_REQUEST_BODY_LIMIT_BYTES }),
   integrations: [vue()],
+  // SITE_ORIGIN (M2-10): canonical URLs and the one host whose forwarded headers are trusted.
   site: siteSettings.site,
-  trailingSlash: 'never',
+  // 'ignore', not 'never' (M2-09 D2): both trailing-slash redirects (Astro's, and the Node adapter's
+  // for static directories) copy the request's query string into Location, before any of our code
+  // runs, so an address typed into a URL could come back in a header. src/fetch.ts strips any other
+  // redirect. Canonical slash-less URLs are left to the proxy (M2-10), which can redirect without
+  // the query.
+  trailingSlash: 'ignore',
   // One cached CSS file per build; the weight script counts it once per page.
   build: { format: 'directory', inlineStylesheets: 'never' },
   // Astro 7's default ('jsx') can drop the space between inline elements, which changes how screen

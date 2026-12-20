@@ -119,6 +119,11 @@ The bill page is one static page per tracked bill. It shows, in this order:
    honest "no official summary yet". Generated text can never reach it (§4.4).
 4. **Sponsors**: the federal sponsor and cosponsor count, plus Indiana's members among the cosponsors; or Indiana's
    authors, coauthors, sponsors and cosponsors, grouped by role.
+   **Amendment (orchestrator, 2026-12-19, from the M2-05 review):** a federal bill discovered but not yet detail-fetched
+   (`detail_fetched_at` null; `raw` is the listing) arrives with `detailPending: true`, `federalSponsor: null` and
+   `federalCosponsorCount: null`. The page then shows "Sponsor details not loaded yet" in the sponsor block and omits
+   the cosponsor count rather than printing 0. This is a typed state, not an error; the summary and actions sections
+   render whatever exists.
 5. **Floor votes**: a table of the bill's roll calls, each linking to its M2-08 vote page.
 6. **Bill text**: every version, linking to the official text (congress.gov HTML and PDF; IGA PDF).
 7. **History**: a table of every action.

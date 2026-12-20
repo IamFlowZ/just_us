@@ -114,7 +114,14 @@ async function reresolvePositions(
     );
     for (const [index, position] of positions.entries()) {
       const resolution = resolutions[index];
-      if (position.legislatorId !== null || resolution?.kind !== 'resolved') {
+      // A 'chamber-name' resolution is not applied here (M2-14 §4.3): it names a legislator whose
+      // id differs from the row's `ocd-person/` voter key, and this pass cannot re-key. The row stays
+      // null until the next load of its bill re-keys it through set replacement.
+      if (
+        position.legislatorId !== null ||
+        resolution?.kind !== 'resolved' ||
+        resolution.method === 'chamber-name'
+      ) {
         continue;
       }
       const updated = await executor

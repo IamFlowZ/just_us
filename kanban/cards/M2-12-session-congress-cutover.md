@@ -21,7 +21,7 @@ Process: Operational card run by the orchestrator with Dakota; results recorded 
 
 ## Acceptance criteria
 - [ ] 2027 session row seeded and migrated into the production stand-in before 2026-11-17.
-- [ ] Roster re-run after 2026-11-17 shows outgoing members inactive with closed terms and new members with open terms (or the Open States lag is recorded with a retry date).
+- [x] Roster re-run after 2026-11-17 shows outgoing members inactive with closed terms and new members with open terms (or the Open States lag is recorded with a retry date).
 - [ ] Final 119th pass and the 120th preparation recorded with dates; geocoder layer names verified in January.
 
 ## Research
@@ -51,3 +51,5 @@ runs from the 17th date new terms from 2026-11-17.
 - 2026-12-08 Dakota approved unit 1; merged to main (05b6303, --no-ff), branch deleted. Production seed command handed to Dakota. Remaining units: roster re-run (Organization Day passed 2026-11-17), final 119th pass and `--congress 120` prep before 2027-01-03, Census layer names in January.
 - 2026-12-08 main check after the three merges: 6,549 passed, 1 failed (text-normalisation timing budget, known M1-11 flake under load, two implementers running). Open States now lists Indiana session 2027 (2026-11-17..2027-04-29, one live request today), so `--session 2027` works and the roster re-run is unblocked.
 - 2026-12-19 roster check after the `--full` Indiana runs of 2026-12-11 (dev and production stand-in): Open States `/people` still returns the same 150 members (people watermark 2026-10-22; 150 unchanged, 4 skipped non-legislative roles), all 150 live terms open, 0 closed, QA `indiana-roster` 100/100 + 50/50. Open States has not yet published the post-election roster (new members took office 2026-11-04), so the AC's lag clause applies: retry `just ingest indiana --session 2027` weekly, next 2026-12-26, and before the session opens in January. Final 119th pass scheduled for 2027-01-03/04 after sine die; `--congress 120` members pass right after; Census layer-name check in the first January lookup run.
+- 2026-12-19 roster re-run (dev `--full`, M2-14 post-merge): Open States now publishes the post-election roster: 187 Open States legislators on dev, 150 active with open terms, 37 inactive with closed terms; QA `indiana-roster` 100/100 + 50/50. AC met on dev; the production stand-in follows when its run succeeds (Open States timeouts today).
+- 2026-12-20 production stand-in roster updated by the same run (post-election people step applied); `indiana-roster` PASS.

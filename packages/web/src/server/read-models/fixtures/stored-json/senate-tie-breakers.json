@@ -1,0 +1,17 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T02:21:45.786Z",
+    "trimmed": null
+  },
+  "tieBreakers": {
+    "119-2-00009": {
+      "by_whom": "Vice President of the United States",
+      "tie_breaker_vote": "Yea"
+    },
+    "119-2-00244": {
+      "by_whom": "",
+      "tie_breaker_vote": ""
+    }
+  }
+}

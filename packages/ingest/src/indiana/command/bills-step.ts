@@ -17,6 +17,7 @@ import {
   indianaBillsScope,
   OPENSTATES_MAX_IDENTIFIERS_PER_REQUEST,
   OPENSTATES_MAX_PERSON_IDS_PER_REQUEST,
+  VOTER_CHAMBER_CORRECTED_LOG_MESSAGE,
 } from '../constants.js';
 import { OpenStatesVoteKeyConflictError } from '../errors.js';
 import { isUniqueViolation, loadBillBundle } from '../load/load-bill-bundle.js';
@@ -25,7 +26,7 @@ import { type ExistingBillState, readExistingBillState } from '../load/read-exis
 import { readVoterDirectoryEntries } from '../load/read-voter-directory.js';
 import { reresolveUnresolved, type UnresolvedNameCount } from '../load/reresolve-unresolved.js';
 import { assignLegislatorSlugs } from '../map/assign-slugs.js';
-import { mapBillRecord } from '../map/map-bill.js';
+import { type BillBundle, mapBillRecord } from '../map/map-bill.js';
 import { type LegislatorDraft, mapPerson } from '../map/map-person.js';
 import type { BillMappingFailure, MappingIssueKind } from '../map/mapping-issues.js';
 import { deriveTermStart } from '../map/term-dates.js';
@@ -222,6 +223,34 @@ function isStoredDetailNewer(
   );
 }
 
+/**
+ * M2-14: counts the bill's chamber-rule corrections and logs each once at warn, with slugs, display
+ * names and keys only (never internal ids). Called after a successful load, or after mapping in a
+ * dry run, so a bill that fails contributes nothing.
+ */
+function noteChamberCorrections(context: StepContext, tally: BillsTally, bundle: BillBundle): void {
+  const corrected = bundle.chamberCorrections.filter(
+    (correction) => correction.toLegislator !== null,
+  ).length;
+  add(tally, {
+    positionsChamberCorrected: corrected,
+    positionsChamberUnattributed: bundle.chamberCorrections.length - corrected,
+  });
+  for (const correction of bundle.chamberCorrections) {
+    context.dependencies.logger.warn(
+      {
+        voteKey: correction.voteSourceId,
+        chamber: correction.chamber,
+        votedOn: correction.votedOn,
+        voterName: correction.voterName,
+        fromLegislator: correction.fromLegislator,
+        toLegislator: correction.toLegislator,
+      },
+      VOTER_CHAMBER_CORRECTED_LOG_MESSAGE,
+    );
+  }
+}
+
 /** Maps and (unless dry run) loads one bill, updating the tallies. */
 async function processBillRecord(
   context: StepContext,
@@ -313,6 +342,7 @@ async function processBillRecord(
       sponsorshipsUnresolved: bundle.unresolvedSponsorships,
       ...dryRunDigestCounts(bundle.digest, bundle.issues),
     });
+    noteChamberCorrections(context, tally, bundle);
     return;
   }
   let outcome: Awaited<ReturnType<typeof loadBillBundle>>;
@@ -368,6 +398,7 @@ async function processBillRecord(
     votesRemoved: outcome.votesRemoved,
     ...digestCountsOf(outcome.digest, bundle.issues),
   });
+  noteChamberCorrections(context, tally, bundle);
 }
 
 /** The API queries of a mode, in order (incremental: stream U, then stream A). */
@@ -563,6 +594,7 @@ function withUnloadedRoster(
           draft.seat === null
             ? []
             : [{ chamber: draft.seat.chamber, startOn: termStartOn, endOn: null }],
+        slug: null,
       }),
     );
   return [...stored, ...unloaded];

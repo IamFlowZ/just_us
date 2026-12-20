@@ -38,14 +38,27 @@ describe('classifyBuiltPage', () => {
 });
 
 describe('PAGE_TYPES', () => {
-  it('ships no JavaScript on the static page types of this card, within the design budgets', () => {
-    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound']);
-    for (const name of PAGE_TYPE_NAMES) {
+  it('ships no JavaScript on the static page types of M2-04, within the design budgets', () => {
+    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup']);
+    for (const name of ['home', 'notFound'] as const) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,
         documentBudgetKibibytes: 60,
         fontBudgetKibibytes: 40,
       });
     }
+  });
+
+  it('allows JavaScript on the lookup form page only, within 90 KiB (M2-09 §3.7)', () => {
+    expect(PAGE_TYPES.lookup).toMatchObject({
+      javaScriptAllowed: true,
+      documentBudgetKibibytes: 90,
+      fontBudgetKibibytes: 40,
+    });
+    expect(classifyBuiltPage('lookup/index.html')).toEqual({
+      kind: 'classified',
+      pageType: 'lookup',
+    });
+    expect(classifyBuiltPage('lookup/results/index.html').kind).toBe('unclassified');
   });
 });

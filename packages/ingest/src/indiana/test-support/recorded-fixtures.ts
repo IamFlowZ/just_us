@@ -16,6 +16,7 @@ import {
   recordedExchangeSchema,
   replayFetch,
 } from '@just-us/shared';
+import { z } from 'zod';
 import {
   type OpenStatesBillDto,
   type OpenStatesJurisdictionDto,
@@ -63,6 +64,51 @@ export const RECORDED_DIGEST_EDGE_IDENTIFIERS = [
   'HR 15',
   'HCR 16',
 ] as const;
+/**
+ * M2-14: the stored payloads of vote `in:2026:senate:rc:2` (SCR 1, 2025-11-18, 50 positions) and its
+ * bill, read from dev `bills.raw` / `votes.raw` (no new request). "Johnson" carries Rep. Blake
+ * Johnson's (House) id, as upstream has sent since the 2026-12-11 refresh; "Zay" is the former member
+ * with no terms.
+ */
+export const STORED_SENATE_VOTE_FIXTURE_PATH = join(
+  import.meta.dirname,
+  '..',
+  'map',
+  'fixtures',
+  'stored-in-2026-senate-rc-2.json',
+);
+/** The vote key of {@link STORED_SENATE_VOTE_FIXTURE_PATH}. */
+export const STORED_SENATE_VOTE_KEY = 'in:2026:senate:rc:2';
+/** Tyler Johnson (SD 14) in the recorded roster. */
+export const RECORDED_TYLER_JOHNSON_ID = 'ocd-person/5e19b0fa-7bdc-4732-826c-adf5fbad4e21';
+/** Blake Johnson (HD 100) in the recorded roster. */
+export const RECORDED_BLAKE_JOHNSON_ID = 'ocd-person/5fd5f8d8-b47c-4b69-ba1a-d89f0fb106a7';
+
+const storedSenateVoteFixtureSchema = z.object({
+  version: z.literal(1),
+  recordedAt: z.string(),
+  recordedFrom: z.string(),
+  bill: z.record(z.string(), z.unknown()),
+  vote: z.unknown(),
+});
+
+/**
+ * SCR 1 with its one stored Senate vote, parsed through the live bill DTO schema, so the fixture is
+ * checked against the same zod boundary as API responses. The recording time is `recordedAt`.
+ */
+export function recordedStoredSenateVoteBill(): {
+  readonly bill: OpenStatesBillDto;
+  readonly recordedAt: string;
+} {
+  const fixture = storedSenateVoteFixtureSchema.parse(
+    JSON.parse(readFileSync(STORED_SENATE_VOTE_FIXTURE_PATH, 'utf8')),
+  );
+  return {
+    bill: openStatesBillSchema.parse({ ...fixture.bill, votes: [fixture.vote] }),
+    recordedAt: fixture.recordedAt,
+  };
+}
+
 /** The former member referenced by HB 1032's Senate roll call (hydrated by id). */
 export const RECORDED_FORMER_MEMBER_ID = 'ocd-person/85c3a6e4-8292-4e3f-a8f4-475aede6b9d6';
 
@@ -223,6 +269,7 @@ export function recordedDirectoryEntries(
         otherNames: person.other_names.map((otherName) => otherName.name),
         chambers: seat === null ? [] : [seat.chamber],
         terms: seat === null ? [] : [{ chamber: seat.chamber, startOn: termStartOn, endOn: null }],
+        slug: null,
       },
     ];
   });

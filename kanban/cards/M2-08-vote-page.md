@@ -2,7 +2,7 @@
 id: M2-08
 title: Vote page
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -43,3 +43,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
 - 2026-12-19 note amended to v0.2 for M2-05 §12 (`VotePageView`/`VotePositionView` from M2-05, `VotePageModel` here, `routeKey`, ISO `votedAt`, `getSitePages().votes`, routes/errors/date helpers/browser-check picker shared; decisions recorded, no open questions). Implementation waits for M2-05 to merge.
+- 2026-12-19 M2-05 merged; worktree `.claude/worktrees/M2-08-vote-page`, branch `card/M2-08-vote-page`, test db `justus_m2_08_test`; moved to implementation.

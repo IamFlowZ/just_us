@@ -4,6 +4,7 @@
  */
 import { JustUsError } from '@just-us/shared';
 import { describeSiteOriginProblem } from './site-origin.js';
+import type { LinkablePageType } from './site-routes.js';
 
 export const WEB_ERROR_CODES = {
   WEB_DATABASE_ROLE_NOT_READ_ONLY: 'WEB_DATABASE_ROLE_NOT_READ_ONLY',
@@ -14,6 +15,10 @@ export const WEB_ERROR_CODES = {
   WEB_RELEASE_MANIFEST_INVALID: 'WEB_RELEASE_MANIFEST_INVALID',
   WEB_RELEASE_SANITY_FAILED: 'WEB_RELEASE_SANITY_FAILED',
   WEB_RELEASE_BUILD_FAILED: 'WEB_RELEASE_BUILD_FAILED',
+  WEB_STORED_DATA_INVALID: 'WEB_STORED_DATA_INVALID',
+  WEB_ROUTE_KEY_INVALID: 'WEB_ROUTE_KEY_INVALID',
+  WEB_SITE_READ_FAILED: 'WEB_SITE_READ_FAILED',
+  WEB_ENUMERATION_MISMATCH: 'WEB_ENUMERATION_MISMATCH',
 } as const;
 
 export type WebErrorCode = (typeof WEB_ERROR_CODES)[keyof typeof WEB_ERROR_CODES];
@@ -144,5 +149,88 @@ export class ReleaseBuildFailedError extends JustUsError<
       context: { exitCode, signal: signal ?? null },
     });
     this.exitCode = exitCode;
+  }
+}
+
+/** Where a stored value came from: enough to find the row, never the value of a large field. */
+export interface StoredValueLocation {
+  /** 'bills' */
+  readonly table: string;
+  /** 'hr-1-119' | 'senate_gov 119-2-00009' | 'hb-1001-2026 author:ocd-person/…' */
+  readonly naturalKey: string;
+  /** "raw->'sponsors'->0" | 'role' */
+  readonly column: string;
+}
+
+/**
+ * A stored value the read model cannot type: a jsonb shape that fails its recorded-shape zod schema,
+ * or a value outside a closed vocabulary. The build stops before any page is written. `problem`
+ * names zod issue paths and codes (or the vocabulary miss), never a payload.
+ */
+export class WebStoredDataInvalidError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_STORED_DATA_INVALID
+> {
+  readonly location: StoredValueLocation;
+
+  constructor(location: StoredValueLocation, problem: string, cause?: unknown) {
+    super({
+      code: WEB_ERROR_CODES.WEB_STORED_DATA_INVALID,
+      message: `Stored ${location.table}.${location.column} of ${location.naturalKey} cannot be read: ${problem}`,
+      ...(cause === undefined ? {} : { cause }),
+      context: { ...location, problem },
+    });
+    this.location = Object.freeze({ ...location });
+  }
+}
+
+/** A route key that cannot form a path, or two pages of one type on one path. */
+export class WebRouteKeyInvalidError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_ROUTE_KEY_INVALID
+> {
+  readonly pageType: LinkablePageType;
+
+  constructor(pageType: LinkablePageType, key: string, problem: string) {
+    super({
+      code: WEB_ERROR_CODES.WEB_ROUTE_KEY_INVALID,
+      message: `Cannot route the ${pageType} page ${key}: ${problem}`,
+      context: { pageType, key, problem },
+    });
+    this.pageType = pageType;
+  }
+}
+
+/**
+ * The site's snapshot read failed for a reason outside the read model (the database, the connection).
+ * `cause` is the error raised inside the transaction, even when the rollback then failed too and the
+ * driver reported that instead; `rollbackError` keeps the second one.
+ */
+export class WebSiteReadFailedError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_SITE_READ_FAILED
+> {
+  readonly rollbackError: unknown;
+
+  constructor(cause: unknown, rollbackError?: unknown) {
+    const reason =
+      cause instanceof Error && cause.message.length > 0 ? cause.message : String(cause);
+    super({
+      code: WEB_ERROR_CODES.WEB_SITE_READ_FAILED,
+      message: `Reading the site's pages failed: ${reason}${rollbackError === undefined ? '' : ' (and the rollback failed too)'}`,
+      cause,
+      context: { rollbackFailed: rollbackError !== undefined },
+    });
+    this.rollbackError = rollbackError;
+  }
+}
+
+/** `just web-enumeration`: a page type's count differs from its table's (the enumeration AC fails). */
+export class WebEnumerationMismatchError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_ENUMERATION_MISMATCH
+> {
+  constructor(pageTypes: readonly string[]) {
+    super({
+      code: WEB_ERROR_CODES.WEB_ENUMERATION_MISMATCH,
+      message: `page counts differ from table counts for: ${pageTypes.join(', ')}`,
+      context: { pageTypes },
+    });
   }
 }

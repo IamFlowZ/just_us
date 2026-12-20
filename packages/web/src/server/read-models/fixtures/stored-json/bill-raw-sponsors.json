@@ -1,0 +1,116 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T02:21:45.786Z",
+    "trimmed": null
+  },
+  "sponsors": {
+    "hconres-113-119": {
+      "cosponsors": null,
+      "sponsor": {
+        "bioguideId": "A000375",
+        "district": 19,
+        "firstName": "Jodey",
+        "fullName": "Rep. Arrington, Jodey C. [R-TX-19]",
+        "isByRequest": "N",
+        "lastName": "Arrington",
+        "middleName": "C.",
+        "party": "R",
+        "state": "TX",
+        "url": "https://api.congress.gov/v3/member/A000375?format=json"
+      },
+      "why": "middle-name"
+    },
+    "hjres-132-119": {
+      "cosponsors": {
+        "count": 39,
+        "countIncludingWithdrawnCosponsors": 39,
+        "url": "https://api.congress.gov/v3/bill/119/hjres/132/cosponsors?format=json"
+      },
+      "sponsor": {
+        "bioguideId": "C001072",
+        "district": 7,
+        "firstName": "André",
+        "fullName": "Rep. Carson, André [D-IN-7]",
+        "isByRequest": "N",
+        "lastName": "Carson",
+        "party": "D",
+        "state": "IN",
+        "url": "https://api.congress.gov/v3/member/C001072?format=json"
+      },
+      "why": "indiana-member"
+    },
+    "hr-1-119": {
+      "cosponsors": null,
+      "sponsor": {
+        "bioguideId": "A000375",
+        "district": 19,
+        "firstName": "Jodey",
+        "fullName": "Rep. Arrington, Jodey C. [R-TX-19]",
+        "isByRequest": "N",
+        "lastName": "Arrington",
+        "middleName": "C.",
+        "party": "R",
+        "state": "TX",
+        "url": "https://api.congress.gov/v3/member/A000375?format=json"
+      },
+      "why": "named"
+    },
+    "hr-845-119": {
+      "cosponsors": {
+        "count": 37,
+        "countIncludingWithdrawnCosponsors": 37,
+        "url": "https://api.congress.gov/v3/bill/119/hr/845/cosponsors?format=json"
+      },
+      "sponsor": {
+        "bioguideId": "B000825",
+        "district": 4,
+        "firstName": "Lauren",
+        "fullName": "Rep. Boebert, Lauren [R-CO-4]",
+        "isByRequest": "N",
+        "lastName": "Boebert",
+        "party": "R",
+        "state": "CO",
+        "url": "https://api.congress.gov/v3/member/B000825?format=json"
+      },
+      "why": "named"
+    },
+    "s-3591-119": {
+      "cosponsors": {
+        "count": 1,
+        "countIncludingWithdrawnCosponsors": 1,
+        "url": "https://api.congress.gov/v3/bill/119/s/3591/cosponsors?format=json"
+      },
+      "sponsor": {
+        "bioguideId": "K000383",
+        "firstName": "Angus",
+        "fullName": "Sen. King, Angus S., Jr. [I-ME]",
+        "isByRequest": "N",
+        "lastName": "King",
+        "middleName": "S.",
+        "party": "I",
+        "state": "ME",
+        "url": "https://api.congress.gov/v3/member/K000383?format=json"
+      },
+      "why": "party-i"
+    },
+    "s-68-119": {
+      "cosponsors": {
+        "count": 6,
+        "countIncludingWithdrawnCosponsors": 6,
+        "url": "https://api.congress.gov/v3/bill/119/s/68/cosponsors?format=json"
+      },
+      "sponsor": {
+        "bioguideId": "E000295",
+        "firstName": "Joni",
+        "fullName": "Sen. Ernst, Joni [R-IA]",
+        "isByRequest": "N",
+        "lastName": "Ernst",
+        "party": "R",
+        "state": "IA",
+        "url": "https://api.congress.gov/v3/member/E000295?format=json"
+      },
+      "why": "named"
+    }
+  }
+}

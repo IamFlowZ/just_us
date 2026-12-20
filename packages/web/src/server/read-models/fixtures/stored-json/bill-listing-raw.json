@@ -1,0 +1,28 @@
+{
+  "header": {
+    "copiedFrom": "packages/ingest/src/federal/congress-gov/fixtures/api-congress-gov-v3-bill-119.b07e59ba0c75.json response.body.bills[0]",
+    "database": null,
+    "recordedAt": "2026-09-27T23:38:34.136Z",
+    "trimmed": {
+      "kept": "the first bill of the listing page; the rest dropped whole"
+    }
+  },
+  "listings": {
+    "s-3257-119": {
+      "congress": 119,
+      "introducedDate": "2025-11-20",
+      "latestAction": {
+        "actionDate": "2026-09-24",
+        "text": "Passed Senate with an amendment by Unanimous Consent. (text of amendment in the nature of a substitute: CR S5018-5019)"
+      },
+      "number": "3257",
+      "originChamber": "Senate",
+      "originChamberCode": "S",
+      "title": "John A. Hauser Mental Health in Aviation Act",
+      "type": "S",
+      "updateDate": "2026-09-26",
+      "updateDateIncludingText": "2026-09-26",
+      "url": "https://api.congress.gov/v3/bill/119/s/3257?format=json"
+    }
+  }
+}
