@@ -2,7 +2,7 @@
 id: M2-09
 title: Address lookup form and result page
 milestone: M2
-status: implementation
+status: done
 depends_on: [M2-04, M1-14]
 branch: null
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-19
     note: "'consider everything approved' (2026-12-19), all six recommendations: 10 burst / 1 per min per IPv4 or IPv6 /64, 8 in flight, 15 s deadline; POST-only no token; ZIP-corrected notice; one field; `/legislators/<slug>` via shared `site-routes.ts`, M2-06 merges first; home-page form as plain HTML. Caddy headers verified in M2-10."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer approve with fixes, all applied. VoiceOver pass still owed by Dakota."
 created: 2026-11-07
 updated: 2026-12-19
 ---
@@ -20,11 +23,11 @@ A form that POSTs to an on-demand route; the server calls the Census (with the 2
 Process: Page card (lighter process, agreed 2026-11-07): one combined research-and-design note → Dakota approves → implementation → testing → review → Dakota approves.
 
 ## Acceptance criteria
-- [ ] The address never appears in a URL, a log line, a cache key or an error; the `packages/geo` privacy scans pass against the server's logs.
-- [ ] Rate limited per client to protect the Census; a no-match shows the approved guidance text.
-- [ ] Complete HTML with no JavaScript; where a form exists, it works without scripts.
-- [ ] WCAG 2.2 AA: contrast, focus visibility, target size, reflow at 400 percent zoom and reduced motion pass the toolchain; data tables carry header scope; plain language in copy we write.
-- [ ] Self-hosted fonts, no third-party scripts; weight under the page-type budget measured on the built output.
+- [x] The address never appears in a URL, a log line, a cache key or an error; the `packages/geo` privacy scans pass against the server's logs.
+- [x] Rate limited per client to protect the Census; a no-match shows the approved guidance text.
+- [x] Complete HTML with no JavaScript; where a form exists, it works without scripts.
+- [x] WCAG 2.2 AA: contrast, focus visibility, target size, reflow at 400 percent zoom and reduced motion pass the toolchain; data tables carry header scope; plain language in copy we write.
+- [x] Self-hosted fonts, no third-party scripts; weight under the page-type budget measured on the built output.
 - [ ] Manual screen-reader pass (VoiceOver) recorded on the card at review.
 
 ## Research
@@ -50,3 +53,5 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-19 fix pass done: 17f0c44 (D2) `trailingSlash: 'ignore'` (Astro's slash redirect and the Node adapter's directory 301 both ran before middleware and echoed the query) + `src/fetch.ts`/`no-echo-fetch.ts` fetch handler: `/lookup/results/` → bare 303, any remaining redirect rebuilt with no body and no query/fragment; built-server test over 18 paths × 2 queries × 5 methods asserts no header carries a forbidden fragment. c8c81c0 (D1) audit `third-party-asset` check fails cross-origin `<link href>` (canonical exempt), `@import`/`url()` to other origins in inline and linked styles. Consequence: `/lookup/` and `/lookup` both serve; canonical slash redirect belongs in Caddy (M2-10). Check: 7,558 passed, 6 shared timing fails + 1 lock timeout, all green on re-run; web-check passes. Moved to review (reviewer agent).
 - 2026-12-19 reviewer: approve with fixes. Major 1: `TRACE /anything?address=…` makes `new Request` throw inside the Node adapter before our fetch handler, and the adapter prints `Could not render <url>` to stdout → fix in code (adapter `mode: 'middleware'` behind our own `http.createServer` that rejects TRACE/TRACK and strips queries from anything the adapter could print), plus M2-10 keeps the Caddy query redirect and adds a TRACE/TRACK 405 with a journal-scanned smoke test. Major 2: `server-database.ts` attaches no `pool.on('error')` → a Postgres restart would kill the web process; add the listener writing through `lookup-log.ts`. Minors: `getLookupServices()` outside the never-throws boundary; database acquired before the lookup so a no-match during a db outage shows an error instead of guidance → lazy; `valid-autocomplete` is off site-wide (noted: later forms are checked by hand); M2-10 Caddyfile comment says `'never'`. Merge-time swap for `legislator-links.ts` recorded by the reviewer; one conflict expected in `web-login-role-for-tests.ts` (take main's, keep the branch's comment). Fix pass sent (incl. merging main and doing the swap now); then final check and merge.
 - 2026-12-20 last fix pass done: daaaa2b merge main (M2-05, M2-14), 42aa40a `legislator-links.ts` re-exports from `site-routes.ts`; ca41979 adapter in `mode: 'middleware'` + `scripts/serve-web.ts` (`createWebServer`; 405 for methods outside the allowed set, 400 for undecodable URLs, before the adapter; raw-socket test for TRACE/TRACK/CONNECT/PROPFIND with an address in the query, no leak); 04e7e10 pool error listener logging `{errorName, errorCode}` only; ed08c90 services built inside the never-throws boundary, lazy database so a no-match during an outage still shows guidance (geo `DatabaseSource`), `valid-autocomplete` note in the justfile; edecd1c per-process login role name for the build suite. Check: 7,939 passed, 13 files failed on lock waits/connection terminations/shared timing/the since-fixed plan test, all pass on re-run; web-check green (lookup 52.0 of 90 KiB). M2-16 merged to main after this, so one more main merge rebases the toolchain edits onto `PageFacts` (notes on the M2-16 card) before the orchestrator merges.
+- 2026-12-20 main (M2-16) merged into the branch (76e76e0): toolchain edits rebased onto `PageFacts` (five new facts with jsdom-oracle coverage, 69/69), audit and weight checks read facts, transitive island closure memoised per entry set, `a11y-browser` uses `listBuiltPagePaths`. All suites pass on the quiet machine; web-check green. Ready to merge under the blanket approval once main's running full check finishes (merging mid-run would corrupt it).
+- 2026-12-20 merged to main (--no-ff) after main's full check (7,687 passed; 2 known M1-11 timing budgets under load). Open: AC6 manual VoiceOver pass (Dakota); M2-10 owns the Caddy canonical slash redirect, TRACE/TRACK 405 and the staging shared-bucket test.

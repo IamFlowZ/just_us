@@ -4,6 +4,12 @@ import { AUDIT_CHECKS, auditBuiltSite } from './audit-dist.js';
 import { builtSiteFromText } from './built-site.js';
 
 const PAGE_TYPES_UNDER_TEST = {
+  lookup: {
+    builtPathPattern: /^lookup\/index\.html$/,
+    javaScriptAllowed: true,
+    documentBudgetKibibytes: 90,
+    fontBudgetKibibytes: 40,
+  },
   home: {
     builtPathPattern: /^index\.html$/,
     javaScriptAllowed: false,
@@ -121,5 +127,162 @@ describe('auditBuiltSite', () => {
         detail: 'contains "drizzle-orm": a browser chunk imports server code',
       },
     ]);
+  });
+
+  describe('on a page type with JavaScript (M2-09)', () => {
+    const ISLAND =
+      '<astro-island component-url="/_astro/form.js" renderer-url="/_astro/client.js"></astro-island>';
+    const RUNTIME = {
+      '_astro/form.js': 'import{a}from"./runtime.js";',
+      '_astro/client.js': 'import{b}from"./runtime.js";',
+      '_astro/runtime.js': '',
+    };
+
+    it('passes a same-origin island whose imports all resolve, with a URL-free inline script', () => {
+      expect(
+        audit({
+          'index.html': page(''),
+          'lookup/index.html': page(ISLAND, {
+            head: '<script>(function(){self.Astro={}})();</script>',
+          }),
+          ...RUNTIME,
+        }),
+      ).toEqual([]);
+    });
+
+    it('fails an island module that resolves to no file, and an import inside one', () => {
+      const failures = audit({
+        'index.html': page(''),
+        'lookup/index.html': page(ISLAND),
+        '_astro/form.js': 'import{a}from"./runtime.js";',
+        '_astro/runtime.js': 'import"./gone.js";',
+      });
+      expect(failures).toEqual([
+        {
+          relativePath: 'lookup/index.html',
+          check: AUDIT_CHECKS.unresolvedModule,
+          detail: '<astro-island renderer-url="/_astro/client.js"> resolves to no built file',
+        },
+        {
+          relativePath: 'lookup/index.html',
+          check: AUDIT_CHECKS.unresolvedModule,
+          detail: '_astro/runtime.js imports "./gone.js", which resolves to no built file',
+        },
+      ]);
+    });
+
+    it('fails a third-party component-url, script src, or URL in an inline script', () => {
+      const failures = audit({
+        'index.html': page(''),
+        'lookup/index.html': page(
+          '<astro-island component-url="https://cdn.example/form.js" renderer-url="/_astro/client.js"></astro-island>',
+          {
+            head: '<script src="//cdn.example/analytics.js"></script><script>fetch("https://tracker.example/p")</script>',
+          },
+        ),
+        ...RUNTIME,
+      });
+      expect(failures.map((failure) => [failure.check, failure.detail])).toEqual([
+        [
+          AUDIT_CHECKS.unresolvedModule,
+          '<astro-island component-url="https://cdn.example/form.js"> resolves to no built file',
+        ],
+        [
+          AUDIT_CHECKS.thirdPartyScript,
+          'script //cdn.example/analytics.js is not a same-origin /_astro/ asset',
+        ],
+        [
+          AUDIT_CHECKS.thirdPartyScript,
+          'script https://cdn.example/form.js is not a same-origin /_astro/ asset',
+        ],
+        [AUDIT_CHECKS.thirdPartyScript, 'an inline script contains a URL'],
+      ]);
+    });
+
+    it('fails a same-origin script outside /_astro/', () => {
+      const failures = audit({
+        'index.html': page(''),
+        'lookup/index.html': page('', {
+          head: '<script type="module" src="/scripts/x.js"></script>',
+        }),
+        'scripts/x.js': '',
+      });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.thirdPartyScript]);
+    });
+
+    it('fails an island on a page type without JavaScript', () => {
+      const failures = audit({ 'index.html': page(ISLAND), ...RUNTIME });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.javaScript]);
+    });
+  });
+
+  describe('self-hosted fonts and styles (AC 5, tester defect D1)', () => {
+    it.each([
+      [
+        'a third-party stylesheet',
+        '<link rel="stylesheet" href="https://fonts.example/css?family=X">',
+      ],
+      ['a protocol-relative stylesheet', '<link rel="stylesheet" href="//fonts.example/a.css">'],
+      [
+        'a third-party preloaded font',
+        '<link rel="preload" as="font" href="https://fonts.example/x.woff2" crossorigin>',
+      ],
+      [
+        'a third-party preloaded style',
+        '<link rel="preload" as="style" href="https://cdn.example/s.css">',
+      ],
+      ['any other cross-origin link', '<link rel="icon" href="https://cdn.example/favicon.ico">'],
+    ])('fails %s', (_label, planted) => {
+      const failures = audit({ 'index.html': page('', { head: planted }) });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.thirdPartyAsset]);
+    });
+
+    it.each([
+      [
+        'an @import in a style element',
+        '<style>@import url("https://fonts.example/a.css");</style>',
+      ],
+      ['a bare @import', "<style>@import 'https://fonts.example/a.css';</style>"],
+      [
+        'a url() in a style element',
+        '<style>@font-face{src:url(https://fonts.example/x.woff2)}</style>',
+      ],
+      [
+        'a protocol-relative url() in a style attribute',
+        '<div style="background:url(//cdn.example/x.png)"></div>',
+      ],
+    ])('fails %s', (_label, planted) => {
+      const failures = audit({ 'index.html': page(planted) });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.thirdPartyAsset]);
+    });
+
+    it('fails a linked same-origin stylesheet that pulls from another origin', () => {
+      const failures = audit({
+        'index.html': page(''),
+        [STYLESHEET]: `${MOTION_CSS}@import url(https://fonts.example/a.css);`,
+      });
+      expect(failures).toEqual([
+        {
+          relativePath: 'index.html',
+          check: AUDIT_CHECKS.thirdPartyAsset,
+          detail: `${STYLESHEET} imports or references another origin`,
+        },
+      ]);
+    });
+
+    it('passes same-origin and data: references, and a canonical link', () => {
+      expect(
+        audit({
+          'index.html': page(
+            '<div style="background:url(/_astro/a.png)"></div><style>.x{background:url(data:image/png;base64,AA==)}</style>',
+            {
+              head: '<link rel="preload" as="font" href="/_astro/x.woff2" crossorigin><link rel="canonical" href="https://example.invalid/">',
+            },
+          ),
+          '_astro/x.woff2': 'w',
+          '_astro/a.png': 'p',
+        }),
+      ).toEqual([]);
+    });
   });
 });

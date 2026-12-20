@@ -62,11 +62,18 @@ export async function lookupLegislatorsForDistricts(
   return lookupCurrentLegislators(db, districtsBySeat, options.asOfDate, cycle);
 }
 
+/**
+ * A database handle, or a function that produces one. The function is called only after the address
+ * resolved, so a miss needs no database at all (the web lookup shows the no-match guidance even when
+ * the database is down).
+ */
+export type DatabaseSource = DatabaseExecutor | (() => Promise<DatabaseExecutor>);
+
 /** What {@link lookupLegislatorsForAddress} needs. */
 export interface AddressLookupDependencies {
   /** One per process (M1-03 §4 rule 1). */
   readonly http: HttpClient;
-  readonly db: DatabaseExecutor;
+  readonly db: DatabaseSource;
   /** asOfDate = indianaCalendarDate(clock.now()) */
   readonly clock: Pick<Clock, 'now'>;
 }
@@ -87,7 +94,8 @@ export interface AddressLookup {
 
 /**
  * Benchmark cascade (up to three Census requests, M1-14) → districts (with the GEOID cross-check)
- * → current legislators. A miss is returned before any database access. Throws
+ * → current legislators. A miss is returned before any database access (and before a database
+ * function is called). Throws
  * CensusGeographyContractError, DistrictReferenceError, the shared HTTP errors, and database errors
  * unchanged.
  */
@@ -105,13 +113,9 @@ export async function lookupLegislatorsForAddress(
     return err(resolution.error);
   }
   const { districts: resolved } = resolution.value;
-  const districtsBySeat = await findDistrictsByCodes(dependencies.db, resolved, cycle);
+  const db = typeof dependencies.db === 'function' ? await dependencies.db() : dependencies.db;
+  const districtsBySeat = await findDistrictsByCodes(db, resolved, cycle);
   assertCensusGeoidsMatch(districtsBySeat, resolved.censusGeoids);
-  const legislators = await lookupCurrentLegislators(
-    dependencies.db,
-    districtsBySeat,
-    asOfDate,
-    cycle,
-  );
+  const legislators = await lookupCurrentLegislators(db, districtsBySeat, asOfDate, cycle);
   return ok(Object.freeze({ resolution: resolution.value, legislators }));
 }

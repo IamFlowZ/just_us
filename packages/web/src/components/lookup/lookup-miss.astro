@@ -1,0 +1,34 @@
+---
+/**
+ * A valid form that did not resolve: the approved no-match guidance (its two steps as a numbered
+ * list), or the other miss kinds' sentence, then the form again (hydrated). Never echoes the input.
+ */
+import LookupForm from '@/components/lookup/lookup-form.vue';
+import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+import type { MissView } from '@/server/lookup/lookup-view-model';
+
+export interface Props {
+  readonly view: MissView;
+}
+
+const { view } = Astro.props;
+---
+
+<div class="mb-8 flex flex-col gap-3">
+  {view.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+  {
+    view.steps.length > 0 && (
+      <ol class="list-decimal flex flex-col gap-2 pl-6">
+        {view.steps.map((step) => (
+          <li>{step}</li>
+        ))}
+      </ol>
+    )
+  }
+  {view.closing !== null && <p>{view.closing}</p>}
+  {view.fallbackNote !== null && <p>{view.fallbackNote}</p>}
+</div>
+
+<!-- No wrapper: Astro puts its island <style> just before the form, and only <main> may hold it. -->
+<h2 class="mb-4 text-2xl font-bold">{LOOKUP_COPY.miss.tryAgainHeading}</h2>
+<LookupForm client:idle />

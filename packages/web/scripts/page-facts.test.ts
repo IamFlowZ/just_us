@@ -38,6 +38,25 @@ function factsThroughJsdom(html: string): Omit<PageFacts, 'islands' | 'moduleUrl
       moduleScriptSources: [...document.querySelectorAll('script[type="module"][src]')].map(
         (script) => script.getAttribute('src') ?? '',
       ),
+      // M2-09's facts, read the way audit-dist read them through jsdom.
+      scriptSources: [...document.querySelectorAll('script[src]')].map(
+        (script) => script.getAttribute('src') ?? '',
+      ),
+      inlineScriptTexts: [...document.querySelectorAll('script:not([src])')].map(
+        (script) => script.textContent ?? '',
+      ),
+      styleTexts: [...document.querySelectorAll('style')].map((style) => style.textContent ?? ''),
+      styleAttributes: [...document.querySelectorAll('[style]')].map(
+        (element) => element.getAttribute('style') ?? '',
+      ),
+      links: [...document.querySelectorAll('link[href]')].map((link) => ({
+        href: link.getAttribute('href') ?? '',
+        relations: (link.getAttribute('rel') ?? '')
+          .toLowerCase()
+          .split(/[ \t\n\f\r]+/)
+          .filter((relation) => relation !== ''),
+        as: link.getAttribute('as'),
+      })),
     };
   } finally {
     dom.window.close();

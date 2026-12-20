@@ -71,7 +71,7 @@ function occurrencesOf(pattern: RegExp): ReadonlyMap<string, ReadonlyArray<strin
 }
 
 describe('where a Secret may be revealed (design §5.1 item 5)', () => {
-  it('reveals only in the three URL builders, the report renderer and the database URL', () => {
+  it('reveals only in the three URL builders, the report renderer, the ZIP check and the database URL', () => {
     const reveals = occurrencesOf(/[A-Za-z_][\w.]*\.reveal\(\)/g);
     expect(
       Object.fromEntries([...reveals].map(([path, found]) => [path, found.toSorted()])),
@@ -87,6 +87,8 @@ describe('where a Secret may be revealed (design §5.1 item 5)', () => {
         'resolution.matchedAddress.reveal()',
       ],
       'cli.ts': ['env.DATABASE_URL.reveal()'],
+      // M2-09: compares the typed ZIP with the matched one and returns only a vocabulary word.
+      'lookup/zip-correction.ts': ['matched.reveal()', 'typed.reveal()'],
     });
   });
 
