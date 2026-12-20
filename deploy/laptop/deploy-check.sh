@@ -31,7 +31,7 @@ shell_files() {
   (cd "$repo" && ls deploy/bin/* deploy/install/*.sh deploy/jobs/*.sh deploy/laptop/*.sh)
 }
 # shellcheck disable=SC2046
-run_step shellcheck docker run --rm -v "$repo:/work:ro" "$CHECK_IMAGE" shellcheck -x -P deploy/bin $(shell_files)
+run_step shellcheck docker run --rm -v "$repo:/work:ro" "$CHECK_IMAGE" shellcheck -x -P SCRIPTDIR $(shell_files)
 run_step cfn-lint docker run --rm -v "$repo:/work:ro" "$CHECK_IMAGE" cfn-lint deploy/aws/staging-stack.yaml
 
 run_step "caddy validate" docker run --rm -v "$repo/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
