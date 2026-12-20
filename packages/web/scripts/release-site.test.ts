@@ -17,12 +17,13 @@ const SHA = 'c'.repeat(40);
 const SITE_ROOT = '/site';
 const RELEASES = join(SITE_ROOT, 'releases');
 const NOW = Date.parse('2026-12-19T20:00:00.000Z');
-/** Every page type: home, 404, lookup (M2-09), legislator (M2-06), bill (M2-07), vote (M2-08). */
+/** Every page type: home, 404, lookup (M2-09), legislators index (M2-15), legislator (M2-06), bill (M2-07), vote (M2-08). */
 const GOOD_LISTING: BuiltReleaseListing = {
   htmlPaths: [
     '404.html',
     'index.html',
     'lookup/index.html',
+    'legislators/index.html',
     'legislators/jane-doe/index.html',
     'bills/us/119/hr/1/index.html',
     'votes/us/119/1/house/1/index.html',

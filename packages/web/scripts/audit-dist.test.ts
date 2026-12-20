@@ -50,6 +50,23 @@ describe('auditBuiltSite', () => {
     ).toEqual([]);
   });
 
+  it('accepts the sitemap files and robots.txt as known non-page files (M2-15)', () => {
+    const site = {
+      'index.html': page('<p><a href="/about">About</a></p>'),
+      'about/index.html': page('<p><a href="/">Home</a></p>'),
+      'sitemap.xml': '<?xml version="1.0" encoding="UTF-8"?><sitemapindex/>',
+      'sitemap-pages.xml': '<?xml version="1.0" encoding="UTF-8"?><urlset/>',
+      'robots.txt': 'User-agent: *\n',
+    };
+    expect(audit(site)).toEqual([]);
+    expect(
+      [...countPagesByType(builtSiteFromText(site), PAGE_TYPES_UNDER_TEST).values()].reduce(
+        (sum, count) => sum + count,
+        0,
+      ),
+    ).toBe(2);
+  });
+
   it('fails a <script> or an inline handler on a static page type', () => {
     const failures = audit({
       'index.html': page('<p onclick="x()">Hi</p>', {

@@ -68,6 +68,19 @@ describe('checkPageWeights', () => {
     expect(report.weights[0]?.documentBytes).toBeGreaterThan(0);
   });
 
+  it('weighs HTML pages only: sitemap files and robots.txt are not pages (M2-15)', () => {
+    const report = checkPageWeights(
+      site({
+        'sitemap.xml': `<?xml version="1.0"?><sitemapindex>${noise(200_000)}</sitemapindex>`,
+        'sitemap-bills.xml': '<?xml version="1.0"?><urlset/>',
+        'robots.txt': 'User-agent: *\n',
+      }),
+      { home: pageType(60, 40) },
+    );
+    expect(report.failures).toEqual([]);
+    expect(report.weights.map((weight) => weight.relativePath)).toEqual(['index.html']);
+  });
+
   it('fails a page whose HTML plus CSS exceeds the document budget', () => {
     const heavyCss = `${FONT_CSS}/*${noise(4_000)}*/`;
     const report = checkPageWeights(site({ '_astro/site.css': heavyCss }), {
