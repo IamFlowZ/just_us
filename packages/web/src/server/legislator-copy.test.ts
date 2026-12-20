@@ -19,6 +19,7 @@ import {
   seatPhrase,
   sourcesSentence,
   voteCaption,
+  voteChamberNote,
   votesEmptySentence,
   votesIntro,
 } from './legislator-copy.js';
@@ -195,19 +196,24 @@ describe('sentences', () => {
     expect(billsIntro('André Carson')).toBe(
       'Bills André Carson introduced or signed on to, newest first.',
     );
-    expect(votesIntro('U.S. Senate')).toBe(
+    expect(votesIntro(['U.S. Senate'])).toBe(
       'Roll call votes on the floor of the U.S. Senate. We do not include committee votes.',
     );
-    expect(votesIntro(null)).toBe('Roll call votes on the floor.');
+    expect(votesIntro(['Indiana House', 'Indiana Senate'])).toBe(
+      'Roll call votes on the floor of the Indiana House and the Indiana Senate. We do not include committee votes.',
+    );
+    expect(votesIntro([])).toBe('Roll call votes on the floor.');
+    expect(voteChamberNote('Indiana House')).toBe('Vote in the Indiana House.');
     expect(voteCaption('Todd Young', 20)).toBe(
       'How Todd Young voted on the 20 most recent roll calls, newest first',
     );
     expect(voteCaption('Todd Young', 1)).toBe(
       'How Todd Young voted on the most recent roll call, newest first',
     );
-    expect(votesEmptySentence('Tyler Johnson')).toBe(
+    expect(votesEmptySentence('Tyler Johnson', true)).toBe(
       'We have no recorded votes for Tyler Johnson yet.',
     );
+    expect(votesEmptySentence('Andy Zay', false)).toBe('We have no recorded votes for Andy Zay.');
     expect(pageDescription('Todd Young')).toBe(
       'Bills Todd Young introduced or signed on to, and how they voted on recent roll calls, from official records.',
     );

@@ -3,7 +3,7 @@
  * Indiana date and the link targets, and returns everything the templates print with the copy
  * already chosen, so templates hold only loops and conditionals.
  */
-import type { GovernmentLevel } from '@just-us/db';
+import { CHAMBERS, type Chamber, type GovernmentLevel } from '@just-us/db';
 import { formatCalendarDate } from './calendar-dates.js';
 import { fitsDocumentTitle } from './document-title.js';
 import { WebStoredDataInvalidError } from './errors.js';
@@ -28,6 +28,7 @@ import {
   seatPhrase,
   sourcesSentence,
   voteCaption,
+  voteChamberNote,
   votesEmptySentence,
   votesIntro,
 } from './legislator-copy.js';
@@ -137,7 +138,12 @@ export interface VoteRow {
   readonly question: string | null;
   /** 'Passed' | 'Failed' | recorded wording when passed is null */
   readonly resultLabel: string;
-  /** The line under the label: 'On Passage. Result: Passed' | 'Result: Passed'. */
+  /**
+   * 'Indiana House' when the vote was cast in a chamber other than the member's seat (a member who
+   * moved chambers), or, with no seat on record, whenever the listed votes span both chambers.
+   */
+  readonly chamberName: string | null;
+  /** The line under the label: 'Vote in the Indiana House. On Passage. Result: Passed' | 'Result: Passed'. */
   readonly detailLine: string;
   readonly votedOn: IsoDate;
   /** 'September 30, 2026' */
@@ -440,7 +446,12 @@ function sponsorshipSectionsOf(
   });
 }
 
-function voteRow(vote: RecentVoteView, linkTargets: LinkTargets): VoteRow {
+function voteRow(
+  vote: RecentVoteView,
+  level: GovernmentLevel,
+  showChamber: boolean,
+  linkTargets: LinkTargets,
+): VoteRow {
   const description = vote.description?.trim() ?? '';
   const [label, question] =
     vote.bill !== null
@@ -449,13 +460,19 @@ function voteRow(vote: RecentVoteView, linkTargets: LinkTargets): VoteRow {
         ? [truncateAtWord(description, VOTE_DESCRIPTION_MAX_CHARACTERS), vote.question]
         : [vote.question, null];
   const result = resultLabel(vote.passed, vote.result);
+  const voteChamberName = showChamber ? chamberName(level, vote.chamber) : null;
+  const parts = [
+    ...(voteChamberName === null ? [] : [voteChamberNote(voteChamberName)]),
+    ...(question === null ? [] : [asSentence(question)]),
+    `Result: ${result}`,
+  ];
   return {
     href: linkTargets.voteHref(vote.voteRouteKey),
     label,
     question,
     resultLabel: result,
-    detailLine:
-      question === null ? `Result: ${result}` : `${asSentence(question)} Result: ${result}`,
+    chamberName: voteChamberName,
+    detailLine: parts.join(' '),
     votedOn: vote.votedOn,
     votedOnLabel: formatCalendarDate(vote.votedOn),
     positionLabel: positionLabel(vote.option, vote.rawOption),
@@ -483,7 +500,21 @@ export function toLegislatorPageModel(
     );
   }
   const seat = selectSeatStatus(view.terms, asOfDate);
-  const voteRows = view.recentVotes.map((vote) => voteRow(vote, linkTargets));
+  const seatChamber: Chamber | null = seat.kind === 'no-seat-on-record' ? null : seat.term.chamber;
+  // Chambers the listed votes were cast in, House first: the intro names exactly these.
+  const voteChambers = CHAMBERS.filter((chamber) =>
+    view.recentVotes.some((vote) => vote.chamber === chamber),
+  );
+  const introChambers =
+    voteChambers.length > 0 ? voteChambers : seatChamber === null ? [] : [seatChamber];
+  const voteRows = view.recentVotes.map((vote) =>
+    voteRow(
+      vote,
+      view.level,
+      seatChamber === null ? voteChambers.length > 1 : vote.chamber !== seatChamber,
+      linkTargets,
+    ),
+  );
   return {
     slug: view.slug,
     displayName: view.displayName,
@@ -496,12 +527,13 @@ export function toLegislatorPageModel(
     officialWebsite: officialWebsiteOf(view),
     billsIntro: billsIntro(view.displayName),
     sponsorshipSections: sponsorshipSectionsOf(view, linkTargets),
-    votesIntro: votesIntro(
-      seat.kind === 'no-seat-on-record' ? null : chamberName(view.level, seat.term.chamber),
-    ),
+    votesIntro: votesIntro(introChambers.map((chamber) => chamberName(view.level, chamber))),
     voteCaption: voteCaption(view.displayName, voteRows.length),
     voteRows,
-    votesEmptySentence: voteRows.length === 0 ? votesEmptySentence(view.displayName) : null,
+    votesEmptySentence:
+      voteRows.length === 0
+        ? votesEmptySentence(view.displayName, seat.kind === 'serving' || seat.kind === 'incoming')
+        : null,
     sourcesSentence: sourcesSentence(view.level),
     authoritySentence: AUTHORITY_SENTENCE,
   };

@@ -221,11 +221,23 @@ export function billsIntro(displayName: string): string {
   return `Bills ${displayName} introduced or signed on to, newest first.`;
 }
 
-/** "Roll call votes on the floor of the U.S. Senate. We do not include committee votes." */
-export function votesIntro(chamber: string | null): string {
-  return chamber === null
-    ? 'Roll call votes on the floor.'
-    : `Roll call votes on the floor of the ${chamber}. We do not include committee votes.`;
+/**
+ * "Roll call votes on the floor of the U.S. Senate. We do not include committee votes." Names every
+ * chamber the listed votes were cast in ("the Indiana House and the Indiana Senate"), so a member
+ * who changed chambers is never described as voting in a chamber they did not vote in.
+ * With no chamber to name: "Roll call votes on the floor."
+ */
+export function votesIntro(chamberNames: readonly string[]): string {
+  if (chamberNames.length === 0) {
+    return 'Roll call votes on the floor.';
+  }
+  const floors = chamberNames.map((name) => `the ${name}`).join(' and ');
+  return `Roll call votes on the floor of ${floors}. We do not include committee votes.`;
+}
+
+/** "Vote in the Indiana House.": leads a row whose chamber differs from the member's seat. */
+export function voteChamberNote(chamberName: string): string {
+  return `Vote in the ${chamberName}.`;
 }
 
 /** "How Todd Young voted on the 20 most recent roll calls, newest first". */
@@ -235,9 +247,12 @@ export function voteCaption(displayName: string, count: number): string {
   return `How ${displayName} voted on ${rollCalls}, newest first`;
 }
 
-/** "We have no recorded votes for Tyler Johnson yet." */
-export function votesEmptySentence(displayName: string): string {
-  return `We have no recorded votes for ${displayName} yet.`;
+/**
+ * "We have no recorded votes for Allissa Impink yet." for a member serving or about to serve;
+ * without "yet" for a former member or one with no seat on record, who will cast no more.
+ */
+export function votesEmptySentence(displayName: string, moreVotesExpected: boolean): string {
+  return `We have no recorded votes for ${displayName}${moreVotesExpected ? ' yet' : ''}.`;
 }
 
 /** The meta description. */

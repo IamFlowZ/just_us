@@ -309,7 +309,7 @@ describe('(2) rendered copy and spacing', () => {
     };
     const document = await renderPage(toLegislatorPageModel(bare, AS_OF));
     expect(normalised(document.querySelector('dl')?.textContent)).toBe('Party: Not in our records');
-    expect(document.body.textContent).toContain('We have no recorded votes for Andy Zay yet.');
+    expect(document.body.textContent).toContain('We have no recorded votes for Andy Zay.');
   });
 
   it('serving legislators carry the earliest-date caveat; former and no-seat do not', async () => {
@@ -796,7 +796,7 @@ describe('(8) list limits and totals', () => {
     );
     const none = toLegislatorPageModel({ ...base, recentVotes: [] }, AS_OF);
     expect(none.voteRows).toEqual([]);
-    expect(none.votesEmptySentence).toBe('We have no recorded votes for Andy Zay yet.');
+    expect(none.votesEmptySentence).toBe('We have no recorded votes for Andy Zay.');
   });
 
   it('a reader that returns more than the limits is a programmer error, not a silently longer page', () => {

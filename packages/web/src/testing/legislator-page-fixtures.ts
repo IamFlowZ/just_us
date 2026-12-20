@@ -24,7 +24,9 @@ export const LEGISLATOR_FIXTURE_DATABASE = 'justus';
  * - allissa-impink: Indiana Senate, serving, no votes and no bills (replaces tyler-johnson, whose
  *   Senate votes M2-14 restored);
  * - andy-zay: inactive, no terms, no sponsorships, 6 votes (no-seat-on-record);
- * - greg-walker: inactive, a term that ended 2026-11-03 (former).
+ * - greg-walker: inactive, a term that ended 2026-11-03 (former);
+ * - michelle-davis: moved chambers, Senate District 41 since 2026-11-04 with only Indiana House
+ *   votes recorded (the chamber-mover case, M2-06 review).
  */
 export const LEGISLATOR_FIXTURE_SLUGS = [
   'allissa-impink',
@@ -32,6 +34,7 @@ export const LEGISLATOR_FIXTURE_SLUGS = [
   'andy-zay',
   'greg-walker',
   'mark-genda',
+  'michelle-davis',
   'todd-young',
 ] as const;
 export type LegislatorFixtureSlug = (typeof LEGISLATOR_FIXTURE_SLUGS)[number];

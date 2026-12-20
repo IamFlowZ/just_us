@@ -221,8 +221,12 @@ describe('toLegislatorPageModel on the recorded fixtures', () => {
     expect(model.pageTitle).toBe('Andy Zay, Indiana legislator');
     expect(model.details).toEqual([{ term: 'Party', definition: 'Republican', isoDate: null }]);
     expect(model.seatDateNote).toBeNull();
-    expect(model.votesIntro).toBe('Roll call votes on the floor.');
+    // No seat on record: the intro names the chamber his recorded votes were cast in.
+    expect(model.votesIntro).toBe(
+      'Roll call votes on the floor of the Indiana Senate. We do not include committee votes.',
+    );
     expect(model.voteRows).toHaveLength(6);
+    expect(model.voteRows.every((row) => row.chamberName === null)).toBe(true);
     expect(model.sponsorshipSections.every((section) => section.items.length === 0)).toBe(true);
   });
 
@@ -461,5 +465,85 @@ describe('link targets', () => {
     expect(toLegislatorPageModel(carson, AS_OF)).toEqual(
       toLegislatorPageModel(carson, AS_OF, DEFAULT_LINK_TARGETS),
     );
+  });
+});
+
+describe('members who changed chambers (M2-06 review)', () => {
+  it('michelle-davis: Senate seat, House votes; the intro and every row name the House', () => {
+    const model = toLegislatorPageModel(loadLegislatorFixture('michelle-davis'), AS_OF, GATED);
+    expect(model.seat).toMatchObject({ kind: 'serving', term: { chamber: 'senate' } });
+    expect(model.statusSentence.text).toBe(
+      'Michelle Davis is the Indiana State Senator for Senate District 41.',
+    );
+    expect(model.votesIntro).toBe(
+      'Roll call votes on the floor of the Indiana House. We do not include committee votes.',
+    );
+    expect(model.voteRows).toHaveLength(20);
+    for (const row of model.voteRows) {
+      expect(row.chamberName).toBe('Indiana House');
+      expect(row.detailLine).toMatch(/^Vote in the Indiana House\. .+ Result: /);
+    }
+  });
+
+  it('votes in both chambers: the intro names both, House first; only the other chamber is marked', () => {
+    const view = loadLegislatorFixture('michelle-davis');
+    const [houseVote, ...rest] = view.recentVotes;
+    if (houseVote === undefined) {
+      throw new Error('fixture michelle-davis has no votes');
+    }
+    const senateVote: RecentVoteView = {
+      ...houseVote,
+      chamber: 'senate',
+      voteRouteKey: { ...houseVote.voteRouteKey, chamber: 'senate' },
+    };
+    const model = toLegislatorPageModel(
+      { ...view, recentVotes: [senateVote, ...rest] },
+      AS_OF,
+      GATED,
+    );
+    expect(model.votesIntro).toBe(
+      'Roll call votes on the floor of the Indiana House and the Indiana Senate. We do not include committee votes.',
+    );
+    expect(model.voteRows[0]?.chamberName).toBeNull();
+    expect(model.voteRows[0]?.detailLine).not.toContain('Vote in the');
+    expect(model.voteRows[1]?.chamberName).toBe('Indiana House');
+  });
+
+  it('no seat on record and votes in both chambers: every row names its chamber', () => {
+    const view = loadLegislatorFixture('andy-zay');
+    const [first, ...rest] = view.recentVotes;
+    if (first === undefined) {
+      throw new Error('fixture andy-zay has no votes');
+    }
+    const houseVote: RecentVoteView = {
+      ...first,
+      chamber: 'house',
+      voteRouteKey: { ...first.voteRouteKey, chamber: 'house' },
+    };
+    const model = toLegislatorPageModel(
+      { ...view, recentVotes: [houseVote, ...rest] },
+      AS_OF,
+      GATED,
+    );
+    expect(model.voteRows.map((row) => row.chamberName)).toEqual([
+      'Indiana House',
+      ...rest.map(() => 'Indiana Senate'),
+    ]);
+  });
+
+  it('a seat with no votes yet names the seat chamber; former and no-seat members drop "yet"', () => {
+    const impink = toLegislatorPageModel(loadLegislatorFixture('allissa-impink'), AS_OF, GATED);
+    expect(impink.votesIntro).toBe(
+      'Roll call votes on the floor of the Indiana Senate. We do not include committee votes.',
+    );
+    expect(impink.votesEmptySentence).toBe('We have no recorded votes for Allissa Impink yet.');
+    const walker = loadLegislatorFixture('greg-walker');
+    expect(
+      toLegislatorPageModel({ ...walker, recentVotes: [] }, AS_OF, GATED).votesEmptySentence,
+    ).toBe('We have no recorded votes for Greg Walker.');
+    const zay = loadLegislatorFixture('andy-zay');
+    expect(
+      toLegislatorPageModel({ ...zay, recentVotes: [] }, AS_OF, GATED).votesEmptySentence,
+    ).toBe('We have no recorded votes for Andy Zay.');
   });
 });
