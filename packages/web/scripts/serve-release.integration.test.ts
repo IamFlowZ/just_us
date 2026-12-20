@@ -30,6 +30,7 @@ const STAND_IN_ENTRY = middlewareEntrySource(`
 `);
 
 let serveWebModule = '';
+const STATIC_HOME = '<!doctype html><title>static home</title>';
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -67,14 +68,19 @@ interface Running {
   readonly stderr: () => string;
 }
 
-async function start(siteCurrent: string, port: number): Promise<Running> {
+/** `serveWeb`: the stand-in module path, or 'real' for M2-09's scripts/serve-web.ts (the default path). */
+async function start(
+  siteCurrent: string,
+  port: number,
+  serveWeb: 'stand-in' | 'real' = 'stand-in',
+): Promise<Running> {
   const child = spawn(process.execPath, [SERVE_RELEASE], {
     env: {
       PATH: process.env['PATH'] ?? '',
       SITE_CURRENT: siteCurrent,
       PORT: String(port),
       HOST: '127.0.0.1',
-      SERVE_WEB_MODULE: serveWebModule,
+      ...(serveWeb === 'stand-in' ? { SERVE_WEB_MODULE: serveWebModule } : {}),
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -108,6 +114,8 @@ describe('serve-release drains on SIGTERM', () => {
     const releaseServer = join(root, 'releases', '20261219T150000Z-aaaaaaa', 'server');
     await mkdir(releaseServer, { recursive: true });
     await writeFile(join(releaseServer, 'entry.mjs'), STAND_IN_ENTRY);
+    await mkdir(join(releaseServer, '..', 'client'), { recursive: true });
+    await writeFile(join(releaseServer, '..', 'client', 'index.html'), STATIC_HOME);
     siteCurrent = join(root, 'current');
     await symlink(join('releases', '20261219T150000Z-aaaaaaa'), siteCurrent);
   });
