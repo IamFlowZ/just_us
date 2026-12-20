@@ -2,7 +2,7 @@
 id: M2-09
 title: Address lookup form and result page
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-04, M1-14]
 branch: null
 approvals:
@@ -45,3 +45,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
 - 2026-12-19 note amended to v0.2 (link gating via `isPageTypeBuilt`, `legislatorPath(slug)`, §6.1 M2-10 dependency + staging shared-bucket test, decisions recorded). Worktree `.claude/worktrees/M2-09-address-lookup`, branch `card/M2-09-address-lookup`, test db `justus_m2_09_test`; moved to implementation (implementer agent) in parallel with M2-05, with a local shim for the two M2-05 route helpers until M2-05 merges.
+- 2026-12-19 implementation handed back (13 commits, 6d48410..9e89258; a network outage interrupted and the agent resumed). `GET /lookup` + `POST /lookup/results` built; privacy test runs the real built server per scenario and finds no address fragments or location-shaped keys in its output, one log line per request; weights: static lookup 51.9 KiB, miss/422 with island 52.1, resolved 6.0, problem 5.6 (budget 90); web-check passes; `@just-us/geo` is a workspace dep of web with a `./testing` export; `legislator-links.ts` stands in for M2-05's `site-routes.ts`. Check: 7,473 passed, 4 redaction timing fails (packages/shared untouched, load ≈ 29). Decision taken under the blanket approval: html-validate `valid-autocomplete` turned off because a single `<input autocomplete="street-address">` is a spec violation (token reserved for multi-line fields) and a `<textarea>` would stop Enter submitting; reason recorded here per M2-04 §7.6. Deviations: `planLookupResponse(asOf)`, `readClientAddress` guard, `novalidate` on the hydrated form, miss-page form directly in `<main>`, credential regex skips two documented example strings, per-suite test role names. Moved to testing (tester agent).
