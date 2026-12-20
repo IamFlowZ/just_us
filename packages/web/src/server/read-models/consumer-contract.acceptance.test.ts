@@ -24,6 +24,8 @@ import type { VotePageView } from './vote-page-view.js';
 interface M206Legislator {
   readonly slug: string;
   readonly displayName: string;
+  /** M2-15 §3.6: the family name, for the index's name order. */
+  readonly familyName: string | null;
   readonly level: GovernmentLevel;
   readonly party: string | null;
   readonly websiteUrl: string | null;

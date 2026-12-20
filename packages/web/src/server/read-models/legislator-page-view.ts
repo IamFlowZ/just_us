@@ -8,6 +8,8 @@ export interface LegislatorPageView {
   /** The route key. */
   readonly slug: string;
   readonly displayName: string;
+  /** legislators.family_name, for name order on the index (M2-15). Null when the source gave none. */
+  readonly familyName: string | null;
   readonly level: GovernmentLevel;
   /** legislators.party */
   readonly party: string | null;

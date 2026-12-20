@@ -24,11 +24,21 @@ function view(slug: string): LegislatorPageView {
 describe('assembleLegislatorPageViews on recorded rows', () => {
   it('gives one view per legislator row, in slug order', () => {
     expect(views.map((entry) => entry.slug)).toEqual([
+      'allissa-impink',
       'andre-carson',
       'andy-zay',
       'mark-genda',
       'todd-young',
-      'tyler-johnson',
+    ]);
+  });
+
+  it('carries the family name as stored (M2-15 name order)', () => {
+    expect(views.map((entry) => [entry.slug, entry.familyName])).toEqual([
+      ['allissa-impink', 'Impink'],
+      ['andre-carson', 'Carson'],
+      ['andy-zay', 'Zay'],
+      ['mark-genda', 'Genda'],
+      ['todd-young', 'Young'],
     ]);
   });
 
@@ -61,10 +71,10 @@ describe('assembleLegislatorPageViews on recorded rows', () => {
     ]);
   });
 
-  it('tyler-johnson: no votes gives voteTotal 0 and an empty list', () => {
-    const johnson = view('tyler-johnson');
-    expect(johnson.voteTotal).toBe(0);
-    expect(johnson.recentVotes).toEqual([]);
+  it('allissa-impink: no votes gives voteTotal 0 and an empty list', () => {
+    const impink = view('allissa-impink');
+    expect(impink.voteTotal).toBe(0);
+    expect(impink.recentVotes).toEqual([]);
   });
 
   it('andy-zay: no terms, no sponsorships, and 6 votes (research §3.1 corrected)', () => {

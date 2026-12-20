@@ -30,6 +30,8 @@ export interface LegislatorRootRow {
   readonly id: string;
   readonly slug: string;
   readonly displayName: string;
+  /** legislators.family_name (M2-15: the index's name order). */
+  readonly familyName: string | null;
   readonly level: GovernmentLevel;
   readonly party: string | null;
   readonly websiteUrl: string | null;
@@ -112,6 +114,7 @@ export async function queryLegislatorRoots(
       id: legislators.id,
       slug: legislators.slug,
       displayName: legislators.displayName,
+      familyName: legislators.familyName,
       level: legislators.level,
       party: legislators.party,
       websiteUrl: legislators.websiteUrl,
