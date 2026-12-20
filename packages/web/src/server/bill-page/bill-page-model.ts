@@ -142,6 +142,21 @@ const READER_MEDIA_TYPES = [
   'application/pdf',
 ] as const satisfies readonly ReaderMediaType[];
 
+/** The only URL schemes a stored link may be rendered with; anything else is never an href. */
+const READER_URL_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
+
+/** True for an absolute http(s) URL. `javascript:`, `data:`, relative and unparsable URLs are not. */
+export function isReaderUrl(url: string): boolean {
+  if (!URL.canParse(url)) {
+    return false;
+  }
+  return READER_URL_PROTOCOLS.has(new URL(url).protocol);
+}
+
+/** Roles each level stores (M2-05 closes the vocabulary; the page refuses anything else too). */
+const FEDERAL_SPONSORSHIP_ROLES: ReadonlySet<SponsorshipRole> = new Set(['sponsor', 'cosponsor']);
+const INDIANA_SPONSORSHIP_ROLES: ReadonlySet<SponsorshipRole> = new Set(INDIANA_SPONSOR_ROLE_ORDER);
+
 const compareText = (left: string, right: string): number => left.localeCompare(right, 'en');
 
 /** Federal: sequence descending with the law version last; Indiana: sequence ascending. Pure. */
@@ -205,12 +220,17 @@ export function collapseDuplicateActions(
   });
 }
 
-/** text/html first, then application/pdf; other types skipped; at most one of each. Pure. */
+/**
+ * text/html first, then application/pdf; other types skipped; at most one of each; only http(s)
+ * URLs (the read model already refuses others; this is defence in depth). Pure.
+ */
 export function selectReaderLinks(
   links: BillVersionView['links'],
 ): readonly { readonly mediaType: ReaderMediaType; readonly url: string }[] {
   return READER_MEDIA_TYPES.flatMap((mediaType) => {
-    const link = links.find((candidate) => candidate.mediaType === mediaType);
+    const link = links.find(
+      (candidate) => candidate.mediaType === mediaType && isReaderUrl(candidate.url),
+    );
     return link === undefined ? [] : [{ mediaType, url: link.url }];
   });
 }
@@ -228,7 +248,7 @@ export function toMetaDescription(title: string): string {
 }
 
 function officialPage(url: string | null): BillPageModel['officialPage'] {
-  if (url === null) {
+  if (url === null || !isReaderUrl(url)) {
     return null;
   }
   const host = new URL(url).hostname.replace(/^www\./, '');
@@ -293,7 +313,22 @@ function compareSponsorships(left: BillSponsorshipView, right: BillSponsorshipVi
   );
 }
 
+/** Throws WebStoredDataInvalidError when a sponsorship's role is not one this level stores. */
+function assertKnownRoles(view: BillPageView): void {
+  const allowed =
+    view.routeKey.level === 'federal' ? FEDERAL_SPONSORSHIP_ROLES : INDIANA_SPONSORSHIP_ROLES;
+  for (const sponsorship of view.sponsorships) {
+    if (!allowed.has(sponsorship.role)) {
+      throw new WebStoredDataInvalidError(
+        { table: 'sponsorships', naturalKey: view.slug, column: 'role' },
+        `role ${JSON.stringify(sponsorship.role)} is not one a ${view.routeKey.level} bill page can show (${[...allowed].join(', ')})`,
+      );
+    }
+  }
+}
+
 function sponsorsModel(view: BillPageView, links: PublishedLinkBuilders): SponsorsModel {
+  assertKnownRoles(view);
   if (view.routeKey.level === 'state') {
     return {
       kind: 'state',
