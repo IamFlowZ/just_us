@@ -2,7 +2,7 @@
 id: M2-06
 title: Legislator page
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -43,3 +43,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
 - 2026-12-19 note amended to v0.2 for M2-05 §12 (`getSitePages().legislators`, limits/roles/types from read-models, structured route keys, injectable `LinkTargets`, no own error codes, decisions recorded; D18: Tyler Johnson's 301 Senate positions were marked removed on 2026-12-11 and Blake Johnson holds them live until M2-14). Orchestrator settled the date formatter: `calendar-dates.ts` (`formatCalendarDate`, `formatDisplayTime`) implemented by M2-05; note edited accordingly. Implementation waits for M2-05 to merge.
+- 2026-12-19 M2-05 merged; worktree `.claude/worktrees/M2-06-legislator-page`, branch `card/M2-06-legislator-page`, test db `justus_m2_06_test`; moved to implementation.
