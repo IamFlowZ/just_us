@@ -95,9 +95,11 @@ export function digestCoverage(overrides: Partial<QaDigestCoverage> = {}): QaDig
     resolutions: 176,
     resolutionsWithCurrentDigest: 174,
     sourceDigestNotCurrent: 0,
+    sourceDigestDeferred: 0,
     multipleCurrentDigests: 0,
     examples: {
       sourceDigestNotCurrent: [],
+      sourceDigestDeferred: [],
       multipleCurrentDigests: [],
       nonVehicleWithoutSourceDigest: [],
     },

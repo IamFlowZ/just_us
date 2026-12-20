@@ -276,13 +276,22 @@ export interface QaDigestCoverage {
   /** hr, sr, hcr, scr: reported, not judged. */
   readonly resolutions: number;
   readonly resolutionsWithCurrentDigest: number;
-  /** Any type: the source payload has a real digest but no current lsa row is on the latest live version. AC1. */
+  /**
+   * Any type: the stored source payload has a real digest and the bill has at least one live version, but no
+   * current lsa row sits on its latest live version. A loader defect or an ambiguous digest: the check fails.
+   */
   readonly sourceDigestNotCurrent: number;
+  /**
+   * Any type: the stored source payload has a real digest but the bill has no live version, so the loader
+   * deferred it (M2-11 outcome `deferred`). The first run that sees a version attaches it: the check warns (M2-13).
+   */
+  readonly sourceDigestDeferred: number;
   /** Any type: more than one current lsa row. */
   readonly multipleCurrentDigests: number;
   /** First 25 identifiers per anomaly. */
   readonly examples: {
     readonly sourceDigestNotCurrent: readonly string[];
+    readonly sourceDigestDeferred: readonly string[];
     readonly multipleCurrentDigests: readonly string[];
     readonly nonVehicleWithoutSourceDigest: readonly string[];
   };

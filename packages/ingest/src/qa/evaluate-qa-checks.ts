@@ -177,6 +177,9 @@ const DIGEST_LOADER_REMEDY =
 /** What to do when coverage is low: upstream is usually just behind. */
 const DIGEST_UPSTREAM_REMEDY =
   "upstream has no digest yet (new introductions take a day or two); the bill page shows 'no official summary yet'; re-check after the next run";
+/** What to do about a deferred digest (M2-13): nothing unless it persists. */
+const DIGEST_DEFERRED_REMEDY =
+  'upstream has a digest but no bill version yet; the next run that sees a version attaches it; if a bill stays listed after the weekly rescan, check its versions upstream';
 
 function describeDigestCoverage(coverage: QaDigestCoverage): string {
   const ratio =
@@ -186,7 +189,7 @@ function describeDigestCoverage(coverage: QaDigestCoverage): string {
 }
 
 function indianaDigestCoverage(report: QaReportSections, thresholds: QaThresholds): QaCheck {
-  const expectation = `every bill with a digest upstream has one current digest on its latest version; ≥ ${percent(thresholds.indianaDigestCoverageMin)} of bills and joint resolutions have one; only vehicle bills lack one upstream`;
+  const expectation = `every bill with a digest upstream and a live version has one current digest on its latest version; ≥ ${percent(thresholds.indianaDigestCoverageMin)} of bills and joint resolutions have one; only vehicle bills lack one upstream`;
   if (report.digests.length === 0) {
     return check('indiana-digest-coverage', 'pass', 'no Indiana bills', expectation);
   }
@@ -223,15 +226,25 @@ function indianaDigestCoverage(report: QaReportSections, thresholds: QaThreshold
   const nonVehicle = report.digests.filter(
     (coverage) => coverage.examples.nonVehicleWithoutSourceDigest.length > 0,
   );
-  if (low.length > 0 || nonVehicle.length > 0) {
+  // M2-13: a digest with no version to attach to is upstream timing, not a loader defect.
+  const deferred = report.digests.filter((coverage) => coverage.sourceDigestDeferred > 0);
+  if (low.length > 0 || nonVehicle.length > 0 || deferred.length > 0) {
+    const listedDeferred = deferred.map(
+      (coverage) =>
+        `${coverage.session}: ${count(coverage.sourceDigestDeferred)} with a digest upstream but no version yet (${listed(coverage.examples.sourceDigestDeferred)})`,
+    );
     const listedNonVehicle = nonVehicle.map(
       (coverage) =>
         `${coverage.session} without a digest upstream: ${listed(coverage.examples.nonVehicleWithoutSourceDigest)}`,
     );
+    const remedies = [
+      ...(low.length > 0 || nonVehicle.length > 0 ? [DIGEST_UPSTREAM_REMEDY] : []),
+      ...(deferred.length > 0 ? [DIGEST_DEFERRED_REMEDY] : []),
+    ];
     return check(
       'indiana-digest-coverage',
       'warn',
-      `${[summary, ...listedNonVehicle].join('; ')}; ${DIGEST_UPSTREAM_REMEDY}`,
+      [summary, ...listedDeferred, ...listedNonVehicle, ...remedies].join('; '),
       expectation,
     );
   }
