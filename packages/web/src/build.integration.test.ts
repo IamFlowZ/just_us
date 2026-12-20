@@ -22,6 +22,15 @@ import {
   TEST_WEB_LOGIN_ROLE,
 } from './testing/web-login-role-for-tests.js';
 
+/**
+ * This suite's own login role, named per process: roles are cluster-wide, and the same file running
+ * in another worktree drops its role in afterAll, which failed this build mid-run (2026-12-20).
+ */
+const BUILD_TEST_ROLE = {
+  roleName: `justus_web_build_${process.pid}`,
+  password: TEST_WEB_LOGIN_ROLE.password,
+} as const;
+
 const execFileAsync = promisify(execFile);
 /** Example connection strings in @just-us/db's parser (database-admin.ts), bundled since M2-09. */
 const DOCUMENTED_CONNECTION_STRING_TEMPLATES = [
@@ -90,12 +99,13 @@ describe('the built site passes every web check (M2-04)', () => {
     webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
       resolveTestDatabaseConnectionString(),
+      BUILD_TEST_ROLE,
     );
   });
 
   afterAll(async () => {
     await Promise.all(outDirectories.map((path) => rm(path, { recursive: true, force: true })));
-    await dropTestWebLoginRole(testDatabase.pool);
+    await dropTestWebLoginRole(testDatabase.pool, BUILD_TEST_ROLE);
   });
 
   async function buildAndCheck() {
@@ -143,7 +153,7 @@ describe('the built site passes every web check (M2-04)', () => {
       const everyFile = await readBuiltSite(outDirectory);
       for (const path of everyFile.files.keys()) {
         const text = readText(everyFile, path) ?? '';
-        expect(text, path).not.toContain(TEST_WEB_LOGIN_ROLE.password);
+        expect(text, path).not.toContain(BUILD_TEST_ROLE.password);
         // The on-demand server chunk bundles @just-us/db's connection-string parser, whose message and
         // doc comment quote two templates; they are not credentials, so they are removed first.
         const withoutTemplates = DOCUMENTED_CONNECTION_STRING_TEMPLATES.reduce(
