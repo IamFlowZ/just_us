@@ -66,7 +66,8 @@ interface M206Legislator {
   }[];
 }
 
-// M2-07 §3.1 as adopted by M2-05 §3.3.
+// M2-07 §3.1 as adopted by M2-05 §3.3, plus `detailPending` (M2-05 review fix: an unfetched federal
+// bill is a typed state; the orchestrator updates M2-07's note).
 interface M207Bill {
   readonly routeKey: BillRouteKey;
   readonly slug: string;
@@ -78,6 +79,7 @@ interface M207Bill {
   readonly introducedOn: IsoDate | null;
   readonly latestAction: { readonly actedOn: IsoDate; readonly description: string } | null;
   readonly officialPageUrl: string | null;
+  readonly detailPending: boolean;
   readonly federalSponsor: {
     readonly bioguideId: string;
     readonly firstName: string;

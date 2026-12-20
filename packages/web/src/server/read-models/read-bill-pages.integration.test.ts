@@ -37,6 +37,7 @@ describe('readBillPages', () => {
     expect(views.map((entry) => entry.slug)).toEqual([
       BILLS.federalHouseBill,
       BILLS.federalSenateBill,
+      BILLS.federalPendingBill,
       BILLS.indianaHouseBill,
       BILLS.indianaSecondBill,
       BILLS.indianaEmptyBill,
@@ -55,7 +56,23 @@ describe('readBillPages', () => {
       introducedOn: '2025-01-03',
       latestAction: { actedOn: '2026-03-01', description: 'Passed Senate with an amendment.' },
       officialPageUrl: 'https://www.congress.gov/bill/119th-congress/house-bill/5',
+      detailPending: false,
     });
+  });
+
+  it('gives a federal bill known only from its listing a pending state, not an error or a zero', () => {
+    expect(view(BILLS.federalPendingBill)).toMatchObject({
+      routeKey: { level: 'federal', sessionIdentifier: '119', billType: 's', number: 3257 },
+      identifier: 'S. 3257',
+      detailPending: true,
+      federalSponsor: null,
+      federalCosponsorCount: null,
+      sponsorships: [],
+      officialSummaryCandidates: [],
+    });
+    expect(views.filter((entry) => entry.detailPending).map((entry) => entry.slug)).toEqual([
+      BILLS.federalPendingBill,
+    ]);
   });
 
   it('reads the federal sponsor from raw and links our member through the bioguide id', () => {

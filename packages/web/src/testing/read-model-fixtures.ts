@@ -16,7 +16,12 @@ const FIXTURES_DIRECTORY = new URL('../server/read-models/fixtures/', import.met
 const INSTANT_FIELDS: ReadonlySet<string> = new Set(['actedAt', 'generatedAt', 'votedAt']);
 
 const fixtureFileSchema = z.object({
-  header: z.object({ recordedAt: z.string(), database: z.literal('justus') }),
+  // Rows come from the dev database; a stored value with no dev example (an unfetched bill's listing
+  // raw) is copied from another recorded fixture and names it in `copiedFrom`.
+  header: z.union([
+    z.object({ recordedAt: z.string(), database: z.literal('justus') }),
+    z.object({ recordedAt: z.string(), database: z.null(), copiedFrom: z.string().min(1) }),
+  ]),
 });
 
 function reviveInstants(key: string, value: unknown): unknown {

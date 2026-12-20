@@ -126,7 +126,7 @@ describe('readSitePages', () => {
     expect(links.filter((link) => !emitted.has(link.path))).toEqual([]);
   });
 
-  it('sends the same 12 selects in one repeatable-read, read-only transaction for 5 bills or 40', async () => {
+  it('sends the same 12 selects in one repeatable-read, read-only transaction for 6 bills or 41', async () => {
     const recording = createRecordingDatabase(testDatabase.pool);
     await readSitePages(recording.db, LEGISLATOR_PAGE_LIMITS);
     const small = recording.statements();
@@ -146,7 +146,7 @@ describe('readSitePages', () => {
     }
     recording.clear();
     const pages = await readSitePages(recording.db, LEGISLATOR_PAGE_LIMITS);
-    expect(pages.bills).toHaveLength(5 + EXTRA_BILL_COUNT);
+    expect(pages.bills).toHaveLength(6 + EXTRA_BILL_COUNT);
     const large = recording.statements();
 
     expect(large).toEqual(small);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadBillPageRows } from '../../testing/read-model-fixtures.js';
+import { loadBillPageRows, loadStoredJson } from '../../testing/read-model-fixtures.js';
 import { WebStoredDataInvalidError } from '../errors.js';
 import { assembleBillPageViews } from './assemble-bill-page-views.js';
 import type { BillPageView } from './bill-page-view.js';
@@ -128,6 +128,10 @@ describe('assembleBillPageViews on recorded rows', () => {
     }
   });
 
+  it('marks every recorded (detail-fetched) bill as not pending', () => {
+    expect(views.every((entry) => !entry.detailPending)).toBe(true);
+  });
+
   it('is frozen plain JSON', () => {
     expect(Object.isFrozen(view('hr-1-119').officialSummaryCandidates[0])).toBe(true);
     expect(JSON.parse(JSON.stringify(views))).toEqual(views);
@@ -162,6 +166,51 @@ describe('assembleBillPageViews on edited rows', () => {
       ),
     };
     expect(() => assembleBillPageViews(edited)).toThrow(/bills\.raw->'sponsors'->0 of hr-1-119/);
+  });
+
+  it('gives a federal bill whose detail is not fetched a pending state, ignoring its listing raw', () => {
+    const listing = loadStoredJson('bill-listing-raw.json', 'listings')['s-3257-119'];
+    const edited: BillPageRows = {
+      ...rows,
+      bills: rows.bills.map((root) =>
+        root === federalRoot
+          ? { ...root, detailFetched: false, rawSponsor: null, rawCosponsors: null }
+          : root,
+      ),
+    };
+    expect(listing).not.toHaveProperty('sponsors');
+    expect(assembleBillPageViews(edited)[0]).toMatchObject({
+      slug: 'hr-1-119',
+      detailPending: true,
+      federalSponsor: null,
+      federalCosponsorCount: null,
+    });
+  });
+
+  it('still throws for a fetched federal bill with no sponsor in raw', () => {
+    const edited: BillPageRows = {
+      ...rows,
+      bills: rows.bills.map((root) =>
+        root === federalRoot ? { ...root, rawSponsor: null } : root,
+      ),
+    };
+    expect(() => assembleBillPageViews(edited)).toThrow(WebStoredDataInvalidError);
+  });
+
+  it('marks a pending Indiana bill pending too, with its federal fields null as always', () => {
+    const edited: BillPageRows = {
+      ...rows,
+      bills: rows.bills.map((root) =>
+        root.slug === 'hb-1001-2026' ? { ...root, detailFetched: false } : root,
+      ),
+    };
+    expect(
+      assembleBillPageViews(edited).find((entry) => entry.slug === 'hb-1001-2026'),
+    ).toMatchObject({
+      detailPending: true,
+      federalSponsor: null,
+      federalCosponsorCount: null,
+    });
   });
 
   it('throws on an unknown sponsorship role', () => {

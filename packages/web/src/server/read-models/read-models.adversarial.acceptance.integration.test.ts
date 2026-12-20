@@ -69,7 +69,11 @@ describe('M2-05 read models, adversarial', () => {
 
   const db = (): DatabaseExecutor => testDatabase.db;
 
-  async function federalBill(number: number, extra: { raw?: unknown } = {}): Promise<string> {
+  /** A fetched federal bill by default (its raw is the detail payload); `detailFetchedAt: null` = listing only. */
+  async function federalBill(
+    number: number,
+    extra: { raw?: unknown; detailFetchedAt?: Date | null } = {},
+  ): Promise<string> {
     return insertTestBill(db(), {
       sessionId: federalSession,
       level: 'federal',
@@ -80,6 +84,10 @@ describe('M2-05 read models, adversarial', () => {
       slug: `hr-${number}-119`,
       title: `Federal bill ${number}`,
       raw: extra.raw === undefined ? { sponsors: [SPONSOR] } : extra.raw,
+      detailFetchedAt:
+        extra.detailFetchedAt === undefined
+          ? new Date('2026-09-27T12:00:00.000Z')
+          : extra.detailFetchedAt,
     });
   }
 
@@ -751,6 +759,19 @@ describe('M2-05 read models, adversarial', () => {
         isHouseMember: true,
       });
       expect(federal?.federalCosponsorCount).toBe(0);
+    });
+
+    it('a federal bill known only from its listing never parses raw: garbage there is pending, not an error', async () => {
+      await federalBill(44, {
+        raw: { sponsors: SECRET, cosponsors: 'nope' },
+        detailFetchedAt: null,
+      });
+      const [pending] = await readBillPages(db(), { kind: 'keys', keys: ['hr-44-119'] });
+      expect(pending).toMatchObject({
+        detailPending: true,
+        federalSponsor: null,
+        federalCosponsorCount: null,
+      });
     });
 
     it('an unknown sponsorship role throws in both the bill and the legislator read', async () => {

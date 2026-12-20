@@ -41,6 +41,11 @@ export interface BillRootRow {
   readonly latestActionOn: string | null;
   readonly latestActionText: string | null;
   readonly sourceUrl: string | null;
+  /**
+   * bills.detail_fetched_at is not null. False for a bill discovered from a listing whose detail has
+   * not been fetched yet (normal between budgeted runs): its raw is the listing, with no sponsors.
+   */
+  readonly detailFetched: boolean;
   /** Federal only: raw->'sponsors'->0, unparsed. */
   readonly rawSponsor: unknown;
   /** Federal only: raw->'cosponsors', unparsed (null when absent). */
@@ -159,6 +164,7 @@ export async function queryBillRoots(
       latestActionOn: bills.latestActionOn,
       latestActionText: bills.latestActionText,
       sourceUrl: bills.sourceUrl,
+      detailFetched: sql<boolean>`${bills.detailFetchedAt} is not null`,
       rawSponsor: sql<unknown>`case when ${bills.level} = 'federal' then ${rawSponsor} end`,
       rawCosponsors: sql<unknown>`case when ${bills.level} = 'federal' then ${bills.raw} -> 'cosponsors' end`,
       federalSponsorSlug: legislators.slug,

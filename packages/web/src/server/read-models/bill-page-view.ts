@@ -16,9 +16,15 @@ export interface BillPageView {
   readonly latestAction: { readonly actedOn: IsoDate; readonly description: string } | null;
   /** bills.source_url */
   readonly officialPageUrl: string | null;
-  /** Federal only; raw.sponsors[0]. */
+  /**
+   * True while the bill is known only from a listing (bills.detail_fetched_at is null): sponsor,
+   * cosponsor count and child sets are not loaded yet, so the page must not read their absence as
+   * "none". A typed state, normal between budgeted ingest runs.
+   */
+  readonly detailPending: boolean;
+  /** Federal with detail fetched; raw.sponsors[0]. Null for Indiana and while detailPending. */
   readonly federalSponsor: FederalSponsorView | null;
-  /** Federal: raw.cosponsors.count, 0 when absent; Indiana null. */
+  /** Federal with detail fetched: raw.cosponsors.count, 0 when absent. Null for Indiana and while detailPending. */
   readonly federalCosponsorCount: number | null;
   /** Live; withdrawn included. */
   readonly sponsorships: readonly BillSponsorshipView[];

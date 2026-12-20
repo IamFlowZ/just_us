@@ -53,6 +53,7 @@ function loadRecordedValues() {
   const documents = loadStoredJson('vote-documents.json', 'documents');
   const structured = loadStoredJson('summary-structured.json', 'structured');
   const tieBreakers = loadStoredJson('senate-tie-breakers.json', 'tieBreakers');
+  const listings = loadStoredJson('bill-listing-raw.json', 'listings');
   const crsStructured = z.object({ actionDate: z.string() }).loose().parse(structured['crs']);
   return {
     indianaMemberSponsor: pick('indiana-member').sponsor,
@@ -67,6 +68,8 @@ function loadRecordedValues() {
     crsStructured,
     lsaStructured: structured['lsa'],
     yeaTieBreaker: tieBreakers['119-2-00009'],
+    /** A Congress.gov /bill listing item: what raw holds before the detail fetch. */
+    listingRaw: z.object({ title: z.string() }).loose().parse(listings['s-3257-119']),
   };
 }
 
@@ -100,7 +103,12 @@ export const SCENARIO_BILL_SLUGS = {
   indianaSecondBill: 'hb-1002-2026',
   /** No versions, sponsorships, actions or roll calls. */
   indianaEmptyBill: 'sjr-1-2026',
+  /** Discovered from the recorded /bill listing, detail not fetched yet: raw has no sponsors. */
+  federalPendingBill: 's-3257-119',
 } as const;
+
+/** When the scenario's fetched bills had their detail fetched. */
+export const SCENARIO_DETAIL_FETCHED_AT = new Date('2026-09-27T12:00:00.000Z');
 
 /** Natural keys of the scenario's votes. */
 export const SCENARIO_VOTE_KEYS = {
@@ -272,6 +280,7 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     number: 5,
     identifier: 'H.R. 5',
     slug: SCENARIO_BILL_SLUGS.federalHouseBill,
+    detailFetchedAt: SCENARIO_DETAIL_FETCHED_AT,
     title: 'Test Federal House Bill',
     officialTitle: 'To test the read models.',
     introducedOn: '2025-01-03',
@@ -423,6 +432,7 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     number: 7,
     identifier: 'S. 7',
     slug: SCENARIO_BILL_SLUGS.federalSenateBill,
+    detailFetchedAt: SCENARIO_DETAIL_FETCHED_AT,
     title: 'Test Federal Senate Bill',
     introducedOn: '2025-02-10',
     latestActionOn: '2025-02-10',
@@ -449,6 +459,7 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     number: 1001,
     identifier: 'HB 1001',
     slug: SCENARIO_BILL_SLUGS.indianaHouseBill,
+    detailFetchedAt: SCENARIO_DETAIL_FETCHED_AT,
     title: 'Test Indiana House Bill',
     introducedOn: '2026-01-06',
     latestActionOn: '2026-02-10',
@@ -534,6 +545,7 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     number: 1002,
     identifier: 'HB 1002',
     slug: SCENARIO_BILL_SLUGS.indianaSecondBill,
+    detailFetchedAt: SCENARIO_DETAIL_FETCHED_AT,
     title: 'Test Second Indiana House Bill',
     introducedOn: '2026-01-07',
     latestActionOn: '2026-01-07',
@@ -557,8 +569,26 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     number: 1,
     identifier: 'SJR 1',
     slug: SCENARIO_BILL_SLUGS.indianaEmptyBill,
+    detailFetchedAt: SCENARIO_DETAIL_FETCHED_AT,
     title: 'Test Empty Joint Resolution',
     introducedOn: '2026-01-08',
+  });
+
+  // A federal bill known only from the listing (detail_fetched_at null), as between budgeted runs.
+  const federalPendingBill = await insertTestBill(db, {
+    sessionId: federalSession,
+    level: 'federal',
+    chamber: 'senate',
+    billType: 's',
+    number: 3257,
+    identifier: 'S. 3257',
+    slug: SCENARIO_BILL_SLUGS.federalPendingBill,
+    title: recorded.listingRaw.title,
+    introducedOn: '2025-11-20',
+    latestActionOn: '2026-09-24',
+    latestActionText: 'Passed Senate with an amendment by Unanimous Consent.',
+    raw: recorded.listingRaw,
+    detailFetchedAt: null,
   });
 
   // Votes.
@@ -726,6 +756,7 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
       indianaHouseBill,
       indianaSecondBill,
       indianaEmptyBill,
+      federalPendingBill,
     },
     voteIds: { houseVote, senateVote, indianaSenateVote, removedVote },
     federalRepresentativeBioguideId: recorded.indianaMemberSponsor.bioguideId,

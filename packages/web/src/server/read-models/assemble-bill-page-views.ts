@@ -1,6 +1,7 @@
 /**
  * Pure: the bill query rows → frozen BillPageView[], in B1's order. Parses the stored jsonb at the
- * boundary (sponsor, cosponsors, links, crs structured), narrows roles, converts instants to ISO,
+ * boundary (sponsor, cosponsors, links, crs structured; the federal sponsor only once the bill's detail
+ * is fetched), narrows roles, converts instants to ISO,
  * and orders official-summary candidates best-first.
  */
 import type {
@@ -124,7 +125,9 @@ function toSummaryCandidate(billSlug: string, row: BillSummaryRow): OfficialSumm
 }
 
 function toBillPageView(root: BillRootRow, children: BillChildren): BillPageView {
-  const isFederal = root.level === 'federal';
+  // A federal bill's raw holds the detail payload only once fetched; before that it is the listing,
+  // so the sponsor is unknown (not invalid). A fetched bill whose raw breaks the schema still throws.
+  const readsFederalDetail = root.level === 'federal' && root.detailFetched;
   return {
     routeKey: {
       level: root.level,
@@ -144,14 +147,15 @@ function toBillPageView(root: BillRootRow, children: BillChildren): BillPageView
         ? null
         : { actedOn: root.latestActionOn, description: root.latestActionText },
     officialPageUrl: root.sourceUrl,
-    federalSponsor: isFederal
+    detailPending: !root.detailFetched,
+    federalSponsor: readsFederalDetail
       ? parseFederalSponsor(root.rawSponsor, {
           billSlug: root.slug,
           billChamber: root.chamber,
           legislatorSlug: root.federalSponsorSlug,
         })
       : null,
-    federalCosponsorCount: isFederal
+    federalCosponsorCount: readsFederalDetail
       ? parseFederalCosponsorCount(root.rawCosponsors, root.slug)
       : null,
     sponsorships: children.sponsorships.map((row) => toSponsorshipView(root.slug, row)),

@@ -168,6 +168,8 @@ export interface TestBillInput {
   readonly sourceUrl?: string | null;
   /** The stored source payload; copy recorded values, never invent them. */
   readonly raw?: unknown;
+  /** Default null: known from a listing only (federal detail not fetched yet). */
+  readonly detailFetchedAt?: Date | null;
 }
 
 /** Inserts a bill from the `manual` source; returns its id. */
@@ -191,6 +193,7 @@ export async function insertTestBill(db: DatabaseExecutor, input: TestBillInput)
       latestActionText: input.latestActionText ?? null,
       sourceUrl: input.sourceUrl ?? null,
       raw: input.raw ?? null,
+      detailFetchedAt: input.detailFetchedAt ?? null,
     })
     .returning({ id: bills.id });
   return singleRow(inserted, `bill ${input.slug}`).id;

@@ -1,7 +1,7 @@
 {
   "header": {
     "database": "justus",
-    "recordedAt": "2026-12-19T19:39:26.780Z",
+    "recordedAt": "2026-12-20T02:21:45.786Z",
     "trimmed": null
   },
   "rows": {
@@ -1852,6 +1852,7 @@
       {
         "billType": "hr",
         "chamber": "house",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "641ae0a8-e84a-4860-8aa6-1a5fd86e4071",
         "identifier": "H.R. 1",
@@ -1883,6 +1884,7 @@
       {
         "billType": "hr",
         "chamber": "house",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "16bfe578-31eb-4401-9e78-b0116b3d0a0f",
         "identifier": "H.R. 6500",
@@ -1917,6 +1919,7 @@
       {
         "billType": "hr",
         "chamber": "house",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "ca6757f4-df7e-46ab-b4cf-1c467cc7427f",
         "identifier": "H.R. 9535",
@@ -1951,6 +1954,7 @@
       {
         "billType": "hr",
         "chamber": "house",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "f4bb36e0-bad4-4423-a265-9e4f20cc4112",
         "identifier": "H.R. 10401",
@@ -1985,6 +1989,7 @@
       {
         "billType": "s",
         "chamber": "senate",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "72220cad-eb25-478c-8d3d-5625f41cb4e0",
         "identifier": "S. 68",
@@ -2018,6 +2023,7 @@
       {
         "billType": "s",
         "chamber": "senate",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "5c3df04b-ffc1-4c93-948b-e95bf70b7f6e",
         "identifier": "S. 2398",
@@ -2052,6 +2058,7 @@
       {
         "billType": "hb",
         "chamber": "house",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "12436564-7e9a-4b2d-99c4-3c7167ca3559",
         "identifier": "HB 1001",
@@ -2072,6 +2079,7 @@
       {
         "billType": "sb",
         "chamber": "senate",
+        "detailFetched": true,
         "federalSponsorSlug": null,
         "id": "6106c8c5-1f06-432c-ae6f-f682ba2cdcd0",
         "identifier": "SB 40",
