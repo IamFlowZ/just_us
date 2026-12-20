@@ -30,6 +30,10 @@ import {
   dropTestWebLoginRole,
 } from '../testing/web-login-role-for-tests.js';
 
+/** True when the text has no lone surrogate (so it encodes to valid UTF-8). */
+const isWellFormedText = (text: string): boolean =>
+  !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text);
+
 const execFileAsync = promisify(execFile);
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const ASTRO_CLI = join(
@@ -162,7 +166,7 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
         expect(document.title.length, relativePath).toBeLessThanOrEqual(
           MAX_DOCUMENT_TITLE_CHARACTERS,
         );
-        expect(document.title.isWellFormed(), relativePath).toBe(true);
+        expect(isWellFormedText(document.title), relativePath).toBe(true);
         const report = await validator.validateString(html, relativePath);
         const messages = report.results.flatMap((entry) => entry.messages);
         for (const message of messages) {

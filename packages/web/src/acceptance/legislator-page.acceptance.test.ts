@@ -31,6 +31,10 @@ import {
 import { renderAstroComponent } from '@/testing/render-astro';
 import { LOADED } from '@/testing/representative-data';
 
+/** True when the text has no lone surrogate (so it encodes to valid UTF-8). */
+const isWellFormedText = (text: string): boolean =>
+  !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text);
+
 const AS_OF = '2026-12-19';
 const FAKE_BUILT: LinkTargets = { billHref: billPath, voteHref: votePath };
 const TITLE_SUFFIX_LENGTH = formatDocumentTitle('').length;
@@ -164,7 +168,7 @@ describe('(1) document title fitting', () => {
     for (const slug of ['mark-genda', 'greg-walker', 'andy-zay', 'andre-carson'] as const) {
       const { pageTitle } = toLegislatorPageModel(withName(slug, name), AS_OF);
       expect(formatDocumentTitle(pageTitle).length).toBeLessThanOrEqual(70);
-      expect(pageTitle.isWellFormed()).toBe(true);
+      expect(isWellFormedText(pageTitle)).toBe(true);
       if (pageTitle.endsWith('…')) {
         const kept = pageTitle.slice(0, -1);
         expect([' ', undefined]).toContain(name[kept.length]);
@@ -176,7 +180,7 @@ describe('(1) document title fitting', () => {
     for (let count = 25; count <= 45; count += 1) {
       const name = '𝔄'.repeat(count);
       const { pageTitle } = toLegislatorPageModel(withName('mark-genda', name), AS_OF);
-      expect(pageTitle.isWellFormed(), `count ${count}`).toBe(true);
+      expect(isWellFormedText(pageTitle), `count ${count}`).toBe(true);
       expect(formatDocumentTitle(pageTitle).length).toBeLessThanOrEqual(70);
     }
   });
