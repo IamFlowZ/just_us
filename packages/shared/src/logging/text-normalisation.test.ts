@@ -341,7 +341,9 @@ describe('normalisedViews — bounded work', () => {
 
   it.each([
     ['a run of backslashes', '\\'.repeat(QUARTER_MEBIBYTE)],
-    ['runs of backslashes that end in another letter', `${'\\'.repeat(999)}x`.repeat(262)],
+    // Runs long enough that a pattern rescanning each run from every position inside it (no
+    // `(?<!\\)` guard) costs about five times the calibrated allowance (M2-20 review).
+    ['runs of backslashes that end in another letter', `${'\\'.repeat(8_191)}x`.repeat(32)],
     ['JSON escapes only', '\\n'.repeat(QUARTER_MEBIBYTE / 2)],
     ['an unterminated reference', `&${'a'.repeat(QUARTER_MEBIBYTE - 1)}`],
     ['unterminated numeric references', quarterMebibyteOf(`&#${'1'.repeat(30)}`.repeat(8_192))],

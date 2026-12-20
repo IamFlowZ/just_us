@@ -6,6 +6,7 @@ import { MAX_NORMALISATION_ROUNDS, type NormalisedView } from '../text-normalisa
 import {
   createWorkTally,
   NO_WORK_METER,
+  WORK_OPERATIONS,
   type WorkMeter,
   type WorkOperation,
   type WorkTotals,
@@ -67,13 +68,12 @@ export function measureWork(run: (meter: WorkMeter) => unknown): WorkTotals {
  * {@link LINEAR_WORK_PER_INPUT_CODE_UNIT} times `inputLength`.
  */
 export function assertLinearWork(totals: WorkTotals, inputLength: number): void {
-  const violations = Object.entries(LINEAR_WORK_PER_INPUT_CODE_UNIT).flatMap(
-    ([operation, perCodeUnit]) => {
-      const total = totals[operation as WorkOperation];
-      const allowed = perCodeUnit * inputLength;
-      return total > allowed ? [`${operation}: ${total} > ${perCodeUnit} × ${inputLength}`] : [];
-    },
-  );
+  const violations = WORK_OPERATIONS.flatMap((operation) => {
+    const perCodeUnit = LINEAR_WORK_PER_INPUT_CODE_UNIT[operation];
+    const total = totals[operation];
+    const allowed = perCodeUnit * inputLength;
+    return total > allowed ? [`${operation}: ${total} > ${perCodeUnit} × ${inputLength}`] : [];
+  });
   if (violations.length > 0) {
     throw new LinearBoundExceededError(
       `work is not linear in an input of ${inputLength} code units: ${violations.join('; ')}`,
@@ -93,6 +93,24 @@ export type MeteredLineRedactor = (line: string, meter: WorkMeter) => string;
 /** A scrub of the original and of each normalised view: the most pattern passes one string gets. */
 export const MAX_PATTERN_PASSES_PER_STRING = 1 + MAX_NORMALISATION_ROUNDS;
 
+/**
+ * How much of a long input is timed first, on its own. A quadratic regression on a quarter
+ * mebibyte runs for minutes inside one synchronous call, which no test timeout can interrupt; on
+ * 16 KiB it fails the calibrated timing in well under a second, before the full-size runs start.
+ */
+export const PREFIX_PROBE_LENGTH = 16 * 1_024;
+
+/** Times `run` on the first {@link PREFIX_PROBE_LENGTH} code units of a longer `text`. */
+function assertPrefixWithinCalibratedLinearTime(
+  run: (text: string) => unknown,
+  text: string,
+): void {
+  if (text.length > PREFIX_PROBE_LENGTH) {
+    const prefix = text.slice(0, PREFIX_PROBE_LENGTH);
+    assertWithinCalibratedLinearTime(() => run(prefix), prefix.length);
+  }
+}
+
 /** Throws a {@link LinearBoundExceededError} when `total` of `operation` exceeds `limit`. */
 function assertAtMost(operation: WorkOperation, total: number, limit: number): void {
   if (total > limit) {
@@ -103,12 +121,14 @@ function assertAtMost(operation: WorkOperation, total: number, limit: number): v
 /**
  * Normalises `text` with `normalise`, holding it to linear work: at most
  * {@link MAX_NORMALISATION_ROUNDS} rounds, no more code units written than rounds × input, the
- * per-code-unit bounds, and the calibrated time. Returns the views.
+ * per-code-unit bounds, and the calibrated time (of a prefix first, then of the whole). Returns the
+ * views.
  */
 export function assertLinearNormalisation(
   normalise: MeteredNormaliser,
   text: string,
 ): readonly NormalisedView[] {
+  assertPrefixWithinCalibratedLinearTime((prefix) => normalise(prefix, NO_WORK_METER), text);
   let views: readonly NormalisedView[] = [];
   const work = measureWork((meter) => {
     views = normalise(text, meter);
@@ -128,9 +148,11 @@ export function assertLinearNormalisation(
 /**
  * Scrubs `text` with `scrub`, holding it to linear work: at most
  * {@link MAX_PATTERN_PASSES_PER_STRING} pattern passes, each over at most the input's length, the
- * per-code-unit bounds, and the calibrated time. Returns the scrubbed text.
+ * per-code-unit bounds, and the calibrated time (of a prefix first, then of the whole). Returns the
+ * scrubbed text.
  */
 export function assertLinearScrub(scrub: MeteredScrubber, text: string): string {
+  assertPrefixWithinCalibratedLinearTime((prefix) => scrub(prefix, NO_WORK_METER), text);
   let scrubbed = '';
   const work = measureWork((meter) => {
     scrubbed = scrub(text, meter);
@@ -147,15 +169,18 @@ export function assertLinearScrub(scrub: MeteredScrubber, text: string): string 
 }
 
 /**
- * Redacts a serialised log line with `redactLine`, holding the counted work to the per-code-unit
- * bounds of the line's length. Returns the counted work, for tighter assertions by the caller. No
- * timing: the regular-expression scans inside are covered by {@link assertLinearScrub}, and what is
- * left (visiting values, numbering duplicate keys) is all counted.
+ * Redacts a serialised log line with `redactLine`, holding it to the calibrated time and the counted
+ * work to the per-code-unit bounds of the line's length. Returns the counted work, for tighter
+ * assertions by the caller. Timed as well as counted, because not every cost is counted: a set of
+ * taken keys turned into an array scanned with `includes` tries no more spellings but compares
+ * quadratically. Timed first, so a regression fails before the counted run repeats its cost. No
+ * prefix probe: a serialised record cannot be cut short and stay JSON.
  */
 export function assertLinearLineRedaction(
   redactLine: MeteredLineRedactor,
   line: string,
 ): WorkTotals {
+  assertWithinCalibratedLinearTime(() => redactLine(line, NO_WORK_METER), line.length);
   const work = measureWork((meter) => redactLine(line, meter));
   assertLinearWork(work, line.length);
   return work;
