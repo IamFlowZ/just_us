@@ -6,7 +6,6 @@
  * budget (woff2 is already compressed, so raw bytes). Pure core plus a thin command.
  */
 import { gzipSync } from 'node:zlib';
-import { JSDOM } from 'jsdom';
 import {
   BYTES_PER_KIBIBYTE,
   classifyBuiltPageAgainst,
@@ -15,16 +14,13 @@ import {
 } from '../src/server/page-types.js';
 import {
   type BuiltSite,
-  listBuiltPages,
+  iterateBuiltPages,
   readBuiltSite,
   readText,
   toSiteFilePath,
 } from './built-site.js';
-import {
-  collectModuleClosure,
-  listPageModuleUrls,
-  partitionPageModuleUrls,
-} from './island-assets.js';
+import { collectModuleClosure, partitionPageModuleUrls } from './island-assets.js';
+import { extractPageFacts } from './page-facts.js';
 import { runWebScript } from './run-web-script.js';
 
 const GZIP_LEVEL = 9;
@@ -46,7 +42,7 @@ export interface WeightFailure {
   readonly detail: string;
 }
 
-const gzippedSize = (bytes: Uint8Array): number => gzipSync(bytes, { level: GZIP_LEVEL }).length;
+const textEncoder = new TextEncoder();
 
 /** True when a CSS unicode-range ('U+0000-00FF,U+0131') covers the code point; absent covers all. */
 export function unicodeRangeCovers(unicodeRange: string | undefined, codePoint: number): boolean {
@@ -92,6 +88,76 @@ function resolveAssetPath(reference: string, fromPath: string): readonly string[
   return [decodeURIComponent(new URL(reference, base).pathname.slice(1))];
 }
 
+/**
+ * gzip level 9 output length of `bytes`. One-shot on purpose: the compressed buffer is dropped as
+ * soon as it is measured, and the input is a single file already in memory, so a stream would add
+ * an async boundary without lowering the peak.
+ */
+export function gzipByteLength(bytes: Uint8Array): number {
+  return gzipSync(bytes, { level: GZIP_LEVEL }).length;
+}
+
+/**
+ * Memoised gzip lengths of a site's linked files (stylesheets and chunks are shared by every page,
+ * so each is compressed once per run, not once per page). Missing files measure zero.
+ */
+export interface LinkedFileMeasure {
+  gzipByteLength(relativePath: string): number;
+  rawByteLength(relativePath: string): number;
+  text(relativePath: string): string;
+  /**
+   * Every file the given module entries load, transitively (island-assets collectModuleClosure),
+   * memoised per entry set: pages of one type share their islands, so each closure is walked once.
+   */
+  moduleClosure(entryPaths: readonly string[]): readonly string[];
+}
+
+export function createLinkedFileMeasure(site: BuiltSite): LinkedFileMeasure {
+  const gzipLengths = new Map<string, number>();
+  const texts = new Map<string, string>();
+  const closures = new Map<string, readonly string[]>();
+  return {
+    moduleClosure(entryPaths) {
+      const key = entryPaths.join('\n');
+      const known = closures.get(key);
+      if (known !== undefined) {
+        return known;
+      }
+      const files = collectModuleClosure(site, entryPaths).files;
+      closures.set(key, files);
+      return files;
+    },
+    gzipByteLength(relativePath) {
+      const known = gzipLengths.get(relativePath);
+      if (known !== undefined) {
+        return known;
+      }
+      const bytes = site.files.get(relativePath);
+      const length = bytes === undefined ? 0 : gzipByteLength(bytes);
+      gzipLengths.set(relativePath, length);
+      return length;
+    },
+    rawByteLength(relativePath) {
+      return site.files.get(relativePath)?.byteLength ?? 0;
+    },
+    text(relativePath) {
+      const known = texts.get(relativePath);
+      if (known !== undefined) {
+        return known;
+      }
+      const text = readText(site, relativePath) ?? '';
+      texts.set(relativePath, text);
+      return text;
+    },
+  };
+}
+
+const sitePaths = (urls: readonly string[]): readonly string[] =>
+  urls.flatMap((url) => {
+    const path = toSiteFilePath(url);
+    return path === undefined ? [] : [path];
+  });
+
 /** The weight of one classified page. Missing referenced files count as zero (the audit reports them). */
 export function measurePageWeight<Name extends string>(
   site: BuiltSite,
@@ -99,59 +165,47 @@ export function measurePageWeight<Name extends string>(
   html: string,
   pageType: Name,
   definition: PageTypeDefinition,
+  linkedFiles: LinkedFileMeasure = createLinkedFileMeasure(site),
 ): PageWeight<Name> {
-  const dom = new JSDOM(html);
-  try {
-    const document = dom.window.document;
-    const stylesheets = [...document.querySelectorAll('link[rel~="stylesheet"][href]')].flatMap(
-      (link) => {
-        const path = toSiteFilePath(link.getAttribute('href') ?? '');
-        return path === undefined ? [] : [path];
-      },
-    );
-    const { sitePaths: moduleEntries } = partitionPageModuleUrls(listPageModuleUrls(document));
-    const modules = collectModuleClosure(site, moduleEntries).files;
-    const linkedFiles = [...new Set([...stylesheets, ...modules])];
-    const encoder = new TextEncoder();
-    const documentBytes =
-      gzippedSize(encoder.encode(html)) +
-      linkedFiles.reduce((sum, path) => {
-        const bytes = site.files.get(path);
-        return sum + (bytes === undefined ? 0 : gzippedSize(bytes));
-      }, 0);
-    const fontFiles = [
-      ...new Set(stylesheets.flatMap((path) => latinFontFiles(readText(site, path) ?? '', path))),
-    ];
-    const fontBytes = fontFiles.reduce(
-      (sum, path) => sum + (site.files.get(path)?.byteLength ?? 0),
-      0,
-    );
-    return {
-      relativePath,
-      pageType,
-      documentBytes,
-      fontBytes,
-      documentBudgetBytes: definition.documentBudgetKibibytes * BYTES_PER_KIBIBYTE,
-      fontBudgetBytes: definition.fontBudgetKibibytes * BYTES_PER_KIBIBYTE,
-    };
-  } finally {
-    dom.window.close();
-  }
+  const page = extractPageFacts(html);
+  const stylesheets = sitePaths(page.stylesheetHrefs);
+  const modules = linkedFiles.moduleClosure(partitionPageModuleUrls(page.moduleUrls).sitePaths);
+  const linked = [...new Set([...stylesheets, ...modules])];
+  const documentBytes =
+    gzipByteLength(textEncoder.encode(html)) +
+    linked.reduce((sum, path) => sum + linkedFiles.gzipByteLength(path), 0);
+  const fontFiles = [
+    ...new Set(stylesheets.flatMap((path) => latinFontFiles(linkedFiles.text(path), path))),
+  ];
+  const fontBytes = fontFiles.reduce((sum, path) => sum + linkedFiles.rawByteLength(path), 0);
+  return {
+    relativePath,
+    pageType,
+    documentBytes,
+    fontBytes,
+    documentBudgetBytes: definition.documentBudgetKibibytes * BYTES_PER_KIBIBYTE,
+    fontBudgetBytes: definition.fontBudgetKibibytes * BYTES_PER_KIBIBYTE,
+  };
 }
 
 export interface WeightReport<Name extends string> {
+  /** The heaviest page (by document bytes) of each page type, in order of first appearance. */
   readonly weights: readonly PageWeight<Name>[];
   readonly failures: readonly WeightFailure[];
 }
 
-/** Measures every page; unclassified pages fail here too, so no page escapes a budget. */
+/**
+ * Measures every page, one at a time, keeping its failures and only the heaviest weight per page
+ * type; unclassified pages fail here too, so no page escapes a budget.
+ */
 export function checkPageWeights<Name extends string>(
   site: BuiltSite,
   pageTypes: Readonly<Record<Name, PageTypeDefinition>>,
 ): WeightReport<Name> {
-  const weights: PageWeight<Name>[] = [];
+  const heaviestByType = new Map<Name, PageWeight<Name>>();
   const failures: WeightFailure[] = [];
-  for (const { relativePath, html } of listBuiltPages(site)) {
+  const linkedFiles = createLinkedFileMeasure(site);
+  for (const { relativePath, html } of iterateBuiltPages(site)) {
     const classified = classifyBuiltPageAgainst(relativePath, pageTypes);
     if (classified.kind !== 'classified') {
       failures.push({ relativePath, detail: `${classified.kind} page: no budget applies` });
@@ -163,8 +217,12 @@ export function checkPageWeights<Name extends string>(
       html,
       classified.pageType,
       pageTypes[classified.pageType],
+      linkedFiles,
     );
-    weights.push(weight);
+    const heaviest = heaviestByType.get(weight.pageType);
+    if (heaviest === undefined || weight.documentBytes > heaviest.documentBytes) {
+      heaviestByType.set(weight.pageType, weight);
+    }
     if (weight.documentBytes > weight.documentBudgetBytes) {
       failures.push({
         relativePath,
@@ -178,7 +236,7 @@ export function checkPageWeights<Name extends string>(
       });
     }
   }
-  return { weights, failures };
+  return { weights: [...heaviestByType.values()], failures };
 }
 
 const kibibytes = (bytes: number): string => (bytes / BYTES_PER_KIBIBYTE).toFixed(1);

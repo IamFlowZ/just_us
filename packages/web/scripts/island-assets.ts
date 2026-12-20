@@ -2,16 +2,10 @@
  * The JavaScript a built page makes the browser load: module scripts and Astro islands, followed
  * through their imports. Astro loads an island through `<astro-island component-url renderer-url
  * before-hydration-url>` and an inline bootstrap script, so reading `<script src>` alone misses the
- * island's component and its framework runtime (M2-04 review, 2026-12-08). Pure over parsed input.
+ * island's component and its framework runtime (M2-04 review, 2026-12-08). The page's entry URLs come
+ * from PageFacts.moduleUrls (page-facts.ts); this module follows them through the built files. Pure.
  */
 import { type BuiltSite, readText, toSiteFilePath } from './built-site.js';
-
-/** The `<astro-island>` attributes that name a module the browser imports. */
-export const ISLAND_MODULE_ATTRIBUTES = [
-  'component-url',
-  'renderer-url',
-  'before-hydration-url',
-] as const;
 
 /**
  * Static imports and re-exports, minified or not: `import{a as b}from"./x.js"`, `import x from './x.js'`,
@@ -25,24 +19,6 @@ const DYNAMIC_IMPORT = /\bimport\(\s*(["'`])([^"'`$\s]+)\1\s*\)/g;
 const FILE_SPECIFIER = /^(?:\.{1,2}\/|\/(?!\/))/;
 /** A specifier that is clearly not a module reference (a string that merely followed `import`). */
 const NOT_A_SPECIFIER = /^(?:meta\b|\.?$)/;
-
-/**
- * Same-origin module URLs a page makes the browser load: every `<script type=module src>` and every
- * `<astro-island>`'s component-url, renderer-url and before-hydration-url, deduplicated, in document
- * order. Cross-origin URLs are kept too (the audit rejects them).
- */
-export function listPageModuleUrls(document: Document): readonly string[] {
-  const scriptUrls = [...document.querySelectorAll('script[type="module"][src]')].map(
-    (script) => script.getAttribute('src') ?? '',
-  );
-  const islandUrls = [...document.querySelectorAll('astro-island')].flatMap((island) =>
-    ISLAND_MODULE_ATTRIBUTES.flatMap((attribute) => {
-      const value = island.getAttribute(attribute);
-      return value === null || value === '' ? [] : [value];
-    }),
-  );
-  return [...new Set([...scriptUrls, ...islandUrls].filter((url) => url !== ''))];
-}
 
 /** Every import specifier in `source`, static and literal dynamic, in source order of each kind. */
 export function listImportSpecifiers(source: string): readonly string[] {
@@ -108,8 +84,9 @@ export function collectModuleClosure(
 }
 
 /**
- * The page's module URLs as site paths, and the cross-origin ones apart: `toSiteFilePath` refuses
- * anything that is not a same-origin absolute path.
+ * The page's module URLs (PageFacts.moduleUrls) as site paths, with the cross-origin ones apart:
+ * `toSiteFilePath` refuses anything that is not a same-origin absolute path. Empty URLs (a
+ * `<script type=module src="">`) name nothing and are dropped.
  */
 export function partitionPageModuleUrls(urls: readonly string[]): {
   readonly sitePaths: readonly string[];
@@ -118,6 +95,9 @@ export function partitionPageModuleUrls(urls: readonly string[]): {
   const sitePaths: string[] = [];
   const crossOrigin: string[] = [];
   for (const url of urls) {
+    if (url === '') {
+      continue;
+    }
     const path = toSiteFilePath(url);
     if (path === undefined) {
       crossOrigin.push(url);

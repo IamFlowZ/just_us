@@ -23,7 +23,7 @@ import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '@just-us/geo/testing';
 import { type Browser, chromium, type Page } from 'playwright';
 import { z } from 'zod';
 import { classifyBuiltPage, type PageTypeName } from '../src/server/page-types.js';
-import { listBuiltPages, readBuiltSite } from './built-site.js';
+import { listBuiltPagePaths, readBuiltSite } from './built-site.js';
 import { runWebScript } from './run-web-script.js';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -355,7 +355,7 @@ runWebScript(async () => {
   const lookupOrigin = readLookupOrigin(process.argv.slice(3));
   const site = await readBuiltSite(directory);
   const onePagePerType = new Map<PageTypeName, string>();
-  for (const { relativePath } of listBuiltPages(site)) {
+  for (const relativePath of listBuiltPagePaths(site)) {
     const classified = classifyBuiltPage(relativePath);
     if (classified.kind === 'classified' && !onePagePerType.has(classified.pageType)) {
       onePagePerType.set(classified.pageType, relativePath);

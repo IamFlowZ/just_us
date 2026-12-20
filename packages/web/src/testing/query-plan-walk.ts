@@ -47,14 +47,99 @@ function mentionsColumn(condition: string, column: string): boolean {
   return new RegExp(`\\b${column}\\b`).test(condition);
 }
 
+/** What the walk needs to know about one index (from pg_index). */
+export interface IndexFacts {
+  readonly leadingColumn: string;
+  /** `pg_get_expr(indpred)` of a partial index, e.g. `(is_current AND (bill_version_id IS NOT NULL))`; null otherwise. */
+  readonly predicate: string | null;
+}
+
+/** Splits `(a AND (b IS NOT NULL))` into its top-level conjuncts `a`, `b IS NOT NULL`. */
+export function splitPredicateConjuncts(predicate: string): readonly string[] {
+  const unwrap = (text: string): string => {
+    let trimmed = text.trim();
+    while (trimmed.startsWith('(') && trimmed.endsWith(')') && closesAtEnd(trimmed)) {
+      trimmed = trimmed.slice(1, -1).trim();
+    }
+    return trimmed;
+  };
+  const conjuncts: string[] = [];
+  const text = unwrap(predicate);
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === '(') {
+      depth += 1;
+    } else if (character === ')') {
+      depth -= 1;
+    } else if (depth === 0 && text.startsWith(' AND ', index)) {
+      conjuncts.push(unwrap(text.slice(start, index)));
+      start = index + ' AND '.length;
+    }
+  }
+  conjuncts.push(unwrap(text.slice(start)));
+  return conjuncts;
+}
+
+/** True when the parenthesis opening `text` closes at its last character. */
+function closesAtEnd(text: string): boolean {
+  let depth = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    depth += text[index] === '(' ? 1 : text[index] === ')' ? -1 : 0;
+    if (depth === 0 && index < text.length - 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const IDENTIFIER = '[a-z_][a-z0-9_]*';
+const CONJUNCT_SHAPES: readonly {
+  readonly shape: RegExp;
+  readonly inStatement: (column: string) => RegExp;
+}[] = [
+  {
+    shape: new RegExp(`^(${IDENTIFIER}) IS NOT NULL$`),
+    inStatement: (c) => new RegExp(`"${c}"\\s+is\\s+not\\s+null`, 'i'),
+  },
+  {
+    shape: new RegExp(`^(${IDENTIFIER}) IS NULL$`),
+    inStatement: (c) => new RegExp(`"${c}"\\s+is\\s+null`, 'i'),
+  },
+  // A bare boolean column: in the WHERE as a conjunct of its own (followed by `and` or `)`).
+  {
+    shape: new RegExp(`^(${IDENTIFIER})$`),
+    inStatement: (c) => new RegExp(`"${c}"\\s*(?:\\)|and\\b)`, 'i'),
+  },
+];
+
+/**
+ * Whether every conjunct of a partial index's predicate appears as a conjunct of the statement's
+ * WHERE, so the statement implies the predicate. Conservative: a conjunct of any other shape (a
+ * comparison with a constant, an OR) is not recognised and the answer is false. Postgres only uses a
+ * partial index after proving the same implication; this check keeps the test from trusting it blindly.
+ */
+export function isPredicateImpliedBy(predicate: string, statementSql: string): boolean {
+  return splitPredicateConjuncts(predicate).every((conjunct) =>
+    CONJUNCT_SHAPES.some(({ shape, inStatement }) => {
+      const match = shape.exec(conjunct);
+      const column = match?.[1];
+      return column !== undefined && inStatement(column).test(statementSql);
+    }),
+  );
+}
+
 /**
  * Every node that shows an access without a usable index: a Seq Scan; an index walk with no Index
- * Cond; or an Index Cond that does not constrain the index's leading column (a full walk filtered on a
- * later column). `leadingColumnOf` maps index name → its first column.
+ * Cond (unless it is an Index Scan or Index Only Scan of a partial index whose predicate the statement
+ * implies: then scanning the index IS the condition); or an Index Cond that does not constrain the
+ * index's leading column (a full walk filtered on a later column).
  */
 export function findUnindexedAccess(
   node: PlanNode,
-  leadingColumnOf: ReadonlyMap<string, string>,
+  indexes: ReadonlyMap<string, IndexFacts>,
+  statementSql: string,
 ): readonly string[] {
   const problems: string[] = [];
   const nodeType = node['Node Type'];
@@ -65,18 +150,26 @@ export function findUnindexedAccess(
   const checkIndexNode = (indexNode: PlanNode, onRelation: string): void => {
     const indexName = indexNode['Index Name'] ?? '?';
     const condition = indexNode['Index Cond'];
-    if (condition === undefined) {
-      problems.push(
-        `${indexNode['Node Type']} using ${indexName} on ${onRelation} without an Index Cond`,
-      );
+    const facts = indexes.get(indexName);
+    if (facts === undefined) {
+      problems.push(`${indexNode['Node Type']} using ${indexName}: unknown index`);
       return;
     }
-    const leading = leadingColumnOf.get(indexName);
-    if (leading === undefined) {
-      problems.push(`${indexNode['Node Type']} using ${indexName}: unknown index`);
-    } else if (!mentionsColumn(condition, leading)) {
+    if (condition === undefined) {
+      const isPartialScanOfImpliedPredicate =
+        indexNode['Node Type'] !== 'Bitmap Index Scan' &&
+        facts.predicate !== null &&
+        isPredicateImpliedBy(facts.predicate, statementSql);
+      if (!isPartialScanOfImpliedPredicate) {
+        problems.push(
+          `${indexNode['Node Type']} using ${indexName} on ${onRelation} without an Index Cond`,
+        );
+      }
+      return;
+    }
+    if (!mentionsColumn(condition, facts.leadingColumn)) {
       problems.push(
-        `${indexNode['Node Type']} using ${indexName} on ${onRelation}: Index Cond ${condition} does not constrain the leading column ${leading}`,
+        `${indexNode['Node Type']} using ${indexName} on ${onRelation}: Index Cond ${condition} does not constrain the leading column ${facts.leadingColumn}`,
       );
     }
   };
@@ -93,5 +186,8 @@ export function findUnindexedAccess(
   const children = (node.Plans ?? []).filter(
     (child) => !(nodeType === 'Bitmap Heap Scan' && child['Node Type'] === 'Bitmap Index Scan'),
   );
-  return [...problems, ...children.flatMap((child) => findUnindexedAccess(child, leadingColumnOf))];
+  return [
+    ...problems,
+    ...children.flatMap((child) => findUnindexedAccess(child, indexes, statementSql)),
+  ];
 }

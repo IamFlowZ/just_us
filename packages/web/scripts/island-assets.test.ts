@@ -1,20 +1,18 @@
-import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { builtSiteFromText } from './built-site.js';
 import {
   collectModuleClosure,
   listImportSpecifiers,
-  listPageModuleUrls,
   partitionPageModuleUrls,
 } from './island-assets.js';
+import { extractPageFacts } from './page-facts.js';
 
-function documentOf(body: string): Document {
-  return new JSDOM(`<!DOCTYPE html><html><head></head><body>${body}</body></html>`).window.document;
-}
+const pageOf = (body: string): string =>
+  `<!DOCTYPE html><html><head></head><body>${body}</body></html>`;
 
-describe('listPageModuleUrls', () => {
+describe("a page's module entries (PageFacts.moduleUrls) through partitionPageModuleUrls", () => {
   it('reads module scripts and all three island attributes, once each, in document order', () => {
-    const document = documentOf(
+    const html = pageOf(
       [
         '<script type="module" src="/_astro/page.js"></script>',
         '<script>inline()</script>',
@@ -22,22 +20,23 @@ describe('listPageModuleUrls', () => {
         '<astro-island component-url="/_astro/other.js" renderer-url="/_astro/client.js" before-hydration-url=""></astro-island>',
       ].join(''),
     );
-    expect(listPageModuleUrls(document)).toEqual([
-      '/_astro/page.js',
-      '/_astro/form.js',
-      '/_astro/client.js',
-      '/_astro/before.js',
-      '/_astro/other.js',
-    ]);
+    expect(partitionPageModuleUrls(extractPageFacts(html).moduleUrls)).toEqual({
+      sitePaths: [
+        '_astro/page.js',
+        '_astro/form.js',
+        '_astro/client.js',
+        '_astro/before.js',
+        '_astro/other.js',
+      ],
+      crossOrigin: [],
+    });
   });
 
-  it('keeps cross-origin URLs so the audit can reject them', () => {
-    const urls = listPageModuleUrls(
-      documentOf(
-        '<astro-island component-url="https://cdn.example/form.js" renderer-url="//cdn.example/r.js"></astro-island>',
-      ),
+  it('keeps cross-origin URLs apart so the audit can reject them, and drops empty ones', () => {
+    const html = pageOf(
+      '<script type="module" src=""></script><astro-island component-url="https://cdn.example/form.js" renderer-url="//cdn.example/r.js"></astro-island>',
     );
-    expect(partitionPageModuleUrls(urls)).toEqual({
+    expect(partitionPageModuleUrls(extractPageFacts(html).moduleUrls)).toEqual({
       sitePaths: [],
       crossOrigin: ['https://cdn.example/form.js', '//cdn.example/r.js'],
     });
