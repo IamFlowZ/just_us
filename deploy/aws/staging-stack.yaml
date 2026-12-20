@@ -18,8 +18,11 @@ Parameters:
     Default: 30
     MinValue: 20
   ImageId:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id
+    Type: AWS::EC2::Image::Id
+    Description: >-
+      A concrete AMI ID, pinned at create time by deploy/laptop/stack.sh from the Canonical SSM
+      parameter (Ubuntu 24.04 arm64) and kept on every update (UsePreviousValue), so a new Canonical
+      AMI never replaces the instance. Change it only on purpose, with stack.sh --allow-replace.
   SourceBundleKey:
     Type: String
     Default: ""
@@ -70,6 +73,10 @@ Resources:
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
+      # Versioned: a PutObject onto an existing key (the role may write dumps/*) keeps the old object
+      # as a noncurrent version, so the box can overwrite a dump's name but never its contents.
+      VersioningConfiguration:
+        Status: Enabled
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
@@ -100,6 +107,12 @@ Resources:
             Status: Enabled
             AbortIncompleteMultipartUpload:
               DaysAfterInitiation: 7
+          # Expired or overwritten objects become noncurrent versions; they go 30 days later.
+          - Id: noncurrent-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 30
+            ExpiredObjectDeleteMarker: true
 
   InstanceRole:
     Type: AWS::IAM::Role
@@ -116,8 +129,9 @@ Resources:
         - PolicyName: just-us-bucket
           PolicyDocument:
             Version: "2012-10-17"
-            # No s3:DeleteObject: lifecycle rules expire objects without it, and a compromised box
-            # cannot erase the backups.
+            # No s3:DeleteObject or s3:DeleteObjectVersion: lifecycle rules expire objects without
+            # them. PutObject can overwrite a key, but versioning keeps the previous object, so a
+            # compromised box cannot erase or replace a backup's contents.
             Statement:
               - Effect: Allow
                 Action: s3:PutObject
@@ -163,6 +177,10 @@ Resources:
   Instance:
     Type: AWS::EC2::Instance
     Condition: CreateInstance
+    # The box holds the system of record (Dakota, 2026-12-19): a stack update or delete never
+    # terminates it. stack.sh also refuses change sets that remove or replace it.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       ImageId: !Ref ImageId
       InstanceType: !Ref InstanceType
@@ -181,8 +199,9 @@ Resources:
             VolumeType: gp3
             VolumeSize: !Ref VolumeSizeGiB
             Encrypted: true
-            # Recovery is restore-from-S3, not the volume.
-            DeleteOnTermination: true
+            # Kept if the instance is ever terminated: the database lives on this volume between
+            # nightly dumps (M2-10 review; the design's DeleteOnTermination: true is reversed).
+            DeleteOnTermination: false
       Tags:
         - { Key: Name, Value: just-us-staging }
       UserData:
@@ -231,6 +250,9 @@ Resources:
   ElasticIp:
     Type: AWS::EC2::EIP
     Condition: CreateInstance
+    # The site address is this IP's DNS name until a domain exists; keep it with the instance.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       Domain: vpc
       Tags:
