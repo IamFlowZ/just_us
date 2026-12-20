@@ -107,4 +107,38 @@ describe('deploy scripts (M2-10 §3.9)', () => {
     expect(install).toMatch(/JUST_SHA256=[0-9a-f]{64}/);
     expect(install).toContain('sha256sum -c');
   });
+
+  it('forced releases and rollbacks wait for the release lock and fail if it never frees', () => {
+    const release = readRepositoryFile('deploy/bin/just-us-site-release');
+    expect(release).toMatch(
+      /if \[\[ \$\{#force\[@\]\} -gt 0 \]\]; then\n\s*wait_for_lock site-release "\$RELEASE_LOCK_WAIT_SECONDS" \|\|\n\s*die /,
+    );
+    const rollback = readRepositoryFile('deploy/bin/just-us-site-rollback');
+    expect(rollback).toMatch(
+      /wait_for_lock site-release "\$RELEASE_LOCK_WAIT_SECONDS" \|\|\n\s*die /,
+    );
+    expect(readRepositoryFile('deploy/bin/just-us-lib.sh')).toMatch(/flock -w "\$seconds" 9/);
+  });
+
+  it('rollback refuses unless both the web and the jobs image of the target revision exist', () => {
+    expect(readRepositoryFile('deploy/bin/just-us-site-rollback')).toContain(
+      'for repository in just-us-web just-us-jobs; do',
+    );
+  });
+
+  it('just-us-set-site-address validates a candidate host.env before replacing it or reloading', () => {
+    const script = readRepositoryFile('deploy/bin/just-us-set-site-address');
+    expect(script.indexOf('load_host_env')).toBeLessThan(script.indexOf('caddy validate'));
+    expect(script.indexOf('caddy validate')).toBeLessThan(script.indexOf('mv -f "$candidate"'));
+    expect(script.indexOf('mv -f "$candidate"')).toBeLessThan(
+      script.indexOf('systemctl reload caddy'),
+    );
+  });
+
+  it('first boot waits for the Elastic IP before seeding the site address', () => {
+    const userData = readRepositoryFile('deploy/install/user-data.sh');
+    expect(userData.indexOf('JUST_US_ELASTIC_IP" ]; do')).toBeLessThan(
+      userData.indexOf('/srv/just-us/src/deploy/install/install.sh\n'),
+    );
+  });
 });

@@ -13,9 +13,10 @@ require_command aws
 sha="$(git -C "$repo" rev-parse --verify "$1^{commit}")"
 bucket="${DEPLOY_BUCKET:-just-us-staging-$(aws sts get-caller-identity --query Account --output text)}"
 scratch="$(mktemp -d)"
-trap 'rm -rf -- "${scratch:?}"' EXIT
 # The bundle advertises one ref, refs/just-us/source, at exactly this commit (with its history);
 # the box fetches that ref and checks out the sha (user-data.sh, just-us-deploy).
+# The temporary ref is removed on every exit, including a failed bundle or upload.
+trap 'git -C "$repo" update-ref -d refs/just-us/source 2>/dev/null; rm -rf -- "${scratch:?}"' EXIT
 git -C "$repo" update-ref refs/just-us/source "$sha"
 git -C "$repo" bundle create --quiet "$scratch/$sha.bundle" refs/just-us/source
 git -C "$repo" update-ref -d refs/just-us/source

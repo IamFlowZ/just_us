@@ -101,6 +101,26 @@ take_lock() {
   fi
 }
 
+# How long a deploy or rollback waits for a timer's release to finish.
+RELEASE_LOCK_WAIT_SECONDS=600
+
+# Waits up to $2 seconds (default RELEASE_LOCK_WAIT_SECONDS) for the lock named $1 (same lock as take_lock); returns 1 on time-out.
+# Deploys and rollbacks wait: a timer's release finishing first must not turn theirs into a no-op.
+wait_for_lock() {
+  local name="$1" seconds="${2:-$RELEASE_LOCK_WAIT_SECONDS}" deadline
+  mkdir -p "$JUST_US_RUN_DIR"
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$JUST_US_RUN_DIR/$name.lock"
+    flock -w "$seconds" 9
+  else
+    deadline=$((SECONDS + seconds))
+    until take_lock "$name"; do
+      ((SECONDS < deadline)) || return 1
+      sleep 2
+    done
+  fi
+}
+
 current_release() {
   local link
   link="$(readlink "$JUST_US_SITE_DIR/current" 2>/dev/null || true)"

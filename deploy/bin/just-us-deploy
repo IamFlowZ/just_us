@@ -84,7 +84,11 @@ systemctl enable --now "${TIMERS[@]}"
 for repository in just-us-jobs just-us-web; do
   docker image ls "$repository" --format '{{.CreatedAt}}\t{{.Tag}}' | sort -r | cut -f2 |
     tail -n +$((IMAGES_KEPT + 1)) | while read -r old_tag; do
-    [[ "$old_tag" == "$sha" ]] || docker image rm "$repository:$old_tag" >/dev/null || true
+    [[ "$old_tag" == "$sha" ]] && continue
+    # A tag a container still uses cannot be removed; say so rather than hide it.
+    if ! docker image rm "$repository:$old_tag" >/dev/null; then
+      log "kept $repository:$old_tag: docker refused to remove it (still in use?)"
+    fi
   done
 done
 log "deployed $sha (release $(current_release))"

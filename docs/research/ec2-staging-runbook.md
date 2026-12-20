@@ -45,15 +45,23 @@ by any process using the same key.
 
 1. Laptop: `just deploy-check`.
 2. Laptop: `deploy/laptop/stack.sh` (no argument) creates the bucket, role, instance profile and security group, and no
-   instance. OBSERVED: stack outputs.
+   instance; it pins the current Ubuntu 24.04 arm64 AMI. Every run goes through a change set: on an update, parameters
+   not given keep their previous values, and a change set that would remove or replace the instance, its Elastic IP or
+   the bucket is refused unless `--allow-replace` is passed. The instance, the Elastic IP and the root volume are also
+   retained if the stack is deleted. OBSERVED: stack outputs.
 3. Laptop: `just deploy-publish HEAD` prints the sha and uploads `source/<sha>.bundle`. Then upload the seed dump:
    `aws s3 cp .claude/dumps/<newest>.dump s3://<bucket>/seed/ --sse AES256`.
 4. Laptop: `deploy/laptop/stack.sh source/<sha>.bundle` launches the instance and the Elastic IP. First boot
    (`deploy/install/user-data.sh`) installs the aws-cli snap, verifies and clones the bundle into `/srv/just-us/src`, and
    runs `deploy/install/install.sh` (Docker and Caddy apt repos with pinned key fingerprints, checksummed `just`, dirs,
    units, swap, `systemd-analyze verify`, `caddy validate`; enables only `just-us-imds-guard` and `caddy`).
-   Wait for `/var/lib/just-us/first-boot.done` (`aws ssm start-session --target <instance-id>`, then
-   `sudo tail -f /var/log/just-us-first-boot.log`). OBSERVED: first-boot duration.
+   First boot waits (up to 10 minutes) until the Elastic IP is associated, so `SITE_ADDRESS` is
+   seeded with the Elastic IP's DNS name, not the temporary one. Wait for
+   `/var/lib/just-us/first-boot.done` (`aws ssm start-session --target <instance-id>`, then
+   `sudo tail -f /var/log/just-us-first-boot.log`). Then check `grep SITE_ADDRESS /etc/just-us/host.env`
+   against the stack output `PublicDnsName`; if they differ (or first boot gave up waiting), run
+   `sudo just-us-set-site-address <PublicDnsName>` and, after a give-up, `sudo /srv/just-us/src/deploy/install/install.sh`.
+   OBSERVED: first-boot duration.
 5. SSM session: `sudo just-us-write-secrets` (prompts for the two API keys without echo, generates both database
    passwords, writes `/etc/just-us/{jobs,web,postgres}.env` 0600).
 6. SSM session: `sudo just-us-set-site-address` (defaults to the instance's public hostname; install.sh already seeded
@@ -119,7 +127,9 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
 
 ## 7. Deploy a new revision, roll back, restore drill
 
-- Deploy: laptop `just deploy-publish <ref>` → box `sudo just-us-deploy <sha>`. It takes a predeploy dump first
+- Deploy: laptop `just deploy-publish <ref>` → box `sudo just-us-deploy <sha>`. If a timer's site release holds the
+  lock, the deploy's forced release (and a rollback) waits up to 10 minutes and fails loudly rather than reporting the
+  old release as deployed. It takes a predeploy dump first
   (`dumps/predeploy/`), then migrates; migrations are additive within a milestone.
 - Rollback: `sudo just-us-site-rollback [<release-name>]` pins an older release and its image, writes `HOLD`; the next
   `just-us-deploy` clears it. Data is never rolled back by this; restore a predeploy dump into a new name instead.
