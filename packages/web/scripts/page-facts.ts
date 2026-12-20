@@ -1,8 +1,9 @@
 /**
  * Everything the dist audit and the weight check need from one built page, read in a single walk
  * of a parse5 tree. parse5 is the HTML parser jsdom itself uses, so the tree (implied elements,
- * entity decoding, <template> contents kept apart) is the one jsdom built; skipping jsdom's window
- * and selector engine is what lets the checks run over thousands of pages in flat memory.
+ * entity decoding, <template> contents kept apart, <noscript> parsed as markup because scripting
+ * is off) is the one jsdom built; skipping jsdom's window and selector engine is what lets the
+ * checks run over thousands of pages in flat memory.
  *
  * Selector semantics mirror what the checks used to ask jsdom (verified against it in
  * page-facts.test.ts): type selectors match any namespace; `[name]` matches only attributes with no
@@ -129,7 +130,9 @@ function* elementsInDocumentOrder(root: ParsedNode): Generator<ParsedElement> {
 
 /** Reads one page's facts. Pure: parses `html` and walks the tree once. */
 export function extractPageFacts(html: string): PageFacts {
-  const document = parse(html);
+  // Scripting off, as in jsdom without runScripts: <noscript> content is parsed as markup, so a
+  // script or link inside it is seen by the checks (scripting on would make it raw text).
+  const document = parse(html, { scriptingEnabled: false });
   let documentLanguage: string | null = null;
   let rootSeen = false;
   let scriptCount = 0;

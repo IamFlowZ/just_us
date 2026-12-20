@@ -81,6 +81,10 @@ const PARITY_CASES: Readonly<Record<string, string>> = {
     '<body><p><a href="/a"><div>block in a</div></a><table><tr><td><a href="/cell">c</td></tr><a href="/fostered">f</a></table></body>',
   'inline handlers on several elements in attribute order':
     '<body onload="a()"><p onClick="b()" data-x="1" onmouseover="c()">x</p><img src="/i.png" alt="" onerror="d()"></body>',
+  'noscript content is markup (scripting off, as in jsdom)':
+    '<head><noscript><link rel="stylesheet" href="/ns.css"></noscript></head><body><noscript><script src="/n.js"></script><a href="/in-noscript" onclick="x()">x</a><h1>h</h1></noscript></body>',
+  'noscript inside template stays out of the document':
+    '<body><template><noscript><a href="/t-ns">x</a></noscript></template><a href="#main-content">s</a></body>',
   'fragment links, empty ids and percent-encoding':
     '<body><a href="#">top</a><a href="#a%20b">enc</a><p id="a b"></p><p id="">empty</p><main id=""></main></body>',
 };
