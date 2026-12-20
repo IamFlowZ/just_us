@@ -19,7 +19,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 const TIMEOUT_MS = 120_000;
 const database = useIsolatedTestDatabase();
 
-/** The 19 checks in the order the design lists them (§3.6), plus M2-11's two (§7.1). */
+/** The 19 checks in the order the design lists them (§3.6), plus M2-11's two (§7.1) and M2-14's one. */
 const DESIGN_CHECK_IDS = [
   'latest-runs-succeeded',
   'no-stale-running-runs',
@@ -29,6 +29,7 @@ const DESIGN_CHECK_IDS = [
   'indiana-votes-have-positions',
   'indiana-voters-resolved',
   'indiana-voter-name-concentration',
+  'indiana-voter-chamber-mismatch',
   'indiana-sponsors-resolved',
   'indiana-digest-coverage',
   'presiding-officer',
@@ -260,6 +261,8 @@ describe('just qa on a database the real loaders filled', () => {
           and(
             eq(legislators.source, 'openstates'),
             sql`${legislators.id} <> ${position?.legislatorId ?? '00000000-0000-0000-0000-000000000000'}`,
+            // A House member: crediting a senator would also fail indiana-voter-chamber-mismatch (M2-14).
+            sql`exists (select 1 from terms t where t.legislator_id = ${legislators.id} and t.chamber = 'house' and t.removed_at is null)`,
           ),
         )
         .limit(1);

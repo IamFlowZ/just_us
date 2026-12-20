@@ -27,6 +27,7 @@ const ADAMS: VoterDirectoryEntry = {
   otherNames: [],
   chambers: ['house'],
   terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+  slug: null,
 };
 const BAKER: VoterDirectoryEntry = {
   legislatorId: 'H2',
@@ -37,6 +38,7 @@ const BAKER: VoterDirectoryEntry = {
   otherNames: [],
   chambers: ['house'],
   terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+  slug: null,
 };
 const CLARK: VoterDirectoryEntry = {
   legislatorId: 'H3',
@@ -47,6 +49,7 @@ const CLARK: VoterDirectoryEntry = {
   otherNames: [],
   chambers: ['house'],
   terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+  slug: null,
 };
 const HOUSE_DIRECTORY = buildVoterDirectory([ADAMS, BAKER, CLARK]);
 

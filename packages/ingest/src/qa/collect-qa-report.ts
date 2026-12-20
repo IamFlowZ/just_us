@@ -22,6 +22,7 @@ import {
 } from './sections/sessions-and-roster.js';
 import { readTableCounts } from './sections/table-counts.js';
 import { readUnresolved } from './sections/unresolved.js';
+import { readVoterChamberMismatches } from './sections/voter-chamber-mismatch.js';
 import { readVoteGroups } from './sections/votes.js';
 
 /** What QA needs: the database and the clock that dates the report. */
@@ -50,6 +51,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
       const votes = await readVoteGroups(transaction);
       const unresolved = await readUnresolved(transaction);
       const presidingOfficer = await readPresidingOfficerCredits(transaction);
+      const voterChamberMismatches = await readVoterChamberMismatches(transaction);
       const removals = await readRemovals(transaction);
       const identity = await readIdentity(transaction, members);
       const runs = await readScopeRuns(transaction, now, votes);
@@ -63,6 +65,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
         votes,
         unresolved,
         presidingOfficer,
+        voterChamberMismatches,
         removals,
         identity,
         runs,

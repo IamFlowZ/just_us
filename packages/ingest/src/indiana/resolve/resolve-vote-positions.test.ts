@@ -8,9 +8,11 @@ import {
   recordedLegislatorId,
 } from '../test-support/recorded-fixtures.js';
 import {
+  isPersonIdRejectedInChamber,
   isPresidingOfficerName,
   NO_PREVIOUS_RESOLUTIONS,
   type PositionResolution,
+  type PositionResolutionMethod,
   type PreviousPositionResolutions,
   resolveSponsor,
   resolveVotePositions,
@@ -178,6 +180,7 @@ describe('resolveVotePositions: "Mr. Speaker" after the roster moved (fails clos
     otherNames: [],
     chambers: ['house'],
     terms: [HOUSE_TERM],
+    slug: null,
   };
 
   /** The recorded roster with Huston's terms replaced (he left the House). */
@@ -407,5 +410,288 @@ describe('resolveSponsor', () => {
     expect(resolveSponsor(directory, sponsor('Greg Walker', null), null)).toMatchObject({
       kind: 'resolved',
     });
+  });
+});
+
+describe('chamber rule (M2-14): an upstream id not seated in the vote chamber that day', () => {
+  /** Constructed entries (synthetic ids); names and dates mirror the Indiana case in the research. */
+  function member(
+    key: string,
+    givenName: string,
+    familyName: string,
+    terms: readonly VoterDirectoryTerm[],
+  ): VoterDirectoryEntry {
+    return {
+      legislatorId: `L:${key}`,
+      personIds: [`ocd-person/${key}`],
+      displayName: `${givenName} ${familyName}`,
+      givenName,
+      familyName,
+      otherNames: [],
+      chambers: [...new Set(terms.map((term) => term.chamber))],
+      terms,
+      slug: `${givenName}-${familyName}`.toLowerCase(),
+    };
+  }
+  const SESSION_START = '2025-11-18';
+  const BLAKE = member('blake', 'Blake', 'Johnson', [
+    { chamber: 'house', startOn: SESSION_START, endOn: null },
+  ]);
+  const TYLER = member('tyler', 'Tyler', 'Johnson', [
+    { chamber: 'senate', startOn: SESSION_START, endOn: null },
+  ]);
+  const WALKER_G = member('walker-g', 'Greg', 'Walker', [
+    { chamber: 'senate', startOn: SESSION_START, endOn: null },
+  ]);
+  const WALKER_K = member('walker-k', 'Kyle', 'Walker', [
+    { chamber: 'senate', startOn: SESSION_START, endOn: null },
+  ]);
+  const ZAY = member('zay', 'Andy', 'Zay', []);
+  /** Served in the House until the 2024 election, then moved to the Senate. */
+  const MOVER = member('mover', 'Morgan', 'Mover', [
+    { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05' },
+    { chamber: 'senate', startOn: '2024-11-06', endOn: null },
+  ]);
+  /** A senator whose seat ended mid-2026. */
+  const RETIREE = member('retiree', 'Ruth', 'Retiree', [
+    { chamber: 'senate', startOn: SESSION_START, endOn: '2026-06-30' },
+  ]);
+  const SPEAKERMAN = member('speakerman', 'Sam', 'Speakerman', [
+    { chamber: 'house', startOn: SESSION_START, endOn: null },
+  ]);
+  const ADAMS = member('adams', 'Alice', 'Adams', [
+    { chamber: 'house', startOn: SESSION_START, endOn: null },
+  ]);
+  const directory = buildVoterDirectory([
+    BLAKE,
+    TYLER,
+    WALKER_G,
+    WALKER_K,
+    ZAY,
+    MOVER,
+    RETIREE,
+    SPEAKERMAN,
+    ADAMS,
+  ]);
+
+  function idOf(entry: VoterDirectoryEntry): string {
+    return entry.personIds[0];
+  }
+
+  function resolveOne(
+    chamber: 'house' | 'senate',
+    votedOn: string,
+    voterName: string,
+    voterPersonId: string | null,
+  ): PositionResolution | undefined {
+    const [resolution] = resolveVotePositions(
+      directory,
+      {
+        voteSourceId: `in:2026:${chamber}:rc:test`,
+        chamber,
+        votedOn,
+        countedTotal: 1,
+        positions: [{ voterName, voterPersonId }],
+      },
+      NO_PREVIOUS_RESOLUTIONS,
+    );
+    return resolution;
+  }
+
+  function resolvedAs(
+    entry: VoterDirectoryEntry,
+    method: PositionResolutionMethod,
+  ): PositionResolution {
+    return { kind: 'resolved', legislatorId: entry.legislatorId, personId: idOf(entry), method };
+  }
+  const NOT_SEATED = { kind: 'unresolved', reason: 'not-seated-in-chamber' } as const;
+
+  it('(a) keeps an id whose legislator held a seat in the chamber that day', () => {
+    expect(resolveOne('senate', '2026-01-08', 'Johnson', idOf(TYLER))).toEqual(
+      resolvedAs(TYLER, 'person-id'),
+    );
+  });
+
+  it('(b) re-attributes a House member\'s id on Senate "Johnson" to the seated senator by name', () => {
+    expect(resolveOne('senate', '2026-01-08', 'Johnson', idOf(BLAKE))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+  });
+
+  it('(b, symmetric) re-attributes a senator id on House "Johnson" to the House member', () => {
+    expect(resolveOne('house', '2026-01-08', 'Johnson', idOf(TYLER))).toEqual(
+      resolvedAs(BLAKE, 'chamber-name'),
+    );
+  });
+
+  it('(c) leaves the position unresolved when the name is ambiguous in the chamber', () => {
+    expect(resolveOne('senate', '2026-01-08', 'Walker', idOf(BLAKE))).toEqual(NOT_SEATED);
+  });
+
+  it('(d) leaves the position unresolved when the name matches nobody in the chamber', () => {
+    expect(resolveOne('senate', '2026-01-08', 'Nobody', idOf(BLAKE))).toEqual(NOT_SEATED);
+  });
+
+  it('(e) keeps the id when the name resolves to the same legislator although the terms say not seated', () => {
+    // Mover is House-eligible (closed House term) but not seated in the House in 2026.
+    expect(resolveOne('house', '2026-01-08', 'Mover', idOf(MOVER))).toEqual(
+      resolvedAs(MOVER, 'person-id'),
+    );
+  });
+
+  it('(f) leaves the position unresolved when the named member was not yet seated on the vote date', () => {
+    // Mover's Senate term is not his earliest term, so its start bounds (D1 applies to the first only).
+    expect(resolveOne('senate', '2024-02-01', 'Mover', idOf(BLAKE))).toEqual(NOT_SEATED);
+  });
+
+  it("(f, D1) a legislator's earliest term is open-ended backwards: derived starts after the vote still seat them", () => {
+    // Terms derived after the 2026 election all start 2026-11-04; the 2025 vote still finds Tyler.
+    expect(resolveOne('senate', '2025-11-17', 'Johnson', idOf(BLAKE))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+    expect(resolveOne('senate', '2025-11-17', 'Johnson', idOf(TYLER))).toEqual(
+      resolvedAs(TYLER, 'person-id'),
+    );
+    // A House member's own open-backwards term is in the House only: still rejected on a Senate vote.
+    expect(resolveOne('senate', '2025-11-17', 'Nobody', idOf(BLAKE))).toEqual(NOT_SEATED);
+  });
+
+  it("(h, D1) a mover's House id on a Senate vote before the move is rejected; the later term's start bounds", () => {
+    expect(resolveOne('senate', '2024-02-01', 'Johnson', idOf(MOVER))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+  });
+
+  it('(g) the term boundary: seated on start_on and on end_on, not on end_on + 1', () => {
+    expect(resolveOne('senate', SESSION_START, 'Johnson', idOf(BLAKE))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+    expect(resolveOne('senate', '2026-06-30', 'Retiree', idOf(BLAKE))).toEqual(
+      resolvedAs(RETIREE, 'chamber-name'),
+    );
+    expect(resolveOne('senate', '2026-07-01', 'Retiree', idOf(BLAKE))).toEqual(NOT_SEATED);
+    // The id's own legislator: seated on end_on keeps the id; the day after needs the name.
+    expect(resolveOne('senate', '2026-06-30', 'Johnson', idOf(RETIREE))).toEqual(
+      resolvedAs(RETIREE, 'person-id'),
+    );
+    expect(resolveOne('senate', '2026-07-01', 'Johnson', idOf(RETIREE))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+  });
+
+  it('(h) keeps a chamber mover voting in the House before the move', () => {
+    expect(resolveOne('house', '2024-02-01', 'Mover', idOf(MOVER))).toEqual(
+      resolvedAs(MOVER, 'person-id'),
+    );
+    expect(resolveOne('senate', '2026-01-08', 'Mover', idOf(MOVER))).toEqual(
+      resolvedAs(MOVER, 'person-id'),
+    );
+  });
+
+  it('(i) a no-terms id: the name naming itself keeps it, an ambiguous name keeps it, a unique seated other wins', () => {
+    expect(resolveOne('senate', '2026-01-08', 'Zay', idOf(ZAY))).toEqual(
+      resolvedAs(ZAY, 'person-id'),
+    );
+    expect(resolveOne('senate', '2026-01-08', 'Walker', idOf(ZAY))).toEqual(
+      resolvedAs(ZAY, 'person-id'),
+    );
+    expect(resolveOne('senate', '2026-01-08', 'Nobody', idOf(ZAY))).toEqual(
+      resolvedAs(ZAY, 'person-id'),
+    );
+    expect(resolveOne('senate', '2026-01-08', 'Johnson', idOf(ZAY))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+  });
+
+  it('(j) a corrected target already present under its own id makes both positions duplicate-legislator', () => {
+    const resolutions = resolveVotePositions(
+      directory,
+      {
+        voteSourceId: 'in:2026:senate:rc:test',
+        chamber: 'senate',
+        votedOn: '2026-01-08',
+        countedTotal: 2,
+        positions: [
+          { voterName: 'Johnson', voterPersonId: idOf(BLAKE) },
+          { voterName: 'Johnson, T', voterPersonId: idOf(TYLER) },
+        ],
+      },
+      NO_PREVIOUS_RESOLUTIONS,
+    );
+    expect(resolutions).toEqual([
+      { kind: 'unresolved', reason: 'duplicate-legislator' },
+      { kind: 'unresolved', reason: 'duplicate-legislator' },
+    ]);
+    // Blake's id was still rejected (the mapper keys that row by name); Tyler's was not.
+    expect(
+      isPersonIdRejectedInChamber(
+        directory,
+        { voterName: 'Johnson', voterPersonId: idOf(BLAKE) },
+        'senate',
+        '2026-01-08',
+      ),
+    ).toBe(true);
+    expect(
+      isPersonIdRejectedInChamber(
+        directory,
+        { voterName: 'Johnson, T', voterPersonId: idOf(TYLER) },
+        'senate',
+        '2026-01-08',
+      ),
+    ).toBe(false);
+    expect(
+      isPersonIdRejectedInChamber(
+        directory,
+        { voterName: 'Johnson', voterPersonId: null },
+        'senate',
+        '2026-01-08',
+      ),
+    ).toBe(false);
+  });
+
+  it('(k) an unknown id is still unknown-person-id, never re-resolved by name', () => {
+    expect(resolveOne('senate', '2026-01-08', 'Johnson', 'ocd-person/unknown')).toEqual({
+      kind: 'unresolved',
+      reason: 'unknown-person-id',
+    });
+  });
+
+  it('(l) the presiding officer is still found by elimination when another position was corrected', () => {
+    const resolutions = resolveVotePositions(
+      directory,
+      {
+        voteSourceId: 'in:2026:house:rc:test',
+        chamber: 'house',
+        votedOn: '2026-01-08',
+        countedTotal: 3,
+        positions: [
+          { voterName: 'Johnson', voterPersonId: idOf(TYLER) },
+          { voterName: 'Adams', voterPersonId: null },
+          { voterName: 'Mr. Speaker', voterPersonId: null },
+        ],
+      },
+      NO_PREVIOUS_RESOLUTIONS,
+    );
+    expect(resolutions).toEqual([
+      resolvedAs(BLAKE, 'chamber-name'),
+      resolvedAs(ADAMS, 'family-name'),
+      resolvedAs(SPEAKERMAN, 'presiding-officer'),
+    ]);
+  });
+
+  it('leaves sponsor resolution unchanged: resolveSponsor keeps the plain person-id rule', () => {
+    expect(
+      resolveSponsor(
+        directory,
+        {
+          name: 'Johnson',
+          personId: idOf(BLAKE),
+          entityType: 'person',
+          primary: true,
+          classification: 'author',
+        },
+        'senate',
+      ),
+    ).toEqual(resolvedAs(BLAKE, 'person-id'));
   });
 });

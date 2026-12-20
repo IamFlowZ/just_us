@@ -11,6 +11,7 @@ import { summarizeSpeakerCredits } from './presiding-officer.js';
 import { bulkCsvUrlOf, summarizeSeats } from './sessions-and-roster.js';
 import { planTableCounts } from './table-counts.js';
 import { sortUnresolvedNames } from './unresolved.js';
+import { summarizeVoterChamberMismatches } from './voter-chamber-mismatch.js';
 import { NO_MOTION_KIND, type QaVoteFact, summarizeVoteGroups } from './votes.js';
 
 describe('planTableCounts', () => {
@@ -435,5 +436,67 @@ describe('findMissingFederalIdentifiers', () => {
       { name: 'Sen', chamber: 'senate', missing: ['lis'] },
       { name: 'Ghost', chamber: 'senate', missing: ['bioguide', 'lis'] },
     ]);
+  });
+});
+
+describe('summarizeVoterChamberMismatches (M2-14)', () => {
+  const row = {
+    session: '2026',
+    chamber: 'senate' as const,
+    voterName: 'Johnson',
+    legislatorSlug: 'blake-johnson',
+    legislatorName: 'Blake Johnson',
+    hasLiveTerms: true,
+    positions: 301,
+    votes: 301,
+  };
+
+  it('derives the kind from live terms: terms elsewhere → not-seated, none at all → no-terms', () => {
+    expect(
+      summarizeVoterChamberMismatches([
+        row,
+        { ...row, voterName: 'Zay', legislatorSlug: 'andy-zay', hasLiveTerms: false },
+      ]).map((entry) => [entry.legislatorSlug, entry.kind]),
+    ).toEqual([
+      ['blake-johnson', 'not-seated'],
+      ['andy-zay', 'no-terms'],
+    ]);
+  });
+
+  it('sorts by kind (not-seated first), session, chamber, voter name, slug', () => {
+    const rows = [
+      { ...row, voterName: 'Zay', legislatorSlug: 'andy-zay', hasLiveTerms: false },
+      { ...row, session: '2026', chamber: 'house' as const, voterName: 'Johnson' },
+      { ...row, voterName: 'Johnson', legislatorSlug: 'z-johnson' },
+      { ...row, session: '2025' },
+      row,
+    ];
+    expect(
+      summarizeVoterChamberMismatches(rows).map((entry) =>
+        [entry.kind, entry.session, entry.chamber, entry.voterName, entry.legislatorSlug].join(' '),
+      ),
+    ).toEqual([
+      'not-seated 2025 senate Johnson blake-johnson',
+      'not-seated 2026 house Johnson blake-johnson',
+      'not-seated 2026 senate Johnson blake-johnson',
+      'not-seated 2026 senate Johnson z-johnson',
+      'no-terms 2026 senate Zay andy-zay',
+    ]);
+  });
+
+  it('keeps the counts and an empty input is empty', () => {
+    expect(summarizeVoterChamberMismatches([row])).toEqual([
+      {
+        session: '2026',
+        chamber: 'senate',
+        voterName: 'Johnson',
+        legislatorSlug: 'blake-johnson',
+        legislatorName: 'Blake Johnson',
+        kind: 'not-seated',
+        positions: 301,
+        votes: 301,
+      },
+    ]);
+    expect(summarizeVoterChamberMismatches([])).toEqual([]);
   });
 });

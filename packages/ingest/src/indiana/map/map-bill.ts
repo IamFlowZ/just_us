@@ -32,6 +32,7 @@ import {
   mapVoteRecord,
   type UnresolvedVoterName,
   type VoteBundle,
+  type VoterChamberCorrection,
 } from './map-vote.js';
 import type { BillMappingFailure, MappingIssue } from './mapping-issues.js';
 import type { MotionKindBasis } from './motion-kind.js';
@@ -103,6 +104,8 @@ export interface BillBundle {
   readonly unresolvedSponsorships: number;
   /** How each kept vote's motion kind was decided. */
   readonly motionKindBases: readonly MotionKindBasis[];
+  /** M2-14. Of the kept votes (a dropped duplicate vote contributes none). */
+  readonly chamberCorrections: readonly VoterChamberCorrection[];
 }
 
 /** What the mapper needs besides the record. */
@@ -336,6 +339,7 @@ export function mapBillRecord(
   let votes: VoteBundle[] | null = null;
   const unresolvedVoterNames: UnresolvedVoterName[] = [];
   const motionKindBases: MotionKindBasis[] = [];
+  const chamberCorrections: VoterChamberCorrection[] = [];
   if (record.votes !== null) {
     const bundlesByKey = new Map<string, VoteBundle>();
     for (const vote of record.votes) {
@@ -370,6 +374,7 @@ export function mapBillRecord(
       issues.push(...mapped.value.issues);
       unresolvedVoterNames.push(...mapped.value.unresolvedVoterNames);
       motionKindBases.push(mapped.value.motionKindBasis);
+      chamberCorrections.push(...mapped.value.chamberCorrections);
       for (const personId of mapped.value.referencedPersonIds) {
         referencedPersonIds.add(personId);
       }
@@ -411,5 +416,6 @@ export function mapBillRecord(
     unresolvedVoterNames,
     unresolvedSponsorships,
     motionKindBases,
+    chamberCorrections,
   });
 }

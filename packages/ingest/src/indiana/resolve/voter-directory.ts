@@ -33,6 +33,8 @@ export interface VoterDirectoryEntry {
    * rule. Empty for hydrated former members, whose seats are unknown.
    */
   readonly terms: readonly VoterDirectoryTerm[];
+  /** `legislators.slug`; null for dry-run placeholders and test-built entries. Used in log lines only. */
+  readonly slug: string | null;
 }
 
 /** Name-match tiers, most specific first. */
@@ -185,12 +187,48 @@ export function resolveByPersonId(
   return directory.byPersonId.get(personId) ?? null;
 }
 
+/** The entry with this legislator id, or null. */
+export function findEntryByLegislatorId(
+  directory: VoterDirectory,
+  legislatorId: string,
+): VoterDirectoryEntry | null {
+  return directory.entries.find((entry) => entry.legislatorId === legislatorId) ?? null;
+}
+
 /** True when one of the entry's live terms held a seat in `chamber` on `date` ('YYYY-MM-DD'). */
 export function heldSeatOn(entry: VoterDirectoryEntry, chamber: Chamber, date: string): boolean {
   return entry.terms.some(
     (term) =>
       term.chamber === chamber &&
       term.startOn <= date &&
+      (term.endOn === null || date <= term.endOn),
+  );
+}
+
+/**
+ * The chamber rule's seat test (M2-14 §3.2, D1). Like {@link heldSeatOn}, except that the
+ * legislator's earliest live term overall is open-ended backwards when it is in `chamber`: its
+ * `startOn` is ignored, its `endOn` still bounds. Term starts are derived (map/term-dates.ts), so a
+ * database first synced after an election starts every term on the day after it, though the member
+ * may have sat long before; the first term known is the one whose start we cannot trust. A later term
+ * (a chamber mover's second chamber) keeps its start, so a mover's House id on a Senate vote before
+ * the move is still rejected. The QA check `indiana-voter-chamber-mismatch` applies the same rule.
+ * The presiding-officer elimination keeps {@link heldSeatOn}: a member seated after the vote must not
+ * count there.
+ */
+export function heldSeatOnWithOpenFirstTerm(
+  entry: VoterDirectoryEntry,
+  chamber: Chamber,
+  date: string,
+): boolean {
+  const earliestStartOn = entry.terms.reduce<string | null>(
+    (earliest, term) => (earliest === null || term.startOn < earliest ? term.startOn : earliest),
+    null,
+  );
+  return entry.terms.some(
+    (term) =>
+      term.chamber === chamber &&
+      (term.startOn === earliestStartOn || term.startOn <= date) &&
       (term.endOn === null || date <= term.endOn),
   );
 }

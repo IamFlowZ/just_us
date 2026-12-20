@@ -124,6 +124,13 @@ export const PRESIDING_OFFICER_NAME_KEYS = {
   senate: [],
 } as const satisfies Readonly<Record<Chamber, readonly string[]>>;
 
+/**
+ * The warn line written once per position whose upstream person id the chamber rule overrode (M2-14):
+ * re-attributed to the printed name's seated member, or left unresolved.
+ */
+export const VOTER_CHAMBER_CORRECTED_LOG_MESSAGE =
+  'Indiana voter re-attributed: the upstream person was not seated in the vote chamber that day';
+
 /** sysexits: EX_TEMPFAIL (75) means "stopped cleanly on quota; run again after the reset". */
 export const EXIT_CODES = { success: 0, failure: 1, retryLater: 75 } as const;
 /** One of the values of {@link EXIT_CODES}. */
