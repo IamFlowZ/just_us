@@ -8,8 +8,8 @@
 # No `RUN --mount=type=cache` for the same reason; the manifests layer already caches `npm ci`.
 
 # Bookworm is glibc, matching the lockfile's linux-arm64-gnu bindings (rolldown, lightningcss,
-# tailwind oxide, sharp). install.sh/deploy-images pass --build-arg NODE_IMAGE=<tag>@<digest> once pinned.
-ARG NODE_IMAGE=node:24.24.0-bookworm-slim
+# tailwind oxide, sharp). Digest of the multi-arch index, pulled 2026-12-19.
+ARG NODE_IMAGE=node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 FROM ${NODE_IMAGE} AS manifests
 WORKDIR /app
