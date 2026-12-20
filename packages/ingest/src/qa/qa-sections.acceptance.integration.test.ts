@@ -804,6 +804,51 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
     ).toBe('fail');
   });
 
+  it('D1: the earliest live term is open-ended backwards; a later term (a mover) keeps its start', async () => {
+    // Derived after the election: the only term starts 2026-11-04, the vote is in 2025.
+    const tyler = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/tyler',
+      name: 'Tyler Johnson',
+    });
+    await database.db.insert(terms).values({
+      legislatorId: tyler,
+      districtId: await districtId('IN-SD-14'),
+      chamber: 'senate',
+      startOn: '2026-11-04',
+      sourceRef: 'openstates:current_role',
+    });
+    const mover = await legislator({
+      source: 'openstates',
+      sourceId: 'ocd-person/mover',
+      name: 'Morgan Mover',
+    });
+    await database.db.insert(terms).values([
+      {
+        legislatorId: mover,
+        districtId: await districtId('IN-HD-02'),
+        chamber: 'house',
+        startOn: '2022-11-09',
+        endOn: '2024-11-05',
+        sourceRef: 'openstates:current_role',
+      },
+      {
+        legislatorId: mover,
+        districtId: await districtId('IN-SD-17'),
+        chamber: 'senate',
+        startOn: '2024-11-06',
+        sourceRef: 'openstates:current_role',
+      },
+    ]);
+    const old = await senateVote({ key: 'in:2024:senate:rc:5', votedOn: '2024-02-01' });
+    await position({ voteId: old, voterName: 'Johnson', legislatorId: tyler });
+    await position({ voteId: old, voterName: 'Mover', legislatorId: mover });
+    const report = await collect();
+    expect(
+      report.voterChamberMismatches.map((entry) => [entry.legislatorSlug, entry.kind]),
+    ).toEqual([['morgan-mover', 'not-seated']]);
+  });
+
   it('counts positions and distinct votes per printed name', async () => {
     const blake = await legislator({
       source: 'openstates',

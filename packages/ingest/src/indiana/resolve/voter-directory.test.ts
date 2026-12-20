@@ -10,6 +10,7 @@ import {
   buildTierKeys,
   buildVoterDirectory,
   heldSeatOn,
+  heldSeatOnWithOpenFirstTerm,
   isEligibleInChamber,
   type NameMatchTier,
   resolveByPersonId,
@@ -214,5 +215,41 @@ describe('generated keys and directory rules (synthetic variants of recorded ent
     expect(
       buildVoterDirectory([{ ...first, personIds: [claimed, claimed] }]).personIdConflicts,
     ).toEqual([]);
+  });
+});
+
+describe('heldSeatOnWithOpenFirstTerm (M2-14 D1)', () => {
+  const entry = (terms: VoterDirectoryEntry['terms']): VoterDirectoryEntry => ({
+    legislatorId: 'L:x',
+    personIds: ['ocd-person/x'],
+    displayName: 'X Y',
+    givenName: 'X',
+    familyName: 'Y',
+    otherNames: [],
+    chambers: [...new Set(terms.map((term) => term.chamber))],
+    terms,
+    slug: null,
+  });
+
+  it('ignores the start of the earliest term, which heldSeatOn does not', () => {
+    const derived = entry([{ chamber: 'senate', startOn: '2026-11-04', endOn: null }]);
+    expect(heldSeatOnWithOpenFirstTerm(derived, 'senate', '2025-11-18')).toBe(true);
+    expect(heldSeatOn(derived, 'senate', '2025-11-18')).toBe(false);
+    expect(heldSeatOnWithOpenFirstTerm(derived, 'house', '2025-11-18')).toBe(false);
+  });
+
+  it('keeps end_on as a bound, and the start of any later term', () => {
+    const mover = entry([
+      { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05' },
+      { chamber: 'senate', startOn: '2024-11-06', endOn: null },
+    ]);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'house', '2020-01-01')).toBe(true);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'house', '2024-11-06')).toBe(false);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'senate', '2024-11-05')).toBe(false);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'senate', '2024-11-06')).toBe(true);
+  });
+
+  it('is false with no terms', () => {
+    expect(heldSeatOnWithOpenFirstTerm(entry([]), 'senate', '2025-11-18')).toBe(false);
   });
 });

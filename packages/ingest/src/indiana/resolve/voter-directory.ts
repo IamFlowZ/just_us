@@ -205,6 +205,34 @@ export function heldSeatOn(entry: VoterDirectoryEntry, chamber: Chamber, date: s
   );
 }
 
+/**
+ * The chamber rule's seat test (M2-14 §3.2, D1). Like {@link heldSeatOn}, except that the
+ * legislator's earliest live term overall is open-ended backwards when it is in `chamber`: its
+ * `startOn` is ignored, its `endOn` still bounds. Term starts are derived (map/term-dates.ts), so a
+ * database first synced after an election starts every term on the day after it, though the member
+ * may have sat long before; the first term known is the one whose start we cannot trust. A later term
+ * (a chamber mover's second chamber) keeps its start, so a mover's House id on a Senate vote before
+ * the move is still rejected. The QA check `indiana-voter-chamber-mismatch` applies the same rule.
+ * The presiding-officer elimination keeps {@link heldSeatOn}: a member seated after the vote must not
+ * count there.
+ */
+export function heldSeatOnWithOpenFirstTerm(
+  entry: VoterDirectoryEntry,
+  chamber: Chamber,
+  date: string,
+): boolean {
+  const earliestStartOn = entry.terms.reduce<string | null>(
+    (earliest, term) => (earliest === null || term.startOn < earliest ? term.startOn : earliest),
+    null,
+  );
+  return entry.terms.some(
+    (term) =>
+      term.chamber === chamber &&
+      (term.startOn === earliestStartOn || term.startOn <= date) &&
+      (term.endOn === null || date <= term.endOn),
+  );
+}
+
 /** An entry may stand for a voter in `chamber` (null = any chamber; no known chamber = any chamber). */
 export function isEligibleInChamber(entry: VoterDirectoryEntry, chamber: Chamber | null): boolean {
   return chamber === null || entry.chambers.length === 0 || entry.chambers.includes(chamber);

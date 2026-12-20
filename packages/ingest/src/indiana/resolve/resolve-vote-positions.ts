@@ -10,6 +10,7 @@ import type { OpenStatesSponsorshipRecord } from '../records/bill-record.js';
 import {
   findEntryByLegislatorId,
   heldSeatOn,
+  heldSeatOnWithOpenFirstTerm,
   type NameMatchTier,
   resolveByPersonId,
   resolveName,
@@ -114,7 +115,9 @@ const NOT_SEATED_IN_CHAMBER: PositionResolution = {
 };
 
 /**
- * The chamber rule (M2-14) for a position carrying a person id. Let `entry` be the id's legislator:
+ * The chamber rule (M2-14) for a position carrying a person id. "Held a seat" is
+ * {@link heldSeatOnWithOpenFirstTerm}: the legislator's earliest live term is open-ended backwards
+ * when it is in the vote's chamber (derived term starts, D1). Let `entry` be the id's legislator:
  *  a. it held a seat in `chamber` on `votedOn` → kept ('person-id');
  *  b. the printed name, matched within `chamber`, names `entry` itself → kept ('person-id'): the name
  *     agrees with upstream, so our term dates are the suspect (QA fails on it);
@@ -135,7 +138,7 @@ function resolvePersonIdInChamber(
   if (entry === null) {
     return { kind: 'unresolved', reason: 'unknown-person-id' };
   }
-  if (heldSeatOn(entry, chamber, votedOn)) {
+  if (heldSeatOnWithOpenFirstTerm(entry, chamber, votedOn)) {
     return resolvedAsPersonId(entry);
   }
   const byName = resolveName(directory, position.voterName, chamber);
@@ -144,7 +147,7 @@ function resolvePersonIdInChamber(
       return resolvedAsPersonId(entry);
     }
     const target = findEntryByLegislatorId(directory, byName.legislatorId);
-    if (target !== null && heldSeatOn(target, chamber, votedOn)) {
+    if (target !== null && heldSeatOnWithOpenFirstTerm(target, chamber, votedOn)) {
       return {
         kind: 'resolved',
         legislatorId: target.legislatorId,

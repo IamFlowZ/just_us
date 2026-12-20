@@ -539,7 +539,26 @@ describe('chamber rule (M2-14): an upstream id not seated in the vote chamber th
   });
 
   it('(f) leaves the position unresolved when the named member was not yet seated on the vote date', () => {
-    expect(resolveOne('senate', '2025-11-17', 'Johnson', idOf(BLAKE))).toEqual(NOT_SEATED);
+    // Mover's Senate term is not his earliest term, so its start bounds (D1 applies to the first only).
+    expect(resolveOne('senate', '2024-02-01', 'Mover', idOf(BLAKE))).toEqual(NOT_SEATED);
+  });
+
+  it("(f, D1) a legislator's earliest term is open-ended backwards: derived starts after the vote still seat them", () => {
+    // Terms derived after the 2026 election all start 2026-11-04; the 2025 vote still finds Tyler.
+    expect(resolveOne('senate', '2025-11-17', 'Johnson', idOf(BLAKE))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
+    expect(resolveOne('senate', '2025-11-17', 'Johnson', idOf(TYLER))).toEqual(
+      resolvedAs(TYLER, 'person-id'),
+    );
+    // A House member's own open-backwards term is in the House only: still rejected on a Senate vote.
+    expect(resolveOne('senate', '2025-11-17', 'Nobody', idOf(BLAKE))).toEqual(NOT_SEATED);
+  });
+
+  it("(h, D1) a mover's House id on a Senate vote before the move is rejected; the later term's start bounds", () => {
+    expect(resolveOne('senate', '2024-02-01', 'Johnson', idOf(MOVER))).toEqual(
+      resolvedAs(TYLER, 'chamber-name'),
+    );
   });
 
   it('(g) the term boundary: seated on start_on and on end_on, not on end_on + 1', () => {

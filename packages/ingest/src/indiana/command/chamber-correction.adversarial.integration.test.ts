@@ -88,31 +88,40 @@ describe('M2-14 adversarial (integration)', () => {
     return collectQaReport({ db: database.db, clock: { now: () => at + 3_600_000 } });
   }
 
-  // DEFECT D1 (term-start gate). `it.fails` passes while the defect exists and turns red when it is
-  // fixed, at which point drop `.fails`.
-  describe('a database first synced after the 2026 election (every term starts 2026-11-04)', () => {
-    it.fails('still credits the Senate "Johnson" to Tyler Johnson', async () => {
+  // DEFECT D1 (term-start gate), fixed: a legislator's earliest live term is open-ended backwards in
+  // the resolver's seat test and in the QA SQL (heldSeatOnWithOpenFirstTerm).
+  describe('a database first synced after the 2026 election (every term starts after it)', () => {
+    it('still credits the Senate "Johnson" to Tyler Johnson', async () => {
       await run(AFTER_ELECTION);
-      const [starts] = await database.db.selectDistinct({ startOn: terms.startOn }).from(terms);
-      expect(starts?.startOn).toBe('2026-11-04');
+      // Derived after the election (2026-11-04 or the 2027 session's 2026-11-17, by term-dates.ts):
+      // every term starts long after the 2025-11-18 vote.
+      const starts = await database.db.selectDistinct({ startOn: terms.startOn }).from(terms);
+      expect(starts.length).toBeGreaterThan(0);
+      expect(starts.every((row) => row.startOn > '2026-11-03')).toBe(true);
       const live = (await voteRows()).filter((row) => row.removedAt === null);
       const johnson = live.find((row) => row.voterName === 'Johnson');
       expect(johnson?.legislatorId).toBe(await legislatorIdOf(RECORDED_TYLER_JOHNSON_ID));
     });
 
-    it.fails('does not make the QA check fail for every senator on a 2025 roll call', async () => {
+    it('does not make the QA check fail for every senator on a 2025 roll call', async () => {
       await run(AFTER_ELECTION);
       const report = await qa(AFTER_ELECTION);
       expect(report.checks.find((check) => check.id === CHECK_ID)?.status).not.toBe('fail');
     });
 
-    it('documents the blast radius: all 50 positions are reported not-seated, Johnson is unattributed', async () => {
+    it('documents the former blast radius: no position is reported not-seated, Johnson is corrected', async () => {
       const result = await run(AFTER_ELECTION);
       const report = await qa(AFTER_ELECTION);
       expect(
         report.voterChamberMismatches.filter((entry) => entry.kind === 'not-seated'),
-      ).toHaveLength(49);
-      expect(result.counts).toMatchObject({ positionsChamberUnattributed: 1 });
+      ).toHaveLength(0);
+      expect(report.voterChamberMismatches.map((entry) => entry.legislatorSlug)).toEqual([
+        'andy-zay',
+      ]);
+      expect(result.counts).toMatchObject({
+        positionsChamberCorrected: 1,
+        positionsChamberUnattributed: 0,
+      });
     });
   });
 
