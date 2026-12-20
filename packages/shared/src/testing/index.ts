@@ -7,6 +7,7 @@ export {
   CALIBRATED_TIME_FLOOR_MS,
   CALIBRATION_ROUNDS,
   type CalibratedTiming,
+  CLEARLY_OVER_ALLOWANCE_MULTIPLE,
   LinearBoundExceededError,
   timeAgainstLinearCalibration,
 } from './calibrated-linear-time.js';

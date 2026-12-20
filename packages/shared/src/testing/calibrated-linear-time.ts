@@ -7,9 +7,15 @@
  * operations where they can be (see `packages/shared/src/logging/work-meter.ts`).
  */
 
+import { JustUsError, SHARED_ERROR_CODES } from '../errors/just-us-error.js';
+
 /** Thrown when counted or timed work exceeds its linear bound. */
-export class LinearBoundExceededError extends Error {
-  public override readonly name = 'LinearBoundExceededError';
+export class LinearBoundExceededError extends JustUsError<
+  typeof SHARED_ERROR_CODES.TEST_LINEAR_BOUND_EXCEEDED
+> {
+  constructor(message: string, context?: Readonly<Record<string, unknown>>) {
+    super({ code: SHARED_ERROR_CODES.TEST_LINEAR_BOUND_EXCEEDED, message, context });
+  }
 }
 
 /**
@@ -34,6 +40,13 @@ export const CALIBRATED_TIME_FLOOR_MS = 25;
  * far is within the allowance of the fastest calibration so far, so a quiet machine needs one round.
  */
 export const CALIBRATION_ROUNDS = 5;
+
+/**
+ * Work over this multiple of the allowance fails at once, without the retry rounds: noise in CPU time
+ * is a few per cent, so four times over is a regression, and a quadratic one gets slower with every
+ * retry (the reviewer measured a 256 KiB run of backslashes at about 100 s per run unguarded).
+ */
+export const CLEARLY_OVER_ALLOWANCE_MULTIPLE = 4;
 
 /** Calibration passes per round, averaged, so one pass's cost is well above the clock's resolution. */
 const CALIBRATION_PASSES_PER_ROUND = 8;
@@ -68,8 +81,9 @@ function cpuMs(work: () => unknown): number {
 /**
  * Times `work` against a linear calibration pass over `inputLength` code units, in this process's
  * CPU time, for up to {@link CALIBRATION_ROUNDS} interleaved rounds, stopping at the first round
- * within the allowance (`max(CALIBRATED_TIME_FACTOR × one pass, CALIBRATED_TIME_FLOOR_MS)`). Never
- * an absolute limit: only the floor is in milliseconds, and it only loosens the bound.
+ * within the allowance (`max(CALIBRATED_TIME_FACTOR × one pass, CALIBRATED_TIME_FLOOR_MS)`), or at
+ * once when the work is over {@link CLEARLY_OVER_ALLOWANCE_MULTIPLE} times it. Never an absolute
+ * limit: only the floor is in milliseconds, and it only loosens the bound.
  */
 export function timeAgainstLinearCalibration(
   work: () => unknown,
@@ -101,7 +115,10 @@ export function timeAgainstLinearCalibration(
       fastestCalibrationCpuMs,
       allowedCpuMs: allowanceFor(fastestCalibrationCpuMs),
     };
-    if (timing.fastestWorkCpuMs <= timing.allowedCpuMs) {
+    if (
+      timing.fastestWorkCpuMs <= timing.allowedCpuMs ||
+      timing.fastestWorkCpuMs > CLEARLY_OVER_ALLOWANCE_MULTIPLE * timing.allowedCpuMs
+    ) {
       return timing;
     }
   }
@@ -120,6 +137,7 @@ export function assertWithinCalibratedLinearTime(work: () => unknown, inputLengt
         `over the allowance of ${timing.allowedCpuMs.toFixed(2)} ms (${CALIBRATED_TIME_FACTOR} × ` +
         `a linear calibration pass of ${timing.fastestCalibrationCpuMs.toFixed(3)} ms, floor ` +
         `${CALIBRATED_TIME_FLOOR_MS} ms)`,
+      { inputLength, ...timing },
     );
   }
 }
