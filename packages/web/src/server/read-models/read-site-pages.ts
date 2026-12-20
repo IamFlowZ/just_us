@@ -2,7 +2,11 @@
  * The whole site's page data from one snapshot: the three reads in one `repeatable read, read only`
  * transaction, so every link a page makes resolves to a page the same build emits (link closure).
  */
-import type { DatabaseExecutor } from '@just-us/db';
+import {
+  type DatabaseExecutor,
+  TransactionRollbackFailedError,
+  withTransaction,
+} from '@just-us/db';
 import { isJustUsError } from '@just-us/shared';
 import { WebSiteReadFailedError } from '../errors.js';
 import type { BillPageView } from './bill-page-view.js';
@@ -22,7 +26,8 @@ export interface SitePages {
 
 /**
  * The three reads in one `repeatable read, read only` transaction. Call it with a root database, not
- * inside a transaction: nested, Drizzle opens a savepoint and the isolation setting has no effect.
+ * inside a transaction: a savepoint cannot set the isolation, so withTransaction refuses it
+ * (DB_INVALID_LOADER_ARGUMENT).
  * 12 selects plus begin and commit, whatever the data size. A read-only transaction at repeatable
  * read never fails to serialise. Throws the read model's own typed errors as they are, and anything
  * else (database, connection) as WebSiteReadFailedError with the error raised inside the transaction
@@ -33,30 +38,26 @@ export async function readSitePages(
   limits: LegislatorPageLimits,
 ): Promise<SitePages> {
   assertLegislatorPageLimits(limits);
-  // Drizzle reports a failed rollback instead of the error that caused it, so the first error raised
-  // inside the transaction is kept here and reported as the cause.
-  let insideError: { readonly error: unknown } | undefined;
   try {
-    return await database.transaction(
+    return await withTransaction(
+      database,
       async (snapshot) => {
-        try {
-          const legislators = await readLegislatorPages(snapshot, limits, ALL_PAGES);
-          const bills = await readBillPages(snapshot, ALL_PAGES);
-          const votes = await readVotePages(snapshot, ALL_PAGES);
-          return Object.freeze({ legislators, bills, votes });
-        } catch (error) {
-          insideError = { error };
-          throw error;
-        }
+        const legislators = await readLegislatorPages(snapshot, limits, ALL_PAGES);
+        const bills = await readBillPages(snapshot, ALL_PAGES);
+        const votes = await readVotePages(snapshot, ALL_PAGES);
+        return Object.freeze({ legislators, bills, votes });
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
   } catch (error) {
-    const original = insideError?.error ?? error;
+    // withTransaction keeps the error raised inside the transaction: as is when the rollback worked,
+    // or as the cause of TransactionRollbackFailedError when the rollback failed too.
+    const rollbackFailed = error instanceof TransactionRollbackFailedError;
+    const original = rollbackFailed ? error.cause : error;
     // The read model's own typed errors (WEB_STORED_DATA_INVALID, …) already say what is wrong.
     if (isJustUsError(original)) {
       throw original;
     }
-    throw new WebSiteReadFailedError(original, original === error ? undefined : error);
+    throw new WebSiteReadFailedError(original, rollbackFailed ? error.rollbackError : undefined);
   }
 }

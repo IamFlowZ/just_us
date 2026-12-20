@@ -18,6 +18,7 @@ import { findPostgresError } from '../testing/postgres-errors.js';
 import { singleRow } from '../testing/rows.js';
 import { resolveTestDatabaseConnectionString } from '../testing/test-database.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { upsertBySourceKey } from './upsert-by-source-key.js';
 
 /** SQLSTATE lock_not_available: NOWAIT found the row locked, or lock_timeout ran out. */
@@ -142,7 +143,7 @@ describe('insert-only conflicts lock the stored row FOR NO KEY UPDATE (M1-09 A1,
   it('case 1: an insert-only conflict on bills leaves the row open to FOR KEY SHARE', async () => {
     const { sessionId, billId } = await insertBill();
 
-    const probed = await testDatabase.db.transaction(async (transaction) => {
+    const probed = await withTransaction(testDatabase.db, async (transaction) => {
       const [conflicted] = await upsertBySourceKey(transaction, bills, [billRow(sessionId)], {
         managedColumns: [],
       });
@@ -156,7 +157,7 @@ describe('insert-only conflicts lock the stored row FOR NO KEY UPDATE (M1-09 A1,
   it('case 2: another transaction can insert a child of the conflicting bill at once (a real foreign-key check)', async () => {
     const { sessionId, billId } = await insertBill();
 
-    const probed = await testDatabase.db.transaction(async (transaction) => {
+    const probed = await withTransaction(testDatabase.db, async (transaction) => {
       await upsertBySourceKey(transaction, bills, [billRow(sessionId)], { managedColumns: [] });
       return probeChildInsert(billId);
     });
@@ -171,7 +172,7 @@ describe('insert-only conflicts lock the stored row FOR NO KEY UPDATE (M1-09 A1,
   it('case 3 (control for the slug note): managing a key column locks the row FOR UPDATE, even when nothing changes', async () => {
     const { sessionId, billId } = await insertBill();
 
-    const probed = await testDatabase.db.transaction(async (transaction) => {
+    const probed = await withTransaction(testDatabase.db, async (transaction) => {
       const [conflicted] = await upsertBySourceKey(transaction, bills, [billRow(sessionId)], {
         managedColumns: ['slug'],
       });
@@ -189,7 +190,7 @@ describe('insert-only conflicts lock the stored row FOR NO KEY UPDATE (M1-09 A1,
     });
     const voteId = inserted?.id ?? '';
 
-    const probed = await testDatabase.db.transaction(async (transaction) => {
+    const probed = await withTransaction(testDatabase.db, async (transaction) => {
       const [conflicted] = await upsertBySourceKey(transaction, votes, [voteRow(sessionId)], {
         managedColumns: [],
       });

@@ -3,7 +3,7 @@
  * report is one consistent snapshot and a write is impossible. Some sections read removed rows on
  * purpose (M1-10 §4.6 rule 3); each such query says so in a comment. QA never calls a source.
  */
-import type { Database } from '@just-us/db';
+import { type Database, withTransaction } from '@just-us/db';
 import type { Clock } from '@just-us/shared';
 import { congressForDate } from '../federal/calendar.js';
 import { toIndianaLocalDate } from '../indiana/map/calendar-dates.js';
@@ -37,7 +37,8 @@ export interface QaDependencies {
  */
 export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
   const now = new Date(deps.clock.now());
-  const sections = await deps.db.transaction(
+  const sections = await withTransaction(
+    deps.db,
     async (transaction) => {
       const tables = await readTableCounts(transaction);
       const sessions = await readSessions(transaction);

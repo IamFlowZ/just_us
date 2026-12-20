@@ -23,6 +23,7 @@ import { expectConstraintViolation } from '../testing/postgres-errors.js';
 import { singleRow } from '../testing/rows.js';
 import { resolveTestDatabaseConnectionString } from '../testing/test-database.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { replaceChildSet } from './replace-child-set.js';
 
 const BILL_ACTION_MANAGED_COLUMNS = ['description'] as const;
@@ -372,13 +373,11 @@ describe('replaceChildSet: soft-delete contract (design §3.7, §4.1, §6)', () 
       await replaceActions(testDatabase.db, billId, [action(billId, 'A1')]); // A2 removed
       const beforeRollback = await allActionsOf(billId);
 
-      await testDatabase.db
-        .transaction(async (transaction) => {
-          // Restores A2 and removes A1, all inside a transaction the caller then rolls back.
-          await replaceActions(transaction, billId, [action(billId, 'A2')]);
-          transaction.rollback();
-        })
-        .catch(() => undefined);
+      await withTransaction(testDatabase.db, async (transaction) => {
+        // Restores A2 and removes A1, all inside a transaction the caller then rolls back.
+        await replaceActions(transaction, billId, [action(billId, 'A2')]);
+        transaction.rollback();
+      }).catch(() => undefined);
 
       const afterRollback = await allActionsOf(billId);
       expect(afterRollback).toEqual(beforeRollback); // neither the new mark nor the restore stuck

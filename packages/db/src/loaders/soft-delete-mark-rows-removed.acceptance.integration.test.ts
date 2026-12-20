@@ -15,6 +15,7 @@ import { votes } from '../schema/votes.js';
 import { withDeletesForbidden } from '../testing/forbid-deletes.js';
 import { singleRow } from '../testing/rows.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { markRowsRemoved } from './mark-rows-removed.js';
 
 describe('markRowsRemoved (design §3.6, §4.2, §4.5)', () => {
@@ -442,17 +443,15 @@ describe('markRowsRemoved (design §3.6, §4.2, §4.5)', () => {
       .values({ legislatorId, districtId, chamber: 'house', startOn: '2025-01-03' })
       .returning({ id: terms.id });
 
-    await testDatabase.db
-      .transaction(async (transaction) => {
-        await markRowsRemoved(transaction, {
-          table: terms,
-          scope: [{ column: terms.legislatorId, value: legislatorId }],
-          keyColumn: terms.id,
-          keepKeys: [],
-        });
-        throw new Error('roll back on purpose');
-      })
-      .catch(() => undefined);
+    await withTransaction(testDatabase.db, async (transaction) => {
+      await markRowsRemoved(transaction, {
+        table: terms,
+        scope: [{ column: terms.legislatorId, value: legislatorId }],
+        keyColumn: terms.id,
+        keepKeys: [],
+      });
+      throw new Error('roll back on purpose');
+    }).catch(() => undefined);
 
     const stillLive = singleRow(
       await testDatabase.db

@@ -15,6 +15,7 @@ import {
   type UpsertOutcome,
   upsertByNaturalKey,
   upsertBySourceKey,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { LegislatorDraft, PersonMappingMode } from '../map/map-person.js';
@@ -154,7 +155,7 @@ export async function loadPeople(
     return { ...draft.row, slug };
   });
 
-  const roster = await executor.transaction(async (transaction) => {
+  const roster = await withTransaction(executor, async (transaction) => {
     const upserted = await upsertBySourceKey(transaction, legislators, rows, { managedColumns });
     const idBySourceId = new Map(upserted.map((row) => [row.sourceId, row.id]));
     const legislatorIdOf = (sourceId: string): string => {
@@ -252,7 +253,7 @@ export async function loadPeople(
   let deactivated = 0;
   if (input.deactivateMissing) {
     const rosterIds = input.drafts.map((draft) => draft.row.sourceId);
-    await executor.transaction(async (transaction) => {
+    await withTransaction(executor, async (transaction) => {
       const missing = await transaction
         .select({ id: legislators.id })
         .from(legislators)

@@ -19,6 +19,7 @@ import {
   upsertBySourceKey,
   votePositions,
   votes,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { OpenStatesVoteKeyConflictError, type VoteKeyConflict } from '../errors.js';
@@ -229,7 +230,7 @@ export async function loadBillBundle(
   bundle: BillBundle,
   existing: ExistingBillState | null,
 ): Promise<BillLoadOutcome> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     await transaction.execute(
       sql`select pg_advisory_xact_lock(${INDIANA_BILL_ADVISORY_LOCK_NAMESPACE}, hashtext(${bundle.bill.sourceId}))`,
     );

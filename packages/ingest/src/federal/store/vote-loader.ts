@@ -9,6 +9,7 @@ import {
   upsertBySourceKey,
   votePositions,
   votes,
+  withTransaction,
 } from '@just-us/db';
 import { insertBillIfAbsent } from '../../common/ensure-partial-bill.js';
 import { combineItemOutcome } from '../../common/item-results.js';
@@ -90,7 +91,7 @@ export interface LoadedVote extends LoadResult {
 
 /** Loads one roll call (either transport) in one transaction. */
 export async function loadVote(executor: DatabaseExecutor, vote: MappedVote): Promise<LoadedVote> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const linked =
       vote.billReference === null
         ? { billId: null, created: false }

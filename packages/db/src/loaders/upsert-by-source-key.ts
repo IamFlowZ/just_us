@@ -6,6 +6,7 @@ import type { AnyPgColumn, PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { DatabaseExecutor } from '../client.js';
 import { isRemovableTable, notRemoved, type RemovableTable } from '../removable-table.js';
 import type { SourceSystem } from '../schema/enums.js';
+import { withTransaction } from '../with-transaction.js';
 import { chunkArray, computeMaxRowsPerStatement } from './batching.js';
 import { columnMatchesAny } from './column-matches-any.js';
 import { sortByConflictKey } from './conflict-key-order.js';
@@ -224,7 +225,7 @@ export async function upsertBySourceKey<TTable extends SourceKeyedTable>(
   // not in the caller's order; results are put back in the caller's order below.
   const rowsInLockOrder = sortByConflictKey(rows, (row) => [row.source, row.sourceId]);
 
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     // Before any write, which restores: the incoming keys whose rows are removed right now.
     const removedBeforeWrite: ReadonlySet<string> = isRemovableTable(table)
       ? await selectRemovedSourceKeys(transaction, table, rows)

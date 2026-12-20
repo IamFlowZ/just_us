@@ -2,7 +2,7 @@
  * assertReadOnlyRole against Postgres: it passes as justus_web_reader (impersonated with SET LOCAL
  * ROLE inside a rolled-back transaction) and throws as the owner the test database connects as.
  */
-import { WEB_READER_ROLE } from '@just-us/db';
+import { WEB_READER_ROLE, withTransaction } from '@just-us/db';
 import { useTestDatabase } from '@just-us/db/testing';
 import { hasErrorCode } from '@just-us/shared';
 import { sql } from 'drizzle-orm';
@@ -27,20 +27,18 @@ describe('assertReadOnlyRole', () => {
    */
   async function reportAsReader(grants: readonly string[] = []): Promise<RolePrivilegeReport> {
     let report: RolePrivilegeReport | undefined;
-    await testDatabase.db
-      .transaction(async (transaction) => {
-        for (const statement of grants) {
-          await transaction.execute(sql.raw(statement));
-        }
-        await transaction.execute(sql.raw(`set local role ${WEB_READER_ROLE}`));
-        report = await readRolePrivilegeReport(transaction);
-        throw new RollbackSignal();
-      })
-      .catch((error: unknown) => {
-        if (!(error instanceof RollbackSignal)) {
-          throw error;
-        }
-      });
+    await withTransaction(testDatabase.db, async (transaction) => {
+      for (const statement of grants) {
+        await transaction.execute(sql.raw(statement));
+      }
+      await transaction.execute(sql.raw(`set local role ${WEB_READER_ROLE}`));
+      report = await readRolePrivilegeReport(transaction);
+      throw new RollbackSignal();
+    }).catch((error: unknown) => {
+      if (!(error instanceof RollbackSignal)) {
+        throw error;
+      }
+    });
     if (report === undefined) {
       throw new Error('the reader transaction produced no report');
     }

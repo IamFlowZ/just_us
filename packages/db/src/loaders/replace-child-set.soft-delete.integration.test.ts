@@ -22,6 +22,7 @@ import { expectConstraintViolation } from '../testing/postgres-errors.js';
 import { singleRow } from '../testing/rows.js';
 import { resolveTestDatabaseConnectionString } from '../testing/test-database.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { CHILD_SET_ADVISORY_LOCK_NAMESPACE, computeChildSetLockKey } from './child-set-lock.js';
 import type { ManagedColumnKey } from './managed-columns.js';
 import { replaceChildSet } from './replace-child-set.js';
@@ -187,7 +188,7 @@ describe('replaceChildSet: soft deletes (design rule 6)', () => {
         billId,
         ['C001', 'C002', 'C003'].map((key) => sponsorship(billId, key)),
       );
-      return db.transaction(async (transaction) => {
+      return withTransaction(db, async (transaction) => {
         // Later than the transaction's start, so a statement or clock time would differ.
         await tick();
         const replacement = await replaceSponsorships(transaction, billId, [
@@ -539,7 +540,7 @@ describe('replaceChildSet: soft deletes (design rule 6)', () => {
 
     await forbidDeletes(() =>
       expect(
-        db.transaction(async (transaction) => {
+        withTransaction(db, async (transaction) => {
           // Marks C001, restores C002, inserts C003; then the caller gives up.
           const replacement = await replaceSponsorships(transaction, billId, [
             sponsorship(billId, 'C002'),

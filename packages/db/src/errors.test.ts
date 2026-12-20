@@ -13,6 +13,7 @@ import {
   InvalidLoaderArgumentError,
   ScriptUsageError,
   TestDatabaseUnavailableError,
+  TransactionRollbackFailedError,
   UnsafeTestDatabaseError,
   UpsertRowMissingError,
 } from './errors.js';
@@ -84,6 +85,14 @@ describe('DbError on the shared JustUsError base (M1-09 A11)', () => {
       'ScriptUsageError',
       new ScriptUsageError('Unexpected argument', 'Usage: x'),
       'DB_SCRIPT_USAGE',
+    ],
+    [
+      'TransactionRollbackFailedError',
+      new TransactionRollbackFailedError({
+        original: new Error('terminating connection'),
+        rollbackError: new Error('Connection terminated unexpectedly'),
+      }),
+      'DB_TRANSACTION_ROLLBACK_FAILED',
     ],
   ];
 

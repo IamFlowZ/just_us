@@ -4,7 +4,7 @@
  */
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import type { Database } from '../client.js';
+import { attachCheckedOutClientErrorListener, type Database } from '../client.js';
 import * as schema from '../schema/index.js';
 
 /** One statement as Drizzle sent it: the SQL text and its bind parameters, in order. */
@@ -28,6 +28,8 @@ export interface RecordingDatabase {
 export function createRecordingDatabase(pool: pg.Pool): RecordingDatabase {
   // The one mutable buffer is private to this recorder; readers get copies.
   const recorded: RecordedStatement[] = [];
+  // Same crash guard as createDatabase (a no-op when the pool came from it).
+  attachCheckedOutClientErrorListener(pool);
   const db = drizzle(pool, {
     schema,
     logger: {

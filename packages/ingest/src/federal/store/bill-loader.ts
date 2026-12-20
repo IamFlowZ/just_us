@@ -10,6 +10,7 @@ import {
   replaceChildSet,
   sponsorships,
   upsertBySourceKey,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { combineItemOutcome } from '../../common/item-results.js';
@@ -82,7 +83,7 @@ export async function loadPartialBill(
   if (stored !== undefined && isPartialBillUnchanged(stored, record)) {
     return UNCHANGED_LOAD;
   }
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const [bill] = await upsertBySourceKey(transaction, bills, [record.bill], {
       managedColumns: PARTIAL_BILL_MANAGED_COLUMNS,
     });
@@ -115,7 +116,7 @@ export async function loadHydratedBill(
   executor: DatabaseExecutor,
   record: HydratedBillRecord,
 ): Promise<LoadResult> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const [bill] = await upsertBySourceKey(transaction, bills, [record.bill], {
       managedColumns: HYDRATED_BILL_MANAGED_COLUMNS,
     });

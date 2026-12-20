@@ -19,6 +19,7 @@ import { runWritersBehindLocks } from '../testing/lock-contention.js';
 import { singleRow } from '../testing/rows.js';
 import { resolveTestDatabaseConnectionString } from '../testing/test-database.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { replaceChildSet } from './replace-child-set.js';
 
 /** Every sponsorship column the source owns; `sponsorship()` rows carry all of them. */
@@ -241,7 +242,7 @@ describe('replaceChildSet', () => {
       sponsorship(billId, 'C002'),
     ]);
     await expect(
-      testDatabase.db.transaction(async (transaction) => {
+      withTransaction(testDatabase.db, async (transaction) => {
         await replaceSponsorships(transaction, billId, [sponsorship(billId, 'C009')]);
         transaction.rollback();
       }),

@@ -9,6 +9,7 @@ import {
   type VoteInsert,
   votePositions,
   votes,
+  withTransaction,
 } from '@just-us/db';
 import { ensureCongressSession } from '../congress-session.js';
 import { ensurePartialBill } from '../store/vote-loader.js';
@@ -80,7 +81,7 @@ export async function loadSenateVote(
   record: SenateVoteRecord,
   sessionId: string,
 ): Promise<LoadedSenateVote> {
-  return db.transaction(async (transaction) => {
+  return withTransaction(db, async (transaction) => {
     const ensureBill = async (reference: SenateBillReference): Promise<EnsuredPartialBill> =>
       ensurePartialBill(transaction, {
         key: reference.key,

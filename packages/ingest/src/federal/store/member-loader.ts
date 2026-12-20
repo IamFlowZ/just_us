@@ -12,6 +12,7 @@ import {
   terms,
   upsertByNaturalKey,
   upsertBySourceKey,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNull, lt, ne, sql } from 'drizzle-orm';
 import { SourceDataError } from '../../common/errors.js';
@@ -144,7 +145,7 @@ export async function loadMember(
   executor: DatabaseExecutor,
   member: MappedMember,
 ): Promise<LoadedMember> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const [existing] = await transaction
       .select({ id: legislators.id, slug: legislators.slug })
       .from(legislators)
@@ -272,7 +273,7 @@ export async function deactivateMissingMembers(
   executor: DatabaseExecutor,
   input: { readonly presentBioguideIds: ReadonlySet<string>; readonly detectedOn: string },
 ): Promise<MemberDeactivation> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const present = [...input.presentBioguideIds];
     const openTerms = transaction
       .select({ legislatorId: terms.legislatorId })

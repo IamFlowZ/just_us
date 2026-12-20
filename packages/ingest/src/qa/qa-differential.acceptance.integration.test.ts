@@ -15,6 +15,7 @@ import {
   summaries,
   votePositions,
   votes,
+  withTransaction,
 } from '@just-us/db';
 import { listSchemaTableNames, withDeletesForbidden } from '@just-us/db/testing';
 import { eq, inArray, sql } from 'drizzle-orm';
@@ -658,7 +659,8 @@ describe('QA never writes', () => {
   it('a write inside the same kind of transaction really is impossible (the guarantee is real)', async () => {
     await populateWorld(database.db, database.pool);
     const message = await rejectionOf(
-      database.db.transaction(
+      withTransaction(
+        database.db,
         async (transaction) => {
           await transaction.execute(sql`update ingest_runs set error = 'x'`);
         },

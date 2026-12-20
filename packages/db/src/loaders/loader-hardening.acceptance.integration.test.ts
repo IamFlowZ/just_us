@@ -18,6 +18,7 @@ import { singleRow } from '../testing/rows.js';
 import { resolveTestDatabaseConnectionString } from '../testing/test-database.js';
 import { untouchableExecutor } from '../testing/untouchable-executor.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { markRowsRemoved } from './mark-rows-removed.js';
 import { replaceChildSet } from './replace-child-set.js';
 import { upsertByNaturalKey } from './upsert-by-natural-key.js';
@@ -97,7 +98,7 @@ describe('M1-09 loader acceptance', () => {
     ) => Promise<void>,
   ): Promise<{ readonly outcome: 'inserted' | 'blocked'; readonly elapsedMillis: number }> {
     const client = secondConnection();
-    return testDatabase.db.transaction(async (transaction) => {
+    return withTransaction(testDatabase.db, async (transaction) => {
       await hold(transaction);
       await client.query('begin');
       // Wall-clock by nature (M2-20): tells a lock wait from no wait; the bounds sit well clear of
@@ -193,7 +194,7 @@ describe('M1-09 loader acceptance', () => {
       const sessionId = await createSession('2031');
       const client = secondConnection();
 
-      const outcome = await testDatabase.db.transaction(async (transaction) => {
+      const outcome = await withTransaction(testDatabase.db, async (transaction) => {
         await upsertByNaturalKey(
           transaction,
           legislativeSessions,

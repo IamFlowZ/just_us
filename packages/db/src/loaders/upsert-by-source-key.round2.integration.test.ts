@@ -20,6 +20,7 @@ import { runWritersBehindLocks } from '../testing/lock-contention.js';
 import { singleRow } from '../testing/rows.js';
 import { resolveTestDatabaseConnectionString } from '../testing/test-database.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { type SourceKeyFields, upsertBySourceKey } from './upsert-by-source-key.js';
 import { countUpsertOutcomes } from './upsert-outcome.js';
 
@@ -408,7 +409,7 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
     it('reports inserted/unchanged/updated correctly when the executor is a transaction handle', async () => {
       const managed = { managedColumns: [...LEGISLATOR_MANAGED_BASE, 'party'] } as const;
 
-      const inserted = await testDatabase.db.transaction((tx) =>
+      const inserted = await withTransaction(testDatabase.db, (tx) =>
         upsertBySourceKey(
           tx,
           legislators,
@@ -418,7 +419,7 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
       );
       expect(inserted[0]?.outcome).toBe('inserted');
 
-      const unchanged = await testDatabase.db.transaction((tx) =>
+      const unchanged = await withTransaction(testDatabase.db, (tx) =>
         upsertBySourceKey(
           tx,
           legislators,
@@ -428,7 +429,7 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
       );
       expect(unchanged[0]?.outcome).toBe('unchanged');
 
-      const updated = await testDatabase.db.transaction((tx) =>
+      const updated = await withTransaction(testDatabase.db, (tx) =>
         upsertBySourceKey(
           tx,
           legislators,
@@ -442,7 +443,7 @@ describe('upsertBySourceKey: round 2 (loader contract delta)', () => {
     it('reports insert then update then unchanged for two upserts of the same key inside one transaction', async () => {
       const managed = { managedColumns: [...LEGISLATOR_MANAGED_BASE, 'party'] } as const;
 
-      const finalOutcome = await testDatabase.db.transaction(async (tx) => {
+      const finalOutcome = await withTransaction(testDatabase.db, async (tx) => {
         const first = await upsertBySourceKey(
           tx,
           legislators,

@@ -17,6 +17,7 @@ export const DB_ERROR_CODES = {
   advisoryLockTimeout: 'DB_ADVISORY_LOCK_TIMEOUT',
   resetRefused: 'DB_RESET_REFUSED',
   scriptUsage: 'DB_SCRIPT_USAGE',
+  transactionRollbackFailed: 'DB_TRANSACTION_ROLLBACK_FAILED',
 } as const;
 /** Stable machine-readable codes carried by every `DbError`. */
 export type DbErrorCode = (typeof DB_ERROR_CODES)[keyof typeof DB_ERROR_CODES];
@@ -231,5 +232,71 @@ export class DatabaseResetRefusedError extends DbError {
 export class ScriptUsageError extends DbError {
   constructor(problem: string, usage: string) {
     super(DB_ERROR_CODES.scriptUsage, `${problem}\n${usage}`);
+  }
+}
+
+/** How deep `rootCauseOf` follows `cause` links before it stops (guards against cycles). */
+const MAX_CAUSE_DEPTH = 8;
+
+/** The message and code of the deepest `Error` in a cause chain. */
+export interface RootCause {
+  readonly message: string;
+  /** SQLSTATE, pg/Node error code, or project code; null when the root carries none. */
+  readonly code: string | null;
+}
+
+function errorCodeOf(error: Error): string | null {
+  const code: unknown = (error as { readonly code?: unknown }).code;
+  return typeof code === 'string' && code.length > 0 ? code : null;
+}
+
+/**
+ * The deepest `Error` in a cause chain (bounded at depth 8) and its string `code`, if any. Pure.
+ * Drizzle wraps a failed statement in `DrizzleQueryError` ("Failed query: … params: …") whose
+ * `cause` is the pg error; the root is the pg error, so its SQLSTATE and message come back here
+ * and the SQL text and bind parameters of the wrapper do not.
+ */
+export function rootCauseOf(error: unknown): RootCause {
+  if (!(error instanceof Error)) {
+    return { message: String(error), code: null };
+  }
+  let deepest: Error = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
+    const next: unknown = deepest.cause;
+    if (!(next instanceof Error) || next === deepest) {
+      break;
+    }
+    deepest = next;
+  }
+  return { message: escapeControlCharacters(deepest.message), code: errorCodeOf(deepest) };
+}
+
+function describeRootCause(cause: RootCause): string {
+  return cause.code === null ? cause.message : `${cause.code}: ${cause.message}`;
+}
+
+/**
+ * A transaction body failed and so did its rollback (the connection was lost). `cause` is the body's
+ * error. The message leads with the root cause's SQLSTATE and message, for example
+ * "Transaction failed (57P01: terminating connection due to administrator command); rollback also failed
+ * (Connection terminated unexpectedly)". The root cause is the deepest `Error` in the cause chain, so
+ * Drizzle's "Failed query: … params: …" wrapper text, and the SQL parameters in it, stay out of the message.
+ */
+export class TransactionRollbackFailedError extends DbError {
+  /** The error the rollback (or rollback to savepoint) itself raised. */
+  readonly rollbackError: unknown;
+
+  constructor(input: { readonly original: unknown; readonly rollbackError: unknown }) {
+    const original = rootCauseOf(input.original);
+    const rollback = rootCauseOf(input.rollbackError);
+    super(
+      DB_ERROR_CODES.transactionRollbackFailed,
+      `Transaction failed (${describeRootCause(original)}); rollback also failed (${describeRootCause(rollback)})`,
+      {
+        cause: input.original,
+        context: { originalCode: original.code, rollbackCode: rollback.code },
+      },
+    );
+    this.rollbackError = input.rollbackError;
   }
 }

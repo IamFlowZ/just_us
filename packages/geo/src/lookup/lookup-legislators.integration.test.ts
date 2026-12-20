@@ -1,4 +1,4 @@
-import { districts, INDIANA_DISTRICT_CYCLE, seedAll } from '@just-us/db';
+import { districts, INDIANA_DISTRICT_CYCLE, seedAll, withTransaction } from '@just-us/db';
 import { useTestDatabase } from '@just-us/db/testing';
 import {
   createHttpClient,
@@ -469,7 +469,8 @@ describe('legislator lookup (Postgres)', () => {
 
     it('runs entirely inside a read-only transaction: it only ever reads', async () => {
       await insertStatehouseRoster(testDatabase.db);
-      const lookups = await testDatabase.db.transaction(
+      const lookups = await withTransaction(
+        testDatabase.db,
         async (transaction) => {
           const address = await lookupLegislatorsForAddress(
             { http: replayClient(), db: transaction, clock: { now: () => FIXED_NOW } },

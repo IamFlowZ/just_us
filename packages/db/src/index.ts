@@ -3,6 +3,7 @@
  * and reference-data seeds. Test helpers live in `@just-us/db/testing`.
  */
 export {
+  attachCheckedOutClientErrorListener,
   type CreateDatabaseOptions,
   createDatabase,
   type Database,
@@ -51,3 +52,9 @@ export {
   type SessionNaturalKey,
   seedAll,
 } from './seed/index.js';
+export {
+  classifyTransactionFailure,
+  type DatabaseTransaction,
+  type TransactionFailureInput,
+  withTransaction,
+} from './with-transaction.js';

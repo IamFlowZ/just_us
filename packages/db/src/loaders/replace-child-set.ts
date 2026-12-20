@@ -8,6 +8,7 @@ import type { AnyPgColumn, PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { DatabaseExecutor } from '../client.js';
 import { ChildParentMismatchError, InvalidLoaderArgumentError } from '../errors.js';
 import { notRemoved, type RemovableTable } from '../removable-table.js';
+import { withTransaction } from '../with-transaction.js';
 import { chunkArray, computeMaxRowsPerStatement } from './batching.js';
 import { lockChildSet } from './child-set-lock.js';
 import { columnMatchesAny } from './column-matches-any.js';
@@ -206,7 +207,7 @@ export async function replaceChildSet<TTable extends ChildTable>(
   // has the same parent, so that is the order of the full conflict key (parent, child key).
   const rowsInLockOrder = sortByConflictKey(keyedRows, ({ key }) => [key]);
 
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     // Before touching any child, so a concurrent replacement of this parent's children waits for
     // this transaction to end instead of crossing its row locks (see Concurrency above).
     await lockChildSet(transaction, tableName, parentId);

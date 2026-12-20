@@ -4,6 +4,7 @@ import {
   legislativeSessions,
   type UpsertOutcomeCounts,
   upsertByNaturalKey,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { SessionMapping } from '../map/map-sessions.js';
@@ -31,7 +32,7 @@ export async function loadSessions(
   executor: DatabaseExecutor,
   mapping: SessionMapping,
 ): Promise<SessionsLoadOutcome> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const upserted = await upsertByNaturalKey(transaction, legislativeSessions, mapping.rows, {
       conflictTarget: [legislativeSessions.level, legislativeSessions.identifier],
       managedColumns: ['name', 'classification', 'raw'],
