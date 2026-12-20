@@ -184,7 +184,7 @@ describe('component states', () => {
       { captionId: 'c' },
       '<table><caption id="c">Caption</caption><tr><th scope="col">H</th></tr><tr><td>D</td></tr></table>',
     );
-    expect(html).toMatch(/^<section /);
+    expect(html).toMatch(/<section [^>]*aria-labelledby="c"/);
     expect(html).toMatch(/aria-labelledby="c"/);
     expect(html).toMatch(/tabindex="0"/);
     expect(html).toContain('overflow-x-auto');
