@@ -169,7 +169,7 @@ describe('extractPageFacts against a jsdom oracle on hostile markup', () => {
   });
 
   it('does not treat the data: or javascript: href as anything but a reference (the audit decides)', () => {
-    const facts = extractPageFacts(CASES.dataAndJavascript ?? '');
+    const facts = extractPageFacts(CASES['dataAndJavascript'] ?? '');
     expect(facts.references).toEqual(['data:text/html,<script>1</script>', 'javascript:alert(1)']);
     expect(facts.scriptCount).toBe(0);
   });
