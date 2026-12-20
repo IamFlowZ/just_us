@@ -185,6 +185,41 @@ h2 {
   .positions-table tbody th {
     font-weight: 400;
   }
+
+  .column-label-short {
+    display: none;
+  }
+
+  /* 320 CSS px is 1280 px at 400 % zoom (1.4.10): four columns fit without sideways scrolling.
+   * Tighter cells and a slightly smaller table font; names wrap between words; the District header
+   * shows "Dist." while its full label stays readable to screen readers. */
+  @media (max-width: 30rem) {
+    .positions-table {
+      font-size: 0.875rem;
+    }
+
+    .positions-table th,
+    .positions-table td {
+      padding: 0.25rem;
+    }
+
+    .positions-table tbody th {
+      overflow-wrap: anywhere;
+    }
+
+    .column-label-short {
+      display: inline;
+    }
+
+    .column-label-full {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

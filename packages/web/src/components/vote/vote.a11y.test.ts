@@ -109,7 +109,19 @@ describe.each(VOTE_FIXTURE_NAMES)('the vote page for %s', (name) => {
     expect(headers.map((header) => header.getAttribute('scope'))).toEqual(
       model.positions.columns.map(() => 'col'),
     );
-    expect(headers.map((header) => header.textContent)).toEqual([...model.positions.columns]);
+    // A header with a narrow-width short label keeps its full label in the DOM (visually hidden).
+    expect(
+      headers.map(
+        (header) => header.querySelector('.column-label-full')?.textContent ?? header.textContent,
+      ),
+    ).toEqual([...model.positions.columns]);
+    const short = headers.find((header) => header.querySelector('.column-label-short') !== null);
+    if (model.positions.columns.includes('District')) {
+      expect(short?.querySelector('.column-label-short')?.getAttribute('aria-hidden')).toBe('true');
+      expect(short?.querySelector('.column-label-short')?.textContent).toBe('Dist.');
+    } else {
+      expect(short).toBeUndefined();
+    }
     const rows = [...(table?.querySelectorAll('tbody tr') ?? [])];
     expect(rows).toHaveLength(view.positions.length);
     for (const row of rows) {

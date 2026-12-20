@@ -115,6 +115,7 @@ describe('buildVotePositions', () => {
     expect(positions.scopeNote).toBeNull();
     expect(positions.scope).toBe('whole-chamber');
     expect(positions.columns).toEqual(['Name', 'Vote', 'Party', 'District']);
+    expect(positions.columnShortLabels).toEqual({ District: 'Dist.' });
     expect(positions.rows).toHaveLength(100);
     expect(positions.emptyText).toBeNull();
     expect(positions.printedNameNote).toBeNull();

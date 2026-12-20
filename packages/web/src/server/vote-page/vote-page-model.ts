@@ -20,6 +20,7 @@ export type { LinkView } from './link-view.js';
 export type { OfficialRecordLink } from './official-record-link.js';
 export type { VoteDocumentListView, VoteSubjectView } from './vote-heading.js';
 export {
+  POSITION_COLUMN_SHORT_LABELS,
   POSITION_COLUMNS,
   POSITION_SCOPES,
   type PositionColumn,

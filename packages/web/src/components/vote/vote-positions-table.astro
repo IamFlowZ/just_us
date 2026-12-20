@@ -26,9 +26,17 @@ const { positions } = Astro.props;
           <caption id={CAPTION_ID}>{positions.caption}</caption>
           <thead>
             <tr>
-              {positions.columns.map((column) => (
-                <th scope="col">{column}</th>
-              ))}
+              {positions.columns.map((column) => {
+                const shortLabel = positions.columnShortLabels[column];
+                return shortLabel === undefined ? (
+                  <th scope="col">{column}</th>
+                ) : (
+                  <th scope="col">
+                    <span class="column-label-full">{column}</span>
+                    <span class="column-label-short" aria-hidden="true">{shortLabel}</span>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>

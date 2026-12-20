@@ -20,6 +20,14 @@ export type PositionScope = (typeof POSITION_SCOPES)[keyof typeof POSITION_SCOPE
 export const POSITION_COLUMNS = ['Name', 'Vote', 'Party', 'District'] as const;
 export type PositionColumn = (typeof POSITION_COLUMNS)[number];
 
+/**
+ * Header text shown instead at narrow widths (320 px, i.e. 400 % zoom) so four columns fit; the full
+ * label stays in the header for screen readers (visually hidden, never removed).
+ */
+export const POSITION_COLUMN_SHORT_LABELS = {
+  District: 'Dist.',
+} as const satisfies Partial<Record<PositionColumn, string>>;
+
 export interface PositionRowView {
   /** voter_key: stable and unique per vote. */
   readonly key: string;
@@ -43,6 +51,8 @@ export interface VotePositionsView {
   /** The table's visible name and summary line. */
   readonly caption: string;
   readonly columns: readonly PositionColumn[];
+  /** Narrow-width header text per column, where one exists (POSITION_COLUMN_SHORT_LABELS). */
+  readonly columnShortLabels: Readonly<Partial<Record<PositionColumn, string>>>;
   /** Already ordered. */
   readonly rows: readonly PositionRowView[];
   /** Set (and rows empty) when the vote has no live positions: no table is rendered. */
@@ -219,6 +229,7 @@ export function buildVotePositions(
       : null,
     caption: tallies === '' ? captionSubject(view) : `${captionSubject(view)}: ${tallies}`,
     columns: hasDistrictColumn ? POSITION_COLUMNS : POSITION_COLUMNS.slice(0, 3),
+    columnShortLabels: POSITION_COLUMN_SHORT_LABELS,
     rows,
     emptyText: rows.length === 0 ? POSITIONS_COPY.empty : null,
     printedNameNote: rows.some((row) => row.name.kind === 'printed')
