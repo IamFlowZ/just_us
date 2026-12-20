@@ -1,0 +1,28 @@
+---
+/** "What was voted on": the bill (linked once bill pages exist) and its title, a nomination, an en bloc summary, or none. */
+import type { VoteSubjectView } from '@/server/vote-page/vote-page-model';
+
+export interface Props {
+  readonly heading: string;
+  readonly subject: VoteSubjectView;
+}
+
+const { heading, subject } = Astro.props;
+---
+
+<section>
+  <h2>{heading}</h2>
+  {
+    subject.kind === 'bill' ? (
+      <>
+        <p>
+          {subject.lead}{' '}
+          <strong>{subject.bill.href === null ? subject.bill.text : <a href={subject.bill.href}>{subject.bill.text}</a>}</strong>.
+        </p>
+        <p>{subject.billTitle}</p>
+      </>
+    ) : (
+      <p>{subject.text}</p>
+    )
+  }
+</section>

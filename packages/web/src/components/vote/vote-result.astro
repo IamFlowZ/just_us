@@ -1,0 +1,32 @@
+---
+/** The result sentence, the chamber-wide totals, the majority required and any tie-break. */
+import type { VoteResultView } from '@/server/vote-page/vote-page-model';
+
+export interface Props {
+  readonly heading: string;
+  readonly result: VoteResultView;
+}
+
+const { heading, result } = Astro.props;
+---
+
+<section>
+  <h2>{heading}</h2>
+  <p>{result.resultSentence}</p>
+  {
+    result.totals.length > 0 && (
+      <dl class="vote-totals">
+        {result.totals.map((total) => (
+          <div>
+            <dt>{total.label}</dt>
+            <dd>{total.count}</dd>
+          </div>
+        ))}
+      </dl>
+    )
+  }
+  {result.noCountText !== null && <p>{result.noCountText}</p>}
+  {result.majorityRequiredSentence !== null && <p>{result.majorityRequiredSentence}</p>}
+  {result.tieBreakText !== null && <p>{result.tieBreakText}</p>}
+  {result.totalsScopeNote !== null && <p>{result.totalsScopeNote}</p>}
+</section>

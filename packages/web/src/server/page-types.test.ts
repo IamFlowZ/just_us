@@ -37,9 +37,33 @@ describe('classifyBuiltPage', () => {
   });
 });
 
+describe('classifyBuiltPage on vote pages (M2-08)', () => {
+  it.each([
+    'votes/us/119/2/house/100/index.html',
+    'votes/us/119/2/senate/244/index.html',
+    'votes/in/2026/senate/231/index.html',
+    'votes/in/2026/house/h-0123456789abcdef/index.html',
+    'votes/in/2018ss1/house/3/index.html',
+  ])('classifies %s as a vote page', (relativePath) => {
+    expect(classifyBuiltPage(relativePath)).toEqual({ kind: 'classified', pageType: 'vote' });
+  });
+
+  it.each([
+    'votes/index.html',
+    'votes/us/119/3/house/100/index.html',
+    'votes/us/119/2/house/index.html',
+    'votes/in/2026/assembly/1/index.html',
+    'votes/in/2026/house/h-xyz/index.html',
+    'legislators/jane-doe/index.html',
+    'bills/us/119/hr/1/index.html',
+  ])('does not classify %s as a vote page', (relativePath) => {
+    expect(classifyBuiltPage(relativePath)).not.toEqual({ kind: 'classified', pageType: 'vote' });
+  });
+});
+
 describe('PAGE_TYPES', () => {
-  it('ships no JavaScript on the static page types of this card, within the design budgets', () => {
-    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound']);
+  it('ships no JavaScript on the static page types, within the design budgets', () => {
+    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'vote']);
     for (const name of PAGE_TYPE_NAMES) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,

@@ -1,0 +1,51 @@
+---
+/**
+ * How each member voted: one table with a caption (its name and summary line), column headers with
+ * scope="col" and each row's name as its row header, inside a focusable region that scrolls on its
+ * own if a long name overflows at 320 px. No colour: the vote is always written out (1.4.1).
+ */
+import type { VotePositionsView } from '@/server/vote-page/vote-page-model';
+
+export interface Props {
+  readonly positions: VotePositionsView;
+}
+
+const CAPTION_ID = 'positions-caption';
+const { positions } = Astro.props;
+---
+
+<section>
+  <h2>{positions.sectionHeading}</h2>
+  {positions.scopeNote !== null && <p>{positions.scopeNote}</p>}
+  {
+    positions.emptyText !== null ? (
+      <p>{positions.emptyText}</p>
+    ) : (
+      <section class="table-scroll" aria-labelledby={CAPTION_ID} tabindex="0">
+        <table class="positions-table">
+          <caption id={CAPTION_ID}>{positions.caption}</caption>
+          <thead>
+            <tr>
+              {positions.columns.map((column) => (
+                <th scope="col">{column}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {positions.rows.map((row) => (
+              <tr>
+                <th scope="row">
+                  {row.name.kind === 'printed' ? row.name.text : row.name.link.href === null ? row.name.link.text : <a href={row.name.link.href}>{row.name.link.text}</a>}
+                </th>
+                <td>{row.voteText}</td>
+                <td>{row.partyText}</td>
+                {row.districtText !== null && <td>{row.districtText}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    )
+  }
+  {positions.printedNameNote !== null && <p>{positions.printedNameNote}</p>}
+</section>
