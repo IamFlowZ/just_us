@@ -10,6 +10,9 @@ export {
 } from './forbid-deletes.js';
 export {
   buildFreshDatabaseConnectionString,
+  type CreateFreshDatabaseOptions,
+  createFreshDatabase,
+  type DisposableFreshDatabase,
   type FreshDatabase,
   withFreshDatabase,
 } from './fresh-database.js';
@@ -71,4 +74,8 @@ export {
   type TestVoteInput,
   type TestVotePositionInput,
 } from './test-rows.js';
+export {
+  type FreshTestDatabaseAccess,
+  useFreshTestDatabase,
+} from './use-fresh-test-database.js';
 export { type TestDatabaseAccess, useTestDatabase } from './use-test-database.js';
