@@ -13,7 +13,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import {
+  resolveTestDatabaseConnectionString,
+  truncateAllTables,
+  useTestDatabase,
+} from '@just-us/db/testing';
 import {
   ALLEN_COUNTY_COURTHOUSE_FIXTURE,
   BROWN_COUNTY_COURTHOUSE_FIXTURE,
@@ -203,6 +207,13 @@ describe('the lookup route on the built server (M2-09)', () => {
       resolveTestDatabaseConnectionString(),
       ROUTE_TEST_ROLE,
     );
+    // The roster is in the database the build reads, so the build emits the legislator pages the
+    // lookup links to (links turn on once the legislator page type exists, M2-06); beforeEach
+    // truncates and re-inserts the same rows for each test. beforeAll runs before that first
+    // truncation, so it starts from empty tables itself.
+    await truncateAllTables(testDatabase.db);
+    await seedAll(testDatabase.db);
+    await insertStatehouseRoster(testDatabase.db);
     await mkdir(INTEGRATION_BUILDS_DIRECTORY, { recursive: true });
     outDirectory = await mkdtemp(join(INTEGRATION_BUILDS_DIRECTORY, 'lookup-'));
     await execFileAsync(

@@ -21,7 +21,7 @@ import { type ConfigData, HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listBuiltPages, readBuiltSite, readText } from '../../scripts/built-site.js';
-import { checkPageWeights } from '../../scripts/check-page-weight.js';
+import { checkPageWeights, measurePageWeight } from '../../scripts/check-page-weight.js';
 import { MAX_DOCUMENT_TITLE_CHARACTERS } from '../server/document-title.js';
 import { BYTES_PER_KIBIBYTE, PAGE_TYPES } from '../server/page-types.js';
 import { insertReadModelScenario } from '../testing/read-model-scenario.js';
@@ -202,9 +202,14 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
       expect(over.querySelector('h1')?.textContent).toBe('B'.repeat(61));
       expect(over.title.length).toBeLessThanOrEqual(70);
 
-      const { weights, failures } = checkPageWeights(site, PAGE_TYPES);
+      const { failures } = checkPageWeights(site, PAGE_TYPES);
       expect(failures).toEqual([]);
-      const legislatorWeights = weights.filter(({ pageType }) => pageType === 'legislator');
+      // checkPageWeights keeps only the heaviest page per type (M2-16), so each page is measured here.
+      const legislatorWeights = listBuiltPages(site)
+        .filter(({ relativePath }) => relativePath.startsWith('legislators/'))
+        .map(({ relativePath, html }) =>
+          measurePageWeight(site, relativePath, html, 'legislator', PAGE_TYPES.legislator),
+        );
       expect(legislatorWeights).toHaveLength(rowCount);
       for (const weight of legislatorWeights) {
         expect(weight.documentBytes, weight.relativePath).toBeLessThan(
