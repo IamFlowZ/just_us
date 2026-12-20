@@ -1,16 +1,16 @@
 /**
  * A real release end to end (M2-10 §8.1 AC1): runReleaseSite with the real `astro build` into a
- * site root, against the test database through a read-only login role. M2-05's page fixtures are
- * not on main yet, so the release holds the page types main has (home, 404); the sanity rule grows
- * with page-types.ts.
+ * site root, against the test database through a read-only login role, seeded with M2-05's
+ * read-model scenario so every page type the sanity rule requires (legislator, vote, …) is built.
  */
 import { mkdir, mkdtemp, readdir, readFile, readlink, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createDatabase, ingestRuns } from '@just-us/db';
+import { createDatabase, ingestRuns, seedAll } from '@just-us/db';
 import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
 import { type Clock, createLogger } from '@just-us/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { insertReadModelScenario } from '../src/testing/read-model-scenario.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
@@ -81,6 +81,9 @@ describe('runReleaseSite with the real build', () => {
   it(
     'builds, swaps, skips when unchanged, and rebuilds after a counted ingest run',
     async () => {
+      // Seeded here, not in beforeAll: useTestDatabase truncates before each test.
+      await seedAll(testDatabase.db);
+      await insertReadModelScenario(testDatabase.db);
       expect(await release(), JSON.stringify(lastLog())).toBe(0);
       const first = await readlink(join(siteRoot, 'current'));
       expect(first).toBe('releases/20261219T150000Z-ddddddd');

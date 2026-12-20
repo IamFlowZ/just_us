@@ -17,9 +17,15 @@ const SHA = 'c'.repeat(40);
 const SITE_ROOT = '/site';
 const RELEASES = join(SITE_ROOT, 'releases');
 const NOW = Date.parse('2026-12-19T20:00:00.000Z');
-/** Every page type main has (home, 404, lookup since M2-09). */
+/** Every page type: home, 404, lookup (M2-09), legislator (M2-06), vote (M2-08). */
 const GOOD_LISTING: BuiltReleaseListing = {
-  htmlPaths: ['404.html', 'index.html', 'lookup/index.html'],
+  htmlPaths: [
+    '404.html',
+    'index.html',
+    'lookup/index.html',
+    'legislators/jane-doe/index.html',
+    'votes/us/119/1/house/1/index.html',
+  ],
   hasServerEntry: true,
 };
 
@@ -143,7 +149,7 @@ describe('runReleaseSite', () => {
       gitRevision: SHA,
       siteOrigin: 'https://staging.example.org',
       dataVersion: 4,
-      htmlPageCount: 3,
+      htmlPageCount: GOOD_LISTING.htmlPaths.length,
     });
     expect(logRecords()).toEqual([
       expect.objectContaining({
@@ -151,7 +157,7 @@ describe('runReleaseSite', () => {
         decision: 'build',
         reason: 'no-current-release',
         releaseName: name,
-        htmlPageCount: 3,
+        htmlPageCount: GOOD_LISTING.htmlPaths.length,
       }),
     ]);
   });
