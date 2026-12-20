@@ -2,7 +2,7 @@
 id: M2-14
 title: Re-resolve Indiana voters whose upstream id is not seated in the vote's chamber
 milestone: M2
-status: implementation
+status: review
 depends_on: [M1-06]
 branch: null
 approvals:
@@ -38,3 +38,4 @@ M2-08 design note `docs/design/M2-08-vote-page.md` finding F6 (2026-12-11); Indi
 - 2026-12-19 design handed back and gate 1 approved with recommendations under the blanket approval. Worktree `.claude/worktrees/M2-14-voter-chamber`, branch `card/M2-14-voter-chamber`, test db `justus_m2_14_test`; moved to implementation (implementer agent).
 - 2026-12-19 implementation handed back (5 commits, last 8c3be35): `resolvePersonIdInChamber` rules a–e in `resolve-vote-positions.ts`, `slug` on directory entries, `chamber-name`/`not-seated-in-chamber`, `voter_key` rule + `chamberCorrections` in `map-vote.ts`, counts + one warn line per correction in `bills-step.ts`, QA section `voter-chamber-mismatch` (22 checks), fixture `stored-in-2026-senate-rc-2.json` recorded from dev, `chamber-correction.integration.test.ts` (fresh full: corrected 1; re-run moves Blake→Tyler with removed 1/restored 1; third run no-op; QA fail→warn). Check: 7,193 passed; two web integration files hit the 100 s lock timeout under the concurrent M2-09 suite and passed on re-run. Tester attack list: term start dates gate the rule (a database first synced after 2026-11-04 would leave Senate Johnson unresolved and fail QA broadly); chamber movers; duplicate collisions; rejected-id rows left null by re-resolution. Moved to testing (tester agent).
 - 2026-12-19 tester: DEFECTS. D1 (major): the seat test uses derived term start dates, so a database first synced after the 2026 election (every term starts 2026-11-04) leaves Senate "Johnson" unresolved and fails QA on 49 of 50 positions of the fixture roll call — a production-rebuild risk. Attacks 2–7 (movers, collisions, re-resolution with no hard deletes, 3-run idempotency, slug-only log line, QA rendering, 22 checks) all pass. Check green: 7,211 passed, 2 expected-fail repros. Orchestrator chose fix (i): a legislator's earliest live term per chamber is open-ended backwards in both `heldSeatOn` and the QA SQL. Fix pass sent to the implementer; then review.
+- 2026-12-19 fix pass done (c2ddf0f): `heldSeatOnWithOpenFirstTerm` ignores `start_on` of a legislator's earliest live term overall (not per chamber, so a mover's House id on a pre-move Senate vote is still rejected); QA SQL applies the same rule; `heldSeatOn` unchanged for the presiding-officer elimination; D1 repros pass; blast radius now 0 not-seated, Zay-only warn. Check green: 7,219 passed, 0 failed. Moved to review (reviewer agent).
