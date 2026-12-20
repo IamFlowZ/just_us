@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# just-us-site-rollback [<release-name>]: pin an older release (M2-10 §4.7). Writes HOLD so timers
+# skip until the next deploy; database migrations are never rolled back.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+[[ $# -le 1 ]] || usage_exit "[<release-name>]"
+require_root
+load_host_env
+load_image_tag
+take_lock site-release || die "a site release is running; try again when it finishes"
+
+releases="$JUST_US_SITE_DIR/releases"
+current="$(current_release)"
+target="${1:-}"
+if [[ -z "$target" ]]; then
+  target="$(find "$releases" -mindepth 1 -maxdepth 1 -type d -name '*Z-*' ! -name '*.partial' -printf '%f\n' |
+    sort | awk -v current="$current" '$0 < current' | tail -n 1)"
+  [[ -n "$target" ]] || die "no release older than $current"
+fi
+[[ "$target" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}$ ]] || die "\"$target\" is not a release name"
+[[ -f "$releases/$target/release.json" ]] || die "release $target has no release.json"
+revision="$(jq -er '.gitRevision' "$releases/$target/release.json")"
+docker image inspect "just-us-web:$revision" >/dev/null 2>&1 ||
+  die "image just-us-web:$revision is gone; roll back by deploying that revision instead"
+
+touch "$JUST_US_SITE_DIR/HOLD"
+swap_current_release "$target"
+if [[ "$revision" != "$JUST_US_IMAGE_TAG" ]]; then
+  cp "$JUST_US_STATE_DIR/image-tag" "$JUST_US_STATE_DIR/image-tag.previous"
+  printf '%s\n' "$revision" >"$JUST_US_STATE_DIR/image-tag"
+  export JUST_US_IMAGE_TAG="$revision"
+else
+  compose restart web
+fi
+compose up -d --wait --wait-timeout 60 web
+log "rolled back $current -> $target (HOLD written; just-us-deploy clears it)"
+insecure=()
+[[ "${CADDY_TLS:-}" == "internal" ]] && insecure=(--insecure)
+"$JUST_US_BIN_DIR/just-us-smoke" "$SITE_ORIGIN" "$JUST_US_SITE_DIR/current" ${insecure[@]+"${insecure[@]}"}

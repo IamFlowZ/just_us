@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# just-us-deploy <sha> [--restore-from <s3-key|path>] (M2-10 §4.6):
+#   source → converge → images → (restore) → predeploy dump → migrate → web-role → release → smoke → timers
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly USAGE="<40-hex sha> [--restore-from <s3-key|path>]"
+readonly IMAGES_KEPT=3
+readonly TIMERS=(
+  just-us-ingest-federal.timer just-us-ingest-indiana.timer just-us-ingest-indiana-full.timer
+  just-us-qa.timer just-us-site-release.timer just-us-dump.timer
+)
+[[ $# -eq 1 || $# -eq 3 ]] || usage_exit "$USAGE"
+sha="$1"
+[[ "$sha" =~ ^[0-9a-f]{40}$ ]] || usage_exit "$USAGE"
+restore_from=""
+if [[ $# -eq 3 ]]; then
+  [[ "$2" == "--restore-from" ]] || usage_exit "$USAGE"
+  restore_from="$3"
+fi
+
+require_root
+load_host_env
+: "${SITE_ORIGIN:?SITE_ORIGIN is empty; run just-us-set-site-address first}"
+: "${DUMPS_BUCKET:?DUMPS_BUCKET must be set in host.env}"
+
+# 1. Source: fetch the bundle from S3 when the checkout lacks the commit.
+if ! git -C "$JUST_US_SRC_DIR" cat-file -e "$sha^{commit}" 2>/dev/null; then
+  bundle="$(mktemp -d)/$sha.bundle"
+  aws s3 cp "s3://$DUMPS_BUCKET/source/$sha.bundle" "$bundle" --only-show-errors
+  git -C "$JUST_US_SRC_DIR" bundle verify "$bundle" >/dev/null
+  git -C "$JUST_US_SRC_DIR" fetch --quiet "$bundle" "$sha"
+fi
+git -C "$JUST_US_SRC_DIR" checkout --quiet --detach "$sha"
+
+# 2. Converge the host (files, units, Caddy) from this revision.
+"$JUST_US_SRC_DIR/deploy/install/install.sh"
+
+# 3. Images for this revision; the previous tag is kept for rollback.
+docker build --quiet -f "$JUST_US_SRC_DIR/deploy/Dockerfile" --target jobs \
+  --build-arg JUST_US_GIT_REVISION="$sha" -t "just-us-jobs:$sha" "$JUST_US_SRC_DIR" >/dev/null
+docker build --quiet -f "$JUST_US_SRC_DIR/deploy/Dockerfile" --target web \
+  -t "just-us-web:$sha" "$JUST_US_SRC_DIR" >/dev/null
+if [[ -f "$JUST_US_STATE_DIR/image-tag" ]] && [[ "$(cat "$JUST_US_STATE_DIR/image-tag")" != "$sha" ]]; then
+  cp "$JUST_US_STATE_DIR/image-tag" "$JUST_US_STATE_DIR/image-tag.previous"
+fi
+printf '%s\n' "$sha" >"$JUST_US_STATE_DIR/image-tag"
+load_image_tag
+
+# 4. Postgres; 5. the database (restore only into a missing one).
+compose up -d --wait postgres
+restored=false
+if database_exists "$JUST_US_DATABASE"; then
+  [[ -z "$restore_from" ]] || die "$JUST_US_DATABASE exists; refusing --restore-from (restore never overwrites)"
+else
+  [[ -n "$restore_from" ]] || die "$JUST_US_DATABASE does not exist; run with --restore-from <s3-key|path>"
+  "$JUST_US_BIN_DIR/just-us-restore" "$restore_from"
+  restored=true
+fi
+
+# 6. Predeploy dump (skipped right after a restore: the restored file is the copy).
+if [[ "$restored" == false ]]; then
+  "$JUST_US_BIN_DIR/just-us-dump" --prefix predeploy
+fi
+
+# 7. Schema and login role.
+"$JUST_US_BIN_DIR/just-us-job" migrate
+"$JUST_US_BIN_DIR/just-us-job" web-role
+
+# 8. A fresh release on the new image; clears a rollback hold.
+rm -f -- "${JUST_US_SITE_DIR:?}/HOLD"
+"$JUST_US_BIN_DIR/just-us-site-release" --force
+
+# 9. Smoke.
+insecure=()
+[[ "${CADDY_TLS:-}" == "internal" ]] && insecure=(--insecure)
+"$JUST_US_BIN_DIR/just-us-smoke" "$SITE_ORIGIN" "$JUST_US_SITE_DIR/current" ${insecure[@]+"${insecure[@]}"}
+
+# 10. Timers (idempotent).
+systemctl enable --now "${TIMERS[@]}"
+
+# Images are build artefacts: keep the newest IMAGES_KEPT shas of each.
+for repository in just-us-jobs just-us-web; do
+  docker image ls "$repository" --format '{{.CreatedAt}}\t{{.Tag}}' | sort -r | cut -f2 |
+    tail -n +$((IMAGES_KEPT + 1)) | while read -r old_tag; do
+    [[ "$old_tag" == "$sha" ]] || docker image rm "$repository:$old_tag" >/dev/null || true
+  done
+done
+log "deployed $sha (release $(current_release))"

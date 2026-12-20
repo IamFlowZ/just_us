@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# just-us-status: the one command a human runs (M2-10 §4.8). Timers, failed units, operational
+# events of the last 24 h, the current release, the last dump, the last ingest runs, disk and swap.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+[[ $# -eq 0 ]] || usage_exit ""
+require_root
+load_host_env
+
+section() {
+  printf '\n== %s\n' "$1"
+}
+
+section "timers"
+systemctl list-timers 'just-us-*' --all --no-pager || true
+
+section "failed units"
+systemctl --failed --no-pager --plain 'just-us-*' || true
+
+section "operational events, last 24 h"
+"$JUST_US_BIN_DIR/just-us-logs" --events --since -24h || true
+
+section "current release"
+current="$(current_release)"
+if [[ -n "$current" ]]; then
+  jq . "$JUST_US_SITE_DIR/releases/$current/release.json" || true
+else
+  echo "none"
+fi
+[[ -e "$JUST_US_SITE_DIR/HOLD" ]] && echo "HOLD present: timers skip releases until the next deploy"
+
+section "newest S3 dumps"
+if [[ -n "${DUMPS_BUCKET:-}" ]]; then
+  aws s3 ls "s3://$DUMPS_BUCKET/dumps/daily/" | sort | tail -n 3 || true
+else
+  echo "DUMPS_BUCKET is not set"
+fi
+
+section "last ten ingest runs"
+postgres_psql -d "$JUST_US_DATABASE" -c \
+  "select scope, status, finished_at, counts->>'inserted' as ins, counts->>'updated' as upd from ingest_runs order by started_at desc limit 10" ||
+  true
+
+section "disk and memory"
+df -h /
+free -m

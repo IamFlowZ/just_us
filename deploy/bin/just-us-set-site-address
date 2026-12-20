@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# just-us-set-site-address [<host>]: write SITE_ADDRESS and SITE_ORIGIN into host.env and reload
+# Caddy (M2-10 §4.2). Default host: the instance's public hostname from IMDSv2 (the Elastic IP's
+# EC2 DNS name). A changed origin makes the next release rebuild ('origin-changed').
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+[[ $# -le 1 ]] || usage_exit "[<host>]"
+require_root
+host="${1:-}"
+if [[ -z "$host" ]]; then
+  token="$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
+  host="$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/public-hostname)"
+fi
+[[ "$host" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
+  die "\"$host\" is not a lower-case DNS name"
+
+set_key() {
+  local key="$1" value="$2"
+  if grep -q "^$key=" "$JUST_US_HOST_ENV"; then
+    sed -i "s|^$key=.*|$key=$value|" "$JUST_US_HOST_ENV"
+  else
+    printf '%s=%s\n' "$key" "$value" >>"$JUST_US_HOST_ENV"
+  fi
+}
+set_key SITE_ADDRESS "$host"
+set_key SITE_ORIGIN "https://$host"
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 ||
+  log "caddy validate failed; check with: journalctl -u caddy"
+systemctl reload caddy
+log "site address $host; run just-us-site-release --force (or a deploy) so the build uses the new origin"

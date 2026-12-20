@@ -1,0 +1,130 @@
+# shellcheck shell=bash
+# Sourced by every deploy/bin script (M2-10 §3.9). Defines paths and helpers; performs no side
+# effects on its own. Must stay bash 3.2 compatible: smoke, the probe and local-stack.sh run on macOS.
+set -euo pipefail
+
+JUST_US_PROGRAM="$(basename "$0")"
+JUST_US_ROOT="${JUST_US_ROOT:-/srv/just-us}"
+JUST_US_HOST_ENV="${JUST_US_HOST_ENV:-/etc/just-us/host.env}"
+JUST_US_CONFIG_DIR="${JUST_US_CONFIG_DIR:-/etc/just-us}"
+JUST_US_COMPOSE_DIR="${JUST_US_COMPOSE_DIR:-$JUST_US_ROOT/compose}"
+JUST_US_STATE_DIR="${JUST_US_STATE_DIR:-$JUST_US_ROOT/state}"
+JUST_US_SITE_DIR="${JUST_US_SITE_DIR:-$JUST_US_ROOT/site}"
+JUST_US_DUMPS_DIR="${JUST_US_DUMPS_DIR:-/var/lib/just-us/dumps}"
+JUST_US_SRC_DIR="${JUST_US_SRC_DIR:-$JUST_US_ROOT/src}"
+JUST_US_BIN_DIR="${JUST_US_BIN_DIR:-$JUST_US_ROOT/bin}"
+JUST_US_RUN_DIR="${JUST_US_RUN_DIR:-/run/just-us}"
+# staging on the box, local on a laptop (deploy/laptop/local-stack.sh).
+JUST_US_COMPOSE_OVERRIDE="${JUST_US_COMPOSE_OVERRIDE:-staging}"
+POSTGRES_CONTAINER_NAME="${POSTGRES_CONTAINER_NAME:-just_us_postgres}"
+export JUST_US_CONFIG_DIR JUST_US_SITE_DIR POSTGRES_CONTAINER_NAME
+
+log() {
+  printf '%s: %s\n' "$JUST_US_PROGRAM" "$*" >&2
+}
+
+die() {
+  log "$*"
+  exit 1
+}
+
+usage_exit() {
+  printf 'usage: %s %s\n' "$JUST_US_PROGRAM" "$*" >&2
+  exit 2
+}
+
+require_root() {
+  [[ "$(id -u)" -eq 0 ]] || die "run as root (sudo $JUST_US_PROGRAM ...)"
+}
+
+require_command() {
+  command -v "$1" >/dev/null 2>&1 || die "needs $1 on PATH"
+}
+
+# Loads host.env (no secrets) into the environment, exported for compose interpolation.
+load_host_env() {
+  [[ -r "$JUST_US_HOST_ENV" ]] || die "$JUST_US_HOST_ENV is missing; run install.sh first"
+  set -a
+  # shellcheck disable=SC1090
+  . "$JUST_US_HOST_ENV"
+  set +a
+  : "${JUST_US_DATABASE:?JUST_US_DATABASE must be set in host.env}"
+}
+
+# The deployed sha, which compose interpolates as the image tag.
+load_image_tag() {
+  local tag_file="$JUST_US_STATE_DIR/image-tag"
+  [[ -r "$tag_file" ]] || die "$tag_file is missing; run just-us-deploy first"
+  JUST_US_IMAGE_TAG="$(cat "$tag_file")"
+  [[ "$JUST_US_IMAGE_TAG" =~ ^([0-9a-f]{40}|local)$ ]] || die "$tag_file does not hold a git sha"
+  export JUST_US_IMAGE_TAG
+}
+
+# docker compose with the common file and the override; the plugin on the box, standalone on laptops.
+compose() {
+  local files=(-f "$JUST_US_COMPOSE_DIR/compose.yml" -f "$JUST_US_COMPOSE_DIR/compose.$JUST_US_COMPOSE_OVERRIDE.yml")
+  if docker compose version >/dev/null 2>&1; then
+    docker compose --project-directory "$JUST_US_COMPOSE_DIR" "${files[@]}" "$@"
+  else
+    docker-compose --project-directory "$JUST_US_COMPOSE_DIR" "${files[@]}" "$@"
+  fi
+}
+
+# psql as the owner over the container's local socket; extra args pass through (-d, -v, -tA).
+postgres_psql() {
+  docker exec -i "$POSTGRES_CONTAINER_NAME" psql -U justus -v ON_ERROR_STOP=1 "$@"
+}
+
+valid_database_name() {
+  [[ "$1" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]
+}
+
+database_exists() {
+  local found
+  found="$(printf "select 1 from pg_database where datname = :'target';\n" |
+    postgres_psql -d postgres -tA -v target="$1")"
+  [[ "$found" == "1" ]]
+}
+
+# Takes an exclusive, non-blocking lock named $1; returns 1 when another run holds it. flock on the
+# box; a lock directory where flock is missing (macOS). Released when the shell exits.
+take_lock() {
+  local name="$1"
+  mkdir -p "$JUST_US_RUN_DIR"
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$JUST_US_RUN_DIR/$name.lock"
+    flock -n 9
+  else
+    mkdir "$JUST_US_RUN_DIR/$name.lockdir" 2>/dev/null || return 1
+    # shellcheck disable=SC2064
+    trap "rmdir '$JUST_US_RUN_DIR/$name.lockdir'" EXIT
+  fi
+}
+
+current_release() {
+  local link
+  link="$(readlink "$JUST_US_SITE_DIR/current" 2>/dev/null || true)"
+  printf '%s' "${link##*/}"
+}
+
+# Waits until the web container reports healthy (up to $1 seconds).
+wait_for_healthy_web() {
+  local deadline=$((SECONDS + $1)) container status
+  while ((SECONDS < deadline)); do
+    container="$(compose ps -q web 2>/dev/null || true)"
+    if [[ -n "$container" ]]; then
+      status="$(docker inspect --format '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
+      [[ "$status" == "healthy" ]] && return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+# Points $JUST_US_SITE_DIR/current at releases/$1 atomically (symlink + rename, as release-site does).
+# GNU mv -T renames onto the link itself instead of moving into the directory it points at (box only).
+swap_current_release() {
+  local temporary="$JUST_US_SITE_DIR/current.$$"
+  ln -sfn "releases/$1" "$temporary"
+  mv -fT "$temporary" "$JUST_US_SITE_DIR/current"
+}
