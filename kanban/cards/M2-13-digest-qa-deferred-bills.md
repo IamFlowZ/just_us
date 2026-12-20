@@ -2,7 +2,7 @@
 id: M2-13
 title: Digest QA reports a deferred bill's digest as not current
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-11]
 branch: null
 approvals:
@@ -37,3 +37,4 @@ M2-11 review finding 2 (2026-12-08): `packages/ingest/src/qa/sections/digests.ts
 - 2026-12-11 filed at M2-11 merge from the reviewer's finding 2.
 - 2026-12-20 moved to design (designer agent, verified facts inline) under the blanket approval: a standing QA fail on deferred bills would make the box's daily `qa` unit report a critical event every day (M2-10 follow-up).
 - 2026-12-20 design handed back and approved with recommendations; worktree `.claude/worktrees/M2-13-digest-deferred`, test db `justus_m2_13_test`; moved to implementation.
+- 2026-12-20 implementation handed back (2f965bb, e2d0205): `sourceDigestDeferred` + examples, failing count narrowed to bills with a live version, warn remedy, render column; 6 + 1 unit cases, `indiana-digest-deferred.integration.test.ts` (SB 2 three passes), one adversarial coverage case; no new fixtures. Check: ingest green; two unrelated flakes (shared timing; `legislator-build.acceptance` could not connect to its throwaway database once) passed on re-run. Moved to testing (tester agent).
