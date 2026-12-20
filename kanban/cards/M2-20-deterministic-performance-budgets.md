@@ -2,7 +2,7 @@
 id: M2-20
 title: Deterministic performance budgets in the shared logging tests
 milestone: M2
-status: implementation
+status: review
 depends_on: [M1-03]
 branch: card/M2-20-perf-budgets
 approvals:
@@ -30,3 +30,4 @@ M1-11 card (budget item added 2026-11-07); check logs 2026-12-19/20.
 
 ## Log
 - 2026-12-20 filed and started under the blanket approval; worktree `.claude/worktrees/M2-20-perf-budgets`, test db `justus_m2_20_test`.
+- 2026-12-20 implementation handed back (7 commits): `WorkMeter` with a fixed operation list threaded through `normalisedViews`/`scrubStreetAddresses`/`redactLogRecord`/`redactSerializedLogLine` (default no-op, batch counts); `linear-work.ts` asserts fixed per-character limits; regex-internal work timed against a same-length linear regex pass on process CPU time (≤ 400×, 25 ms floor; CPU ratio ≈ 100 stable while wall ratio swung 96–262 under load); five planted quadratic mutations fail the same assertions; `just bench-logging`; bill-page parser checks use the same calibrated check. Three checks: green, red (two web shared-lock suites waited out 100 s while M2-13's check ran on the same Postgres), green. Known gap: a regression quadratic only within short runs costs ≈ 250 calibration passes (< 400) and the 256 KiB case hangs rather than fails. Moved to review (reviewer agent); AC4 re-run after review when Postgres is quiet.
