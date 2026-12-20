@@ -7,7 +7,7 @@
  * stylesheet with latin and latin-ext @font-face rules and the reduced-motion block, two woff2
  * files, a client chunk, and island modules with a static import.
  *
- * Everything is deterministic (a seeded LCG), so sizes and timings are comparable run to run.
+ * Everything is deterministic (a seeded generator), so sizes and timings are comparable run to run.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -147,12 +147,17 @@ const WORDS = [
 const PARTIES = ['Democratic', 'Republican', 'Independent'] as const;
 const POSITIONS = ['Yes', 'No', 'Not voting', 'Excused'] as const;
 
-/** A seeded linear congruential generator: deterministic, fast, good enough for filler. */
+/**
+ * mulberry32: a seeded 32-bit generator in integer arithmetic (a float LCG loses precision past
+ * 2^53 and falls into a short cycle, which gzip then compresses away).
+ */
 function createRandom(seed: number): () => number {
-  let state = seed;
+  let state = seed >>> 0;
   return () => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return state / 2_147_483_648;
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), state | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
 
@@ -405,7 +410,7 @@ export async function writeSyntheticDist(
           () =>
             layout({
               title: 'Planted script',
-              head: `<script type="module" src="/${CLIENT_CHUNK}"></script>`,
+              head: `<script type="module" src="/${ISLAND_COMPONENT}"></script>`,
               body: '<p>A static page type with a script.</p>',
             }),
         ],
