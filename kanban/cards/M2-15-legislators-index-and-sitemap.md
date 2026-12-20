@@ -2,7 +2,7 @@
 id: M2-15
 title: Legislators index page and sitemap
 milestone: M2
-status: backlog
+status: design
 depends_on: [M2-06, M2-07, M2-08]
 branch: null
 approvals:
@@ -26,3 +26,4 @@ M2-06 design note Q5 (2026-12-11).
 
 ## Log
 - 2026-12-19 filed from M2-06 Q5 under Dakota's blanket approval.
+- 2026-12-20 all three page cards merged; moved to design (combined note, designer agent) under the blanket approval: readers and search engines need a way in besides the lookup form before launch.
