@@ -21,15 +21,17 @@ const WEB_BUILD_HOOK_TIMEOUT_MILLIS = 300_000;
  * Workspace packages resolve to their TypeScript sources through the `development` export condition,
  * so no build step is needed before running tests.
  *
- * Three projects; `just test` runs them all:
+ * Three projects; `just test` runs them all (no arguments: node first, then web and web-build as two
+ * concurrent processes; see the justfile):
  *   node       every package but the web site; files in parallel.
  *   web        packages/web (compiles .astro and .vue imports through Astro's Vite config) except the
  *              build suites; files in parallel.
  *   web-build  only WEB_BUILD_SUITES, the files that run real `astro build`s, one file at a time
  *              (`fileParallelism: false`): Postgres on the 2-CPU Colima VM cannot serve several builds
  *              at once. Each file has its own throwaway database (useFreshTestDatabase), so none
- *              holds or waits on the shared test-database lock (M2-19). Vitest runs a single-worker
- *              project after the parallel ones finish.
+ *              holds or waits on the shared test-database lock (M2-19). In one vitest process a
+ *              single-worker project only starts after the parallel ones finish, which is why
+ *              `just test` gives it its own process.
  * `--project web` runs the fast web tests only; `--project 'web*'` runs every web test.
  */
 export default defineConfig({
