@@ -72,12 +72,14 @@ class DirectoryFileMap implements ReadonlyMap<string, Uint8Array> {
     yield* this.#relativePaths;
   }
 
+  /** Reads every file of the site (assets are cached, pages are not); checks iterate pages instead. */
   *values(): MapIterator<Uint8Array> {
     for (const [, bytes] of this.entries()) {
       yield bytes;
     }
   }
 
+  /** Reads every file of the site (assets are cached, pages are not); checks iterate pages instead. */
   *entries(): MapIterator<[string, Uint8Array]> {
     for (const relativePath of this.#relativePaths) {
       yield [relativePath, this.#readKnown(relativePath)];
@@ -88,6 +90,7 @@ class DirectoryFileMap implements ReadonlyMap<string, Uint8Array> {
     return this.entries();
   }
 
+  /** Reads every file of the site (assets are cached, pages are not); checks iterate pages instead. */
   forEach(
     callback: (value: Uint8Array, key: string, map: ReadonlyMap<string, Uint8Array>) => void,
     thisArgument?: unknown,

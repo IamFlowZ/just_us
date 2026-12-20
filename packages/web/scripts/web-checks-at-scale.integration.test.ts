@@ -5,7 +5,7 @@
  * the directory-backed BuiltSite and the batched html-validate runner. Needs no database.
  */
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -155,6 +155,75 @@ describe('web checks at full-site scale (M2-16)', () => {
       expect(failing.exitCode).toBe(1);
       expect(failing.stderr).toContain('long-title');
       expect(failing.stderr).toContain('long-title.html');
+    },
+    CHECK_TIMEOUT_MILLIS,
+  );
+  const pageWithTitle = (title: string): string =>
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${title}</title></head><body><main><h1>x</h1></main></body></html>`;
+  const LONG_TITLE = 'A roll call on a motion whose question runs well past seventy characters';
+
+  it(
+    'html-validate checks a page whose path has glob metacharacters, not a look-alike',
+    async () => {
+      const directory = join(scratch, 'glob-paths');
+      // Unescaped, the glob 'bills/hb[1]/index.html' matches only bills/hb1/index.html, so the
+      // failing page would be skipped and the batch would pass.
+      const pages = {
+        'bills/hb1/index.html': pageWithTitle('Fine'),
+        'bills/hb[1]/index.html': pageWithTitle(LONG_TITLE),
+        'votes/a{b,c}/index.html': pageWithTitle('Fine'),
+        'votes/q?x*/index.html': pageWithTitle('Fine'),
+        'votes/a,b/index.html': pageWithTitle('Fine'),
+      };
+      for (const [path, html] of Object.entries(pages)) {
+        await mkdir(join(directory, path, '..'), { recursive: true });
+        await writeFile(join(directory, path), html);
+      }
+      const failing = await runTypeScript(VALIDATE_HTML, [directory]);
+      expect(failing.exitCode).toBe(1);
+      expect(failing.stderr).toContain('bills/hb[1]/index.html');
+      expect(failing.stderr).toContain('long-title');
+
+      await writeFile(join(directory, 'bills/hb[1]/index.html'), pageWithTitle('Fine'));
+      const passing = await runTypeScript(VALIDATE_HTML, [directory]);
+      expect(passing.exitCode, passing.stderr).toBe(0);
+      expect(passing.stderr).toContain('html-validate: 5 page(s) pass');
+    },
+    CHECK_TIMEOUT_MILLIS,
+  );
+
+  it(
+    'html-validate fails loudly, naming the path, when a path cannot be globbed exactly',
+    async () => {
+      const directory = join(scratch, 'glob-collision');
+      // The escaped glob for 'a{b,c}' is 'a[{]b?c[}]', which also matches 'a{bxc}'.
+      for (const path of ['votes/a{b,c}/index.html', 'votes/a{bxc}/index.html']) {
+        await mkdir(join(directory, path, '..'), { recursive: true });
+        await writeFile(join(directory, path), pageWithTitle('Fine'));
+      }
+      const result = await runTypeScript(VALIDATE_HTML, [directory]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('cannot be passed to the CLI as a glob');
+      expect(result.stderr).toContain('  votes/a{b,c}/index.html');
+    },
+    CHECK_TIMEOUT_MILLIS,
+  );
+
+  it(
+    'html-validate prints at most the first 200 lines of a failing batch report',
+    async () => {
+      const directory = join(scratch, 'long-report');
+      await mkdir(directory, { recursive: true });
+      for (let index = 0; index < 120; index += 1) {
+        await writeFile(join(directory, `page-${index}.html`), pageWithTitle(LONG_TITLE));
+      }
+      const result = await runTypeScript(VALIDATE_HTML, [directory]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toMatch(/… and \d+ more lines/);
+      const reportLines = result.stderr.trimEnd().split('\n');
+      // The batch heading, 200 report lines, the "and K more" line and the summary.
+      expect(reportLines).toHaveLength(203);
+      expect(reportLines.at(-1)).toBe('html-validate: 1 of 1 batch(es) failed over 120 page(s)');
     },
     CHECK_TIMEOUT_MILLIS,
   );

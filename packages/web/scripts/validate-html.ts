@@ -7,6 +7,7 @@
  * first and last page, with its report. A dist with no pages fails, as the old glob did.
  */
 import { spawn } from 'node:child_process';
+import { globSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +27,10 @@ export const MAX_CONCURRENT_VALIDATIONS = 4;
 export const BATCH_TIMEOUT_BASE_SECONDS = 20;
 export const BATCH_TIMEOUT_SECONDS_PER_PAGE = 1;
 const MILLISECONDS_PER_SECOND = 1000;
+/** Lines of one failed batch's report that are printed; the rest are counted, not shown. */
+export const MAX_REPORT_LINES_PER_BATCH = 200;
+/** Characters fs.globSync (which the html-validate CLI runs every argument through) treats as syntax. */
+const GLOB_METACHARACTERS = /[[\]*?{}]/g;
 
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HTML_VALIDATE_CONFIG = join(WEB_PACKAGE_ROOT, '.htmlvalidate.json');
@@ -81,6 +86,44 @@ export function describeFailedBatch(
   return `batch ${batchIndex + 1} of ${batchCount} (${range}): ${cause}`;
 }
 
+/**
+ * A page path as a glob that matches only itself: each metacharacter becomes a one-character class
+ * ('hb[1]' → 'hb[[]1[]]'); the CLI globs every argument, and fs.globSync ignores backslash escapes.
+ * Brace expansion runs before classes are parsed, so in a path with a brace each comma becomes '?'
+ * (otherwise '[{]b,c[}]' still splits at the comma); findUnmatchedGlobPaths catches the rare
+ * sibling that '?' could also match.
+ */
+export function escapeGlobPath(pagePath: string): string {
+  const classed = pagePath.replace(GLOB_METACHARACTERS, (character) => `[${character}]`);
+  return /[{}]/.test(pagePath) ? classed.replaceAll(',', '?') : classed;
+}
+
+/**
+ * The page paths whose escaped glob does not match exactly that file under `directory`, checked
+ * with the same fs.globSync the CLI uses, so no page can be skipped silently. Empty when all match.
+ */
+export function findUnmatchedGlobPaths(
+  directory: string,
+  pagePaths: readonly string[],
+): readonly string[] {
+  return pagePaths.filter((pagePath) => {
+    const matches = globSync(escapeGlobPath(pagePath), { cwd: directory });
+    return matches.length !== 1 || matches[0] !== pagePath;
+  });
+}
+
+/** The first `maxLines` lines of a report, then a count of the lines left out. Pure. */
+export function capReportLines(
+  report: string,
+  maxLines: number = MAX_REPORT_LINES_PER_BATCH,
+): string {
+  const lines = report.trimEnd().split('\n');
+  if (lines.length <= maxLines) {
+    return lines.join('\n');
+  }
+  return [...lines.slice(0, maxLines), `… and ${lines.length - maxLines} more lines`].join('\n');
+}
+
 /** Runs `tasks` with at most `limit` in flight; results keep the tasks' order. */
 export async function runWithConcurrencyLimit<Result>(
   tasks: readonly (() => Promise<Result>)[],
@@ -105,7 +148,7 @@ function validateBatch(directory: string, pagePaths: readonly string[]): Promise
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      [HTML_VALIDATE_CLI, '--config', HTML_VALIDATE_CONFIG, ...pagePaths],
+      [HTML_VALIDATE_CLI, '--config', HTML_VALIDATE_CONFIG, ...pagePaths.map(escapeGlobPath)],
       { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     const chunks: Buffer[] = [];
@@ -149,6 +192,15 @@ if (isDirectRun) {
       process.exitCode = 1;
       return;
     }
+    const unmatched = findUnmatchedGlobPaths(directory, pagePaths);
+    if (unmatched.length > 0) {
+      console.error(
+        `html-validate: ${unmatched.length} page path(s) cannot be passed to the CLI as a glob that matches only that page:`,
+      );
+      console.error(unmatched.map((pagePath) => `  ${pagePath}`).join('\n'));
+      process.exitCode = 1;
+      return;
+    }
     const batches = planValidationBatches(pagePaths);
     const concurrency = Math.max(1, Math.min(MAX_CONCURRENT_VALIDATIONS, availableParallelism()));
     const outcomes = await runWithConcurrencyLimit(
@@ -163,7 +215,7 @@ if (isDirectRun) {
       failedCount += 1;
       console.error(describeFailedBatch(index, batches.length, batches[index] ?? [], outcome));
       if (outcome.report.trim() !== '') {
-        console.error(outcome.report.trimEnd());
+        console.error(capReportLines(outcome.report));
       }
     });
     if (failedCount > 0) {

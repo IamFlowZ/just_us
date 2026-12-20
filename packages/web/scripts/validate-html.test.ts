@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   batchTimeoutMilliseconds,
+  capReportLines,
   describeFailedBatch,
+  escapeGlobPath,
   planValidationBatches,
   runWithConcurrencyLimit,
 } from './validate-html.js';
@@ -71,5 +73,31 @@ describe('describeFailedBatch', () => {
         report: '',
       }),
     ).toMatch(/: html-validate timed out after 21 s and was killed$/);
+  });
+});
+
+describe('escapeGlobPath', () => {
+  it('turns each glob metacharacter into a one-character class, and commas beside braces into ?', () => {
+    expect(escapeGlobPath('bills/hb[1]/index.html')).toBe('bills/hb[[]1[]]/index.html');
+    expect(escapeGlobPath('a{b,c}/q?x/s*t.html')).toBe('a[{]b?c[}]/q[?]x/s[*]t.html');
+    expect(escapeGlobPath('bills/a,b/index.html')).toBe('bills/a,b/index.html');
+    expect(escapeGlobPath('bills/in-2027-hb-1001/index.html')).toBe(
+      'bills/in-2027-hb-1001/index.html',
+    );
+  });
+});
+
+describe('capReportLines', () => {
+  it('keeps a short report whole, without its trailing newline', () => {
+    expect(capReportLines('a\nb\n', 3)).toBe('a\nb');
+  });
+
+  it('keeps the first lines of a long report and counts the rest', () => {
+    const report = Array.from({ length: 250 }, (_, index) => `line ${index + 1}`).join('\n');
+    const capped = capReportLines(report);
+    const lines = capped.split('\n');
+    expect(lines).toHaveLength(201);
+    expect(lines[199]).toBe('line 200');
+    expect(lines[200]).toBe('… and 50 more lines');
   });
 });
