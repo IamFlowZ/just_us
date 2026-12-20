@@ -46,8 +46,10 @@ Parameters:
 Conditions:
   UseDefaultBucketName: !Equals [!Ref BucketName, ""]
   CreateInstance: !Not [!Equals [!Ref SourceBundleKey, ""]]
+  # Port 22 only for a keyed instance: a CIDR without a key pair would open SSH to a host nobody can log in to.
   AllowSsh: !And
     - !Condition CreateInstance
+    - !Condition UseKeyPair
     - !Not [!Equals [!Ref SshCidr, ""]]
   UseKeyPair: !Not [!Equals [!Ref KeyPairName, ""]]
   CreateBudget: !Not [!Equals [!Ref BudgetEmail, ""]]
