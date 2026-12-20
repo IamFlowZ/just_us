@@ -2,7 +2,7 @@
  * Adversarial tests of the built lookup server (M2-09), written from the acceptance criteria and
  * design v0.2. One fixture build (recorded Census answers only: nothing here ever reaches the real
  * Census, and every address is one of the design's invented fixture addresses), then the real
- * `entry.mjs` as a child process per scenario. Attacks: oversized chunked bodies, malformed
+ * `scripts/serve-web.ts` server as a child process per scenario. Attacks: oversized chunked bodies, malformed
  * multipart, addresses in field names / Referer / Cookie / query strings on unknown routes, forged
  * cross-site posts, client aborts. Every byte of stdout/stderr and every response header is scanned.
  * Then toolchain plants: third-party script URLs and an island renderer that blows the budget.
@@ -10,7 +10,7 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -39,6 +39,8 @@ import {
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
+/** The server entry: Node builtins only, run without tsx (the adapter is in middleware mode). */
+const SERVE_WEB = fileURLToPath(new URL('../scripts/serve-web.ts', import.meta.url));
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASTRO_CLI = join(
   dirname(fileURLToPath(import.meta.resolve('astro/package.json'))),
@@ -92,7 +94,7 @@ async function startServer(
 ): Promise<Server> {
   const port = await freePort();
   const chunks: string[] = [];
-  const child: ChildProcess = spawn(process.execPath, [join(outDirectory, 'server', 'entry.mjs')], {
+  const child: ChildProcess = spawn(process.execPath, [SERVE_WEB, outDirectory], {
     cwd: WEB_PACKAGE_ROOT,
     env: {
       PATH: process.env['PATH'] ?? '',
@@ -551,6 +553,60 @@ describe('adversarial: the lookup server (M2-09)', () => {
       }
     },
     SCENARIO_TIMEOUT_MILLIS * 2,
+  );
+
+  it(
+    'TRACE, TRACK, CONNECT and an invalid method token with an address in the query never reach the adapter (review MAJOR 1)',
+    async () => {
+      const server = await startServer(outDirectory, 'normal', webDatabaseUrl);
+      /** A raw request line, so methods `http.request` would refuse are sent exactly as written. */
+      const raw = (requestLine: string): Promise<string> =>
+        new Promise((resolve) => {
+          const socket = connect(server.port, LOOPBACK);
+          const parts: Buffer[] = [];
+          const finish = (): void => resolve(Buffer.concat(parts).toString('utf8'));
+          socket.setTimeout(3_000, () => socket.destroy());
+          socket.on('data', (part: Buffer) => parts.push(part));
+          socket.on('close', finish);
+          socket.on('error', () => undefined);
+          socket.write(
+            `${requestLine}\r\nHost: ${LOOPBACK}:${server.port}\r\nConnection: close\r\n\r\n`,
+          );
+        });
+      try {
+        const query = `?address=${encodeURIComponent(STATEHOUSE_FIXTURE.input)}`;
+        const replies = new Map<string, string>();
+        for (const requestLine of [
+          `TRACE /lookup/results${query} HTTP/1.1`,
+          `TRACE /anything${query} HTTP/1.1`,
+          `TRACK /lookup/results${query} HTTP/1.1`,
+          `CONNECT 127.0.0.1:443${query} HTTP/1.1`,
+          `G@T /lookup/results${query} HTTP/1.1`,
+          `PROPFIND /lookup/results${query} HTTP/1.1`,
+        ]) {
+          replies.set(requestLine.split(' ')[0] ?? '', await raw(requestLine));
+        }
+        for (const [method, reply] of replies) {
+          expectNoLeak(`${method} reply`, reply);
+          const status = /^HTTP\/1\.1 (\d{3})/.exec(reply)?.[1];
+          // A bare refusal (405 from our server, 400 from Node's parser) or a closed tunnel.
+          if (status !== undefined) {
+            expect(['400', '405'], method).toContain(status);
+          } else {
+            expect(method).toBe('CONNECT');
+          }
+        }
+        expect(replies.get('TRACE')).toMatch(/^HTTP\/1\.1 405/);
+        await server.stop();
+        const output = server.output();
+        expectNoLeak('server output', output);
+        expect(output).not.toMatch(/Could not render|Unhandled rejection|TypeError/);
+        expect(output).not.toContain('address lookup request finished');
+      } finally {
+        await server.stop();
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS,
   );
 
   it(

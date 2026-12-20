@@ -42,7 +42,10 @@ function workspaceSourcesOnServer(): Plugin {
 export default defineConfig({
   output: 'static',
   // The lookup form's body is one short field; a larger body is refused (413) when it is read.
-  adapter: node({ mode: 'standalone', bodySizeLimit: LOOKUP_REQUEST_BODY_LIMIT_BYTES }),
+  // Middleware mode: nothing starts on import. scripts/serve-web.ts is the server; it refuses
+  // methods `new Request` cannot take (TRACE, TRACK, CONNECT) before the adapter, which would
+  // otherwise print the request URL to the console (M2-09 review, MAJOR 1).
+  adapter: node({ mode: 'middleware', bodySizeLimit: LOOKUP_REQUEST_BODY_LIMIT_BYTES }),
   integrations: [vue()],
   // Replaced by the real origin in M2-10; needed for canonical URLs only.
   site: 'https://example.invalid',

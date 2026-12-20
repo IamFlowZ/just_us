@@ -10,7 +10,7 @@
  * no match, invalid), an empty submit moving focus to the error summary, and a valid submit
  * announcing the pending text. The fixture server is the one lookup-route.integration.test.ts runs:
  *   astro build --config astro.lookup-fixture.config.ts --outDir .integration-builds/browser
- *   HOST=127.0.0.1 PORT=4600 LOOKUP_FIXTURE_SCENARIO=normal WEB_DATABASE_URL=… node .integration-builds/browser/server/entry.mjs
+ *   HOST=127.0.0.1 PORT=4600 LOOKUP_FIXTURE_SCENARIO=normal WEB_DATABASE_URL=… node scripts/serve-web.ts .integration-builds/browser
  *   a11y-browser.ts .integration-builds/browser/client --lookup-origin http://127.0.0.1:4600
  * Each submitted state costs one lookup (four of the server's ten per minute).
  */

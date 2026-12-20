@@ -1,7 +1,7 @@
 /**
  * The lookup route as deployed: `astro build --config astro.lookup-fixture.config.ts` (recorded
  * Census answers, test database through a read-only login role), then the real built server
- * (`node dist/server/entry.mjs`) as a child process per scenario, driven over real HTTP with the form
+ * (`node scripts/serve-web.ts dist`, which hands requests to the adapter) as a child process per scenario, driven over real HTTP with the form
  * a browser without JavaScript sends. The child's entire stdout and stderr are captured and scanned
  * with the geo privacy helpers (design §8.1, AC 1). Every page is measured against the lookup budget
  * with the fixture build's own hashed assets, validated, and audited (AC 3, AC 5).
@@ -43,6 +43,8 @@ import {
 } from './testing/web-login-role-for-tests.js';
 
 const execFileAsync = promisify(execFile);
+/** The server entry: Node builtins only, run without tsx (the adapter is in middleware mode). */
+const SERVE_WEB = fileURLToPath(new URL('../scripts/serve-web.ts', import.meta.url));
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASTRO_CLI = join(
   dirname(fileURLToPath(import.meta.resolve('astro/package.json'))),
@@ -102,7 +104,7 @@ async function startServer(
 ): Promise<RunningServer> {
   const port = await freePort();
   const chunks: string[] = [];
-  const child: ChildProcess = spawn(process.execPath, [join(outDirectory, 'server', 'entry.mjs')], {
+  const child: ChildProcess = spawn(process.execPath, [SERVE_WEB, outDirectory], {
     cwd: WEB_PACKAGE_ROOT,
     // Only what the server needs: no owner DATABASE_URL, no TEST_DATABASE_URL.
     env: {
