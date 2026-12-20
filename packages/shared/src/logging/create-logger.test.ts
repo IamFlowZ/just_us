@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createSecret } from '../env/secret.js';
 import { JustUsError } from '../errors/just-us-error.js';
 import { createLogger, NON_ERROR_TYPE, serializeError } from './create-logger.js';
-import { isLocationKey, REDACTED_ADDRESS_PLACEHOLDER } from './redaction.js';
+import {
+  isLocationKey,
+  REDACTED_ADDRESS_PLACEHOLDER,
+  redactSerializedLogLine,
+} from './redaction.js';
+import { assertLinearLineRedaction } from './testing/linear-work.js';
 
 /** A parsed log line; the declared keys are the ones these tests read. */
 interface LoggedRecord {
@@ -151,30 +156,28 @@ describe('createLogger redaction (AC: never a field named address, never an addr
   });
 });
 
+/**
+ * The cost of the log hook, asserted in counted operations rather than milliseconds (M2-20): a
+ * wall-clock budget failed whenever the machine was busy. `just bench-logging` prints the
+ * milliseconds.
+ */
 describe('createLogger redaction cost', () => {
   /** Every key scrubs to the placeholder, so all but the first are numbered. */
   const SAME_TEXT_KEY_COUNT = 20_000;
-  /**
-   * One log call on this record takes about 50 ms. Numbering that restarted at `(2)` for every
-   * duplicate took over 30 s, so the budget is generous for a busy machine and far below that.
-   */
-  const SAME_TEXT_KEYS_BUDGET_MS = 200;
-  /** Timed calls: the fastest is the cost of the work, not of a busy test machine. */
-  const TIMED_RUNS = 3;
 
-  it('logs 20,000 keys that scrub to the same text within budget, keeping every value', () => {
+  it('logs 20,000 keys that scrub to the same text in linear work, keeping every value', () => {
     const captured = captureLines();
     const logger = createLogger({ destination: captured.destination });
     const addressKeyedRecord = Object.fromEntries(
       Array.from({ length: SAME_TEXT_KEY_COUNT }, (_, index) => [`${index + 1} Main St`, index]),
     );
-    const fastestLogCallMs = Math.min(
-      ...Array.from({ length: TIMED_RUNS }, () => {
-        const startedAt = performance.now();
-        logger.info(addressKeyedRecord, 'address-keyed cache');
-        return performance.now() - startedAt;
-      }),
-    );
+    logger.info(addressKeyedRecord, 'address-keyed cache');
+    // The logger's hook is redactSerializedLogLine; metered here on the line pino serialises for this
+    // call. Numbering that restarted at `(2)` for every duplicate tried about 200 million spellings
+    // (over 30 s); each duplicate now tries exactly one.
+    const serialisedLine = JSON.stringify({ ...addressKeyedRecord, msg: 'address-keyed cache' });
+    const work = assertLinearLineRedaction(redactSerializedLogLine, serialisedLine);
+    expect(work['duplicate-key-probe']).toBe(SAME_TEXT_KEY_COUNT - 1);
     const [logged] = captured.records();
     const placeholderKeys = Object.keys(logged ?? {}).filter((key) =>
       key.startsWith(REDACTED_ADDRESS_PLACEHOLDER),
@@ -185,7 +188,6 @@ describe('createLogger redaction cost', () => {
       SAME_TEXT_KEY_COUNT - 1,
     );
     expect(captured.raw().includes('Main St')).toBe(false);
-    expect(fastestLogCallMs).toBeLessThan(SAME_TEXT_KEYS_BUDGET_MS);
   });
 });
 

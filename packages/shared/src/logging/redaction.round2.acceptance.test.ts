@@ -5,6 +5,7 @@ import {
   redactSerializedLogLine,
   scrubStreetAddresses,
 } from './redaction.js';
+import { assertLinearScrub } from './testing/linear-work.js';
 
 /**
  * Tester round 2 for M1-03, narrowly scoped to the address-redaction fix delivered in the fix pass
@@ -17,8 +18,16 @@ import {
  */
 
 const PLACEHOLDER = REDACTED_ADDRESS_PLACEHOLDER;
-/** Above this, a 256 KiB scan is a performance defect per the round-2 brief. */
-const PERFORMANCE_DEFECT_THRESHOLD_MS = 200;
+
+/**
+ * The round-2 brief's performance defect (a 256 KiB scan over 200 ms), asserted without a wall-clock
+ * budget (M2-20): the scrub's counted work must be linear in the input, and its time within a
+ * generous multiple of a linear calibration pass timed in this process. Returns the scrubbed text.
+ * `just bench-logging` prints the milliseconds against the old 200 ms threshold.
+ */
+function scrubWithoutPerformanceDefect(text: string): string {
+  return assertLinearScrub(scrubStreetAddresses, text);
+}
 
 // ---------------------------------------------------------------------------------------------
 // 1. JSON-escaped newlines in double-serialised strings
@@ -215,17 +224,14 @@ describe('round 2 §5 — very large lines (performance)', () => {
     ['64 KiB', 64 * 1_024],
     ['256 KiB', 256 * 1_024],
   ])(
-    'redacts every address in %s of mixed text within the performance budget',
+    'redacts every address in %s of mixed text without a performance defect',
     (_label, targetBytes) => {
       const text = buildMixedLogText(targetBytes);
-      const startedAt = performance.now();
-      const result = scrubStreetAddresses(text);
-      const elapsedMs = performance.now() - startedAt;
+      // Flagged as a performance defect (not a leak) if this ever regresses past linear.
+      const result = scrubWithoutPerformanceDefect(text);
       expect(result).not.toContain('Washington');
       expect(result).not.toContain('Calhoun');
       expect(result).toContain(PLACEHOLDER);
-      // Flagged as a performance defect (not a leak) if this ever regresses past budget.
-      expect(elapsedMs).toBeLessThan(PERFORMANCE_DEFECT_THRESHOLD_MS);
     },
   );
 });
@@ -267,18 +273,13 @@ describe('round 2 §6 — Indiana-realistic forms (public buildings only)', () =
 describe('round 2 §7 — pathological inputs', () => {
   it('a 64 KiB string of only digits does not throw and returns unchanged, quickly', () => {
     const text = '7'.repeat(64 * 1_024);
-    const startedAt = performance.now();
     expect(() => scrubStreetAddresses(text)).not.toThrow();
-    expect(scrubStreetAddresses(text)).toBe(text);
-    expect(performance.now() - startedAt).toBeLessThan(PERFORMANCE_DEFECT_THRESHOLD_MS);
+    expect(scrubWithoutPerformanceDefect(text)).toBe(text);
   });
 
   it('a line of 10,000 "%" characters does not throw and returns unchanged, quickly', () => {
     const text = '%'.repeat(10_000);
-    const startedAt = performance.now();
-    const result = scrubStreetAddresses(text);
-    expect(result).toBe(text);
-    expect(performance.now() - startedAt).toBeLessThan(PERFORMANCE_DEFECT_THRESHOLD_MS);
+    expect(scrubWithoutPerformanceDefect(text)).toBe(text);
   });
 
   it('documents (not a new defect, per the fix-pass note "deliberately unmatched: ... triple encoding"): percent-encoding nested past the 2-round cap is left unmatched, and 50 rounds of nesting never throws or hangs', () => {
@@ -294,9 +295,8 @@ describe('round 2 §7 — pathological inputs', () => {
     for (let round = 0; round < 50; round += 1) {
       deeplyNested = encodeURIComponent(deeplyNested);
     }
-    const startedAt = performance.now();
     expect(() => scrubStreetAddresses(deeplyNested)).not.toThrow();
-    expect(performance.now() - startedAt).toBeLessThan(PERFORMANCE_DEFECT_THRESHOLD_MS);
+    scrubWithoutPerformanceDefect(deeplyNested);
   });
 
   it('redacts an address inside a URL path segment', () => {

@@ -9,6 +9,7 @@ import {
   STREET_ADDRESS_PATTERN,
   scrubStreetAddresses,
 } from './redaction.js';
+import { assertLinearScrub } from './testing/linear-work.js';
 
 /** Real strings the system will see (docs/research), per the design's §3.4 vector table. */
 const FULLY_REDACTED = [
@@ -187,18 +188,14 @@ const ADDRESS_VECTORS: readonly (readonly [form: string, text: string])[] = [
 
 const PLACEHOLDER = REDACTED_ADDRESS_PLACEHOLDER;
 
-/** Timed calls per measurement: the fastest is the cost of the work, not of a busy test machine. */
-const TIMED_RUNS = 3;
-
-/** The fastest of {@link TIMED_RUNS} timed calls of `work`. */
-function fastestRunMs(work: () => unknown): number {
-  return Math.min(
-    ...Array.from({ length: TIMED_RUNS }, () => {
-      const startedAt = performance.now();
-      work();
-      return performance.now() - startedAt;
-    }),
-  );
+/**
+ * Scrubs `text` and holds the work to linear bounds without a wall-clock budget (M2-20): the pattern
+ * passes, code units scanned and normalisation work are counted exactly; the address pattern's own
+ * scan (backtracking inside V8), which cannot be counted, is timed against a linear calibration pass
+ * in this process. Returns the scrubbed text. `just bench-logging` prints the milliseconds.
+ */
+function scrubInLinearWork(text: string): string {
+  return assertLinearScrub(scrubStreetAddresses, text);
 }
 
 /** Addresses inside other text: only the address goes; punctuation and the rest stay. */
@@ -591,8 +588,6 @@ describe('STREET_ADDRESS_PATTERN', () => {
 });
 
 describe('scrubStreetAddresses — robustness', () => {
-  /** Generous: the scan takes tens of milliseconds; catastrophic backtracking would take minutes. */
-  const ADVERSARIAL_SCAN_LIMIT_MS = 2_000;
   const ADVERSARIAL_SHAPE_LENGTH = 8 * 1_024;
 
   it('is idempotent (the logger may scrub a string that was already scrubbed)', () => {
@@ -622,9 +617,7 @@ describe('scrubStreetAddresses — robustness', () => {
     const adversarial = shapes
       .map((shape) => shape.repeat(Math.ceil(ADVERSARIAL_SHAPE_LENGTH / shape.length)))
       .join('');
-    const startedAt = performance.now();
-    scrubStreetAddresses(adversarial);
-    expect(performance.now() - startedAt).toBeLessThan(ADVERSARIAL_SCAN_LIMIT_MS);
+    scrubInLinearWork(adversarial);
   });
 
   it('scans adversarial encodings and prefix-dense text in linear time', () => {
@@ -643,15 +636,11 @@ describe('scrubStreetAddresses — robustness', () => {
     const adversarial = shapes
       .map((shape) => shape.repeat(Math.ceil(ADVERSARIAL_SHAPE_LENGTH / shape.length)))
       .join('');
-    const startedAt = performance.now();
-    scrubStreetAddresses(adversarial);
-    expect(performance.now() - startedAt).toBeLessThan(ADVERSARIAL_SCAN_LIMIT_MS);
+    scrubInLinearWork(adversarial);
   });
 });
 
 describe('scrubStreetAddresses — quarter-mebibyte encoded lines', () => {
-  /** Normalising and scanning a 256 KiB line of realistic log text, in any encoding. */
-  const LINE_BUDGET_MS = 100;
   const QUARTER_MEBIBYTE = 256 * 1_024;
   const noise =
     'Processed HB 1001 - roll call 119-2-00244 recorded 57-41; district IN-CD-07; GEOID 18097; ' +
@@ -667,12 +656,11 @@ describe('scrubStreetAddresses — quarter-mebibyte encoded lines', () => {
     ['&nbsp;-spaced', line.replaceAll(' ', '&nbsp;')],
     ['%u0020-spaced', line.replaceAll(' ', '%u0020')],
     ['twice-serialised', JSON.stringify(line.replaceAll('. ', '.\n'))],
-  ])('redacts every address in a %s quarter-mebibyte line within budget', (_encoding, encoded) => {
+  ])('redacts every address in a %s quarter-mebibyte line in linear work', (_encoding, encoded) => {
     const text = encoded.slice(0, QUARTER_MEBIBYTE);
-    const result = scrubStreetAddresses(text);
+    const result = scrubInLinearWork(text);
     expect(result).not.toContain('Washington');
     expect(result).toContain(REDACTED_ADDRESS_PLACEHOLDER);
-    expect(fastestRunMs(() => scrubStreetAddresses(text))).toBeLessThan(LINE_BUDGET_MS);
   });
 });
 
