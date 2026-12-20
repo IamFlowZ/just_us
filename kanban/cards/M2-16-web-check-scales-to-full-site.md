@@ -2,7 +2,7 @@
 id: M2-16
 title: Make web-check scale to the full site (streaming audit and weight checks)
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-04]
 branch: card/M2-16-web-check-scale
 approvals:
@@ -32,3 +32,4 @@ M2-05 hand-back 2026-12-19 (spike timings); `packages/web/scripts/*`, `packages/
 ## Log
 - 2026-12-19 filed from the M2-05 spike; worktree `.claude/worktrees/M2-16-web-check-scale`, test db `justus_m2_16_test`; moved straight to implementation under the blanket approval.
 - 2026-12-19 implementer started (a slot freed when the M2-14 tester finished).
+- 2026-12-19 implementation handed back (4 commits, 5cd56f8..ebd63cc): `readBuiltSite` lists once and reads lazily (pages never cached), new `page-facts.ts` (`extractPageFacts`, one parse5 walk per page replacing JSDOM), audit and weight stream one page at a time, `validate-html.ts` runs the html-validate CLI in 4 parallel batches of 400 with `long-title` on; synthetic-dist generator + harness; `web-checks-at-scale.integration.test.ts` (2,000 pages, planted defects, RSS < 512 MiB). Measured (default heap): audit 2,000 pages OOM@99 s → 2.2 s/138 MB; weight OOM@60 s → 2.0 s/196 MB; 6,372 pages: audit 5.7 s/161 MB, weight 11.2 s/166 MB (load 6), html-validate 270 s serial → 141 s batched at load 13–28 (idle estimate ≈ 30 s). Output byte-identical to main on 10 planted-defect comparisons. New dev dependency `parse5` 8.1.1 (already jsdom's exact version; parity by construction) accepted under the blanket approval. Island modules counted one import level (M2-09's transitive closure replaces it). AC1 idle timings still to be taken. Merge order: M2-16 before M2-09; M2-09 then moves its script-src/inline-text checks onto `PageFacts`. Moved to testing (tester agent).
