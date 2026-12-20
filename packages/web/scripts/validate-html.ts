@@ -3,7 +3,8 @@
  * .htmlvalidate.json (so every rule, `long-title` included, applies exactly as before). The CLI
  * validates files one after another on one core; at full-site scale (6,372 pages) that took 82 to
  * 115 s, so the page list is cut into batches run a few CLI processes at a time. Every batch runs
- * to completion and every failing batch's report is printed.
+ * to completion (or is killed at its timeout) and every failing batch is named by its index and
+ * first and last page, with its report. A dist with no pages fails, as the old glob did.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -16,6 +17,15 @@ import { runWebScript } from './run-web-script.js';
 export const VALIDATION_BATCH_SIZE = 400;
 /** CLI processes at once; each holds one page at a time, so memory stays flat. */
 export const MAX_CONCURRENT_VALIDATIONS = 4;
+
+/**
+ * A batch is killed after BATCH_TIMEOUT_BASE_SECONDS plus BATCH_TIMEOUT_SECONDS_PER_PAGE for each
+ * of its pages: about 7 minutes for a full batch, against roughly 35 s seen under heavy load (M2-16),
+ * so only a hung CLI reaches it, and a small batch that hangs is given up on quickly.
+ */
+export const BATCH_TIMEOUT_BASE_SECONDS = 20;
+export const BATCH_TIMEOUT_SECONDS_PER_PAGE = 1;
+const MILLISECONDS_PER_SECOND = 1000;
 
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const HTML_VALIDATE_CONFIG = join(WEB_PACKAGE_ROOT, '.htmlvalidate.json');
@@ -39,10 +49,36 @@ export function planValidationBatches(
   );
 }
 
-export interface BatchOutcome {
-  readonly exitCode: number;
-  /** The CLI's report (stdout and stderr), empty when the batch passed silently. */
-  readonly report: string;
+/** How long a batch of `pageCount` pages may run before it is killed. Pure. */
+export function batchTimeoutMilliseconds(pageCount: number): number {
+  return (
+    (BATCH_TIMEOUT_BASE_SECONDS + BATCH_TIMEOUT_SECONDS_PER_PAGE * pageCount) *
+    MILLISECONDS_PER_SECOND
+  );
+}
+
+export type BatchOutcome =
+  | { readonly kind: 'passed' }
+  /** The CLI exited non-zero; `report` is its stdout and stderr. */
+  | { readonly kind: 'failed'; readonly exitCode: number; readonly report: string }
+  | { readonly kind: 'killed'; readonly signal: string; readonly report: string }
+  | { readonly kind: 'timedOut'; readonly timeoutMilliseconds: number; readonly report: string };
+
+/** The heading printed above a failed batch's report: its 1-based index and page range. Pure. */
+export function describeFailedBatch(
+  batchIndex: number,
+  batchCount: number,
+  pagePaths: readonly string[],
+  outcome: Exclude<BatchOutcome, { readonly kind: 'passed' }>,
+): string {
+  const range = `${pagePaths[0] ?? '(none)'} .. ${pagePaths.at(-1) ?? '(none)'}, ${pagePaths.length} page(s)`;
+  const cause =
+    outcome.kind === 'failed'
+      ? `html-validate exited ${outcome.exitCode}`
+      : outcome.kind === 'killed'
+        ? `html-validate was killed by ${outcome.signal}`
+        : `html-validate timed out after ${outcome.timeoutMilliseconds / MILLISECONDS_PER_SECOND} s and was killed`;
+  return `batch ${batchIndex + 1} of ${batchCount} (${range}): ${cause}`;
 }
 
 /** Runs `tasks` with at most `limit` in flight; results keep the tasks' order. */
@@ -65,6 +101,7 @@ export async function runWithConcurrencyLimit<Result>(
 }
 
 function validateBatch(directory: string, pagePaths: readonly string[]): Promise<BatchOutcome> {
+  const timeoutMilliseconds = batchTimeoutMilliseconds(pagePaths.length);
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
@@ -72,17 +109,29 @@ function validateBatch(directory: string, pagePaths: readonly string[]): Promise
       { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     const chunks: Buffer[] = [];
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMilliseconds);
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk));
-    child.on('error', reject);
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.on('close', (exitCode, signal) => {
-      resolve({
-        exitCode: exitCode ?? 1,
-        report:
-          signal === null
-            ? Buffer.concat(chunks).toString('utf8')
-            : `html-validate was killed by ${signal}\n`,
-      });
+      clearTimeout(timer);
+      const report = Buffer.concat(chunks).toString('utf8');
+      if (timedOut) {
+        resolve({ kind: 'timedOut', timeoutMilliseconds, report });
+      } else if (signal !== null) {
+        resolve({ kind: 'killed', signal, report });
+      } else if (exitCode !== 0) {
+        resolve({ kind: 'failed', exitCode: exitCode ?? 1, report });
+      } else {
+        resolve({ kind: 'passed' });
+      }
     });
   });
 }
@@ -95,19 +144,31 @@ if (isDirectRun) {
       throw new Error('usage: validate-html.ts <dist/client directory>');
     }
     const pagePaths = listBuiltPagePaths(await readBuiltSite(directory));
+    if (pagePaths.length === 0) {
+      console.error(`html-validate: no .html pages under ${directory}; is the site built?`);
+      process.exitCode = 1;
+      return;
+    }
     const batches = planValidationBatches(pagePaths);
     const concurrency = Math.max(1, Math.min(MAX_CONCURRENT_VALIDATIONS, availableParallelism()));
     const outcomes = await runWithConcurrencyLimit(
       batches.map((batch) => () => validateBatch(directory, batch)),
       concurrency,
     );
-    const failed = outcomes.filter((outcome) => outcome.exitCode !== 0);
-    for (const outcome of failed) {
-      console.error(outcome.report.trimEnd());
-    }
-    if (failed.length > 0) {
+    let failedCount = 0;
+    outcomes.forEach((outcome, index) => {
+      if (outcome.kind === 'passed') {
+        return;
+      }
+      failedCount += 1;
+      console.error(describeFailedBatch(index, batches.length, batches[index] ?? [], outcome));
+      if (outcome.report.trim() !== '') {
+        console.error(outcome.report.trimEnd());
+      }
+    });
+    if (failedCount > 0) {
       console.error(
-        `html-validate: ${failed.length} of ${batches.length} batch(es) failed over ${pagePaths.length} page(s)`,
+        `html-validate: ${failedCount} of ${batches.length} batch(es) failed over ${pagePaths.length} page(s)`,
       );
       process.exitCode = 1;
       return;

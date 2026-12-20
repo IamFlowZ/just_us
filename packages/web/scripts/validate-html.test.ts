@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { planValidationBatches, runWithConcurrencyLimit } from './validate-html.js';
+import {
+  batchTimeoutMilliseconds,
+  describeFailedBatch,
+  planValidationBatches,
+  runWithConcurrencyLimit,
+} from './validate-html.js';
 
 describe('planValidationBatches', () => {
   it('cuts the page list into consecutive batches, the last one short', () => {
@@ -39,5 +44,32 @@ describe('runWithConcurrencyLimit', () => {
     await expect(
       runWithConcurrencyLimit([() => Promise.reject(new Error('batch crashed'))], 4),
     ).rejects.toThrow('batch crashed');
+  });
+});
+
+describe('batchTimeoutMilliseconds', () => {
+  it('gives a base allowance plus one per page', () => {
+    expect(batchTimeoutMilliseconds(1)).toBe(21_000);
+    expect(batchTimeoutMilliseconds(400)).toBe(420_000);
+  });
+});
+
+describe('describeFailedBatch', () => {
+  const pages = ['bills/a/index.html', 'bills/b/index.html', 'votes/z/index.html'];
+
+  it('names the 1-based batch, its first and last page, and why it failed', () => {
+    expect(describeFailedBatch(1, 3, pages, { kind: 'failed', exitCode: 1, report: 'x' })).toBe(
+      'batch 2 of 3 (bills/a/index.html .. votes/z/index.html, 3 page(s)): html-validate exited 1',
+    );
+    expect(
+      describeFailedBatch(0, 1, pages, { kind: 'killed', signal: 'SIGKILL', report: '' }),
+    ).toMatch(/^batch 1 of 1 .*: html-validate was killed by SIGKILL$/);
+    expect(
+      describeFailedBatch(0, 1, pages, {
+        kind: 'timedOut',
+        timeoutMilliseconds: 21_000,
+        report: '',
+      }),
+    ).toMatch(/: html-validate timed out after 21 s and was killed$/);
   });
 });
