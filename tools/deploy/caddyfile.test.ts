@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { readRepositoryFile } from './deploy-files.js';
+
+const caddyfile = readRepositoryFile('deploy/caddy/Caddyfile');
+const withoutComments = caddyfile
+  .split('\n')
+  .filter((line) => !line.trim().startsWith('#'))
+  .join('\n');
+
+describe('Caddyfile invariants (M2-10 §7.3)', () => {
+  it('trusts no proxy: incoming X-Forwarded-For is replaced by the TCP peer', () => {
+    expect(withoutComments).not.toMatch(/trusted_proxies/);
+  });
+
+  it('has no site-level log directive (no access log); the runtime log drops IPs, URIs and headers', () => {
+    const siteBlock = withoutComments.slice(withoutComments.indexOf('{$SITE_ADDRESS'));
+    expect(siteBlock).not.toMatch(/^\s*log\b/m);
+    for (const field of ['remote_ip', 'remote_port', 'client_ip', 'headers', 'uri']) {
+      expect(withoutComments).toContain(`request>${field} delete`);
+    }
+    expect(withoutComments).toContain('exclude http.stdlib');
+  });
+
+  it('reverse_proxy appears only inside handle /lookup/results', () => {
+    const proxies = [...withoutComments.matchAll(/reverse_proxy/g)];
+    expect(proxies).toHaveLength(1);
+    const handleStart = withoutComments.indexOf('handle /lookup/results {');
+    const proxyAt = proxies[0]?.index ?? -1;
+    expect(handleStart).toBeGreaterThan(-1);
+    expect(proxyAt).toBeGreaterThan(handleStart);
+    expect(withoutComments.slice(handleStart, proxyAt)).not.toContain('}');
+  });
+
+  it('redirects a query on the results route with 303 before it can reach Node', () => {
+    expect(withoutComments).toMatch(
+      /@resultsWithQuery \{\s*path \/lookup\/results\s*expression `\{query\} != ""`\s*\}/,
+    );
+    expect(withoutComments).toContain('redir @resultsWithQuery /lookup 303');
+    expect(withoutComments.indexOf('redir @resultsWithQuery')).toBeLessThan(
+      withoutComments.indexOf('handle /lookup/results'),
+    );
+  });
+
+  it('serves static pages from the current release with try_files for directory-format pages', () => {
+    expect(withoutComments).toContain('root * {$SITE_DIR:/srv/just-us/site}/current/client');
+    expect(withoutComments).toContain('try_files {path} {path}/index.html');
+    expect(withoutComments).toContain('redir @trailingSlash {re.trailing.1} 308');
+  });
+
+  it('sets the security headers and drops Server', () => {
+    for (const header of [
+      'Strict-Transport-Security',
+      'X-Content-Type-Options nosniff',
+      'Referrer-Policy no-referrer',
+      'X-Frame-Options DENY',
+      "Content-Security-Policy \"frame-ancestors 'none'",
+      'Permissions-Policy',
+      'Cross-Origin-Opener-Policy same-origin',
+      '-Server',
+    ]) {
+      expect(withoutComments).toContain(header);
+    }
+    expect(withoutComments).toContain('header @staging X-Robots-Tag "noindex, nofollow"');
+  });
+
+  it('falls back to tls internal until an ACME e-mail exists', () => {
+    expect(withoutComments).toContain('tls {$CADDY_TLS:internal}');
+  });
+});

@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isExecutable,
+  listRepositoryDirectory,
+  readRepositoryFile,
+  variableReference,
+} from './deploy-files.js';
+
+const scripts = [
+  ...listRepositoryDirectory('deploy/bin')
+    .filter((name) => name !== 'just-us-lib.sh')
+    .map((name) => `deploy/bin/${name}`),
+  ...listRepositoryDirectory('deploy/laptop').map((name) => `deploy/laptop/${name}`),
+];
+const everyShellFile = [
+  ...scripts,
+  'deploy/bin/just-us-lib.sh',
+  'deploy/install/install.sh',
+  'deploy/install/user-data.sh',
+  'deploy/jobs/entrypoint.sh',
+];
+/** bash 4+ constructs that macOS's bash 3.2 lacks (M2-10 §3.9). */
+const BASH4_CONSTRUCTS = [
+  /declare -A/,
+  /local -A/,
+  /\bmapfile\b/,
+  /\breadarray\b/,
+  /\$\{[A-Za-z_]+,,\}/,
+  /\$\{[A-Za-z_]+\^\^\}/,
+];
+
+describe('deploy scripts (M2-10 §3.9)', () => {
+  it.each(scripts)('%s: shebang, strict mode, sources the lib, executable', (path) => {
+    const text = readRepositoryFile(path);
+    expect(text.startsWith('#!/usr/bin/env bash\n')).toBe(true);
+    expect(text).toContain('set -euo pipefail');
+    expect(text).toMatch(/^\. ".*just-us-lib\.sh"$/m);
+    expect(isExecutable(path)).toBe(true);
+  });
+
+  it.each(everyShellFile)('%s: no set -x, no eval, no bash-4 constructs', (path) => {
+    const text = readRepositoryFile(path);
+    expect(text).not.toMatch(/^\s*set -[a-z]*x/m);
+    expect(text).not.toMatch(/\beval\b/);
+    for (const construct of BASH4_CONSTRUCTS) {
+      expect(text).not.toMatch(construct);
+    }
+  });
+
+  it.each(everyShellFile)(
+    '%s: every rm of a variable path is guarded with ' + variableReference('...:?'),
+    (path) => {
+      for (const line of readRepositoryFile(path).split('\n')) {
+        if (/(^|\s|')rm -/.test(line) && /\$/.test(line) && !line.trim().startsWith('#')) {
+          expect(line).toMatch(/\$\{[A-Za-z_]+:\?\}/);
+        }
+      }
+    },
+  );
+
+  it('the jobs entrypoint execs each word of its closed vocabulary and exits 2 otherwise', () => {
+    const entrypoint = readRepositoryFile('deploy/jobs/entrypoint.sh');
+    for (const word of ['ingest', 'qa', 'migrate', 'web-role', 'release-site']) {
+      expect(entrypoint).toMatch(new RegExp(`^  ${word}\\)\\n(.*\\n)*?    exec `, 'm'));
+    }
+    expect(entrypoint).toMatch(/usage\(\) \{[^}]*exit 2/);
+    expect(entrypoint).toMatch(/^ {2}\*\)\n {4}usage/m);
+    expect(isExecutable('deploy/jobs/entrypoint.sh')).toBe(true);
+  });
+
+  it('just-us-dump runs the dump-production recipe with both --sets, SSE, a size check, and prunes only uploaded files', () => {
+    const dump = readRepositoryFile('deploy/bin/just-us-dump');
+    expect(dump).toContain(
+      '--set production_database "$JUST_US_DATABASE" --set dumps_directory "$JUST_US_DUMPS_DIR" dump-production',
+    );
+    expect(dump).toContain('--sse AES256');
+    expect(dump).toContain('aws s3api head-object');
+    expect(dump).toMatch(/if \[\[ -f "[^"]*\.uploaded" \]\]; then\n\s*rm -f/);
+  });
+
+  it('just-us-restore creates the reader role first, refuses an existing database, restores atomically, never drops', () => {
+    const restore = readRepositoryFile('deploy/bin/just-us-restore');
+    const roleAt = restore.indexOf('CREATE ROLE justus_web_reader NOLOGIN');
+    const refuseAt = restore.indexOf('if database_exists "$target_database"; then');
+    expect(refuseAt).toBeGreaterThan(-1);
+    expect(roleAt).toBeGreaterThan(refuseAt);
+    expect(restore.indexOf('createdb -U justus')).toBeGreaterThan(roleAt);
+    expect(restore).toContain('--exit-on-error');
+    expect(restore).toContain('--single-transaction');
+    // dropdb appears only inside the message telling the operator what to run.
+    expect(restore).not.toMatch(/^\s*docker exec[^\n]*dropdb/m);
+  });
+
+  it('just-us-write-secrets reads keys without echo and never prints them', () => {
+    const secrets = readRepositoryFile('deploy/bin/just-us-write-secrets');
+    expect(secrets.match(/read -r -s -p/g)).toHaveLength(2);
+    expect(secrets).toContain('umask 077');
+    expect(secrets).not.toMatch(
+      /log "[^"]*\$(congress_key|openstates_key|owner_password|web_password)/,
+    );
+  });
+
+  it('install.sh pins the apt key fingerprints and the just checksum', () => {
+    const install = readRepositoryFile('deploy/install/install.sh');
+    expect(install).toMatch(/DOCKER_KEY_FINGERPRINT=[0-9A-F]{40}/);
+    expect(install).toMatch(/CADDY_KEY_FINGERPRINT=[0-9A-F]{40}/);
+    expect(install).toMatch(/JUST_SHA256=[0-9a-f]{64}/);
+    expect(install).toContain('sha256sum -c');
+  });
+});

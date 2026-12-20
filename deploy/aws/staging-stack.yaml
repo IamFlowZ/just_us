@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  just us staging (M2-10 §7.7): S3 bucket with lifecycle rules, instance role (no DeleteObject),
+  just us staging (M2-10 §7.7): S3 bucket with lifecycle rules, instance role (no object deletion),
   SSM-only access by default, security group 80/443, one t4g instance with an Elastic IP. The
   instance resources exist only when SourceBundleKey is set (first deploy creates bucket and role).
 
