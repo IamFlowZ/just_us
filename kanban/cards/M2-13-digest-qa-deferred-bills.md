@@ -2,7 +2,7 @@
 id: M2-13
 title: Digest QA reports a deferred bill's digest as not current
 milestone: M2
-status: backlog
+status: design
 depends_on: [M2-11]
 branch: null
 approvals:
@@ -29,3 +29,4 @@ M2-11 review finding 2 (2026-12-08): `packages/ingest/src/qa/sections/digests.ts
 
 ## Log
 - 2026-12-11 filed at M2-11 merge from the reviewer's finding 2.
+- 2026-12-20 moved to design (designer agent, verified facts inline) under the blanket approval: a standing QA fail on deferred bills would make the box's daily `qa` unit report a critical event every day (M2-10 follow-up).

@@ -41,3 +41,4 @@ Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test rep
 ## Log
 - 2026-09-27 created from M1-03 fuzz residuals.
 - 2026-11-07 added the load-sensitive timing budgets from the M1-12 fix pass.
+- 2026-12-20 the wall-clock budget item moved to card M2-20 (deterministic budgets); the residual redaction forms stay here.

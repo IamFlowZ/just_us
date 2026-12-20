@@ -1,0 +1,32 @@
+---
+id: M2-20
+title: Deterministic performance budgets in the shared logging tests
+milestone: M2
+status: implementation
+depends_on: [M1-03]
+branch: card/M2-20-perf-budgets
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19); inline spec by the orchestrator. Splits the flaky-budget item out of M1-11 so main's check is deterministic before launch."
+  final: null
+created: 2026-12-20
+updated: 2026-12-20
+---
+## Goal
+Wall-clock budgets in `packages/shared/src/logging/redaction.test.ts`, `text-normalisation.test.ts` and `create-logger.test.ts` (100–200 ms limits on quarter-mebibyte inputs, 20,000-key objects, percent-encoded floods) fail under any machine load and once even on an idle run (2026-12-20, run 1 of 2). They have been the only failing tests in roughly twenty `just check` runs this week. `main` must pass `just check` deterministically.
+
+Design (inline): keep the algorithmic guarantees but assert them in a machine-independent way. (1) For each budget test, replace the wall-clock assertion with a complexity assertion: measure the work in operations the implementation already exposes or can expose cheaply (characters scanned, regex passes, keys visited) via an injectable counter or a `measure` hook, and assert linear bounds (e.g. ≤ k × input length). (2) Where a true timing guard is still wanted, make it relative: time a calibration loop of known cost in the same process first and assert the test body is within a multiple of it, with a generous floor; never an absolute millisecond limit. (3) Move the absolute-millisecond measurements to a `just bench-logging` script (not part of `check`) that prints a table, so the worst cases from M1-11 stay observable. (4) Remove the M1-11 card's budget item and point it here. No behaviour change to redaction or normalisation.
+
+## Acceptance criteria
+- [ ] No test in `just check` asserts an absolute wall-clock duration; `rg 'performance.now|Date.now' packages/*/src/**/*.test.ts` finds only relative/calibrated uses with a comment.
+- [ ] The three files still fail when the implementation is made quadratic (prove with a planted regression in a test-only copy or a mutation test).
+- [ ] `just bench-logging` prints the former budgets as measurements.
+- [ ] Three consecutive `just check` runs on main pass with zero failures.
+
+## Research
+M1-11 card (budget item added 2026-11-07); check logs 2026-12-19/20.
+
+## Log
+- 2026-12-20 filed and started under the blanket approval; worktree `.claude/worktrees/M2-20-perf-budgets`, test db `justus_m2_20_test`.
