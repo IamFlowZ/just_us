@@ -37,6 +37,7 @@ const isWellFormedText = (text: string): boolean =>
 
 const AS_OF = '2026-12-19';
 const FAKE_BUILT: LinkTargets = { billHref: billPath, voteHref: votePath };
+const GATED: LinkTargets = { billHref: () => null, voteHref: () => null };
 const TITLE_SUFFIX_LENGTH = formatDocumentTitle('').length;
 
 function view(slug: LegislatorFixtureSlug): LegislatorPageView {
@@ -477,7 +478,7 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
 
 describe('(4) accessibility structure', () => {
   const VIEW_STATES = [
-    ['gated', DEFAULT_LINK_TARGETS],
+    ['gated', GATED],
     ['linked', FAKE_BUILT],
   ] as const;
 
@@ -633,9 +634,10 @@ describe('(4) accessibility structure', () => {
 
 describe('(5) link gating', () => {
   it.each(LEGISLATOR_FIXTURE_SLUGS)(
-    '%s: with only the legislator page type built, bills and votes are plain text',
+    '%s: with bill and vote pages not built (gated), bills and votes are plain text',
     async (slug) => {
-      const model = modelOf(slug, DEFAULT_LINK_TARGETS);
+      // An explicit gate: live PAGE_TYPES changes as page cards merge (vote pages are built now).
+      const model = modelOf(slug, GATED);
       const document = await renderPage(model);
       expect(
         document.querySelectorAll(
