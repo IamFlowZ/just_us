@@ -1,0 +1,12 @@
+/**
+ * `@just-us/shared/testing`: helpers for tests in any package. Not part of the runtime API.
+ */
+export {
+  assertWithinCalibratedLinearTime,
+  CALIBRATED_TIME_FACTOR,
+  CALIBRATED_TIME_FLOOR_MS,
+  CALIBRATION_ROUNDS,
+  type CalibratedTiming,
+  LinearBoundExceededError,
+  timeAgainstLinearCalibration,
+} from './calibrated-linear-time.js';
