@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6): every check prints PASS or
+# FAIL; exit 1 if any failed. Runs on the box and on laptops (bash 3.2, BSD tools).
+# Page URLs come from the release directory itself: the first legislator, bill and vote page built.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly USAGE="<base-url> <site-dir> [--insecure]"
+[[ $# -eq 2 || $# -eq 3 ]] || usage_exit "$USAGE"
+base_url="${1%/}"
+site_dir="$2"
+curl_options=(--silent --show-error --max-time 30)
+if [[ $# -eq 3 ]]; then
+  [[ "$3" == "--insecure" ]] || usage_exit "$USAGE"
+  curl_options+=(--insecure)
+fi
+[[ "$base_url" =~ ^https?://[^/]+$ ]] || usage_exit "$USAGE"
+client_dir="$site_dir/client"
+[[ -f "$client_dir/index.html" ]] || die "$client_dir/index.html is missing; is $site_dir a release?"
+
+# An invented address that matches nothing (M2-09's no-match fixture shape); never a real one.
+readonly NO_MATCH_ADDRESS="1 Nonexistent Fixture Way, Nowhere, IN 46999"
+failures=0
+scratch="$(mktemp -d)"
+trap 'rm -rf -- "${scratch:?}"' EXIT
+
+pass() { printf 'PASS  %s\n' "$1"; }
+fail() {
+  printf 'FAIL  %s\n' "$1"
+  failures=$((failures + 1))
+}
+
+# request <name> <curl args...>: headers to $scratch/<name>.h, body to $scratch/<name>.b, prints the status.
+request() {
+  local name="$1"
+  shift
+  curl "${curl_options[@]}" -D "$scratch/$name.h" -o "$scratch/$name.b" -w '%{http_code}' "$@" || echo 000
+}
+
+header() {
+  # header <name> <Header-Name>: the value, lower-cased name match, CR stripped.
+  awk -v wanted="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" -F': ' \
+    'tolower($1) == wanted { sub(/\r$/, "", $2); print $2 }' "$scratch/$1.h" | tail -n 1
+}
+
+# url path of a built page: client/a/b/index.html → /a/b
+page_url() {
+  local relative="${1#"$client_dir"}"
+  relative="${relative%/index.html}"
+  printf '%s' "${relative:-/}"
+}
+
+# The first built page under client/$1, or nothing when the release has no such directory (find on a
+# missing directory exits non-zero, which pipefail would turn into a silent exit of the script).
+first_page() {
+  [[ -d "$client_dir/$1" ]] || return 0
+  find "$client_dir/$1" -name index.html -type f | sort | head -n 1
+}
+
+check_page() {
+  local label="$1" path="$2" status content_type cache
+  status="$(request page "$base_url$path")"
+  content_type="$(header page Content-Type)"
+  cache="$(header page Cache-Control)"
+  if [[ "$status" == "200" && "$content_type" == text/html* && "$cache" == "no-cache" ]]; then
+    pass "$label $path: 200 text/html no-cache"
+  else
+    fail "$label $path: status $status, content-type '$content_type', cache-control '$cache'"
+  fi
+}
+
+# S1: the page types.
+check_page home /
+if [[ -f "$client_dir/lookup/index.html" ]]; then
+  check_page lookup /lookup
+else
+  fail "lookup: the release has no lookup/index.html"
+fi
+for type in legislators bills votes; do
+  page="$(first_page "$type")"
+  if [[ -n "$page" ]]; then
+    check_page "$type" "$(page_url "$page")"
+  else
+    fail "$type: the release has no $type/**/index.html"
+  fi
+done
+
+# S1: hashed assets are immutable.
+asset="$(grep -o '/_astro/[^"]*' "$client_dir/index.html" | head -n 1 || true)"
+if [[ -n "$asset" ]]; then
+  request asset "$base_url$asset" >/dev/null
+  cache="$(header asset Cache-Control)"
+  if [[ "$cache" == *immutable* ]]; then
+    pass "asset $asset: immutable"
+  else
+    fail "asset $asset: cache-control '$cache'"
+  fi
+else
+  fail "no /_astro/ asset referenced from index.html"
+fi
+
+# S2: trailing slash → 308 to the slashless URL; the slashless URL itself does not redirect.
+slash_target="/lookup"
+[[ -f "$client_dir/lookup/index.html" ]] || slash_target="/404"
+status="$(request slash "$base_url$slash_target/")"
+location="$(header slash Location)"
+if [[ "$status" == "308" && "$location" == "$base_url$slash_target" ]]; then
+  pass "trailing slash $slash_target/: 308 → $base_url$slash_target"
+else
+  fail "trailing slash $slash_target/: status $status, location '$location'"
+fi
+
+# S3: unknown path → 404 with the site's own 404 page.
+status="$(request missing "$base_url/no-such-page-smoke-check")"
+body_matches=no
+if cmp -s "$scratch/missing.b" "$client_dir/404.html"; then
+  body_matches=yes
+fi
+if [[ "$status" == "404" && "$body_matches" == yes ]]; then
+  pass "404: the site's 404.html"
+else
+  fail "404: status $status (body matches 404.html: $body_matches)"
+fi
+
+# S4: a query on the results route never reaches Node.
+status="$(request query -X POST --data 'x=' "$base_url/lookup/results?address=1%20Nonexistent%20Fixture%20Way")"
+location="$(header query Location)"
+if [[ "$status" == "303" && "$location" == "/lookup" ]]; then
+  pass "query on /lookup/results: 303 → /lookup"
+else
+  fail "query on /lookup/results: status $status, location '$location'"
+fi
+
+# S4b: TRACE never reaches Node (M2-09 review): 405 from Caddy, and on the box the web journal
+# carries no trace of the probe marker.
+trace_started="$(date +%s)"
+status="$(request trace -X TRACE "$base_url/lookup/results?x=PROBE")"
+if [[ "$status" == "405" ]]; then
+  pass "TRACE /lookup/results: 405"
+else
+  fail "TRACE /lookup/results: status $status"
+fi
+if command -v journalctl >/dev/null 2>&1; then
+  sleep 1
+  if journalctl --no-pager -o cat --since "@$trace_started" SYSLOG_IDENTIFIER=just-us-web 2>/dev/null | grep -q PROBE; then
+    fail "TRACE probe marker found in the web journal"
+  else
+    pass "TRACE probe marker absent from the web journal"
+  fi
+else
+  printf 'SKIP  journal scan for the TRACE probe (no journalctl here)\n'
+fi
+
+# S5: security headers on a static page.
+request headers "$base_url/" >/dev/null
+for expected in Strict-Transport-Security X-Content-Type-Options Referrer-Policy X-Frame-Options \
+  Content-Security-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
+  if [[ -n "$(header headers "$expected")" ]]; then
+    pass "header $expected"
+  else
+    fail "header $expected missing"
+  fi
+done
+server_header="$(header headers Server)"
+if [[ -z "$server_header" ]]; then
+  pass "no Server header"
+else
+  fail "Server header present: $server_header"
+fi
+if [[ "${JUST_US_ENVIRONMENT:-staging}" == "staging" ]]; then
+  robots="$(header headers X-Robots-Tag)"
+  if [[ "$robots" == "noindex, nofollow" ]]; then
+    pass "X-Robots-Tag noindex"
+  else
+    fail "X-Robots-Tag '$robots'"
+  fi
+fi
+
+# S6: one lookup with the invented no-match address.
+status="$(request lookup -X POST --data-urlencode "address=$NO_MATCH_ADDRESS" "$base_url/lookup/results")"
+cache="$(header lookup Cache-Control)"
+if [[ "$status" == "200" && "$cache" == *no-store* ]]; then
+  pass "lookup (no-match address): 200 no-store"
+else
+  fail "lookup (no-match address): status $status, cache-control '$cache'"
+fi
+
+if [[ "$failures" -gt 0 ]]; then
+  die "$failures check(s) failed"
+fi
+log "all checks passed"

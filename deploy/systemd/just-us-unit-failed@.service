@@ -1,0 +1,8 @@
+# M2-10 §4.8: OnFailure target. Writes one M1-12-shaped operational-event line to journald, so
+# `just-us-logs --events` lists unit failures next to source events.
+[Unit]
+Description=just us: record the failure of %i
+
+[Service]
+Type=oneshot
+ExecStart=/srv/just-us/bin/just-us-unit-failed %i

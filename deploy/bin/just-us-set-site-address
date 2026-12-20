@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# just-us-set-site-address [<host>]: write SITE_ADDRESS and SITE_ORIGIN into host.env and reload
+# Caddy (M2-10 §4.2). Default host: the instance's public hostname from IMDSv2 (the Elastic IP's
+# EC2 DNS name). A changed origin makes the next release rebuild ('origin-changed').
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+[[ $# -le 1 ]] || usage_exit "[<host>]"
+require_root
+load_host_env
+host="${1:-}"
+if [[ -z "$host" ]]; then
+  token="$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')"
+  host="$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/public-hostname)"
+fi
+[[ "$host" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] ||
+  die "\"$host\" is not a lower-case DNS name"
+
+# Write a candidate copy, validate Caddy against it, and only then replace host.env and reload:
+# a failed validation leaves the running configuration and host.env exactly as they were.
+candidate="$(mktemp "$JUST_US_HOST_ENV.XXXXXX")"
+trap 'rm -f -- "${candidate:?}"' EXIT
+# grep exits 1 when every line was filtered out (an empty remainder is fine), 2 on a real error.
+grep -v -e '^SITE_ADDRESS=' -e '^SITE_ORIGIN=' "$JUST_US_HOST_ENV" >"$candidate" || [[ $? -eq 1 ]]
+printf 'SITE_ADDRESS=%s\nSITE_ORIGIN=https://%s\n' "$host" "$host" >>"$candidate"
+# shellcheck source=/dev/null
+if ! (set -a && . "$candidate" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1); then
+  die "caddy validate failed with SITE_ADDRESS=$host; host.env and Caddy are unchanged"
+fi
+chmod 0644 "$candidate"
+mv -f "$candidate" "$JUST_US_HOST_ENV"
+trap - EXIT
+systemctl reload caddy
+log "site address $host; run just-us-site-release --force (or a deploy) so the build uses the new origin"

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# just-us-logs (M2-10 §4.8): journalctl over the just-us streams, JSON lines pretty-printed by jq.
+#   just-us-logs --unit ingest-federal [--since -1d]
+#   just-us-logs --web | --postgres | --caddy [--since -1h]
+#   just-us-logs --events [--since -7d]     operational events and unit failures only
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly USAGE="(--unit <name> | --web | --postgres | --caddy | --events) [--since <journalctl time>]"
+selector=()
+events=false
+since="-1d"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --unit)
+      [[ $# -ge 2 && "$2" =~ ^[a-z0-9-]+$ ]] || usage_exit "$USAGE"
+      selector=(--unit "just-us-${2#just-us-}.service")
+      shift 2
+      ;;
+    --web) selector=(SYSLOG_IDENTIFIER=just-us-web); shift ;;
+    --postgres) selector=(SYSLOG_IDENTIFIER=just-us-postgres); shift ;;
+    --caddy) selector=(--unit caddy.service); shift ;;
+    --events) events=true; shift ;;
+    --since)
+      [[ $# -ge 2 ]] || usage_exit "$USAGE"
+      since="$2"
+      shift 2
+      ;;
+    *) usage_exit "$USAGE" ;;
+  esac
+done
+
+if [[ "$events" == true ]]; then
+  # Every just-us stream, filtered to M1-12's operational-event lines (unit failures use the same shape).
+  journalctl --no-pager -o cat --since "$since" \
+    --unit 'just-us-*' + SYSLOG_IDENTIFIER=just-us-web + SYSLOG_IDENTIFIER=just-us-alert |
+    jq -cR 'fromjson? | select(.msg == "operational event")'
+  exit 0
+fi
+[[ ${#selector[@]} -gt 0 ]] || usage_exit "$USAGE"
+journalctl --no-pager -o cat --since "$since" "${selector[@]}" | jq -R 'fromjson? // .'

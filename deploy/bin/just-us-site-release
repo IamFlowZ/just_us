@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# just-us-site-release [--force]: build a release if needed (release-site in the jobs image), then
+# restart web only when the current symlink moved (M2-10 §4.3).
+# Lock held: a timer run (no --force) exits 0, since the run in progress covers it; --force (deploys)
+# waits up to RELEASE_LOCK_WAIT_SECONDS and fails if the lock never frees, so a deploy can never
+# report success on the old release.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+force=()
+case "$#:${1:-}" in
+  0:) ;;
+  1:--force) force=(--force) ;;
+  *) usage_exit "[--force]" ;;
+esac
+
+load_host_env
+load_image_tag
+if [[ ${#force[@]} -gt 0 ]]; then
+  wait_for_lock site-release "$RELEASE_LOCK_WAIT_SECONDS" ||
+    die "another site release held the lock for ${RELEASE_LOCK_WAIT_SECONDS}s; the forced release did not run"
+elif ! take_lock site-release; then
+  log "site release already running"
+  exit 0
+fi
+
+before="$(current_release)"
+"$JUST_US_BIN_DIR/just-us-job" release-site ${force[@]+"${force[@]}"}
+after="$(current_release)"
+[[ -n "$after" ]] || die "no current release after release-site"
+
+container="$(compose ps -q web 2>/dev/null || true)"
+if [[ -n "$container" && "$before" != "$after" ]]; then
+  running_image="$(docker inspect --format '{{.Config.Image}}' "$container")"
+  if [[ "$running_image" == "just-us-web:$JUST_US_IMAGE_TAG" ]]; then
+    log "release moved $before -> $after; restarting web"
+    compose restart web
+  fi
+fi
+# Starts web the first time, recreates it on a new image tag, otherwise only waits for health.
+compose up -d --wait --wait-timeout 60 web || die "web is not healthy 60 s after the release"
+log "current release: $after"

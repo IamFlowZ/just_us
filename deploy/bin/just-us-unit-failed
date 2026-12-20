@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# just-us-unit-failed <unit>: run by just-us-unit-failed@.service (OnFailure). One JSON line in
+# M1-12's operational-event shape to journald under the identifier just-us-alert (M2-10 §4.8).
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+[[ $# -eq 1 && "$1" =~ ^[A-Za-z0-9@._-]+$ ]] || usage_exit "<unit>"
+unit="$1"
+result="$(systemctl show -p Result --value "$unit")"
+status="$(systemctl show -p ExecMainStatus --value "$unit")"
+short="${unit#just-us-}"
+short="${short%.service}"
+jq -cn --arg unit "$unit" --arg result "$result" --arg status "$status" --arg short "$short" \
+  '{level: 50, msg: "operational event", operationalEvent: {kind: "unit-failed", severity: "critical",
+    source: "systemd", subject: $unit,
+    summary: "\($unit) failed (\($result) \($status)); see just-us-logs --unit \($short)",
+    context: {result: $result, status: $status}}}' |
+  systemd-cat -t just-us-alert -p err
