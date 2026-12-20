@@ -1107,3 +1107,11 @@ Local commands the implementer runs before handing back:
 
 - `CLAUDE.md` repo map: `deploy/ Dockerfile, compose, Caddyfile, systemd units, host scripts, CloudFormation (M2-10)`.
 - `CLAUDE.md` Commands: `just deploy-check | deploy-images | deploy-local-up | deploy-local-down | deploy-publish <ref>`.
+
+## Amendments at merge (orchestrator, 2026-12-20)
+
+- Review reversed `DeleteOnTermination: true`: the instance, its Elastic IP and the root volume carry `DeletionPolicy`/`UpdateReplacePolicy: Retain`, the AMI is resolved once at create and pinned, `stack.sh` works through change sets and refuses one that removes or replaces Instance, ElasticIp or Bucket without `--allow-replace`; S3 versioning with 30-day noncurrent expiry.
+- The web server entry is M2-09's `scripts/serve-web.ts` (`createWebServer`), wrapped by `serve-release.ts`; the adapter runs in middleware mode.
+- Trailing-slash redirects target `https://{hostport}{path}` and never match a path containing a backslash (open-redirect finding); TRACE/TRACK → 405 with `order error before redir`.
+- Deploy and rollback wait up to 10 minutes for the release lock, then fail; user data waits for the Elastic IP.
+- Data version = count of succeeded runs that wrote anything, including term and deactivation writes.
