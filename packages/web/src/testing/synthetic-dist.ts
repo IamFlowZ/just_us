@@ -315,7 +315,7 @@ function votePage(random: () => number, slugs: PageSlugs, index: number): string
 }
 
 function lookupPage(): string {
-  const island = `<astro-island uid="Z1" component-url="/${ISLAND_COMPONENT}" component-export="default" renderer-url="/${CLIENT_CHUNK}" props="{}" ssr client="visible" before-hydration-url="" opts="{&quot;name&quot;:&quot;LookupForm&quot;,&quot;value&quot;:true}"><form method="post" action="/lookup/results"><label for="address">Street address</label><input id="address" name="address" autocomplete="street-address"><button type="submit">Find my legislators</button></form></astro-island>`;
+  const island = `<astro-island uid="Z1" component-url="/${ISLAND_COMPONENT}" component-export="default" renderer-url="/${CLIENT_CHUNK}" props="{}" ssr client="visible" before-hydration-url="" opts="{&quot;name&quot;:&quot;LookupForm&quot;,&quot;value&quot;:true}"><form method="post" action="/lookup/results"><label for="address">Street address</label><input id="address" name="address" type="text" autocomplete="address-line1"><button type="submit">Find my legislators</button></form></astro-island>`;
   return layout({
     title: 'Find your legislators',
     head: '<script>(()=>{var e=async t=>{await(await t())()};(self.Astro||(self.Astro={})).visible=e;})();</script>',

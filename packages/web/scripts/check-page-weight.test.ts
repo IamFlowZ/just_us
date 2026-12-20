@@ -1,7 +1,14 @@
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import type { PageTypeDefinition } from '../src/server/page-types.js';
-import { builtSiteFromText } from './built-site.js';
-import { checkPageWeights, latinFontFiles, unicodeRangeCovers } from './check-page-weight.js';
+import { type BuiltSite, builtSiteFromText } from './built-site.js';
+import {
+  checkPageWeights,
+  createLinkedFileMeasure,
+  gzipByteLength,
+  latinFontFiles,
+  unicodeRangeCovers,
+} from './check-page-weight.js';
 
 const pageType = (documentKib: number, fontKib: number): PageTypeDefinition => ({
   builtPathPattern: /^index\.html$/,
@@ -101,6 +108,84 @@ describe('checkPageWeights', () => {
     const report = checkPageWeights(site({ 'other.html': HTML }), { home: pageType(60, 40) });
     expect(report.failures).toEqual([
       { relativePath: 'other.html', detail: 'unclassified page: no budget applies' },
+    ]);
+  });
+});
+
+describe('gzipByteLength', () => {
+  it('is the length of gzip level 9 output, and 20 bytes for empty input', () => {
+    const text = new TextEncoder().encode(`${noise(5_000)}${'a'.repeat(5_000)}`);
+    expect(gzipByteLength(text)).toBe(gzipSync(text, { level: 9 }).length);
+    expect(gzipByteLength(new Uint8Array())).toBe(20);
+  });
+});
+
+describe('createLinkedFileMeasure', () => {
+  /** A site whose reads are counted, to prove each linked file is read and compressed once. */
+  function countingSite(files: Readonly<Record<string, string>>) {
+    const inner = builtSiteFromText(files).files;
+    const reads = new Map<string, number>();
+    const site: BuiltSite = {
+      files: {
+        size: inner.size,
+        has: (path: string) => inner.has(path),
+        get: (path: string) => {
+          reads.set(path, (reads.get(path) ?? 0) + 1);
+          return inner.get(path);
+        },
+        keys: () => inner.keys(),
+        values: () => inner.values(),
+        entries: () => inner.entries(),
+        forEach: (...args: Parameters<typeof inner.forEach>) => inner.forEach(...args),
+        [Symbol.iterator]: () => inner[Symbol.iterator](),
+      },
+    };
+    return { site, reads };
+  }
+
+  it('compresses each linked file once however many pages link it, and missing files weigh zero', () => {
+    const { site, reads } = countingSite({ '_astro/site.css': noise(3_000) });
+    const measure = createLinkedFileMeasure(site);
+    const first = measure.gzipByteLength('_astro/site.css');
+    expect(measure.gzipByteLength('_astro/site.css')).toBe(first);
+    expect(measure.text('_astro/site.css')).toHaveLength(3_000);
+    expect(measure.text('_astro/site.css')).toHaveLength(3_000);
+    expect(measure.gzipByteLength('_astro/gone.css')).toBe(0);
+    expect(measure.rawByteLength('_astro/gone.css')).toBe(0);
+    expect(reads.get('_astro/site.css')).toBe(2);
+  });
+
+  it('checkPageWeights reads a shared stylesheet once per run, not once per page', () => {
+    const { site, reads } = countingSite({
+      'index.html': HTML,
+      'other.html': HTML,
+      '_astro/site.css': FONT_CSS,
+      '_astro/latin.woff2': 'L'.repeat(3_000),
+    });
+    const pageTypes = {
+      home: pageType(60, 40),
+      other: { ...pageType(60, 40), builtPathPattern: /^other\.html$/ },
+    };
+    expect(checkPageWeights(site, pageTypes).failures).toEqual([]);
+    expect(reads.get('_astro/site.css')).toBe(2);
+    expect(reads.get('index.html')).toBe(1);
+  });
+});
+
+describe('checkPageWeights report', () => {
+  it('keeps only the heaviest page of each type', () => {
+    const pageTypes = {
+      home: pageType(60, 40),
+      bill: { ...pageType(60, 40), builtPathPattern: /^bills\/.+\.html$/ },
+    };
+    const heavy = HTML.replace('<h1>x</h1>', `<h1>x</h1><p>${noise(2_000)}</p>`);
+    const report = checkPageWeights(
+      site({ 'bills/a.html': HTML, 'bills/b.html': heavy, 'bills/c.html': HTML }),
+      pageTypes,
+    );
+    expect(report.weights.map((weight) => [weight.pageType, weight.relativePath])).toEqual([
+      ['home', 'index.html'],
+      ['bill', 'bills/b.html'],
     ]);
   });
 });
