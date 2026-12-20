@@ -10,7 +10,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { seedAll } from '@just-us/db';
-import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
+import {
+  resolveTestDatabaseConnectionString,
+  truncateAllTables,
+  useTestDatabase,
+} from '@just-us/db/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -86,6 +90,8 @@ describe('vote pages build from the database (M2-08)', () => {
   let site: BuiltSite;
 
   beforeAll(async () => {
+    // useTestDatabase truncates before each test, not before beforeAll: rows a previous file left collide.
+    await truncateAllTables(testDatabase.db);
     await seedAll(testDatabase.db);
     await insertReadModelScenario(testDatabase.db);
     const webDatabaseUrl = await createTestWebLoginRole(
