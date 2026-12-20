@@ -159,6 +159,27 @@ describe('assembleLegislatorPageViews on edited rows', () => {
     expect(() => assembleLegislatorPageViews(edited)).toThrow(/^impossible:/);
   });
 
+  it('a legislator with sponsorships but no votes keeps the sponsorships, voteTotal 0 and an empty list', () => {
+    // Recorded rows no longer hold this combination (the no-votes fixture, allissa-impink, has no
+    // bills either), so mark-genda's vote rows are dropped.
+    const genda = rows.legislators.find((root) => root.slug === 'mark-genda');
+    if (genda === undefined) {
+      throw new Error('recorded rows hold no mark-genda');
+    }
+    const edited: LegislatorPageRows = {
+      ...rows,
+      votes: rows.votes.filter((row) => row.legislatorId !== genda.id),
+    };
+    expect(rows.votes.some((row) => row.legislatorId === genda.id)).toBe(true);
+    const editedGenda = assembleLegislatorPageViews(edited).find(
+      (candidate) => candidate.slug === 'mark-genda',
+    );
+    expect(editedGenda?.voteTotal).toBe(0);
+    expect(editedGenda?.recentVotes).toEqual([]);
+    expect(editedGenda?.sponsorships.map((group) => group.role)).toEqual([...SPONSORSHIP_ROLES]);
+    expect(editedGenda?.sponsorships).toEqual(view('mark-genda').sponsorships);
+  });
+
   it('gives no views for no rows', () => {
     expect(
       assembleLegislatorPageViews({ legislators: [], terms: [], sponsorships: [], votes: [] }),

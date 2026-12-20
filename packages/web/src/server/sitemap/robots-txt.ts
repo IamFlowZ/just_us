@@ -11,6 +11,8 @@ import { absoluteUrl } from './sitemap-xml.js';
 export function renderRobotsTxt(origin: string): string {
   return [
     'User-agent: *',
+    // Disallowed outright, not left to its noindex: it answers POST only and nothing links to it, so a
+    // crawler that fetches it gets nothing worth indexing, only a redirect to the form.
     `Disallow: ${LOOKUP_RESULTS_PATH}`,
     '',
     `Sitemap: ${absoluteUrl(origin, SITEMAP_INDEX_PATH)}`,

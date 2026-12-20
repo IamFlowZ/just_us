@@ -416,10 +416,22 @@ export function formatSitemapSummary(report: SitemapReport): string {
   return `sitemap: ${groups === '' ? 'no group files' : `${groups} URLs`}; ${report.listedUrlCount} URLs for ${report.listablePageCount} listable pages`;
 }
 
-export function formatSitemapFailures(failures: readonly SitemapFailure[]): string {
-  return failures
-    .map((failure) => `  ${failure.file}: [${failure.check}] ${failure.detail}`)
-    .join('\n');
+/**
+ * Failure lines printed at most: an origin mismatch fails every URL twice (about 12,800 lines), and
+ * the first lines say what went wrong. Same cap as validate-html's batch reports.
+ */
+export const MAX_PRINTED_SITEMAP_FAILURES = 200;
+
+/** One line per failure, the first `maxLines` of them, then a count of the rest. Pure. */
+export function formatSitemapFailures(
+  failures: readonly SitemapFailure[],
+  maxLines: number = MAX_PRINTED_SITEMAP_FAILURES,
+): string {
+  const lines = failures
+    .slice(0, maxLines)
+    .map((failure) => `  ${failure.file}: [${failure.check}] ${failure.detail}`);
+  const omitted = failures.length - lines.length;
+  return (omitted > 0 ? [...lines, `  … and ${omitted} more`] : lines).join('\n');
 }
 
 const isDirectRun = process.argv[1]?.endsWith('check-sitemap.ts') === true;

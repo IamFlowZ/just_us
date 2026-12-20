@@ -1,6 +1,10 @@
 /**
  * Name order for the legislators index (M2-15 §3.2, Gate 1 Q6): by family name, the way a reader
  * scans a list for a name they know. Pure.
+ *
+ * Byte-identical rebuilds also depend on the ICU version: Intl.Collator's tables come from the ICU
+ * that Node ships, so a Node upgrade can reorder names the collator ranks differently (the build
+ * image pins Node, so a release only changes order when that pin moves).
  */
 import type { LegislatorPageView } from '../read-models/legislator-page-view.js';
 

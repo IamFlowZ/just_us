@@ -10,7 +10,9 @@ import { builtSiteFromText } from './built-site.js';
 import {
   canonicalPathOfBuiltPage,
   checkSitemap,
+  formatSitemapFailures,
   formatSitemapSummary,
+  MAX_PRINTED_SITEMAP_FAILURES,
   SITEMAP_CHECKS,
   type SitemapCheck,
 } from './check-sitemap.js';
@@ -293,5 +295,37 @@ describe('checkSitemap', () => {
         SITEMAP_CHECKS.excludedListed,
       ].toSorted(),
     );
+  });
+});
+
+describe('formatSitemapFailures', () => {
+  const failure = (index: number) => ({
+    file: 'sitemap-bills.xml',
+    check: SITEMAP_CHECKS.notBuilt,
+    detail: `/bills/${index} has no built page`,
+  });
+
+  it('prints every failure up to the cap', () => {
+    const failures = Array.from({ length: MAX_PRINTED_SITEMAP_FAILURES }, (_, index) =>
+      failure(index),
+    );
+    const text = formatSitemapFailures(failures);
+    expect(text.split('\n')).toHaveLength(MAX_PRINTED_SITEMAP_FAILURES);
+    expect(text).not.toContain('more');
+  });
+
+  it('prints the first 200 failures and counts the rest (an origin mismatch fails every URL)', () => {
+    const failures = Array.from({ length: 12_818 }, (_, index) => failure(index));
+    const lines = formatSitemapFailures(failures).split('\n');
+    expect(lines).toHaveLength(MAX_PRINTED_SITEMAP_FAILURES + 1);
+    expect(lines[0]).toBe(
+      '  sitemap-bills.xml: [sitemap-url-not-built] /bills/0 has no built page',
+    );
+    expect(lines.at(-1)).toBe('  … and 12618 more');
+    expect(formatSitemapFailures(failures, 2).split('\n')).toEqual([
+      '  sitemap-bills.xml: [sitemap-url-not-built] /bills/0 has no built page',
+      '  sitemap-bills.xml: [sitemap-url-not-built] /bills/1 has no built page',
+      '  … and 12816 more',
+    ]);
   });
 });
