@@ -64,3 +64,8 @@ export function toSiteFilePath(urlPath: string): string | undefined {
   const withoutQuery = urlPath.split(/[?#]/)[0] ?? '';
   return decodeURIComponent(withoutQuery.slice(1));
 }
+
+/** The relative path of every HTML page of the site, sorted, without reading any page. */
+export function listBuiltPagePaths(site: BuiltSite): readonly string[] {
+  return [...site.files.keys()].filter((path) => path.endsWith(HTML_EXTENSION));
+}
