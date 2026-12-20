@@ -2,7 +2,7 @@
 id: M2-06
 title: Legislator page
 milestone: M2
-status: implementation
+status: done
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-19
     note: "'consider everything approved' (2026-12-19), all seven recommendations: Q1 'In this seat since' earliest-record wording; Q2 no photos; Q3 no e-mail; Q4 10 bills per role, 20 roll calls; Q5 `/legislators` index + sitemap → follow-up card M2-15; Q6 methodology copy out of scope; Q7 copy as written. Absorb M2-05 §12."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer request-changes findings all fixed. VoiceOver pass still owed by Dakota."
 created: 2026-11-07
 updated: 2026-12-19
 ---
@@ -20,10 +23,10 @@ The first slice page: identity, chamber, district, party, term dates, official c
 Process: Page card (lighter process, agreed 2026-11-07): one combined research-and-design note → Dakota approves → implementation → testing → review → Dakota approves.
 
 ## Acceptance criteria
-- [ ] All 162 legislator pages build from the production stand-in.
-- [ ] Complete HTML with no JavaScript; where a form exists, it works without scripts.
-- [ ] WCAG 2.2 AA: contrast, focus visibility, target size, reflow at 400 percent zoom and reduced motion pass the toolchain; data tables carry header scope; plain language in copy we write.
-- [ ] Self-hosted fonts, no third-party scripts; weight under the page-type budget measured on the built output.
+- [x] All 162 legislator pages build from the production stand-in.
+- [x] Complete HTML with no JavaScript; where a form exists, it works without scripts.
+- [x] WCAG 2.2 AA: contrast, focus visibility, target size, reflow at 400 percent zoom and reduced motion pass the toolchain; data tables carry header scope; plain language in copy we write.
+- [x] Self-hosted fonts, no third-party scripts; weight under the page-type budget measured on the built output.
 - [ ] Manual screen-reader pass (VoiceOver) recorded on the card at review.
 
 ## Research
@@ -48,3 +51,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-20 tester: not yet (111 + 4 + 5 tests, commits 4b6729e, f926f2b). D1 major: `fitsDocumentTitle` counts the decoded title while html-validate `long-title` counts the escaped source (`'` → `&#39;`), so 96 titles with apostrophes/ampersands fail in a real build (M2-08 already counts escaped; M2-06 must too). D2 minor: `truncateAtWord` can split a surrogate pair. Everything else passes: zero scripts, axe clean, `a11y-browser` passes, heaviest page 9.2 of 60 KiB, lists and totals, build errors keep their codes and no HTML is written, Playwright reflow probe at 320/256 px with 400-char strings shows no horizontal scroll. Check: 7,756 passed; only the 3 intended fails + shared timing budgets after re-run. Fix pass sent; then review.
 - 2026-12-20 fix pass done (31a46b5 escaped-length titles via Astro's `escapeHTML`, grapheme-boundary truncation; 5bca3f0 merge main with M2-09/M2-16, picker and `countPagesByType` moved onto `listBuiltPagePaths`; ab463e9 lookup-route test seeds a roster now that legislator links are live, weight test adapts to heaviest-per-type). Dev: `web-build` 21.9 s, `web-check` 42.4 s clean on 201 pages, `a11y-browser` passes (home, 404, lookup, first and largest legislator), heaviest 9.4 of 60 KiB. Check unusable under load (lock waits behind a 197 s senate-votes file; shared timing budgets); every web file passes alone. Note: `justus_web_tester_m2_04*` roles are server-global and concurrent attack tests from different worktrees break each other (tracked in M2-18). Moved to review (reviewer agent).
 - 2026-12-20 reviewer: request changes. Major: the votes intro names the chamber of the CURRENT seat, so a chamber mover (e.g. michelle-davis, Senate since 2026-11-04, 20 House votes listed) reads as having voted in the Senate before holding the seat; a false statement about a real person → intro built from the distinct chambers of the listed votes, chamber shown per row when it differs from the seat; copy change under the blanket approval. Minor: `document-title.ts` imports Astro's internal `runtime/server/escape.js` → local five-entry escape table + test pinned to Astro's output; converge with M2-08's table. Nits: "yet" for former members; quadratic picker spread. `a11y-browser` passes on five pages light/dark/320 px/reduced motion; VoiceOver pass remains Dakota's. Follow-ups: M2-07 redoes its `a11y-browser` change on the shared picker; consolidate truncation helpers at M2-08 merge; the no-`/bills`/`/votes` assertion flips when those types register; deploys rebuild after roster ingests (M2-10 does). Fix pass sent; then merge.
+- 2026-12-20 last fix pass (c5e8ffb `escape-html-text.ts` with a test pinned to Astro's output; 15ab565 votes intro names the chambers the listed votes were cast in, rows cast outside the current seat's chamber say so, `michelle-davis` recorded as a real mover fixture, "yet" dropped for former members; 559ce57 linear picker). Dev: 198 pages, `web-check` 1:21 green, heaviest 9.4 of 60 KiB, `a11y-browser` passes. Check: only shared timing budgets + one lock timeout, all pass alone. Merged to main (--no-ff; the AC's "162" predates the roster growth: the production stand-in builds one page per legislator row). Open: AC5 manual VoiceOver pass (Dakota). M2-07/M2-08 merge main next and converge on `escape-html-text.ts`, `truncate-at-word.ts`, the shared picker.
