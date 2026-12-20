@@ -3,6 +3,7 @@
  * audit fails on a built page that matches no type (or several), so no page escapes a budget.
  * M2-06..09 each add their row (legislator, bill, vote, lookup) as part of their acceptance criteria.
  */
+import { BILL_BUILT_PATH_PATTERN } from './route-patterns.js';
 
 /** Budgets are KiB (1,024 bytes) of gzip output at level 9 (what Caddy serves; M2-02). */
 export const BYTES_PER_KIBIBYTE = 1024;
@@ -21,6 +22,8 @@ export interface PageTypeDefinition {
 /** Budgets shared by every static page type of Milestone 2 (design §3.1). */
 const STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 60;
 const FONT_BUDGET_KIBIBYTES = 40;
+/** Bill pages carry official text whole; H.R. 1's CRS summary alone is 46 KiB gzip (M2-07 §0.6). Approved 2026-12-19 (Q2). */
+export const BILL_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 80;
 
 export const PAGE_TYPES = {
   home: {
@@ -33,6 +36,12 @@ export const PAGE_TYPES = {
     builtPathPattern: /^404\.html$/,
     javaScriptAllowed: false,
     documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  bill: {
+    builtPathPattern: BILL_BUILT_PATH_PATTERN,
+    javaScriptAllowed: false,
+    documentBudgetKibibytes: BILL_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
 } as const satisfies Readonly<Record<string, PageTypeDefinition>>;

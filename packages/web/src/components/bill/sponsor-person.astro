@@ -1,0 +1,12 @@
+---
+/** One sponsor: the name (linked when the legislator page exists), party detail, and dated note. */
+import type { PersonLinkModel } from '@/server/bill-page/bill-page-model';
+
+export interface Props {
+  readonly person: PersonLinkModel;
+}
+
+const { person } = Astro.props;
+---
+
+{person.href === null ? person.name : <a href={person.href}>{person.name}</a>}{person.detail !== null && ` ${person.detail}`}{person.note !== null && `, ${person.note}`}

@@ -1,0 +1,37 @@
+---
+/**
+ * Who and what the bill is (the title as the lead, the official title when it differs, a one-line
+ * description with the official page) and where it stands: the latest action is the status (Q6).
+ */
+import {
+  BILL_PAGE_COPY,
+  BILL_PAGE_SECTION_HEADINGS,
+  BILL_PAGE_SECTION_IDS,
+} from '@/server/bill-page/bill-page-copy';
+import type { BillPageModel } from '@/server/bill-page/bill-page-model';
+
+export interface Props {
+  readonly page: BillPageModel;
+}
+
+const { page } = Astro.props;
+const statusHeadingId = `${BILL_PAGE_SECTION_IDS.status}-heading`;
+---
+
+<p class="mb-4 text-xl leading-snug">{page.title}</p>
+{page.officialTitle !== null && <p class="mb-4">{BILL_PAGE_COPY.officialTitleLabel} {page.officialTitle}</p>}
+<p class="mb-4">
+  {page.contextLine}{page.officialPage !== null && <> <a href={page.officialPage.url}>{page.officialPage.label}</a></>}
+</p>
+<section class="mt-8" aria-labelledby={statusHeadingId}>
+  <h2 id={statusHeadingId} class="mb-3 text-2xl font-bold">{BILL_PAGE_SECTION_HEADINGS.status}</h2>
+  {
+    page.latestAction === null ? (
+      <p>{BILL_PAGE_COPY.noActions}</p>
+    ) : (
+      <p>
+        {BILL_PAGE_COPY.latestActionLabel} (<time datetime={page.latestAction.date.iso}>{page.latestAction.date.text}</time>): {page.latestAction.description}
+      </p>
+    )
+  }
+</section>

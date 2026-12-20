@@ -1,0 +1,62 @@
+---
+/**
+ * The official summary section in its three states (M2-07 §4.3). Takes only a branded
+ * OfficialSummaryBlock, which selectOfficialSummary alone can build, so generated text has no way in.
+ * The body is quoted text from another author: figure, blockquote, figcaption.
+ */
+import SummaryBody from '@/components/bill/summary-body.astro';
+import {
+  BILL_PAGE_COPY,
+  BILL_PAGE_SECTION_HEADINGS,
+  BILL_PAGE_SECTION_IDS,
+  CRS_OTHER_SUMMARIES_WHERE,
+  crsCaption,
+  crsOtherSummariesSentence,
+  lsaCaption,
+} from '@/server/bill-page/bill-page-copy';
+import type { OfficialSummaryBlock } from '@/server/bill-page/official-summary';
+
+export interface Props {
+  readonly summary: OfficialSummaryBlock;
+  /** The bill's official page, where CRS lists its other summaries. */
+  readonly officialPageUrl: string | null;
+}
+
+const { summary, officialPageUrl } = Astro.props;
+const headingId = `${BILL_PAGE_SECTION_IDS.summary}-heading`;
+---
+
+<section class="mt-8" aria-labelledby={headingId}>
+  <h2 id={headingId} class="mb-3 text-2xl font-bold">{BILL_PAGE_SECTION_HEADINGS.summary}</h2>
+  {
+    summary.kind === 'crs' ? (
+      <>
+        <p class="mb-4">{BILL_PAGE_COPY.crsLead}</p>
+        <figure class="mb-4">
+          <blockquote class="border-l-4 border-border pl-4">
+            <SummaryBody document={summary.body} />
+          </blockquote>
+          <figcaption class="text-muted-foreground">{crsCaption(summary.versionLabel, summary.actionDate?.text ?? null)}</figcaption>
+        </figure>
+        {summary.otherSummaryCount > 0 && (
+          <p>
+            {crsOtherSummariesSentence(summary.otherSummaryCount)}{' '}
+            {officialPageUrl === null ? CRS_OTHER_SUMMARIES_WHERE.withoutLink : <a href={officialPageUrl}>{CRS_OTHER_SUMMARIES_WHERE.linkText}</a>}
+          </p>
+        )}
+      </>
+    ) : summary.kind === 'lsa' ? (
+      <>
+        <p class="mb-4">{BILL_PAGE_COPY.lsaLead}</p>
+        <figure class="mb-4">
+          <blockquote class="border-l-4 border-border pl-4">
+            <SummaryBody document={summary.body} />
+          </blockquote>
+          <figcaption class="text-muted-foreground">{lsaCaption(summary.versionName)}</figcaption>
+        </figure>
+      </>
+    ) : (
+      <p>{summary.level === 'federal' ? BILL_PAGE_COPY.noneFederal : BILL_PAGE_COPY.noneIndiana}</p>
+    )
+  }
+</section>

@@ -125,6 +125,11 @@
     font-size: 0.875em;
   }
 
+  /* Paper cannot scroll: wide tables print whole instead of clipped (M2-07 W7). */
+  .scrollable-table {
+    overflow: visible;
+  }
+
   tr,
   h2,
   h3 {

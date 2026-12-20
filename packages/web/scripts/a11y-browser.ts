@@ -22,6 +22,14 @@ const DESKTOP_VIEWPORT = { width: 1280, height: 900 } as const;
 const LOOPBACK_HOST = '127.0.0.1';
 /** Both token sets are checked with real compositing (the site follows the OS setting). */
 const COLOUR_SCHEMES = ['light', 'dark'] as const;
+/**
+ * Worst cases visited besides the first page of each type, when built: H.R. 1 (the longest summary,
+ * widest tables) and HB 1001 (all four Indiana roles) for the bill page's reflow (M2-07 W4).
+ */
+const WORST_CASE_PAGES = [
+  'bills/us/119/hr/1/index.html',
+  'bills/in/2026/hb/1001/index.html',
+] as const;
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
@@ -121,6 +129,13 @@ runWebScript(async () => {
       onePagePerType.set(classified.pageType, relativePath);
     }
   }
+  const builtPaths = new Set(listBuiltPages(site).map((page) => page.relativePath));
+  const pagesToVisit: readonly (readonly [string, string])[] = [
+    ...onePagePerType,
+    ...WORST_CASE_PAGES.filter(
+      (path) => builtPaths.has(path) && ![...onePagePerType.values()].includes(path),
+    ).map((path) => ['worst case', path] as const),
+  ];
   const server = await serveDirectory(directory);
   const { port } = server.address() as AddressInfo;
   const browser = await chromium.launch();
@@ -129,7 +144,7 @@ runWebScript(async () => {
     // AxeBuilder opens helper pages in the page's context, so the context must be explicit.
     const context = await browser.newContext();
     const page = await context.newPage();
-    for (const [pageType, relativePath] of onePagePerType) {
+    for (const [pageType, relativePath] of pagesToVisit) {
       const problems = await checkPage(
         page,
         `http://${LOOPBACK_HOST}:${port}${urlPathOf(relativePath)}`,

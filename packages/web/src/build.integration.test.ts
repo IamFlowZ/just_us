@@ -1,14 +1,15 @@
 /**
  * The empty site end to end: `astro build` as a child process against the test database through a
  * read-only login role, then html-validate, the dist audit and the weight budgets over the output,
- * with no data and with one succeeded ingest run. Also checks that no credential reaches dist/.
+ * with no data, with one succeeded ingest run, and with the read-model scenario's bills (M2-07).
+ * Also checks that no credential reaches dist/.
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { ingestRuns } from '@just-us/db';
+import { ingestRuns, seedAll } from '@just-us/db';
 import { resolveTestDatabaseConnectionString, useTestDatabase } from '@just-us/db/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,6 +17,7 @@ import { auditBuiltSite, formatAuditFailures } from '../scripts/audit-dist.js';
 import { listBuiltPages, readBuiltSite, readText } from '../scripts/built-site.js';
 import { checkPageWeights } from '../scripts/check-page-weight.js';
 import { PAGE_TYPES } from './server/page-types.js';
+import { insertReadModelScenario } from './testing/read-model-scenario.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
@@ -132,6 +134,53 @@ describe('the built site passes every web check (M2-04)', () => {
         expect(text, path).not.toContain(TEST_WEB_LOGIN_ROLE.password);
         expect(text, path).not.toMatch(/postgres(ql)?:\/\/[^\s'"`]*@/);
       }
+    },
+    BUILD_TIMEOUT_MILLIS,
+  );
+
+  it(
+    'with the read-model scenario: one page per bill, official text only, links gated (M2-07)',
+    async () => {
+      await seedAll(testDatabase.db);
+      await insertReadModelScenario(testDatabase.db);
+      const { site } = await buildAndCheck();
+      const billPages = listBuiltPages(site)
+        .map((page) => page.relativePath)
+        .filter((path) => path.startsWith('bills/'))
+        .sort();
+      expect(billPages).toEqual([
+        'bills/in/2026/hb/1001/index.html',
+        'bills/in/2026/hb/1002/index.html',
+        'bills/in/2026/sjr/1/index.html',
+        'bills/us/119/hr/5/index.html',
+        'bills/us/119/s/3257/index.html',
+        'bills/us/119/s/7/index.html',
+      ]);
+      const federal = readText(site, 'bills/us/119/hr/5/index.html') ?? '';
+      // The latest current CRS summary on a live version (rh), and a count of the other (ih).
+      expect(federal).toContain('The reported text summary.');
+      expect(federal).toContain('has written 1 other summary of an earlier version');
+      expect(federal).toContain('Official title: To test the read models.');
+      // Generated, superseded and removed-version text never reaches any page.
+      for (const path of billPages) {
+        const html = readText(site, path) ?? '';
+        expect(html, path).not.toContain('Generated text must never be a candidate.');
+        expect(html, path).not.toContain('Human text is not official text.');
+        expect(html, path).not.toContain('A superseded summary.');
+        expect(html, path).not.toContain('A summary on a version that is later removed.');
+        expect(html, path).not.toContain('api.govinfo.gov');
+        // Legislator and vote pages are not built by this card, so nothing links to them yet.
+        expect(html, path).not.toMatch(/href="\/(?:legislators|votes)\//);
+      }
+      const indiana = readText(site, 'bills/in/2026/hb/1001/index.html') ?? '';
+      expect(indiana).toContain('The digest of the introduced bill.');
+      expect(indiana).toContain('Unresolved Coauthor');
+      expect(readText(site, 'bills/in/2026/sjr/1/index.html')).toContain(
+        'There is no official digest of this bill yet.',
+      );
+      expect(readText(site, 'bills/us/119/s/3257/index.html')).toContain(
+        'Sponsor details not loaded yet.',
+      );
     },
     BUILD_TIMEOUT_MILLIS,
   );

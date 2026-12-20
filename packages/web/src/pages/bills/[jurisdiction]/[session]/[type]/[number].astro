@@ -1,0 +1,53 @@
+---
+/**
+ * One static page per tracked bill (M2-07): /bills/us/119/hr/1, /bills/in/2026/hb/1001. The data is
+ * the build's one snapshot (getSitePages); the frontmatter makes no bill query, builds the pure page
+ * model, and hands it to the components.
+ */
+import BillActions from '@/components/bill/bill-actions.astro';
+import BillIdentity from '@/components/bill/bill-identity.astro';
+import BillRollCalls from '@/components/bill/bill-roll-calls.astro';
+import BillSponsors from '@/components/bill/bill-sponsors.astro';
+import BillVersions from '@/components/bill/bill-versions.astro';
+import OfficialSummary from '@/components/bill/official-summary.astro';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { toBillPageModel } from '@/server/bill-page/bill-page-model';
+import { publishedLinkBuilders } from '@/server/bill-page/published-link-builders';
+import { getBuildDatabase } from '@/server/build-database';
+import { readDataFreshness } from '@/server/data-freshness';
+import type { BillPageView } from '@/server/read-models/bill-page-view';
+import { getSitePages } from '@/server/site-pages';
+import {
+  assertDistinctRoutePaths,
+  billPath,
+  describeBillRouteKey,
+  LINKABLE_PAGE_TYPES,
+  toBillRouteParameters,
+} from '@/server/site-routes';
+
+export async function getStaticPaths() {
+  const { bills } = await getSitePages();
+  assertDistinctRoutePaths(
+    LINKABLE_PAGE_TYPES.bill,
+    bills.map((view) => ({ path: billPath(view.routeKey), describe: describeBillRouteKey(view.routeKey) })),
+  );
+  return bills.map((view) => ({ params: { ...toBillRouteParameters(view.routeKey) }, props: { view } }));
+}
+
+export interface Props {
+  readonly view: BillPageView;
+}
+
+const { view } = Astro.props;
+const freshness = await readDataFreshness(await getBuildDatabase());
+const page = toBillPageModel(view, publishedLinkBuilders());
+---
+
+<BaseLayout pageTitle={page.documentTitle} heading={page.heading} description={page.metaDescription} freshness={freshness}>
+  <BillIdentity page={page} />
+  <OfficialSummary summary={page.summary} officialPageUrl={page.officialPage?.url ?? null} />
+  <BillSponsors sponsors={page.sponsors} />
+  <BillRollCalls rollCalls={page.rollCalls} isFederal={page.isFederal} />
+  <BillVersions versions={page.versions} />
+  <BillActions actions={page.actions} />
+</BaseLayout>
