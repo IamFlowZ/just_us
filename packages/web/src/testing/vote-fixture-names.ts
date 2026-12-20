@@ -30,6 +30,8 @@ export const VOTE_FIXTURES = {
   'in-2026-senate-12': { source: 'openstates', sourceId: 'in:2026:senate:rc:12' },
   /** Question without the bill identifier ("Committee Report - Wesco"). */
   'in-2026-house-8': { source: 'openstates', sourceId: 'in:2026:house:rc:8' },
+  /** An apostrophe in the question ("O'Brien"): the title is measured as escaped HTML. */
+  'in-2026-house-134': { source: 'openstates', sourceId: 'in:2026:house:rc:134' },
 } as const satisfies Readonly<Record<string, VoteSourceKey>>;
 
 export type VoteFixtureName = keyof typeof VOTE_FIXTURES;

@@ -13,6 +13,7 @@ import {
   buildVoteSubject,
   DOCUMENT_TITLE_MAX_CHARACTERS,
   formatAmendmentLabel,
+  htmlEscapedLength,
   SUBJECT_COPY,
 } from './vote-heading.js';
 
@@ -71,20 +72,28 @@ describe('buildDocumentTitle', () => {
     ['in-2026-house-403', 'SB 176 - Smaltz — Indiana House roll call 403, 2026'],
     // An Organization Day vote (December 2025) is in the 2026 session: the title names the session.
     ['in-2026-house-8', 'HB 1032: Committee Report… — Indiana House roll call 8, 2026'],
+    // "O'Brien" is 11 characters in the HTML source html-validate measures.
+    ['in-2026-house-134', "HB 1250 - O'Brien… — Indiana House roll call 134, 2026"],
   ] as const)('%s → %s', (name, title) => {
     const view = loadVoteFixture(name);
     expect(buildDocumentTitle(view, buildVoteHeading(view))).toBe(title);
   });
 
   it.each(VOTE_FIXTURE_NAMES)(
-    '%s stays within 60 characters, so with " | just us" within html-validate long-title (70)',
+    '%s stays within 60 escaped characters, so with " | just us" within html-validate long-title (70)',
     (name) => {
       const view = loadVoteFixture(name);
-      expect(buildDocumentTitle(view, buildVoteHeading(view)).length).toBeLessThanOrEqual(
-        DOCUMENT_TITLE_MAX_CHARACTERS,
-      );
+      expect(
+        htmlEscapedLength(buildDocumentTitle(view, buildVoteHeading(view))),
+      ).toBeLessThanOrEqual(DOCUMENT_TITLE_MAX_CHARACTERS);
     },
   );
+
+  it('measures escapes as html-validate sees them', () => {
+    expect(htmlEscapedLength("O'Brien")).toBe(11);
+    expect(htmlEscapedLength('A & B <C> "D"')).toBe(33);
+    expect(htmlEscapedLength('André')).toBe(5);
+  });
 
   it('is distinct for every fixture', () => {
     const titles = VOTE_FIXTURE_NAMES.map((name) => {

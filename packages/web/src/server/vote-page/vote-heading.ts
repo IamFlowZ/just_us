@@ -40,7 +40,7 @@ export interface VoteHeadingView {
   readonly documentList: VoteDocumentListView | null;
 }
 
-/** html-validate `long-title` allows 70 characters; BaseLayout appends ' | just us' (10). */
+/** html-validate `long-title` allows 70 characters of HTML source; BaseLayout appends ' | just us' (10). */
 export const DOCUMENT_TITLE_MAX_CHARACTERS = 60;
 const TITLE_SEPARATOR = ' — ';
 /** Below this many characters for the lead, the whole title is shortened instead. */
@@ -142,6 +142,38 @@ function rollCallIdentifier(view: VotePageView): string {
     : `${chamber} roll call ${view.routeKey.rollCallNumber}, ${titleSessionLabel(view)}`;
 }
 
+/** What Astro escapes in text, and the length of each escape (html-escaper: & < > ' "). */
+const HTML_ESCAPE_LENGTHS: Readonly<Record<string, number>> = {
+  '&': '&amp;'.length,
+  '<': '&lt;'.length,
+  '>': '&gt;'.length,
+  "'": '&#39;'.length,
+  '"': '&quot;'.length,
+};
+
+/**
+ * The length of `text` as it appears in the built HTML. html-validate's long-title measures the
+ * source, so "O'Brien" counts 11, not 7 (three Indiana House titles failed on dev before this).
+ */
+export function htmlEscapedLength(text: string): number {
+  let length = 0;
+  for (const character of text) {
+    length += HTML_ESCAPE_LENGTHS[character] ?? character.length;
+  }
+  return length;
+}
+
+/** truncateAtWordBoundary, tightened until the escaped text fits `maxCharacters`. */
+function fitEscaped(text: string, maxCharacters: number): string {
+  for (let budget = maxCharacters; budget >= 2; budget -= 1) {
+    const shortened = truncateAtWordBoundary(text, budget);
+    if (htmlEscapedLength(shortened) <= maxCharacters) {
+      return shortened;
+    }
+  }
+  throw new RangeError(`Cannot fit ${JSON.stringify(text)} in ${maxCharacters} escaped characters`);
+}
+
 /**
  * What the title names before the roll call: the bill first when there is one, because a shortened
  * question alone ('On Motion to…') says little in a tab or a search result.
@@ -162,12 +194,12 @@ function titleLead(view: VotePageView, heading: string): string {
 export function buildDocumentTitle(view: VotePageView, heading: string): string {
   const lead = titleLead(view, heading);
   const identifier = `${TITLE_SEPARATOR}${rollCallIdentifier(view)}`;
-  const room = DOCUMENT_TITLE_MAX_CHARACTERS - identifier.length;
+  const room = DOCUMENT_TITLE_MAX_CHARACTERS - htmlEscapedLength(identifier);
   if (room < MINIMUM_TITLE_LEAD_CHARACTERS) {
     // Only a long session name gets here: shorten the whole rather than leave the lead unreadable.
-    return truncateAtWordBoundary(`${lead}${identifier}`, DOCUMENT_TITLE_MAX_CHARACTERS);
+    return fitEscaped(`${lead}${identifier}`, DOCUMENT_TITLE_MAX_CHARACTERS);
   }
-  const shortened = truncateAtWordBoundary(lead, room);
+  const shortened = fitEscaped(lead, room);
   const subject = view.bill === null ? null : headingSubject(view);
   // When no word of the question survives, the bill alone reads better than 'H.R. 1:…'.
   return subject !== null && shortened === `${subject}${ELLIPSIS}`

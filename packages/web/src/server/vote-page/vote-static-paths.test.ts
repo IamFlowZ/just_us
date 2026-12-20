@@ -20,6 +20,7 @@ describe('toVoteStaticPaths', () => {
       'in/2026/house/403',
       'in/2026/senate/12',
       'in/2026/house/8',
+      'in/2026/house/134',
     ]);
     expect(paths.map((path) => path.props.view)).toEqual(views);
     for (const path of paths) {

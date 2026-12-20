@@ -1,0 +1,1951 @@
+{
+  "header": {
+    "recordedAt": "2026-12-20T03:47:49.884Z",
+    "database": "justus",
+    "source": "openstates",
+    "sourceId": "in:2026:house:rc:134"
+  },
+  "view": {
+    "routeKey": {
+      "level": "state",
+      "chamber": "house",
+      "sessionIdentifier": "2026",
+      "congressSession": null,
+      "rollCallNumber": 134,
+      "sourceId": "in:2026:house:rc:134"
+    },
+    "source": "openstates",
+    "sessionName": "2026 Regular Session",
+    "votedOn": "2026-01-28",
+    "votedAt": "2026-01-28T21:21:14.000Z",
+    "question": "HB 1250 - O'Brien - 3rd Reading",
+    "motionKind": "passage",
+    "description": null,
+    "result": "pass",
+    "passed": true,
+    "majorityRequirement": null,
+    "counts": {
+      "yes": 94,
+      "no": 0,
+      "present": 0,
+      "notVoting": 6
+    },
+    "tieBreaker": null,
+    "bill": {
+      "routeKey": {
+        "level": "state",
+        "sessionIdentifier": "2026",
+        "billType": "hb",
+        "number": 1250
+      },
+      "slug": "hb-1250-2026",
+      "identifier": "HB 1250",
+      "title": "Public safety procedures."
+    },
+    "amendmentNumber": null,
+    "documents": [],
+    "sourceUrl": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1250/rollcalls/HB1250.134_H.pdf",
+    "positions": [
+      {
+        "voterKey": "ocd-person/006e6bcf-0a2c-4eef-92e3-44714f31aa4e",
+        "voterName": "Haggard",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "craig-haggard",
+          "displayName": "Craig Haggard",
+          "givenName": "Craig",
+          "familyName": "Haggard",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 57,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/0761bcc1-6fbf-4a37-8b52-46c2bc6912fa",
+        "voterName": "Dant Chesser",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "wendy-dant-chesser",
+          "displayName": "Wendy Dant Chesser",
+          "givenName": "Wendy",
+          "familyName": "Dant Chesser",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 71,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/0950736c-1a85-4534-91dd-3538759e75cf",
+        "voterName": "Smith, H",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "hunter-smith",
+          "displayName": "Hunter Smith",
+          "givenName": "Hunter",
+          "familyName": "Smith",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 24,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/0acb3367-1e1e-404e-89c8-82e3c6754235",
+        "voterName": "Mayfield",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "peggy-mayfield",
+          "displayName": "Peggy Mayfield",
+          "givenName": "Peggy",
+          "familyName": "Mayfield",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 60,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/0b35c9d0-f21d-41a3-b7b6-15759df5bc59",
+        "voterName": "Culp",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "kendell-culp",
+          "displayName": "Kendell Culp",
+          "givenName": "Kendell",
+          "familyName": "Culp",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 16,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/0f97a586-0089-4eb8-86c1-40f42bc1f594",
+        "voterName": "Pfaff",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "tonya-pfaff",
+          "displayName": "Tonya Pfaff",
+          "givenName": "Tonya",
+          "familyName": "Pfaff",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 43,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/0f97edaa-0f48-4c61-82dd-c70aeb05a5ff",
+        "voterName": "Moed",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "justin-moed",
+          "displayName": "Justin Moed",
+          "givenName": "Justin",
+          "familyName": "Moed",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 97,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/113063ff-6e21-4bf7-b9d0-f06aafc349f2",
+        "voterName": "VanNatter",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "heath-vannatter",
+          "displayName": "Heath VanNatter",
+          "givenName": "Heath",
+          "familyName": "VanNatter",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 38,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/12a4df88-7cf2-453c-9cb8-dc5d4a2f6b55",
+        "voterName": "Jordan",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jack-jordan",
+          "displayName": "Jack Jordan",
+          "givenName": "Jack",
+          "familyName": "Jordan",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 17,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/14aac431-636f-483e-ac39-bf45be53af2f",
+        "voterName": "Andrade",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "mike-andrade",
+          "displayName": "Mike Andrade",
+          "givenName": "Mike",
+          "familyName": "Andrade",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 12,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/16b01fca-3a93-41a3-ad6a-f2bf9209ddf7",
+        "voterName": "Dvorak",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ryan-dvorak",
+          "displayName": "Ryan Dvorak",
+          "givenName": "Ryan",
+          "familyName": "Dvorak",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 8,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/16ded3c5-7034-4910-b5d1-76efa7b2f02f",
+        "voterName": "Jackson, C",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "carolyn-jackson",
+          "displayName": "Carolyn Jackson",
+          "givenName": "Carolyn",
+          "familyName": "Jackson",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 1,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/172ba652-d80a-45cd-a387-f072925561f7",
+        "voterName": "Cash",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "becky-cash",
+          "displayName": "Becky Cash",
+          "givenName": "Becky",
+          "familyName": "Cash",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 25,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/17fd494d-905d-4c82-a828-6d975cbf02f3",
+        "voterName": "Moseley",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "chuck-moseley",
+          "displayName": "Chuck Moseley",
+          "givenName": "Chuck",
+          "familyName": "Moseley",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 10,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/1b9ddafb-fca9-4924-b565-d651c2ca133b",
+        "voterName": "Carbaugh",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "martin-carbaugh",
+          "displayName": "Martin Carbaugh",
+          "givenName": "Martin",
+          "familyName": "Carbaugh",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 81,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/1f2380f8-be03-4499-a72a-8dac376d6aaa",
+        "voterName": "Commons",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "matt-commons",
+          "displayName": "Matt Commons",
+          "givenName": "Matt",
+          "familyName": "Commons",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 13,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/20851625-bc7c-41ed-841e-27af062bc03e",
+        "voterName": "Morris",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "bob-morris",
+          "displayName": "Bob Morris",
+          "givenName": "Bob",
+          "familyName": "Morris",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 84,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/27343a14-0487-4a7a-8ddd-1e0991c4a694",
+        "voterName": "Ireland",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "andrew-ireland",
+          "displayName": "Andrew Ireland",
+          "givenName": "Andrew",
+          "familyName": "Ireland",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 90,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/2a0b391a-a59d-4b7f-907b-87980c2714d8",
+        "voterName": "Lindauer",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "shane-lindauer",
+          "displayName": "Shane Lindauer",
+          "givenName": "Shane",
+          "familyName": "Lindauer",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 63,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/2ca76c73-5db4-499b-b718-c83294b5f68e",
+        "voterName": "Aylesworth",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "mike-aylesworth",
+          "displayName": "Mike Aylesworth",
+          "givenName": "Mike",
+          "familyName": "Aylesworth",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 11,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/30a1de33-efbb-41e1-bf59-bf8171089a3a",
+        "voterName": "Gore",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "mitch-gore",
+          "displayName": "Mitch Gore",
+          "givenName": "Mitch",
+          "familyName": "Gore",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 89,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/344cb784-deed-4671-94f1-0616555296e3",
+        "voterName": "Karickhoff",
+        "option": "not_voting",
+        "rawOption": "not voting",
+        "positionParty": null,
+        "legislator": {
+          "slug": "mike-karickhoff",
+          "displayName": "Mike Karickhoff",
+          "givenName": "Mike",
+          "familyName": "Karickhoff",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 30,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/3564d02c-d1d7-4c46-87b7-dbc1c5f1dc14",
+        "voterName": "Shonkwiler",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "alaina-shonkwiler",
+          "displayName": "Alaina Shonkwiler",
+          "givenName": "Alaina",
+          "familyName": "Shonkwiler",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 29,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/3568c1ff-87a5-4121-a468-ced11a824691",
+        "voterName": "Sweet",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "lorissa-sweet",
+          "displayName": "Lorissa Sweet",
+          "givenName": "Lorissa",
+          "familyName": "Sweet",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 50,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/35824e09-976c-44b7-9825-0787030f0e4e",
+        "voterName": "Judy",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "chris-judy",
+          "displayName": "Chris Judy",
+          "givenName": "Chris",
+          "familyName": "Judy",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 83,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/38ca634d-bbf0-42f3-bf01-4d6cdcb84bbd",
+        "voterName": "Genda",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "mark-genda",
+          "displayName": "Mark Genda",
+          "givenName": "Mark",
+          "familyName": "Genda",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 41,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/3918dc6e-fbf5-4ea0-b62a-376729b463ec",
+        "voterName": "Pressel",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jim-pressel",
+          "displayName": "Jim Pressel",
+          "givenName": "Jim",
+          "familyName": "Pressel",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 20,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/3d215bfb-c08a-47f0-91d3-eb114b33c56d",
+        "voterName": "Behning",
+        "option": "excused",
+        "rawOption": "excused",
+        "positionParty": null,
+        "legislator": {
+          "slug": "bob-behning",
+          "displayName": "Bob Behning",
+          "givenName": "Bob",
+          "familyName": "Behning",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 91,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/3ee97114-199a-4084-903f-5eaa231ca656",
+        "voterName": "Steuerwald",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "greg-steuerwald",
+          "displayName": "Greg Steuerwald",
+          "givenName": "Greg",
+          "familyName": "Steuerwald",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 40,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/3fbcc2a9-c620-456c-b38f-03e0f9063c3f",
+        "voterName": "Soliday",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ed-soliday",
+          "displayName": "Ed Soliday",
+          "givenName": "Ed",
+          "familyName": "Soliday",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 4,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/423b3123-c1b6-4e2f-92f4-5610130de844",
+        "voterName": "Lehman",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "matt-lehman",
+          "displayName": "Matt Lehman",
+          "givenName": "Matt",
+          "familyName": "Lehman",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 79,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/45d8ea46-0d3f-4a80-bf4e-ca016bd458a8",
+        "voterName": "DeLaney",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ed-delaney",
+          "displayName": "Ed DeLaney",
+          "givenName": "Ed",
+          "familyName": "DeLaney",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 86,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/4647c4f2-f1d1-4151-a85a-74db23a7fb5d",
+        "voterName": "Goss-Reaves",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "lori-goss-reaves",
+          "displayName": "Lori Goss-Reaves",
+          "givenName": "Lori",
+          "familyName": "Goss-Reaves",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 31,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/4c9685ab-f2a4-46e0-980a-699bb01d26cf",
+        "voterName": "Hatcher",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ragen-hatcher",
+          "displayName": "Ragen Hatcher",
+          "givenName": "Ragen",
+          "familyName": "Hatcher",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 3,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/51d00dd2-d18c-4d77-9ad1-710016d30448",
+        "voterName": "Summers",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "vanessa-summers",
+          "displayName": "Vanessa Summers",
+          "givenName": "Vanessa",
+          "familyName": "Summers",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 99,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/552456a4-62fc-4f94-a9f9-1c5dd8ebe57a",
+        "voterName": "Bascom",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "garrett-bascom",
+          "displayName": "Garrett Bascom",
+          "givenName": "Garrett",
+          "familyName": "Bascom",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 68,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/58922dd9-3295-4d8f-a1ca-60356b1b4ad8",
+        "voterName": "Garcia Wilburn",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "victoria-garcia-wilburn",
+          "displayName": "Victoria Garcia Wilburn",
+          "givenName": "Victoria",
+          "familyName": "Garcia Wilburn",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 32,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/5b58dd7d-acb3-4554-9e4e-c1281155f4ab",
+        "voterName": "Miller, D",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "doug-miller",
+          "displayName": "Doug Miller",
+          "givenName": "Doug",
+          "familyName": "Miller",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 48,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/5ceabc0e-ec47-41b5-b014-5eddcdc154f3",
+        "voterName": "Bartlett",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "john-bartlett",
+          "displayName": "John Bartlett",
+          "givenName": "John",
+          "familyName": "Bartlett",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 95,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/5fd5f8d8-b47c-4b69-ba1a-d89f0fb106a7",
+        "voterName": "Johnson, B",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "blake-johnson",
+          "displayName": "Blake Johnson",
+          "givenName": "Blake",
+          "familyName": "Johnson",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 100,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/62c64f60-2fb9-4edc-86ee-6c0d7cccff75",
+        "voterName": "Patterson",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "lindsay-patterson",
+          "displayName": "Lindsay Patterson",
+          "givenName": "Lindsay",
+          "familyName": "Patterson",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 55,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/6629fcea-f482-4e63-872d-d2f8734502ca",
+        "voterName": "Barrett",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "brad-barrett",
+          "displayName": "Brad Barrett",
+          "givenName": "Brad",
+          "familyName": "Barrett",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 56,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/6835c75a-05e6-44d8-9d8b-7ee4559892b2",
+        "voterName": "Thompson",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jeff-thompson",
+          "displayName": "Jeff Thompson",
+          "givenName": "Jeff",
+          "familyName": "Thompson",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 28,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/68f44f31-ba0b-4641-a656-f05e91c02cd8",
+        "voterName": "Klinker",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "sheila-klinker",
+          "displayName": "Sheila Klinker",
+          "givenName": "Sheila",
+          "familyName": "Klinker",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 27,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/6bc40502-e00f-4b16-8c1d-9f5a613a4e88",
+        "voterName": "Porter",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "gregory-porter",
+          "displayName": "Gregory Porter",
+          "givenName": "Gregory",
+          "familyName": "Porter",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 96,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/70f005b9-1417-4132-9956-ad93942ca87d",
+        "voterName": "Lucas",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jim-lucas",
+          "displayName": "Jim Lucas",
+          "givenName": "Jim",
+          "familyName": "Lucas",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 69,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/7403f289-e044-47ad-b594-05d174ec486e",
+        "voterName": "Lopez",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "danny-lopez",
+          "displayName": "Danny Lopez",
+          "givenName": "Danny",
+          "familyName": "Lopez",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 39,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/74acd892-bd86-453a-8a48-87954ad68c19",
+        "voterName": "Novak",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "randy-novak",
+          "displayName": "Randy Novak",
+          "givenName": "Randy",
+          "familyName": "Novak",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 9,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/7580d002-efd7-461a-80ee-06c82ab0db71",
+        "voterName": "Davis",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "michelle-davis",
+          "displayName": "Michelle Davis",
+          "givenName": "Michelle",
+          "familyName": "Davis",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 58,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/791928fe-00bb-46bf-9b57-36b7a40e0250",
+        "voterName": "Heaton",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "bob-heaton",
+          "displayName": "Bob Heaton",
+          "givenName": "Bob",
+          "familyName": "Heaton",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 46,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/7daef9db-7675-4d8e-8e78-b943a24fd5b7",
+        "voterName": "Zimmerman",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "alex-zimmerman",
+          "displayName": "Alex Zimmerman",
+          "givenName": "Alex",
+          "familyName": "Zimmerman",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 67,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/7e493895-2f49-4a56-a4a3-f888373769b5",
+        "voterName": "Bauer",
+        "option": "excused",
+        "rawOption": "excused",
+        "positionParty": null,
+        "legislator": {
+          "slug": "maureen-bauer",
+          "displayName": "Maureen Bauer",
+          "givenName": "Maureen",
+          "familyName": "Bauer",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 6,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/86b7914b-08e6-4ac7-bcd6-b4afa4dceb09",
+        "voterName": "Smith, V",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "vernon-smith",
+          "displayName": "Vernon Smith",
+          "givenName": "Vernon",
+          "familyName": "Smith",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 14,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/87eb34dc-70d6-4614-a871-568a836ff552",
+        "voterName": "O'Brien",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "tim-obrien",
+          "displayName": "Tim O'Brien",
+          "givenName": "Tim",
+          "familyName": "O'Brien",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 78,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/8b2a92f1-4b70-4dfc-8f4f-789aca1b5e8b",
+        "voterName": "Pack",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "renee-pack",
+          "displayName": "Reneé Pack",
+          "givenName": "Reneé",
+          "familyName": "Pack",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 92,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/8db4d04c-3afe-44c1-940b-7761cd035800",
+        "voterName": "Pryor",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "cherrish-pryor",
+          "displayName": "Cherrish Pryor",
+          "givenName": "Cherrish",
+          "familyName": "Pryor",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 94,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/8f56f62b-e700-4fdc-b35a-bba408d3e6cf",
+        "voterName": "Jeter",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "chris-jeter",
+          "displayName": "Chris Jeter",
+          "givenName": "Chris",
+          "familyName": "Jeter",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 88,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/98849cb4-9559-40c1-bd56-414eaef4e22a",
+        "voterName": "Meltzer",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jenny-meltzer",
+          "displayName": "Jenny Meltzer",
+          "givenName": "Jenny",
+          "familyName": "Meltzer",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 73,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/98feacbe-3be5-407e-a437-66d65a836a5e",
+        "voterName": "Errington",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "sue-errington",
+          "displayName": "Sue Errington",
+          "givenName": "Sue",
+          "familyName": "Errington",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 34,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/a080b584-c899-4694-a797-73cca22610fe",
+        "voterName": "Abbott",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "david-abbott",
+          "displayName": "David Abbott",
+          "givenName": "David",
+          "familyName": "Abbott",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 18,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/a2b2e61b-e27c-4ead-8c81-6703ea817037",
+        "voterName": "Campbell",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "chris-campbell",
+          "displayName": "Chris Campbell",
+          "givenName": "Chris",
+          "familyName": "Campbell",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 26,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/a67ee82c-450c-49ed-8862-f58e34a3dfbb",
+        "voterName": "Miller, K",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "kyle-miller",
+          "displayName": "Kyle Miller",
+          "givenName": "Kyle",
+          "familyName": "Miller",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 82,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/a74de022-873d-4a31-986c-66e81356a6f2",
+        "voterName": "Payne",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "zach-payne",
+          "displayName": "Zach Payne",
+          "givenName": "Zach",
+          "familyName": "Payne",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 66,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/a8ed53f7-00fb-428b-a629-7532efaf902d",
+        "voterName": "Baird",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "beau-baird",
+          "displayName": "Beau Baird",
+          "givenName": "Beau",
+          "familyName": "Baird",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 44,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/ac2c89af-df39-4057-bdeb-15ca57b7ef9f",
+        "voterName": "McNamara",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "wendy-mcnamara",
+          "displayName": "Wendy McNamara",
+          "givenName": "Wendy",
+          "familyName": "McNamara",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 76,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/b5d0a278-d77b-49fe-88d4-2bd473055144",
+        "voterName": "Pierce, K",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "kyle-pierce",
+          "displayName": "Kyle Pierce",
+          "givenName": "Kyle",
+          "familyName": "Pierce",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 36,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/b71e9f3a-2c59-4e18-80e6-da0a7cc51648",
+        "voterName": "Slager",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "hal-slager",
+          "displayName": "Hal Slager",
+          "givenName": "Hal",
+          "familyName": "Slager",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 15,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/bab7e849-4075-4199-b251-34d5f35cc157",
+        "voterName": "Lawson",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ethan-lawson",
+          "displayName": "Ethan Lawson",
+          "givenName": "Ethan",
+          "familyName": "Lawson",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 53,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/bdae77c7-d89e-426d-b6f6-52e1a48bc87a",
+        "voterName": "Manning",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ethan-manning",
+          "displayName": "Ethan Manning",
+          "givenName": "Ethan",
+          "familyName": "Manning",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 23,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/be7ad6b3-da1b-4b8d-b41b-6b6e48a9bdfa",
+        "voterName": "Hostettler",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "matt-hostettler",
+          "displayName": "Matt Hostettler",
+          "givenName": "Matt",
+          "familyName": "Hostettler",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 64,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/c66bcc9b-d5e6-478b-b11e-25be7f4e0aaa",
+        "voterName": "Pierce, M",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "matt-pierce",
+          "displayName": "Matt Pierce",
+          "givenName": "Matt",
+          "familyName": "Pierce",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 61,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/cd2f0bde-b248-4ba3-81ad-042acd7d60c8",
+        "voterName": "Greene",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "robb-greene",
+          "displayName": "Robb Greene",
+          "givenName": "Robb",
+          "familyName": "Greene",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 47,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d01b6bbc-9c5e-4479-afd6-3e7410946367",
+        "voterName": "Clere",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ed-clere",
+          "displayName": "Ed Clere",
+          "givenName": "Ed",
+          "familyName": "Clere",
+          "party": "Independent"
+        },
+        "seatAtVote": {
+          "districtNumber": 72,
+          "termParty": "Independent"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d0f113c5-ffad-4c18-867b-417fea0d0a52",
+        "voterName": "Teshka",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jake-teshka",
+          "displayName": "Jake Teshka",
+          "givenName": "Jake",
+          "familyName": "Teshka",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 7,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d15f8f7e-148b-47fc-858d-84ad23347f64",
+        "voterName": "Shackleford",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "robin-shackleford",
+          "displayName": "Robin Shackleford",
+          "givenName": "Robin",
+          "familyName": "Shackleford",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 98,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d1e89034-ef4a-4a10-b16d-16dc617dcdf1",
+        "voterName": "GiaQuinta",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "phil-giaquinta",
+          "displayName": "Phil GiaQuinta",
+          "givenName": "Phil",
+          "familyName": "GiaQuinta",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 80,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d2667b82-c381-495d-b533-c70a9ae92ec0",
+        "voterName": "Mr. Speaker",
+        "option": "not_voting",
+        "rawOption": "not voting",
+        "positionParty": null,
+        "legislator": {
+          "slug": "todd-huston",
+          "displayName": "Todd Huston",
+          "givenName": "Todd",
+          "familyName": "Huston",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 37,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d88b76c4-5b6b-4f93-9347-6ae335208679",
+        "voterName": "McGuire",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "julie-mcguire",
+          "displayName": "Julie McGuire",
+          "givenName": "Julie",
+          "familyName": "McGuire",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 93,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d96c807a-9e72-4861-bca4-67d787cbf49f",
+        "voterName": "Lauer",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ryan-lauer",
+          "displayName": "Ryan Lauer",
+          "givenName": "Ryan",
+          "familyName": "Lauer",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 59,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/d9c1cb89-9943-4afd-9353-8c771dcac356",
+        "voterName": "Snow",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "craig-snow",
+          "displayName": "Craig Snow",
+          "givenName": "Craig",
+          "familyName": "Snow",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 22,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/da8afc87-2b9a-4544-8fb9-2f03f426a451",
+        "voterName": "DeVon",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "dale-devon",
+          "displayName": "Dale DeVon",
+          "givenName": "Dale",
+          "familyName": "DeVon",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 5,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/dcba8890-86e8-4a0c-a4a5-77b2fa98a267",
+        "voterName": "Prescott",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "jd-prescott",
+          "displayName": "J.D. Prescott",
+          "givenName": "J.D.",
+          "familyName": "Prescott",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 33,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/df749cfb-56e8-482f-bf4b-183a1fb52594",
+        "voterName": "Bartels",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "steve-bartels",
+          "displayName": "Steve Bartels",
+          "givenName": "Steve",
+          "familyName": "Bartels",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 74,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/df8a1659-63b2-4e11-8dce-17bce11f8162",
+        "voterName": "Olthoff",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "julie-olthoff",
+          "displayName": "Julie Olthoff",
+          "givenName": "Julie",
+          "familyName": "Olthoff",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 19,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/e0aaea95-033f-49d8-9be6-3875fc3b8efe",
+        "voterName": "Harris",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "earl-harris",
+          "displayName": "Earl Harris",
+          "givenName": "Earl",
+          "familyName": "Harris",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 2,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/e1599f41-bd7d-45c4-8a43-c25d8b519f53",
+        "voterName": "Hall",
+        "option": "excused",
+        "rawOption": "excused",
+        "positionParty": null,
+        "legislator": {
+          "slug": "dave-hall",
+          "displayName": "Dave Hall",
+          "givenName": "Dave",
+          "familyName": "Hall",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 62,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/e2a84cfb-4ec9-4c0c-879b-27e51dbd6674",
+        "voterName": "King",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "joanna-king",
+          "displayName": "Joanna King",
+          "givenName": "Joanna",
+          "familyName": "King",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 49,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/e3cfa300-8d75-4217-9cc4-371aca7f77dd",
+        "voterName": "Ledbetter",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "cindy-ledbetter",
+          "displayName": "Cindy Ledbetter",
+          "givenName": "Cindy",
+          "familyName": "Ledbetter",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 75,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/e4588f99-2084-4b0f-9260-f73a8f6aeb62",
+        "voterName": "Criswell",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "cory-criswell",
+          "displayName": "Cory Criswell",
+          "givenName": "Cory",
+          "familyName": "Criswell",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 54,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/e75ceaff-b623-4887-90a3-2b5328d184c5",
+        "voterName": "Isa",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "tony-isa",
+          "displayName": "Tony Isa",
+          "givenName": "Tony",
+          "familyName": "Isa",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 51,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/ea2c35cb-7071-43de-8dc6-e91756d03f11",
+        "voterName": "Smaltz",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "ben-smaltz",
+          "displayName": "Ben Smaltz",
+          "givenName": "Ben",
+          "familyName": "Smaltz",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 52,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/ea9905ae-ca94-4184-853c-d7d622dd46ee",
+        "voterName": "Burton",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "alex-burton",
+          "displayName": "Alex Burton",
+          "givenName": "Alex",
+          "familyName": "Burton",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 77,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/ec6a3cce-3eca-4020-8809-a7a1875e1663",
+        "voterName": "Hamilton",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "carey-hamilton",
+          "displayName": "Carey Hamilton",
+          "givenName": "Carey",
+          "familyName": "Hamilton",
+          "party": "Democratic"
+        },
+        "seatAtVote": {
+          "districtNumber": 87,
+          "termParty": "Democratic"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/ed771fd3-4bd9-4c99-bb42-4bd9f5d1ff8d",
+        "voterName": "Heine",
+        "option": "excused",
+        "rawOption": "excused",
+        "positionParty": null,
+        "legislator": {
+          "slug": "dave-heine",
+          "displayName": "Dave Heine",
+          "givenName": "Dave",
+          "familyName": "Heine",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 85,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/efa78779-f35e-49fb-8b6b-5cccd00c870a",
+        "voterName": "Engleman",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "karen-engleman",
+          "displayName": "Karen Engleman",
+          "givenName": "Karen",
+          "familyName": "Engleman",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 70,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/f1571a79-9c64-42b2-82d2-ec9f512722eb",
+        "voterName": "May",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "chris-may",
+          "displayName": "Chris May",
+          "givenName": "Chris",
+          "familyName": "May",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 65,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/fafeb171-4592-4254-bb59-788745371b7b",
+        "voterName": "Rowray",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "elizabeth-rowray",
+          "displayName": "Elizabeth Rowray",
+          "givenName": "Elizabeth",
+          "familyName": "Rowray",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 35,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/fb16b382-4ca4-47c2-abaf-3c6e72f5a780",
+        "voterName": "Yocum",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "tim-yocum",
+          "displayName": "Tim Yocum",
+          "givenName": "Tim",
+          "familyName": "Yocum",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 42,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/fbcd4d2c-32c6-4c97-837b-4e4ed80c43df",
+        "voterName": "Wesco",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "tim-wesco",
+          "displayName": "Tim Wesco",
+          "givenName": "Tim",
+          "familyName": "Wesco",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 21,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "ocd-person/fe83212e-72d8-4d9c-80cb-338c7f318f09",
+        "voterName": "Borders",
+        "option": "yes",
+        "rawOption": "yes",
+        "positionParty": null,
+        "legislator": {
+          "slug": "bruce-borders",
+          "displayName": "Bruce Borders",
+          "givenName": "Bruce",
+          "familyName": "Borders",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": 45,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      }
+    ]
+  }
+}
