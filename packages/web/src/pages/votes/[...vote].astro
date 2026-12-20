@@ -11,12 +11,12 @@ import { readDataFreshness } from '@/server/data-freshness';
 import { publishedLinkBuilders } from '@/server/published-link-builders';
 import type { VotePageView } from '@/server/read-models/vote-page-view';
 import { getSitePages } from '@/server/site-pages';
+import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 import { toVotePageModel } from '@/server/vote-page/vote-page-model';
 import { toVoteStaticPaths } from '@/server/vote-page/vote-static-paths';
 
 export async function getStaticPaths() {
-  const { votes } = await getSitePages();
-  return toVoteStaticPaths(votes);
+  return withErrorCodeInMessage(async () => toVoteStaticPaths((await getSitePages()).votes));
 }
 
 export interface Props {
