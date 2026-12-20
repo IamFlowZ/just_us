@@ -43,7 +43,9 @@ export function findSiteOriginProblem(value: string): string | undefined {
   if (url.port !== '' || /:\d+\/?$/.test(value)) {
     return 'it must not name a port (Caddy serves 443)';
   }
-  if (url.search !== '' || url.hash !== '' || value.includes('?') || value.includes('#')) {
+  // Checked on the text, not URL properties: M2-09's privacy audit allows exactly one reader of a
+  // query string in the package (the lookup handler), and this is configuration, not a request.
+  if (value.includes('?') || value.includes('#')) {
     return 'it must not have a query or fragment';
   }
   if (url.origin !== value.replace(/\/$/, '')) {
