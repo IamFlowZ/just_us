@@ -1,0 +1,83 @@
+# M2-10 §7.3. Static pages from the current release; only the on-demand route reaches Node.
+# Environment (host.env through the caddy.service drop-in, or compose.local.yml): SITE_ADDRESS,
+# CADDY_TLS (internal | <acme e-mail>), ACME_EMAIL, ACME_CA, HSTS_MAX_AGE, JUST_US_ENVIRONMENT,
+# optional WEB_UPSTREAM and SITE_DIR.
+{
+	email {$ACME_EMAIL:}
+	acme_ca {$ACME_CA:https://acme-v02.api.letsencrypt.org/directory}
+	servers {
+		# No trusted_proxies: Caddy replaces any incoming X-Forwarded-For with the TCP peer (R§3.1), so the first
+		# value Astro reads is the visitor. Add trusted_proxies + trusted_proxies_strict only behind CloudFront.
+		protocols h1 h2
+	}
+	log default {
+		output stderr
+		# Never store a visitor IP or request URI (CLAUDE.md privacy). http.stdlib's TLS-handshake lines embed the IP in text.
+		exclude http.stdlib
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+			request>uri delete
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	tls {$CADDY_TLS:internal}
+	encode zstd gzip
+	# No `log` directive: no access log (M2-09 §7.3).
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+	}
+	@staging expression `{env.JUST_US_ENVIRONMENT} == "staging"`
+	header @staging X-Robots-Tag "noindex, nofollow"
+
+	# The address travels only in a POST body; a query on the results route never reaches Node (M2-09 F4), same 303 as the app.
+	@resultsWithQuery {
+		path /lookup/results
+		expression `{query} != ""`
+	}
+	redir @resultsWithQuery /lookup 303
+
+	# trailingSlash: 'never': one canonical URL per page; 308 keeps a POST a POST.
+	@trailingSlash path_regexp trailing ^(.+)/$
+	redir @trailingSlash {re.trailing.1} 308
+
+	handle /lookup/results {
+		reverse_proxy {$WEB_UPSTREAM:127.0.0.1:4321} {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}
+	}
+
+	handle {
+		root * {$SITE_DIR:/srv/just-us/site}/current/client
+		@hashedAsset path /_astro/*
+		header @hashedAsset Cache-Control "public, max-age=31536000, immutable"
+		@page not path /_astro/*
+		header @page Cache-Control "no-cache"
+		# build.format 'directory': /bills/us/119/hr/1 → bills/us/119/hr/1/index.html, rewritten internally (no slash redirect).
+		try_files {path} {path}/index.html
+		file_server
+	}
+
+	handle_errors 404 {
+		root * {$SITE_DIR:/srv/just-us/site}/current/client
+		rewrite * /404.html
+		file_server
+	}
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Retry-After 60
+		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Address lookup is restarting</title><h1>Address lookup is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
+	}
+}

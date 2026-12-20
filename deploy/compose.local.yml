@@ -1,0 +1,31 @@
+# M2-10 §7.2: the staging stack on a laptop (deploy/laptop/local-stack.sh). Project network, loopback
+# ports that never collide with the dev just_us_postgres (5433) or its volume.
+# local-stack.sh exports JUST_US_CONFIG_DIR=.deploy-local/env, JUST_US_SITE_DIR=.deploy-local/site,
+# POSTGRES_CONTAINER_NAME=just_us_local_postgres and PGDATA_VOLUME=just-us-local-pgdata.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5434:5432"
+  web:
+    environment:
+      HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:4322:4321"
+  caddy:
+    image: caddy:2.11.9-alpine
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: localhost
+      CADDY_TLS: internal
+      ACME_EMAIL: ""
+      JUST_US_ENVIRONMENT: staging
+      HSTS_MAX_AGE: "86400"
+      WEB_UPSTREAM: web:4321
+      SITE_DIR: /srv/just-us/site
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - "${JUST_US_SITE_DIR:-/srv/just-us/site}:/srv/just-us/site:ro"
+    ports:
+      - "127.0.0.1:8443:443"

@@ -1,0 +1,79 @@
+# M2-10 §7.2: the common stack. Overrides: compose.staging.yml (the box), compose.local.yml (laptop).
+# Paths and the image tag are interpolated from host.env / the image-tag file (just-us-lib.sh).
+name: just-us
+services:
+  postgres:
+    # Minor pinned on the box; the laptop's dev compose floats on 17-alpine.
+    image: postgres:17.12-alpine
+    # dump-production (M1-13) runs `docker exec just_us_postgres` with user justus: keep both.
+    container_name: ${POSTGRES_CONTAINER_NAME:-just_us_postgres}
+    env_file: ${JUST_US_CONFIG_DIR:-/etc/just-us}/postgres.env
+    environment:
+      POSTGRES_USER: justus
+      POSTGRES_DB: justus
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U justus -d justus"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 1g
+    logging:
+      driver: journald
+      options:
+        tag: just-us-postgres
+
+  web:
+    image: just-us-web:${JUST_US_IMAGE_TAG:?image tag}
+    env_file: ${JUST_US_CONFIG_DIR:-/etc/just-us}/web.env
+    environment:
+      PORT: "${WEB_PORT:-4321}"
+      SITE_CURRENT: /app/site/current
+    volumes:
+      - "${JUST_US_SITE_DIR:-/srv/just-us/site}:/app/site:ro"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    # > serve-release's 20 s drain.
+    stop_grace_period: 25s
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 512m
+    logging:
+      driver: journald
+      options:
+        tag: just-us-web
+
+  jobs:
+    image: just-us-jobs:${JUST_US_IMAGE_TAG:?image tag}
+    profiles: [jobs]
+    env_file: ${JUST_US_CONFIG_DIR:-/etc/just-us}/jobs.env
+    environment:
+      SITE_ORIGIN: "${SITE_ORIGIN:?site origin}"
+      JUST_US_SITE_ROOT: /app/site
+      NODE_OPTIONS: --max-old-space-size=1024
+    volumes:
+      - "${JUST_US_SITE_DIR:-/srv/just-us/site}:/app/site"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: 1536m
+    # Jobs run attached under their systemd unit: stdout/stderr land once, under the unit's name.
+    logging:
+      driver: none
+
+volumes:
+  pgdata:
+    name: "${PGDATA_VOLUME:-just-us-pgdata}"

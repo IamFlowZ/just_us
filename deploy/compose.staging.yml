@@ -1,0 +1,12 @@
+# M2-10 §1, §7.2: the box. web and jobs share the host's network namespace so Node listens on the
+# host's loopback and Caddy (a host process) is its only peer; nothing of theirs is published.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  web:
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+  jobs:
+    network_mode: host
