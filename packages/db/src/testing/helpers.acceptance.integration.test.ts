@@ -254,6 +254,8 @@ describe('M1-09 testing helpers', () => {
     });
 
     it('acquireTestDatabaseLock times out in the configured time, naming the lock, the database and the remedy', async () => {
+      // Wall-clock by nature (M2-20): asserts when a timeout or deadline fires, not how fast code
+      // runs, so it cannot be calibrated; the bounds sit well clear of the configured time.
       const startedAt = Date.now();
       const failure = await acquireTestDatabaseLock(testDatabase.pool, {
         timeoutMillis: 400,
@@ -285,6 +287,8 @@ describe('M1-09 testing helpers', () => {
     it('applyMigrations waits at most lockTimeoutMillis for a foreign holder, then fails naming the migration lock', async () => {
       await holderClient().query('select pg_advisory_lock($1)', [MIGRATION_ADVISORY_LOCK_KEY]);
       try {
+        // Wall-clock by nature (M2-20): asserts when a timeout or deadline fires, not how fast code
+        // runs, so it cannot be calibrated; the bounds sit well clear of the configured time.
         const startedAt = Date.now();
         const failure = await applyMigrations(testDatabase, { lockTimeoutMillis: 300 }).then(
           () => undefined,
@@ -405,6 +409,8 @@ describe('M1-09 testing helpers', () => {
         const applicationName = `m1_09_a3_stage_${failingStage}_${process.pid}`;
         expect(await connectionCount(applicationName)).toBe(0);
 
+        // Wall-clock by nature (M2-20): asserts when a timeout or deadline fires, not how fast code
+        // runs, so it cannot be calibrated; the bounds sit well clear of the configured time.
         const startedAt = Date.now();
         const failure = await runWritersBehindLocks({
           connectionString: taggedConnectionString(applicationName),
