@@ -2,11 +2,14 @@
 id: M2-13
 title: Digest QA reports a deferred bill's digest as not current
 milestone: M2
-status: design
+status: implementation
 depends_on: [M2-11]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19): option (a) QA warns and counts deferred bills; no long-deferral failure for now; deferral window measured by the daily qa warn line."
   final: null
 created: 2026-12-11
 updated: 2026-12-11
@@ -24,9 +27,13 @@ Process: Design + implementation (research is in the M2-11 design and review).
 - [ ] Coverage percentages are unchanged for bills that do have a live version.
 - [ ] A unit test and an integration test cover the deferred case.
 
+## Design
+`docs/design/M2-13-digest-qa-deferred-bills.md` (2026-12-20): option (a). The loader already attaches a digest in the same transaction once a version exists (`load-bill-bundle.ts:261-276`), so `deferred` only means upstream has not listed a version yet; QA narrows the failing count to bills with a live version, adds `sourceDigestDeferred` (+ up to 25 identifiers) as a warn with a remedy line, text report gains a column; dev today: 0 deferred, coverage unchanged. Tests: unit + `indiana-digest-deferred.integration.test.ts` via the ingest harness (SB 2 without versions, then with).
+
 ## Research
 M2-11 review finding 2 (2026-12-08): `packages/ingest/src/qa/sections/digests.ts:86`; design `docs/design/M2-11-indiana-digests.md` §outcome table (`deferred`).
 
 ## Log
 - 2026-12-11 filed at M2-11 merge from the reviewer's finding 2.
 - 2026-12-20 moved to design (designer agent, verified facts inline) under the blanket approval: a standing QA fail on deferred bills would make the box's daily `qa` unit report a critical event every day (M2-10 follow-up).
+- 2026-12-20 design handed back and approved with recommendations; worktree `.claude/worktrees/M2-13-digest-deferred`, test db `justus_m2_13_test`; moved to implementation.
