@@ -8,6 +8,9 @@ import { LEGISLATOR_PAGE_LIMITS } from './read-models/legislator-page-limits.js'
 import { readSitePages, type SitePages } from './read-models/read-site-pages.js';
 import { loadWebEnvironment } from './web-environment.js';
 
+// A failed read stays cached for the life of the process: every later call gets the same rejection
+// and nothing retries. Right for a build (one process, one snapshot, fail loudly); a long-lived
+// process (the dev server) must be restarted after the database problem is fixed.
 let sitePages: Promise<SitePages> | undefined;
 
 /** Reads every page's data once per process (≈ 3 s on dev). Each call returns the same promise. */

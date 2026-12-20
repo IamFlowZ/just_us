@@ -7,6 +7,7 @@
 import { bills, legislators, notRemoved, votes } from '@just-us/db';
 import { count } from 'drizzle-orm';
 import { createBuildDatabase } from '../src/server/build-database.js';
+import { WebEnumerationMismatchError } from '../src/server/errors.js';
 import { LEGISLATOR_PAGE_LIMITS } from '../src/server/read-models/legislator-page-limits.js';
 import { readSitePages } from '../src/server/read-models/read-site-pages.js';
 import { loadWebEnvironment } from '../src/server/web-environment.js';
@@ -20,9 +21,6 @@ interface EnumerationCount {
   readonly pages: number;
   readonly rows: number;
 }
-
-/** Thrown when a page type's count differs from its table's (the AC fails). */
-class EnumerationMismatchError extends Error {}
 
 runWebScript(async () => {
   const database = await createBuildDatabase(loadWebEnvironment());
@@ -52,8 +50,6 @@ runWebScript(async () => {
   process.stdout.write(`${lines.join('\n')}\n`);
   const mismatches = counts.filter((entry) => entry.pages !== entry.rows);
   if (mismatches.length > 0) {
-    throw new EnumerationMismatchError(
-      `page counts differ from table counts for: ${mismatches.map((entry) => entry.pageType).join(', ')}`,
-    );
+    throw new WebEnumerationMismatchError(mismatches.map((entry) => entry.pageType));
   }
 });
