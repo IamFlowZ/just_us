@@ -4,6 +4,8 @@ import {
   NO_PAGE_TYPES_BUILT,
 } from '../../testing/published-links-for-tests.js';
 import { loadVoteFixture, VOTE_FIXTURE_NAMES } from '../../testing/vote-fixtures.js';
+import { fitsDocumentTitle } from '../document-title.js';
+import { WebStoredDataInvalidError } from '../errors.js';
 import type { VotePageView } from '../read-models/vote-page-view.js';
 import {
   buildDocumentTitle,
@@ -11,9 +13,8 @@ import {
   buildVoteDocumentList,
   buildVoteHeading,
   buildVoteSubject,
-  DOCUMENT_TITLE_MAX_CHARACTERS,
+  congressSessionYear,
   formatAmendmentLabel,
-  htmlEscapedLength,
   SUBJECT_COPY,
 } from './vote-heading.js';
 
@@ -73,7 +74,7 @@ describe('buildDocumentTitle', () => {
     // An Organization Day vote (December 2025) is in the 2026 session: the title names the session.
     ['in-2026-house-8', 'HB 1032: Committee Report… — Indiana House roll call 8, 2026'],
     // "O'Brien" is 11 characters in the HTML source html-validate measures.
-    ['in-2026-house-134', "HB 1250 - O'Brien… — Indiana House roll call 134, 2026"],
+    ['in-2026-house-134', "HB 1250 - O'Brien -… — Indiana House roll call 134, 2026"],
   ] as const)('%s → %s', (name, title) => {
     const view = loadVoteFixture(name);
     expect(buildDocumentTitle(view, buildVoteHeading(view))).toBe(title);
@@ -83,16 +84,21 @@ describe('buildDocumentTitle', () => {
     '%s stays within 60 escaped characters, so with " | just us" within html-validate long-title (70)',
     (name) => {
       const view = loadVoteFixture(name);
-      expect(
-        htmlEscapedLength(buildDocumentTitle(view, buildVoteHeading(view))),
-      ).toBeLessThanOrEqual(DOCUMENT_TITLE_MAX_CHARACTERS);
+      expect(fitsDocumentTitle(buildDocumentTitle(view, buildVoteHeading(view)))).toBe(true);
     },
   );
 
-  it('measures escapes as html-validate sees them', () => {
-    expect(htmlEscapedLength("O'Brien")).toBe(11);
-    expect(htmlEscapedLength('A & B <C> "D"')).toBe(33);
-    expect(htmlEscapedLength('André')).toBe(5);
+  it('derives the federal year from the Congress and session, not the vote date', () => {
+    expect(congressSessionYear('119', 1)).toBe(2025);
+    expect(congressSessionYear('119', 2)).toBe(2026);
+    expect(congressSessionYear('1', 1)).toBe(1789);
+    // A first-session vote cast in early January of the next year still names the session's year.
+    const view = loadVoteFixture('us-house-119-1-2');
+    const lateFirstSession: VotePageView = { ...view, votedOn: '2026-01-02', votedAt: null };
+    expect(buildDocumentTitle(lateFirstSession, buildVoteHeading(lateFirstSession))).toBe(
+      'Election of the Speaker — U.S. House roll call 2, 2025',
+    );
+    expect(() => congressSessionYear('2026ss1', 1)).toThrow(WebStoredDataInvalidError);
   });
 
   it('is distinct for every fixture', () => {
@@ -111,7 +117,7 @@ describe('buildDocumentTitle', () => {
       routeKey: { ...view.routeKey, sessionIdentifier: '2018ss1' },
     };
     const title = buildDocumentTitle(special, buildVoteHeading(special));
-    expect(title.length).toBeLessThanOrEqual(DOCUMENT_TITLE_MAX_CHARACTERS);
+    expect(fitsDocumentTitle(title)).toBe(true);
     expect(title.startsWith('SB 176 - Smaltz — Indiana House roll call 403, 2018 First')).toBe(
       true,
     );

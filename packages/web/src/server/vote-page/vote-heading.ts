@@ -5,10 +5,18 @@
  */
 import type { VoteDocument } from '@just-us/db';
 import { formatCalendarDate } from '../calendar-dates.js';
+import {
+  fitsDocumentTitle,
+  formatDocumentTitle,
+  MAX_DOCUMENT_TITLE_CHARACTERS,
+} from '../document-title.js';
+import { WebStoredDataInvalidError } from '../errors.js';
+import { escapedLength } from '../escape-html-text.js';
 import type { PublishedLinkBuilders } from '../published-link-builders.js';
 import type { VotePageView } from '../read-models/vote-page-view.js';
+import { TRUNCATION_MARK, truncateAtWord } from '../truncate-at-word.js';
 import type { LinkView } from './link-view.js';
-import { ELLIPSIS, truncateAtWordBoundary } from './truncate-at-word-boundary.js';
+import { describeVote } from './vote-key.js';
 import { SHORT_CHAMBER_NAMES } from './vote-labels.js';
 import { endSentence } from './vote-totals.js';
 
@@ -33,15 +41,13 @@ export interface VoteDocumentListView {
 
 export interface VoteHeadingView {
   readonly heading: string;
-  /** BaseLayout's pageTitle; with ' | just us' it stays within html-validate's 70-character limit. */
+  /** BaseLayout's pageTitle; formatDocumentTitle(documentTitle) fits html-validate's long-title. */
   readonly documentTitle: string;
   readonly description: string;
   readonly subject: VoteSubjectView;
   readonly documentList: VoteDocumentListView | null;
 }
 
-/** html-validate `long-title` allows 70 characters of HTML source; BaseLayout appends ' | just us' (10). */
-export const DOCUMENT_TITLE_MAX_CHARACTERS = 60;
 const TITLE_SEPARATOR = ' — ';
 /** Below this many characters for the lead, the whole title is shortened instead. */
 const MINIMUM_TITLE_LEAD_CHARACTERS = 12;
@@ -119,19 +125,40 @@ export function buildVoteHeading(view: VotePageView): string {
 }
 
 const FOUR_DIGIT_YEAR = /^\d{4}$/;
+const CONGRESS_NUMBER = /^[1-9]\d*$/;
+/** The 1st Congress's first session was 1789; each Congress since has two calendar-year sessions. */
+const YEAR_BEFORE_FIRST_CONGRESS = 1787;
 
 /**
- * The session as the title names it: the calendar year of a federal vote (each session of a Congress
- * is a calendar year), an Indiana regular session by its year ('2026', even for its Organization Day
- * votes the November before), any other session by its name.
+ * The calendar year of a session of Congress, from the Congress and session (119th, 2nd → 2026),
+ * never from the vote date: a first session can run into the next January. Throws
+ * WebStoredDataInvalidError when the session identifier is not a Congress number.
+ */
+export function congressSessionYear(sessionIdentifier: string, congressSession: number): number {
+  if (!CONGRESS_NUMBER.test(sessionIdentifier)) {
+    throw new WebStoredDataInvalidError(
+      {
+        table: 'legislative_sessions',
+        naturalKey: `federal ${sessionIdentifier}`,
+        column: 'identifier',
+      },
+      'a federal session identifier must be a Congress number',
+    );
+  }
+  return YEAR_BEFORE_FIRST_CONGRESS + 2 * Number(sessionIdentifier) + (congressSession - 1);
+}
+
+/**
+ * The session as the title names it: a federal session by its calendar year, an Indiana regular
+ * session by its year ('2026', even for its Organization Day votes the November before), any other
+ * session by its name.
  */
 function titleSessionLabel(view: VotePageView): string {
-  if (view.routeKey.level === 'federal') {
-    return view.votedOn.slice(0, 4);
+  const { level, sessionIdentifier, congressSession } = view.routeKey;
+  if (level === 'federal' && congressSession !== null) {
+    return String(congressSessionYear(sessionIdentifier, congressSession));
   }
-  return FOUR_DIGIT_YEAR.test(view.routeKey.sessionIdentifier)
-    ? view.routeKey.sessionIdentifier
-    : view.sessionName;
+  return FOUR_DIGIT_YEAR.test(sessionIdentifier) ? sessionIdentifier : view.sessionName;
 }
 
 /** 'U.S. House roll call 100, 2026' | 'Indiana House roll call 8, 2026'. */
@@ -142,36 +169,23 @@ function rollCallIdentifier(view: VotePageView): string {
     : `${chamber} roll call ${view.routeKey.rollCallNumber}, ${titleSessionLabel(view)}`;
 }
 
-/** What Astro escapes in text, and the length of each escape (html-escaper: & < > ' "). */
-const HTML_ESCAPE_LENGTHS: Readonly<Record<string, number>> = {
-  '&': '&amp;'.length,
-  '<': '&lt;'.length,
-  '>': '&gt;'.length,
-  "'": '&#39;'.length,
-  '"': '&quot;'.length,
-};
-
 /**
- * The length of `text` as it appears in the built HTML. html-validate's long-title measures the
- * source, so "O'Brien" counts 11, not 7 (three Indiana House titles failed on dev before this).
+ * `lead` shortened at a word (main's truncateAtWord) until `lead + suffix` fits the document title
+ * (document-title.ts: escaped, with ' | just us'). Throws WebStoredDataInvalidError when not even
+ * two characters of the lead fit, which only an absurd session name could cause.
  */
-export function htmlEscapedLength(text: string): number {
-  let length = 0;
-  for (const character of text) {
-    length += HTML_ESCAPE_LENGTHS[character] ?? character.length;
-  }
-  return length;
-}
-
-/** truncateAtWordBoundary, tightened until the escaped text fits `maxCharacters`. */
-function fitEscaped(text: string, maxCharacters: number): string {
-  for (let budget = maxCharacters; budget >= 2; budget -= 1) {
-    const shortened = truncateAtWordBoundary(text, budget);
-    if (htmlEscapedLength(shortened) <= maxCharacters) {
+function fitTitleLead(view: VotePageView, lead: string, suffix: string): string {
+  const room = MAX_DOCUMENT_TITLE_CHARACTERS - escapedLength(formatDocumentTitle(suffix));
+  for (let budget = Math.min(room, lead.length); budget >= 2; budget -= 1) {
+    const shortened = truncateAtWord(lead, budget);
+    if (fitsDocumentTitle(`${shortened}${suffix}`)) {
       return shortened;
     }
   }
-  throw new RangeError(`Cannot fit ${JSON.stringify(text)} in ${maxCharacters} escaped characters`);
+  throw new WebStoredDataInvalidError(
+    { table: 'votes', naturalKey: describeVote(view), column: 'question' },
+    'no document title of the required length can be formed',
+  );
 }
 
 /**
@@ -189,20 +203,27 @@ function titleLead(view: VotePageView, heading: string): string {
 
 /**
  * '{bill}: {question} — {chamber} roll call {n}, {year}', or '{h1} — …' without a bill; the lead is
- * shortened at a word so the whole stays within DOCUMENT_TITLE_MAX_CHARACTERS.
+ * shortened at a word so the document title fits html-validate's long-title (document-title.ts).
  */
 export function buildDocumentTitle(view: VotePageView, heading: string): string {
   const lead = titleLead(view, heading);
   const identifier = `${TITLE_SEPARATOR}${rollCallIdentifier(view)}`;
-  const room = DOCUMENT_TITLE_MAX_CHARACTERS - htmlEscapedLength(identifier);
+  if (fitsDocumentTitle(`${lead}${identifier}`)) {
+    return `${lead}${identifier}`;
+  }
+  const room = MAX_DOCUMENT_TITLE_CHARACTERS - escapedLength(formatDocumentTitle(identifier));
   if (room < MINIMUM_TITLE_LEAD_CHARACTERS) {
     // Only a long session name gets here: shorten the whole rather than leave the lead unreadable.
-    return fitEscaped(`${lead}${identifier}`, DOCUMENT_TITLE_MAX_CHARACTERS);
+    return fitTitleLead(view, `${lead}${identifier}`, '');
   }
-  const shortened = fitEscaped(lead, room);
+  const shortened = fitTitleLead(view, lead, identifier);
   const subject = view.bill === null ? null : headingSubject(view);
-  // When no word of the question survives, the bill alone reads better than 'H.R. 1:…'.
-  return subject !== null && shortened === `${subject}${ELLIPSIS}`
+  // When no word of the question survives ('H.R. 1:…'), the bill alone reads better.
+  const keptBeyondSubject =
+    subject === null
+      ? Number.POSITIVE_INFINITY
+      : shortened.length - TRUNCATION_MARK.length - subject.length;
+  return subject !== null && keptBeyondSubject <= 1 && shortened.startsWith(subject)
     ? `${subject}${identifier}`
     : `${shortened}${identifier}`;
 }
