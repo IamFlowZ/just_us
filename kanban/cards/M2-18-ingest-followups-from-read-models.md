@@ -2,7 +2,7 @@
 id: M2-18
 title: Ingest follow-ups from the read-model review
 milestone: M2
-status: backlog
+status: research
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -28,3 +28,4 @@ M2-05 review 2026-12-19 (findings 1, 3 and follow-ups).
 - 2026-12-19 filed from the M2-05 review.
 - 2026-12-20 added from the M2-07 review: (4) QA check for `bills.latest_action_*` drifting from the live actions table (62 Indiana bills on dev); (5) URL-scheme validation for `bill_versions.links` and `legislators.website_url`/`source_url` at ingest (only http/https stored); (6) web: converge the three title truncators and the two error-code wrappers; decide the policy for a CRS body over the 80 KiB bill budget. Also from M2-06/M2-07: web build suites hold the shared test-database lock long enough to time out siblings under load; consider a per-suite throwaway database for build tests.
 - 2026-12-20 added from the M2-08 review: Name column breaks mid-word at 320 px (`overflow-wrap: anywhere`); give it a `min-width` or wrap the other columns first. Consider installing Chromium in the `test` recipe's setup rather than lazily in the reflow helper.
+- 2026-12-20 moved to research (researcher agent) under the blanket approval: the data-quality items (latest-action drift, unfetched federal bills, URL schemes at ingest) affect what launch pages show.

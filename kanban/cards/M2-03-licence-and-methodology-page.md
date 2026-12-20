@@ -12,7 +12,7 @@ approvals:
     note: "'license: take recommendation': AGPL-3.0 with a CLA and a trademark/fork policy."
   final: null
 created: 2026-11-07
-updated: 2026-12-08
+updated: 2026-12-20
 ---
 ## Goal
 Choose the open-source licence deliberately (copyleft such as AGPL-3.0 versus permissive such as MIT/Apache-2.0) for a civic project that wants forks to keep its privacy and neutrality rules, and draft the public methodology page: data sources, update cadence, what we store and never store, how to report an error.
@@ -50,3 +50,4 @@ licence (e.g. CC BY) is an open decision; "just_us" read aloud by screen readers
 - 2026-11-15 Dakota: start Milestone 2 in parallel; moved to research (researcher agent).
 - 2026-11-15 research complete; waits for Dakota's licence decision (gate 1 stands in for it).
 - 2026-12-08 Dakota chose AGPL-3.0 (the recommendation). `LICENSE` committed on main (canonical agpl-3.0.txt, sha256 0d96a4ff…bcb0). Open: CLA text and trademark policy (need the legal entity name), the methodology facts list, a content licence for our own copy. Methodology copy lands with M2-06.
+- 2026-12-20 under the blanket approval: a combined note for the public methodology page (`/methodology`) is being written (designer agent) with the copy drawn from the research, CLAUDE.md and the data-source facts; sections that need Dakota's own facts (who runs this, contact address for corrections, organisational status) are explicit placeholders for Dakota to fill before launch.
