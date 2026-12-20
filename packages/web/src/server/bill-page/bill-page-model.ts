@@ -425,6 +425,27 @@ function actionRows(
 }
 
 /**
+ * The status line is the history's first row, so the two can never disagree: bills.latest_action_*
+ * lags Open States' action order on 62 Indiana bills (HB 1001 would read as unsigned while its
+ * history shows it became law). The stored latest action stands in only when no action is stored.
+ */
+function latestActionOf(
+  actions: readonly ActionRowModel[],
+  storedLatestAction: BillPageView['latestAction'],
+): BillPageModel['latestAction'] {
+  const [newest] = actions;
+  if (newest !== undefined) {
+    return { date: newest.date, description: newest.description };
+  }
+  return storedLatestAction === null
+    ? null
+    : {
+        date: toDisplayDate(storedLatestAction.actedOn),
+        description: storedLatestAction.description,
+      };
+}
+
+/**
  * Pure. Throws WebUnknownBillTypeError, WebUnofficialSummaryError, WebSummaryInvariantError, and
  * WebRouteKeyInvalidError (via billPath).
  */
@@ -433,6 +454,7 @@ export function toBillPageModel(view: BillPageView, links: PublishedLinkBuilders
   const isFederal = level === 'federal';
   const path = billPath(view.routeKey);
   const typeName = billTypeName(level, view.routeKey.billType, view.slug);
+  const actions = actionRows(level, view.actions);
   return {
     path,
     documentTitle: documentTitle(view.identifier, isFederal, view.sessionName),
@@ -449,18 +471,12 @@ export function toBillPageModel(view: BillPageView, links: PublishedLinkBuilders
         ? null
         : view.officialTitle,
     officialPage: officialPage(view.officialPageUrl),
-    latestAction:
-      view.latestAction === null
-        ? null
-        : {
-            date: toDisplayDate(view.latestAction.actedOn),
-            description: view.latestAction.description,
-          },
+    latestAction: latestActionOf(actions, view.latestAction),
     summary: selectOfficialSummary(level, view.officialSummaryCandidates, path),
     sponsors: sponsorsModel(view, links),
     rollCalls: view.rollCalls.map((rollCall) => rollCallRow(level, rollCall, links)),
     versions: versionItems(level, view.versions),
-    actions: actionRows(level, view.actions),
+    actions,
     isFederal,
   };
 }

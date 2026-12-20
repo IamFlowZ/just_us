@@ -108,7 +108,13 @@ describe('identity', () => {
   });
 
   it('omits the introduction date and the official page when absent', () => {
-    const page = model({ ...HR_1, introducedOn: null, officialPageUrl: null, latestAction: null });
+    const page = model({
+      ...HR_1,
+      introducedOn: null,
+      officialPageUrl: null,
+      latestAction: null,
+      actions: [],
+    });
     expect(page.contextLine).toBe('A House bill in the 119th Congress.');
     expect(page.officialPage).toBeNull();
     expect(page.latestAction).toBeNull();
@@ -483,5 +489,37 @@ describe('stored links and roles the page refuses', () => {
       thrown = error;
     }
     expect(hasErrorCode(thrown, WEB_ERROR_CODES.WEB_STORED_DATA_INVALID)).toBe(true);
+  });
+});
+
+describe('where it stands', () => {
+  it.each(['hb-1001-2026', 'sb-179-2026', 'hr-1-119', 's-2398-119'] as const)(
+    '%s: the status is the first row of the history',
+    (slug) => {
+      const page = model(loadBillPageFixture(slug));
+      const [first] = page.actions;
+      expect(first).toBeDefined();
+      expect(page.latestAction).toEqual({ date: first?.date, description: first?.description });
+    },
+  );
+
+  it('HB 1001 reads as law, not as awaiting signature (the stored latest action lags)', () => {
+    const view = loadBillPageFixture('hb-1001-2026');
+    const page = model(view);
+    expect(page.latestAction?.description).not.toBe(view.latestAction?.description);
+    expect(page.latestAction?.date.iso).toBe(
+      view.actions
+        .map((action) => action.actedOn)
+        .toSorted()
+        .at(-1),
+    );
+  });
+
+  it('falls back to the stored latest action only when no action is stored', () => {
+    const page = model({ ...HB_1001, actions: [] });
+    expect(page.latestAction).toEqual({
+      date: { iso: HB_1001.latestAction?.actedOn, text: expect.any(String) },
+      description: HB_1001.latestAction?.description,
+    });
   });
 });

@@ -426,17 +426,13 @@ describe('summary markdown: hostile and malformed input', () => {
   });
 
   it('many stray markers do not make parsing quadratic', () => {
-    // Doubling the input must not much more than double the time (quadratic would quadruple it).
-    const time = (body: string): number => {
-      const started = performance.now();
-      parseSummaryMarkdown(body);
-      return performance.now() - started;
-    };
+    // An absolute bound on a large input (review): 160k repeats of each marker pattern parse well
+    // inside 2 s when linear; a quadratic parser takes minutes. No ratio of tiny timings.
     for (const unit of ['*', '**', '* ', '** ', '*a**b', '\\*', '*\n']) {
-      const small = Math.max(time(unit.repeat(10_000)), 1);
-      const large = time(unit.repeat(40_000));
-      expect(large / small, `${JSON.stringify(unit)} ${small}ms → ${large}ms`).toBeLessThan(10);
-      expect(large, JSON.stringify(unit)).toBeLessThan(2000);
+      const started = performance.now();
+      parseSummaryMarkdown(unit.repeat(160_000));
+      const elapsed = performance.now() - started;
+      expect(elapsed, `${JSON.stringify(unit)} ${elapsed}ms`).toBeLessThan(2000);
     }
   });
 
