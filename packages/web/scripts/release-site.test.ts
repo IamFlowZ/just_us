@@ -17,8 +17,9 @@ const SHA = 'c'.repeat(40);
 const SITE_ROOT = '/site';
 const RELEASES = join(SITE_ROOT, 'releases');
 const NOW = Date.parse('2026-12-19T20:00:00.000Z');
+/** Every page type main has (home, 404, lookup since M2-09). */
 const GOOD_LISTING: BuiltReleaseListing = {
-  htmlPaths: ['404.html', 'index.html'],
+  htmlPaths: ['404.html', 'index.html', 'lookup/index.html'],
   hasServerEntry: true,
 };
 
@@ -142,7 +143,7 @@ describe('runReleaseSite', () => {
       gitRevision: SHA,
       siteOrigin: 'https://staging.example.org',
       dataVersion: 4,
-      htmlPageCount: 2,
+      htmlPageCount: 3,
     });
     expect(logRecords()).toEqual([
       expect.objectContaining({
@@ -150,7 +151,7 @@ describe('runReleaseSite', () => {
         decision: 'build',
         reason: 'no-current-release',
         releaseName: name,
-        htmlPageCount: 2,
+        htmlPageCount: 3,
       }),
     ]);
   });
