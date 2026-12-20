@@ -1,0 +1,221 @@
+/**
+ * The methodology page's copy (M2-03 §3.4) as data. Plain language (grade-8 target: short sentences,
+ * one idea each), neutral (describe, never judge), and every claim rests on a verified fact of the
+ * design (§0, V1–V24). Facts only Dakota can supply are `placeholder(...)` parts: they render as
+ * visible marks and `web-check` fails until each is replaced here and its registry row deleted.
+ *
+ * Pinned by methodology-copy.test.ts: sentence length, a banned-word scan, the privacy claims, link
+ * shapes, and that every registered placeholder is still used.
+ */
+import {
+  link,
+  list,
+  type MethodologySection,
+  paragraph,
+  placeholder,
+} from './methodology-content.js';
+
+export const METHODOLOGY_PAGE_TITLE = 'How this site works';
+export const METHODOLOGY_DESCRIPTION =
+  'Where our facts come from, how often they update, what happens to an address you enter, and how to report an error.';
+export const METHODOLOGY_NAV_LABEL = 'Sections on this page';
+export const METHODOLOGY_INTRO =
+  'This page explains what this site shows, where the facts come from, and what we do with an address you enter.';
+
+/** The footer's link text to this page (every page, site-footer.astro). */
+export const METHODOLOGY_FOOTER_LINK_TEXT = 'Read how this site works';
+
+/**
+ * The cookie claim. Only true while nothing sets a cookie: lookup-response.test.ts (every response
+ * plan) and lookup-route.integration.test.ts (every built page and every response of the built
+ * server) pin it (T9, design V13). Remove this sentence if either test has to change.
+ */
+export const NO_COOKIES_SENTENCE =
+  'The site uses no cookies, no ads, no analytics, and no outside scripts or fonts.';
+
+/**
+ * The no-accounts claim (T4). The M4 card that adds the digest email must rewrite the privacy
+ * section, and this sentence with it.
+ */
+export const NO_ACCOUNTS_SENTENCE =
+  'There are no accounts and no sign-ups. We do not ask for your name or your email address.';
+
+export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
+  {
+    id: 'what-this-site-shows',
+    heading: 'What this site shows',
+    blocks: [
+      paragraph(
+        "This site shows what Indiana's lawmakers have done. It lists the bills they introduced or signed on to, and how they voted on the floor of their chamber.",
+      ),
+      paragraph(
+        "It covers the 150 members of the Indiana General Assembly (100 in the House and 50 in the Senate). It also covers Indiana's 11 members of Congress (9 in the U.S. House and 2 in the U.S. Senate).",
+      ),
+      paragraph(
+        'When you enter an address, we find your five lawmakers. They are your U.S. Representative, your two U.S. Senators, your Indiana State Senator, and your Indiana State Representative.',
+      ),
+      paragraph('This is not a government website. Every fact on it comes from a public source:'),
+      list(
+        [
+          link('Congress.gov', 'https://www.congress.gov/'),
+          ', run by the Library of Congress: federal bills and who introduced them or signed on. It also gives the actions taken on each bill, official summaries, links to bill text, and U.S. House votes.',
+        ],
+        [link("The U.S. Senate's website", 'https://www.senate.gov/'), ': U.S. Senate votes.'],
+        [
+          link('Open States', 'https://openstates.org/'),
+          ': Indiana lawmakers, bills, authors and sponsors, actions, links to bill text, official digests, and floor votes. Open States collects these from the ',
+          link("Indiana General Assembly's website", 'https://iga.in.gov/'),
+          '.',
+        ],
+        [
+          link("The U.S. Census Bureau's Geocoder", 'https://geocoding.geo.census.gov/'),
+          ': it turns an address into district numbers.',
+        ],
+      ),
+      paragraph(
+        'Each bill and vote page links to the official record it came from. If our page and the official record disagree, the official record is correct.',
+      ),
+      paragraph(
+        'We do not show committee votes or voice votes. Voice votes do not record how each member voted.',
+      ),
+    ],
+  },
+  {
+    id: 'summaries',
+    heading: 'Summaries are official text only',
+    blocks: [
+      paragraph(
+        'Every bill summary on this site was written by a government office. We show it word for word, with its paragraphs and lists. We do not write, shorten, or rewrite summaries, and no software writes them.',
+      ),
+      paragraph(
+        'Federal bill summaries come from the Congressional Research Service, part of the Library of Congress. Indiana bill digests come from the Legislative Services Agency, which works for the Indiana General Assembly.',
+      ),
+      paragraph(
+        'Each summary names the office that wrote it and the version of the bill it describes. A bill changes as it moves, so we show the summary of the most recent version that has one.',
+      ),
+      paragraph(
+        "Some bills have no official summary yet. The Congressional Research Service can take weeks or months to write one. The Legislative Services Agency usually writes a digest when a bill is printed. Until a summary exists, the bill's page says so and links to the bill's text. We do not fill the gap with our own words.",
+      ),
+      paragraph(
+        'Some Indiana bills are placeholders with no content yet, called vehicle bills. They have no digest.',
+      ),
+    ],
+  },
+  {
+    id: 'updates',
+    heading: 'How often the data updates',
+    blocks: [
+      paragraph(
+        'We check Congress.gov and the U.S. Senate about once an hour. We check Open States once a day, and we re-check all Indiana bills once a week. The site is rebuilt after each check that finds something new, and at least once a day.',
+      ),
+      paragraph(
+        'The "Data last updated" line at the bottom of each page is when our most recent check finished. It covers all our sources together. If one source is behind the others, that date does not show it.',
+      ),
+      paragraph('Some facts can take longer to appear:'),
+      list(
+        [
+          'Indiana floor votes. Open States reads them from files the Indiana General Assembly posts. A vote can take a few days to appear here, and sometimes up to a week.',
+        ],
+        ['U.S. Senate votes appear after the Senate posts its record of the vote.'],
+        [
+          'Some details load in a second step. A new bill can appear before its sponsors do. Until they load, the page says "Sponsor details not loaded yet."',
+        ],
+      ),
+    ],
+  },
+  {
+    id: 'privacy',
+    heading: 'What happens to an address you enter',
+    blocks: [
+      paragraph(
+        "Our server sends your address to one place: the U.S. Census Bureau's Geocoder. Your browser does not contact the Census Bureau. The Census Bureau sends back your district numbers, and we use them to find your lawmakers.",
+      ),
+      paragraph(
+        "We do not save your address. We do not write it in our logs. The address travels inside the form, never in the page's web address. The results page is not stored by your browser's cache or by search engines.",
+      ),
+      paragraph(
+        'We keep your district numbers only while we build your results page. Then they are gone.',
+      ),
+      paragraph(
+        'We do not save your IP address. To stop one computer from sending too many lookups, our server keeps a short count in its memory. The count is labelled with a scrambled code, not your address or your IP address. It is erased within ten minutes and is never written to disk.',
+      ),
+      paragraph("Our server logs do not record visitors' IP addresses or the pages they view."),
+      paragraph(NO_ACCOUNTS_SENTENCE),
+      paragraph(`${NO_COOKIES_SENTENCE} Every page works without JavaScript.`),
+    ],
+  },
+  {
+    id: 'accuracy',
+    heading: 'Accuracy and how to report an error',
+    blocks: [
+      paragraph(
+        'We copy facts from our sources. We do not change them. Some limits to know about:',
+      ),
+      list(
+        [
+          "On U.S. House and Senate vote pages, we list only Indiana's members. The totals count the whole chamber.",
+        ],
+        [
+          'On federal bill pages, we list only the sponsors from Indiana. We include a federal bill when an Indiana member introduced it or signed on to it, or when it came up in a recorded vote.',
+        ],
+        [
+          '"In this seat since" is the earliest date in our records. A lawmaker may have served longer.',
+        ],
+        [
+          'Indiana vote records name members by last name. We match each name to the member who sat in that chamber on the day of the vote. When we cannot be sure, we show the name as the record prints it, without a link.',
+        ],
+        [
+          'Different records use different words for the same vote. We show "Yea" and "Aye" as Yes, "Nay" as No, and "Not Voting" as Did not vote. In an impeachment trial, "Guilty" shows as Yes and "Not Guilty" as No. Any other choice, such as a name in a vote for Speaker, is shown as recorded.',
+        ],
+      ),
+      paragraph(
+        'If something looks wrong, please tell us. Include the web address of the page and what looks wrong. Email: ',
+        placeholder('correctionsContact'),
+        '. We aim to reply ',
+        placeholder('correctionsReplyTime'),
+        '.',
+      ),
+      paragraph(
+        'If the mistake is in our work, we fix it. If it is in the official record, we tell you where to report it.',
+      ),
+    ],
+  },
+  {
+    id: 'open-source',
+    heading: 'Open source and licence',
+    blocks: [
+      paragraph(
+        'The code that runs this site is open source under the ',
+        link(
+          'GNU Affero General Public License, version 3',
+          'https://www.gnu.org/licenses/agpl-3.0.html',
+        ),
+        '. Anyone may read it, copy it, and run their own version. Anyone who runs a changed version as a website has to share their changes with its users.',
+      ),
+      paragraph('The code is at ', placeholder('repositoryUrl'), '.'),
+      paragraph(
+        'People who contribute code sign a contributor licence agreement (',
+        placeholder('claDocument'),
+        '), so that ',
+        placeholder('rightsHolder'),
+        ' can change the licence later, for example if the project moves to a nonprofit.',
+      ),
+      paragraph(
+        'The name "just us" belongs to ',
+        placeholder('rightsHolder'),
+        '. A copy of this site that changes its rules on privacy or neutrality has to use a different name (',
+        placeholder('trademarkPolicyDocument'),
+        ').',
+      ),
+    ],
+  },
+  {
+    id: 'who-runs-this',
+    heading: 'Who runs this site',
+    blocks: [
+      paragraph(placeholder('operatorIdentity')),
+      paragraph(placeholder('organisationalStatus')),
+      paragraph(placeholder('funding')),
+    ],
+  },
+];
