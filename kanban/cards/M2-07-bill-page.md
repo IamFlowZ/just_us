@@ -2,7 +2,7 @@
 id: M2-07
 title: Bill page
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -44,3 +44,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
 - 2026-12-19 note amended to v0.2 for M2-05 §12 (batched `getSitePages().bills`, `BillSponsorshipView`, shared routes/patterns, 80 KiB budget, errors `WEB_UNOFFICIAL_SUMMARY`/`WEB_SUMMARY_INVARIANT`/`WEB_UNKNOWN_BILL_TYPE`, decisions table, no open questions). Orchestrator to-do at merge: schema.md rule 1 gains "bill pages use the natural key path (level, session, type, number)". Shared date module `calendar-dates.ts` assigned to M2-05. Implementation waits for M2-05 to merge.
 - 2026-12-19 M2-05 merged; worktree `.claude/worktrees/M2-07-bill-page`, branch `card/M2-07-bill-page`, test db `justus_m2_07_test`; moved to implementation.
+- 2026-12-20 implementation handed back (6 commits, 1665110..b18b3b8; main with M2-16 merged cleanly): `bill-page/` (summary markdown parser, official-summary guard, model, vocabulary, copy, link builders, 11 fixtures), route `bills/[jurisdiction]/[session]/[type]/[number].astro` (M2-05 names the param `jurisdiction`), 9 components + shared `scrollable-table.astro`, `bill` page type at 80 KiB, three error codes, `withErrorCodeInMessage` byte-identical to M2-06, `DisplayDate` wrapper in calendar-dates, `a11y-browser` visits H.R. 1 and HB 1001, `just web-record-bill-fixtures`. Dev: 3,928 bill pages; `web-check` 121 s passing (build ≈ 38 s); H.R. 1 heaviest at 55.8 of 80 KiB. Pre-M2-16 scripts OOMed at 2 GB. Deviations: `selectOfficialSummary(level, candidates, billPath)`; `SponsorsModel` gains `federalPending`; digest caption names the version; scroll region is a labelled `<section tabindex=0>`; delegate titles; H.R. 1 now has 59 live actions (design measured 114). Check: no assertion failures in M2-07 tests; lock timeouts and shared timing budgets only; `build.integration.test.ts` now runs three builds (holds the lock longer). Moved to testing (tester agent).
