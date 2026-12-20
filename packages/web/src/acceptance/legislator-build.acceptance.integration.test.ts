@@ -24,6 +24,7 @@ import { listBuiltPages, readBuiltSite, readText } from '../../scripts/built-sit
 import { checkPageWeights, measurePageWeight } from '../../scripts/check-page-weight.js';
 import { MAX_DOCUMENT_TITLE_CHARACTERS } from '../server/document-title.js';
 import { BYTES_PER_KIBIBYTE, PAGE_TYPES } from '../server/page-types.js';
+import { LEGISLATOR_BUILT_PATH_PATTERN } from '../server/route-patterns.js';
 import { insertReadModelScenario } from '../testing/read-model-scenario.js';
 import {
   createTestWebLoginRole,
@@ -149,8 +150,9 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
       expect(result.exitCode, result.output).toBe(0);
 
       const site = await readBuiltSite(join(result.outDirectory, 'client'));
+      // Detail pages only: legislators/index.html is the index (M2-15).
       const legislatorPages = listBuiltPages(site).filter(({ relativePath }) =>
-        relativePath.startsWith('legislators/'),
+        LEGISLATOR_BUILT_PATH_PATTERN.test(relativePath),
       );
       expect(legislatorPages).toHaveLength(rowCount);
 
@@ -206,7 +208,7 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
       expect(failures).toEqual([]);
       // checkPageWeights keeps only the heaviest page per type (M2-16), so each page is measured here.
       const legislatorWeights = listBuiltPages(site)
-        .filter(({ relativePath }) => relativePath.startsWith('legislators/'))
+        .filter(({ relativePath }) => LEGISLATOR_BUILT_PATH_PATTERN.test(relativePath))
         .map(({ relativePath, html }) =>
           measurePageWeight(site, relativePath, html, 'legislator', PAGE_TYPES.legislator),
         );
