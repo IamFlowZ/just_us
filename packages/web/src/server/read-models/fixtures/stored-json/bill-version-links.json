@@ -1,0 +1,30 @@
+{
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T02:21:45.786Z",
+    "trimmed": null
+  },
+  "links": {
+    "hb-1001-2026 HB1001.01.INTR": [
+      {
+        "media_type": "application/pdf",
+        "url": "https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1001/HB1001.01.INTR.pdf"
+      }
+    ],
+    "hconres-107-119 ih": [
+      {
+        "media_type": "text/html",
+        "url": "https://www.congress.gov/119/bills/hconres107/BILLS-119hconres107ih.htm"
+      },
+      {
+        "media_type": "application/pdf",
+        "url": "https://www.congress.gov/119/bills/hconres107/BILLS-119hconres107ih.pdf"
+      },
+      {
+        "media_type": "application/xml",
+        "url": "https://www.congress.gov/119/bills/hconres107/BILLS-119hconres107ih.xml"
+      }
+    ],
+    "s-2398-119 type:public-law": []
+  }
+}

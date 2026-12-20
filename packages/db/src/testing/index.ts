@@ -25,6 +25,11 @@ export {
   type PostgresErrorCode,
   type PostgresErrorDetails,
 } from './postgres-errors.js';
+export {
+  createRecordingDatabase,
+  type RecordedStatement,
+  type RecordingDatabase,
+} from './recording-database.js';
 export { singleRow } from './rows.js';
 export {
   acquireTestDatabaseLock,
@@ -42,4 +47,28 @@ export {
   type TestDatabaseLockOptions,
   truncateAllTables,
 } from './test-database.js';
+export {
+  findDistrictId,
+  findSessionId,
+  insertTestBill,
+  insertTestLegislator,
+  insertTestSummary,
+  insertTestTerm,
+  insertTestVote,
+  removeTestTerm,
+  removeTestVote,
+  replaceTestBillActions,
+  replaceTestBillVersions,
+  replaceTestSponsorships,
+  replaceTestVotePositions,
+  type TestBillActionInput,
+  type TestBillInput,
+  type TestBillVersionInput,
+  type TestLegislatorInput,
+  type TestSponsorshipInput,
+  type TestSummaryInput,
+  type TestTermInput,
+  type TestVoteInput,
+  type TestVotePositionInput,
+} from './test-rows.js';
 export { type TestDatabaseAccess, useTestDatabase } from './use-test-database.js';
