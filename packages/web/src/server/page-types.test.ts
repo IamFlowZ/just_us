@@ -38,8 +38,8 @@ describe('classifyBuiltPage', () => {
 });
 
 describe('PAGE_TYPES', () => {
-  it('ships no JavaScript on the static page types, within the design budgets', () => {
-    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'bill']);
+  it('ships no JavaScript on the static page types of M2-04, within the design budgets', () => {
+    expect(PAGE_TYPE_NAMES).toEqual(['home', 'notFound', 'lookup', 'bill']);
     for (const name of ['home', 'notFound'] as const) {
       expect(PAGE_TYPES[name]).toMatchObject({
         javaScriptAllowed: false,
@@ -47,6 +47,19 @@ describe('PAGE_TYPES', () => {
         fontBudgetKibibytes: 40,
       });
     }
+  });
+
+  it('allows JavaScript on the lookup form page only, within 90 KiB (M2-09 §3.7)', () => {
+    expect(PAGE_TYPES.lookup).toMatchObject({
+      javaScriptAllowed: true,
+      documentBudgetKibibytes: 90,
+      fontBudgetKibibytes: 40,
+    });
+    expect(classifyBuiltPage('lookup/index.html')).toEqual({
+      kind: 'classified',
+      pageType: 'lookup',
+    });
+    expect(classifyBuiltPage('lookup/results/index.html').kind).toBe('unclassified');
   });
 
   it('gives bill pages an 80 KiB document budget and no JavaScript (M2-07 Q2)', () => {

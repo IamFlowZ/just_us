@@ -23,8 +23,15 @@ import {
   listRepresentations,
 } from '../lookup/assemble-legislator-lookup.js';
 import type { AddressLookup } from '../lookup/lookup-legislators.js';
+import { describeNoMatchGuidance } from '../lookup/no-match-guidance.js';
 import type { RecentSponsorship, RecentVotePosition } from '../lookup/recent-activity.js';
 import { LOOKUP_USAGE, type LookupArgumentsProblem } from './lookup-arguments.js';
+
+export {
+  NO_MATCH_EXAMPLE_ADDRESS,
+  NO_MATCH_EXAMPLE_INTERSECTION,
+  NO_MATCH_GUIDANCE_EXAMPLES,
+} from '../lookup/no-match-guidance.js';
 
 /** One legislator's recent sponsorships and votes. */
 export interface LegislatorActivity {
@@ -64,15 +71,6 @@ const VOTE_OPTION_LABELS = {
   other: 'Other',
 } as const;
 
-/**
- * How text output names each benchmark's address list. Residents read "address list"; "benchmark"
- * is Census jargon. Text only: not part of the JSON or log contract.
- */
-const ADDRESS_LIST_NAMES = {
-  current: 'current',
-  census2020: '2020 Census',
-} as const satisfies Readonly<Record<GeocoderBenchmark, string>>;
-
 /** The confirmation line's name for each benchmark, e.g. "Census matched (2020 Census address list): …". */
 const BENCHMARK_LABELS = {
   current: 'current address list',
@@ -94,22 +92,6 @@ const BENCHMARK_MISS_NOTES = {
   census2020:
     'Matched only in the 2020 Census address list; the current list has no match for it.\n',
 } as const satisfies Readonly<Record<GeocoderBenchmark, string>>;
-
-/** The example address in the no-match guidance: the Indiana Statehouse, a public building. */
-export const NO_MATCH_EXAMPLE_ADDRESS = '200 W Washington St, Indianapolis, IN 46204' as const;
-
-/** The example intersection in the no-match guidance: the Statehouse corner (matched live 2026-10-02). */
-export const NO_MATCH_EXAMPLE_INTERSECTION =
-  'W Washington St & N Capitol Ave, Indianapolis, IN 46204' as const;
-
-/**
- * The fixed public examples the no-match guidance prints. They are constant text, never the
- * resident's input; leak tests remove exactly these before scanning stderr for address fragments.
- */
-export const NO_MATCH_GUIDANCE_EXAMPLES: ReadonlyArray<string> = Object.freeze([
-  NO_MATCH_EXAMPLE_ADDRESS,
-  NO_MATCH_EXAMPLE_INTERSECTION,
-]);
 
 const CODE_COLUMN_PADDING = 2;
 const ACTIVITY_LABEL_WIDTH = 'Sponsored'.length + 2;
@@ -251,21 +233,53 @@ export function renderLookupReportJson(report: LookupReport): string {
 }
 
 /**
- * The no-match guidance: which address lists were searched (from benchmarksTried), then the two
- * things that actually help. A same-side neighbor's number comes first (same census block, so the
- * same districts); the nearest intersection second, with its caution (gate-1 decision, 2026-10-03).
+ * Where the CLI breaks step 2 of the guidance across lines: after each of these phrases (the space
+ * that follows becomes a newline and the continuation indent). The wording itself comes from
+ * describeNoMatchGuidance, shared with the web lookup page; only the layout is the CLI's.
+ */
+const NO_MATCH_STEP_LINE_BREAKS = [
+  'the nearest intersection,',
+  'Check the districts it shows:',
+] as const;
+
+/** Indent of a numbered step's first line, and of its continuation lines. */
+const STEP_INDENT = '  ';
+const STEP_CONTINUATION_INDENT = '     ';
+
+/** `text` split after each phrase in `breakAfter` (in order); throws if a phrase is missing. */
+function wrapAfterPhrases(text: string, breakAfter: ReadonlyArray<string>): ReadonlyArray<string> {
+  const lines: string[] = [];
+  let remaining = text;
+  for (const phrase of breakAfter) {
+    const marker = `${phrase} `;
+    const index = remaining.indexOf(marker);
+    if (index === -1) {
+      throw new Error(`The no-match guidance no longer contains the line break phrase "${phrase}"`);
+    }
+    lines.push(remaining.slice(0, index + phrase.length));
+    remaining = remaining.slice(index + marker.length);
+  }
+  return [...lines, remaining];
+}
+
+/**
+ * The no-match guidance as the CLI prints it (gate-1 decision, 2026-10-03): which address lists
+ * were searched, then the two numbered steps, then the PO box line.
  */
 function noMatchText(benchmarksTried: BenchmarksTried): string {
-  const listNames = benchmarksTried.map((benchmark) => ADDRESS_LIST_NAMES[benchmark]);
-  const searched = `${listNames.join(' or ')} address ${listNames.length === 1 ? 'list' : 'lists'}`;
+  const guidance = describeNoMatchGuidance(benchmarksTried);
+  const [firstStep, secondStep] = guidance.steps;
+  const [secondStepFirstLine, ...secondStepContinuation] = wrapAfterPhrases(
+    secondStep,
+    NO_MATCH_STEP_LINE_BREAKS,
+  );
   return [
-    `The Census Geocoder found no match for that address in its ${searched}.`,
-    'Two things usually help:',
-    `  1. Re-enter it with the city, state, and ZIP code, e.g. ${NO_MATCH_EXAMPLE_ADDRESS}.`,
-    "  2. Use a neighbor's house number on your side of the same block, or the nearest intersection,",
-    `     e.g. ${NO_MATCH_EXAMPLE_INTERSECTION}. Check the districts it shows:`,
-    '     a street can be a district boundary, so an intersection can land on the other side.',
-    'PO boxes do not match; use the street address.',
+    guidance.searched,
+    guidance.lead,
+    `${STEP_INDENT}1. ${firstStep}`,
+    `${STEP_INDENT}2. ${secondStepFirstLine}`,
+    ...secondStepContinuation.map((line) => `${STEP_CONTINUATION_INDENT}${line}`),
+    guidance.closing,
     '',
   ].join('\n');
 }

@@ -60,6 +60,23 @@ export interface PageFacts {
    * the page loads (the weight check counts these and their static imports).
    */
   readonly moduleUrls: readonly string[];
+  /** Every `script[src]` src (module or classic), in document order (M2-09: third-party scripts). */
+  readonly scriptSources: readonly string[];
+  /** The text of every `script:not([src])`, in document order (M2-09: URLs in inline scripts). */
+  readonly inlineScriptTexts: readonly string[];
+  /** The text of every `<style>`, in document order (M2-09: cross-origin @import / url()). */
+  readonly styleTexts: readonly string[];
+  /** Every `[style]` attribute value, in document order. */
+  readonly styleAttributes: readonly string[];
+  /** Every `link[href]`: its href, its rel tokens (lower-cased) and its `as`, in document order. */
+  readonly links: readonly PageLink[];
+}
+
+/** One `<link href>` (M2-09: self-hosted fonts and styles). */
+export interface PageLink {
+  readonly href: string;
+  readonly relations: readonly string[];
+  readonly as: string | null;
 }
 
 const DISABLEABLE_FORM_CONTROLS: ReadonlySet<string> = new Set(['button', 'select', 'textarea']);
@@ -110,6 +127,17 @@ function isFocusable(element: ParsedElement): boolean {
   return tabIndex !== undefined && tabIndex !== '-1';
 }
 
+/** `textContent`: the concatenated text of every descendant text node. */
+function textContentOf(node: ParsedNode): string {
+  if ('value' in node && node.nodeName === '#text') {
+    return node.value;
+  }
+  if (!('childNodes' in node)) {
+    return '';
+  }
+  return node.childNodes.map(textContentOf).join('');
+}
+
 /** Elements of the document in document order (pre-order), template contents excluded. */
 function* elementsInDocumentOrder(root: ParsedNode): Generator<ParsedElement> {
   const pending: ParsedNode[] = [root];
@@ -147,6 +175,11 @@ export function extractPageFacts(html: string): PageFacts {
   const moduleScriptSources: string[] = [];
   const islands: Partial<Record<IslandModuleAttribute, string>>[] = [];
   const moduleUrls = new Set<string>();
+  const scriptSources: string[] = [];
+  const inlineScriptTexts: string[] = [];
+  const styleTexts: string[] = [];
+  const styleAttributes: string[] = [];
+  const links: PageLink[] = [];
 
   for (const element of elementsInDocumentOrder(document)) {
     const name = element.tagName;
@@ -172,6 +205,9 @@ export function extractPageFacts(html: string): PageFacts {
     if (id !== undefined) {
       elementIds.add(id);
     }
+    if (plainAttribute(element, 'style') !== undefined) {
+      styleAttributes.push(attributeByQualifiedName(element, 'style') ?? '');
+    }
     if (!focusableSeen && isFocusable(element)) {
       focusableSeen = true;
       firstFocusableHref = attributeByQualifiedName(element, 'href') ?? null;
@@ -179,6 +215,11 @@ export function extractPageFacts(html: string): PageFacts {
     if (name === 'script') {
       scriptCount += 1;
       const source = plainAttribute(element, 'src');
+      if (source === undefined) {
+        inlineScriptTexts.push(textContentOf(element));
+      } else {
+        scriptSources.push(attributeByQualifiedName(element, 'src') ?? '');
+      }
       if (
         source !== undefined &&
         equalsIgnoringAsciiCase(plainAttribute(element, 'type'), 'module')
@@ -190,11 +231,23 @@ export function extractPageFacts(html: string): PageFacts {
       mainElementIds.push(id ?? '');
     } else if (name === 'h1') {
       headingLevelOneCount += 1;
+    } else if (name === 'style') {
+      styleTexts.push(textContentOf(element));
     } else if (name === 'link') {
       const href = plainAttribute(element, 'href');
       const relations = plainAttribute(element, 'rel')?.toLowerCase().split(SELECTOR_WHITESPACE);
       if (href !== undefined && relations?.includes('stylesheet') === true) {
         stylesheetHrefs.push(href);
+      }
+      if (href !== undefined) {
+        links.push({
+          href: attributeByQualifiedName(element, 'href') ?? '',
+          relations: (attributeByQualifiedName(element, 'rel') ?? '')
+            .toLowerCase()
+            .split(SELECTOR_WHITESPACE)
+            .filter((relation) => relation !== ''),
+          as: attributeByQualifiedName(element, 'as') ?? null,
+        });
       }
     } else if (name === 'astro-island') {
       const island: Partial<Record<IslandModuleAttribute, string>> = {};
@@ -222,5 +275,10 @@ export function extractPageFacts(html: string): PageFacts {
     moduleScriptSources,
     islands,
     moduleUrls: [...moduleUrls],
+    scriptSources,
+    inlineScriptTexts,
+    styleTexts,
+    styleAttributes,
+    links,
   };
 }

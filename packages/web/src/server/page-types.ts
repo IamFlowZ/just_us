@@ -24,6 +24,11 @@ const STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 60;
 const FONT_BUDGET_KIBIBYTES = 40;
 /** Bill pages carry official text whole; H.R. 1's CRS summary alone is 46 KiB gzip (M2-07 §0.6). Approved 2026-12-19 (Q2). */
 export const BILL_PAGE_DOCUMENT_BUDGET_KIBIBYTES = 80;
+/**
+ * The lookup's budget (M2-09 §3.7): its form island loads the Vue runtime. The on-demand result
+ * states are measured against the same row by the route integration test.
+ */
+const LOOKUP_DOCUMENT_BUDGET_KIBIBYTES = 90;
 
 export const PAGE_TYPES = {
   home: {
@@ -36,6 +41,12 @@ export const PAGE_TYPES = {
     builtPathPattern: /^404\.html$/,
     javaScriptAllowed: false,
     documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  lookup: {
+    builtPathPattern: /^lookup\/index\.html$/,
+    javaScriptAllowed: true,
+    documentBudgetKibibytes: LOOKUP_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
   bill: {
