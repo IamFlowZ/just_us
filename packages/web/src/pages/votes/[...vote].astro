@@ -1,29 +1,32 @@
 ---
 /**
  * One page per live roll call (M2-08): /votes/us/119/2/house/100, /votes/in/2026/senate/231. Every
- * page renders from M2-05's one build snapshot; links to legislator and bill pages appear once those
- * page types are built (published-link-builders).
+ * page renders from M2-05's one build snapshot. The models are built in getStaticPaths (as M2-06's
+ * are), so a stored-data error stops the build before any page is written, naming the vote and the
+ * error code. Links to legislator and bill pages appear once those page types are built.
  */
+import type { GetStaticPaths } from 'astro';
 import VotePageBody from '@/components/vote/vote-page-body.astro';
 import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
 import { publishedLinkBuilders } from '@/server/published-link-builders';
-import type { VotePageView } from '@/server/read-models/vote-page-view';
 import { getSitePages } from '@/server/site-pages';
 import { withErrorCodeInMessage } from '@/server/static-paths-errors';
-import { toVotePageModel } from '@/server/vote-page/vote-page-model';
+import type { VotePageModel } from '@/server/vote-page/vote-page-model';
 import { toVoteStaticPaths } from '@/server/vote-page/vote-static-paths';
 
-export async function getStaticPaths() {
-  return withErrorCodeInMessage(async () => toVoteStaticPaths((await getSitePages()).votes));
-}
+export const getStaticPaths = (() =>
+  withErrorCodeInMessage(async () => {
+    const { votes } = await getSitePages();
+    return [...toVoteStaticPaths(votes, publishedLinkBuilders())];
+  })) satisfies GetStaticPaths;
 
 export interface Props {
-  readonly view: VotePageView;
+  readonly model: VotePageModel;
 }
 
-const model = toVotePageModel(Astro.props.view, publishedLinkBuilders());
+const { model } = Astro.props;
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 

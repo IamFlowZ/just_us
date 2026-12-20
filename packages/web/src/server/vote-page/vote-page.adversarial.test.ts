@@ -652,17 +652,20 @@ describe('(7) neutrality', () => {
 
 describe('(8) static paths and error codes', () => {
   it('returns one path per vote at its votePath', () => {
-    const paths = toVoteStaticPaths([FEDERAL_WITH_BILL, INDIANA_WITH_BILL, ENBLOC]);
+    const paths = toVoteStaticPaths(
+      [FEDERAL_WITH_BILL, INDIANA_WITH_BILL, ENBLOC],
+      NO_PAGE_TYPES_BUILT,
+    );
     expect(paths.map((path) => `/votes/${path.params.vote}`)).toEqual([
       votePath(FEDERAL_WITH_BILL.routeKey),
       votePath(INDIANA_WITH_BILL.routeKey),
       votePath(ENBLOC.routeKey),
     ]);
-    expect(paths.map((path) => path.props.view)).toEqual([
-      FEDERAL_WITH_BILL,
-      INDIANA_WITH_BILL,
-      ENBLOC,
-    ]);
+    expect(paths.map((path) => path.props.model)).toEqual(
+      [FEDERAL_WITH_BILL, INDIANA_WITH_BILL, ENBLOC].map((view) =>
+        toVotePageModel(view, NO_PAGE_TYPES_BUILT),
+      ),
+    );
   });
 
   it('catches a planted collision: two Indiana votes sharing session, chamber and roll call number', () => {
@@ -670,8 +673,10 @@ describe('(8) static paths and error codes', () => {
       ...INDIANA_WITH_BILL,
       routeKey: { ...INDIANA_WITH_BILL.routeKey, sourceId: 'in:2026:house:rc:134:duplicate' },
     };
-    expect(() => toVoteStaticPaths([INDIANA_WITH_BILL, twin])).toThrow(WebRouteKeyInvalidError);
-    expect(() => toVoteStaticPaths([INDIANA_WITH_BILL, twin])).toThrow(
+    expect(() => toVoteStaticPaths([INDIANA_WITH_BILL, twin], NO_PAGE_TYPES_BUILT)).toThrow(
+      WebRouteKeyInvalidError,
+    );
+    expect(() => toVoteStaticPaths([INDIANA_WITH_BILL, twin], NO_PAGE_TYPES_BUILT)).toThrow(
       /both resolve to \/votes\/in\/2026\/house\/134/,
     );
   });
@@ -685,7 +690,7 @@ describe('(8) static paths and error codes', () => {
         sourceId: 'in:2026:house:h:0123456789abcdef',
       },
     };
-    expect(() => toVoteStaticPaths([hashKeyed, { ...hashKeyed }])).toThrow(
+    expect(() => toVoteStaticPaths([hashKeyed, { ...hashKeyed }], NO_PAGE_TYPES_BUILT)).toThrow(
       /both resolve to \/votes\/in\/2026\/house\/h-0123456789abcdef/,
     );
   });
@@ -699,7 +704,7 @@ describe('(8) static paths and error codes', () => {
         sourceId: 'in:2026:house:h:0123456789abcdef',
       },
     };
-    const paths = toVoteStaticPaths([INDIANA_WITH_BILL, hashKeyed]);
+    const paths = toVoteStaticPaths([INDIANA_WITH_BILL, hashKeyed], NO_PAGE_TYPES_BUILT);
     expect(new Set(paths.map((path) => path.params.vote)).size).toBe(2);
     expect(paths[1]?.params.vote).toBe('in/2026/house/h-0123456789abcdef');
   });
@@ -713,7 +718,7 @@ describe('(8) static paths and error codes', () => {
         sourceId: 'in:2026:senate:h:0123456789abcdef',
       },
     };
-    expect(() => toVoteStaticPaths([wrong])).toThrow(WebRouteKeyInvalidError);
+    expect(() => toVoteStaticPaths([wrong], NO_PAGE_TYPES_BUILT)).toThrow(WebRouteKeyInvalidError);
   });
 
   it('refuses an impossible key (federal session 3) and emits nothing', () => {
@@ -721,13 +726,13 @@ describe('(8) static paths and error codes', () => {
       ...FEDERAL_WITH_BILL,
       routeKey: { ...FEDERAL_WITH_BILL.routeKey, congressSession: 3 },
     };
-    expect(() => toVoteStaticPaths([INDIANA_WITH_BILL, impossible])).toThrow(
+    expect(() => toVoteStaticPaths([INDIANA_WITH_BILL, impossible], NO_PAGE_TYPES_BUILT)).toThrow(
       WebRouteKeyInvalidError,
     );
   });
 
   it('returns an empty list for no votes', () => {
-    expect(toVoteStaticPaths([])).toEqual([]);
+    expect(toVoteStaticPaths([], NO_PAGE_TYPES_BUILT)).toEqual([]);
   });
 
   it('withErrorCodeInMessage keeps the code visible for a collision and keeps the cause', async () => {
@@ -736,7 +741,7 @@ describe('(8) static paths and error codes', () => {
       routeKey: { ...INDIANA_WITH_BILL.routeKey, sourceId: 'dup' },
     };
     const thrown = await withErrorCodeInMessage(async () =>
-      toVoteStaticPaths([INDIANA_WITH_BILL, twin]),
+      toVoteStaticPaths([INDIANA_WITH_BILL, twin], NO_PAGE_TYPES_BUILT),
     ).catch((error: unknown) => error);
     expect(thrown).toBeInstanceOf(Error);
     expect((thrown as Error).message).toMatch(/^WEB_ROUTE_KEY_INVALID: /);

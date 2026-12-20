@@ -4,6 +4,7 @@
  * stored URL only, never guessed from the roll-call number (missing numbers also return 200).
  */
 import type { SourceSystem } from '@just-us/db';
+import { WebStoredDataInvalidError } from '../errors.js';
 
 export interface OfficialRecordLink {
   readonly href: string;
@@ -23,7 +24,6 @@ export const OFFICIAL_RECORD_TEXTS = {
 /** Where the stored vote came from, per source system that stores votes. */
 export const VOTE_SOURCE_TEXTS = {
   congress_gov: 'Source: Congress.gov',
-  house_clerk: 'Source: Clerk of the U.S. House',
   senate_gov: 'Source: U.S. Senate',
   openstates: 'Source: Open States, from the Indiana General Assembly',
 } as const satisfies Partial<Record<SourceSystem, string>>;
@@ -36,12 +36,15 @@ const SENATE_LIS_XML =
 /** https://iga.in.gov/pdf-documents/124/2026/house/bills/HB1032/rollcalls/HB1032.8_H.pdf */
 const INDIANA_GENERAL_ASSEMBLY_PDF = /^https:\/\/iga\.in\.gov\/\S+\.pdf$/;
 
-function sourceTextFor(source: SourceSystem): string {
+function sourceTextFor(source: SourceSystem, naturalKey: string): string {
   if (Object.hasOwn(VOTE_SOURCE_TEXTS, source)) {
     return VOTE_SOURCE_TEXTS[source as keyof typeof VOTE_SOURCE_TEXTS];
   }
   // Votes are stored only from the sources above (M1-04..06); anything else is data drift.
-  throw new Error(`No vote source text for source system ${JSON.stringify(source)}`);
+  throw new WebStoredDataInvalidError(
+    { table: 'votes', naturalKey, column: 'source' },
+    `no vote source text for source system ${JSON.stringify(source)}`,
+  );
 }
 
 function isWebUrl(value: string): boolean {
@@ -60,11 +63,13 @@ function isWebUrl(value: string): boolean {
 export function toOfficialRecordLink(
   sourceUrl: string | null,
   source: SourceSystem,
+  /** The vote's stored natural key ('senate_gov 119-2-00009'), named if the source is unknown. */
+  naturalKey: string,
 ): OfficialRecordLink | null {
   if (sourceUrl === null || !isWebUrl(sourceUrl)) {
     return null;
   }
-  const sourceText = sourceTextFor(source);
+  const sourceText = sourceTextFor(source, naturalKey);
   const house = HOUSE_CLERK_XML.exec(sourceUrl);
   if (house !== null) {
     const [, year, paddedRoll] = house;

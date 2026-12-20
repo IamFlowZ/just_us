@@ -7,6 +7,7 @@ import type { VoteOption } from '@just-us/db';
 import type { PublishedLinkBuilders } from '../published-link-builders.js';
 import type { VotePageView, VotePositionView } from '../read-models/vote-page-view.js';
 import type { LinkView } from './link-view.js';
+import { describeVote } from './vote-key.js';
 import { labelVoteOption, SHORT_CHAMBER_NAMES, VOTE_OPTION_ORDER } from './vote-labels.js';
 import { tallyPositionOptions } from './vote-totals.js';
 
@@ -91,7 +92,9 @@ function toRow(
   position: VotePositionView,
   hasDistrictColumn: boolean,
   links: PublishedLinkBuilders,
+  voteDescription: string,
 ): PositionRowView {
+  const voteKey = `${voteDescription} ${position.voterKey}`;
   const { legislator } = position;
   const printed = legislator === null || isPrintedName(position);
   // A printed name is not the person we hold, so only the party printed with the position is theirs.
@@ -111,7 +114,7 @@ function toRow(
           kind: 'linked',
           link: { href: links.legislatorHref(legislator.slug), text: legislator.displayName },
         },
-    voteText: labelVoteOption(position.option, position.rawOption),
+    voteText: labelVoteOption(position.option, position.rawOption, voteKey),
     partyText: party ?? POSITIONS_COPY.notOnRecord,
     districtText: hasDistrictColumn
       ? districtNumber === null
@@ -192,7 +195,9 @@ function captionTallies(view: VotePageView, orderedRows: readonly VotePositionVi
   const tally = tallyPositionOptions(view);
   const standardGroups = VOTE_OPTION_ORDER.filter(
     (option): option is Exclude<VoteOption, 'other'> => option !== 'other' && tally[option] > 0,
-  ).map((option) => `${tally[option]} ${labelVoteOption(option, '').toLowerCase()}`);
+  ).map(
+    (option) => `${tally[option]} ${labelVoteOption(option, '', describeVote(view)).toLowerCase()}`,
+  );
   const otherCounts = new Map<string, number>();
   for (const position of orderedRows) {
     if (position.option === 'other') {
@@ -214,7 +219,9 @@ export function buildVotePositions(
   // Both U.S. senators represent the whole state, so the Senate table has no District column.
   const hasDistrictColumn = !(federal && view.routeKey.chamber === 'senate');
   const ordered = orderPositions(view.positions);
-  const rows = ordered.map((position) => toRow(position, hasDistrictColumn, links));
+  const rows = ordered.map((position) =>
+    toRow(position, hasDistrictColumn, links, describeVote(view)),
+  );
   const chamberName = SHORT_CHAMBER_NAMES[view.routeKey.level][view.routeKey.chamber];
   const tallies = captionTallies(view, ordered);
   const hasTotals =

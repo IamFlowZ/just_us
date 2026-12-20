@@ -12,6 +12,7 @@ import {
   type VoteDocumentListView,
   type VoteSubjectView,
 } from './vote-heading.js';
+import { describeVote } from './vote-key.js';
 import { CHAMBER_NAMES, labelMotionKind } from './vote-labels.js';
 import { buildVotePositions, type VotePositionsView } from './vote-positions.js';
 import { buildVoteResult, type VoteResultView } from './vote-totals.js';
@@ -142,6 +143,6 @@ export function toVotePageModel(view: VotePageView, links: PublishedLinkBuilders
     result,
     positions: buildVotePositions(view, links),
     documentList: heading.documentList,
-    officialRecord: toOfficialRecordLink(view.sourceUrl, view.source),
+    officialRecord: toOfficialRecordLink(view.sourceUrl, view.source, describeVote(view)),
   };
 }

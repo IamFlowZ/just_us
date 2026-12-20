@@ -6,6 +6,8 @@ import {
   MOTION_KIND_LABELS,
 } from './vote-labels.js';
 
+const KEY = 'openstates in:2026:house:rc:1 ocd-person/x';
+
 describe('labelMotionKind', () => {
   it.each(Object.entries(MOTION_KIND_LABELS))('labels %s', (kind, label) => {
     expect(labelMotionKind(kind)).toBe(label);
@@ -35,11 +37,11 @@ describe('labelMajorityRequirement', () => {
 
 describe('labelVoteOption', () => {
   it('writes every option in plain words, and a candidate as printed', () => {
-    expect(labelVoteOption('yes', 'Yea')).toBe('Yes');
-    expect(labelVoteOption('no', 'Nay')).toBe('No');
-    expect(labelVoteOption('present', 'Present')).toBe('Present');
-    expect(labelVoteOption('excused', 'excused')).toBe('Excused');
-    expect(labelVoteOption('not_voting', 'Not Voting')).toBe('Did not vote');
-    expect(labelVoteOption('other', 'Johnson (LA)')).toBe('Johnson (LA)');
+    expect(labelVoteOption('yes', 'Yea', KEY)).toBe('Yes');
+    expect(labelVoteOption('no', 'Nay', KEY)).toBe('No');
+    expect(labelVoteOption('present', 'Present', KEY)).toBe('Present');
+    expect(labelVoteOption('excused', 'excused', KEY)).toBe('Excused');
+    expect(labelVoteOption('not_voting', 'Not Voting', KEY)).toBe('Did not vote');
+    expect(labelVoteOption('other', 'Johnson (LA)', KEY)).toBe('Johnson (LA)');
   });
 });

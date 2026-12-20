@@ -4,6 +4,7 @@
  * package must not import (W9), so the stored values are listed here and an unknown one is omitted.
  */
 import type { Chamber, GovernmentLevel, VoteOption } from '@just-us/db';
+import { WebStoredDataInvalidError } from '../errors.js';
 
 /** The chamber as the Chamber fact and the scope notes name it. */
 export const CHAMBER_NAMES = {
@@ -77,8 +78,11 @@ export function labelMajorityRequirement(majorityRequirement: string | null): st
   return lookUp(MAJORITY_REQUIREMENT_LABELS, majorityRequirement) ?? majorityRequirement;
 }
 
-/** 'Yes' … 'Did not vote'; for `other` the raw option as the source printed it ('Johnson (LA)'). */
-export function labelVoteOption(option: VoteOption, rawOption: string): string {
+/**
+ * 'Yes' … 'Did not vote'; for `other` the raw option as the source printed it ('Johnson (LA)').
+ * `naturalKey` ('openstates in:2026:house:rc:403 ocd-person/…') locates an impossible option.
+ */
+export function labelVoteOption(option: VoteOption, rawOption: string, naturalKey: string): string {
   switch (option) {
     case 'yes':
     case 'no':
@@ -90,7 +94,11 @@ export function labelVoteOption(option: VoteOption, rawOption: string): string {
       return rawOption;
     default: {
       const impossible: never = option;
-      throw new Error(`Unknown vote option: ${String(impossible)}`);
+      // A Postgres enum makes this unreachable unless the schema and VoteOption drift apart.
+      throw new WebStoredDataInvalidError(
+        { table: 'vote_positions', naturalKey, column: 'option' },
+        `unknown vote option ${JSON.stringify(String(impossible))}`,
+      );
     }
   }
 }
