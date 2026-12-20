@@ -2,7 +2,7 @@
 id: M2-08
 title: Vote page
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -44,3 +44,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
 - 2026-12-19 note amended to v0.2 for M2-05 §12 (`VotePageView`/`VotePositionView` from M2-05, `VotePageModel` here, `routeKey`, ISO `votedAt`, `getSitePages().votes`, routes/errors/date helpers/browser-check picker shared; decisions recorded, no open questions). Implementation waits for M2-05 to merge.
 - 2026-12-19 M2-05 merged; worktree `.claude/worktrees/M2-08-vote-page`, branch `card/M2-08-vote-page`, test db `justus_m2_08_test`; moved to implementation.
+- 2026-12-20 implementation handed back (8 commits, 017c3b5..0e469c0, main with M2-16 merged in, no conflicts): route `votes/[...vote].astro`, `vote-page/` model modules, six components, `vote` page type (60/40), 12 recorded fixtures + `just web-record-vote-fixtures`, `votes-build.integration.test.ts`, `withErrorCodeInMessage` copied byte-for-byte from M2-06. Dev: 2,280 vote pages (1,591 federal, 689 Indiana); `web-build` 55–69 s; `web-check` 197 s all passing; heaviest page 9.8 of 60 KiB (107-nomination en bloc vote). Before M2-16 the audit/weight scripts ran out of heap at 2 GB (confirms M2-16 was needed). Titles counted as escaped HTML (`&#39;` in O'Brien). Deviations: new copy fields (`noCountText`, totals sentence, `totalsScopeNote` nullable); Speaker-election caption follows the row-order rule; wrong-Johnson guard tested by inline edit (no stored case after M2-14); link builders in `published-link-builders.ts` (M2-07 planned the same file: reconcile at merge); own truncation helper (M2-06 has `truncateAtWord`: reconcile). Check: 7,862 passed, only shared timing budgets fail after re-run. Moved to testing (tester agent).

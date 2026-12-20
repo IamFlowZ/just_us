@@ -8,7 +8,7 @@ import {
   type PageTypeDefinition,
   type PageTypeName,
 } from '../src/server/page-types.js';
-import { type BuiltSite, listBuiltPages } from './built-site.js';
+import { type BuiltSite, listBuiltPagePaths } from './built-site.js';
 
 export interface BrowserCheckPage<Name extends string = PageTypeName> {
   readonly pageType: Name;
@@ -31,10 +31,11 @@ export function selectBrowserCheckPages<Name extends string>(
   pageTypes: Readonly<Record<Name, PageTypeDefinition>>,
 ): readonly BrowserCheckPage<Name>[] {
   const pagesByType = new Map<Name, SizedPage[]>();
-  const inPathOrder = listBuiltPages(site).toSorted((left, right) =>
-    left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0,
+  // Paths only: each page's bytes are read once for its size and not kept (M2-16 heap rule).
+  const inPathOrder = listBuiltPagePaths(site).toSorted((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
   );
-  for (const { relativePath } of inPathOrder) {
+  for (const relativePath of inPathOrder) {
     const classified = classifyBuiltPageAgainst(relativePath, pageTypes);
     if (classified.kind !== 'classified') {
       continue;

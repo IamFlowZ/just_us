@@ -14,14 +14,17 @@ export interface Props {
   /** Becomes "<pageTitle> | just us" (keep it within MAX_DOCUMENT_TITLE_CHARACTERS); also the visible h1 unless `heading` is given. */
   readonly pageTitle: string;
   readonly description: string;
-  readonly freshness: DataFreshness;
+  /** Omitted on on-demand pages that read no data (the lookup's miss and problem pages): no footer line. */
+  readonly freshness?: DataFreshness | undefined;
   /** Visible h1 text when it differs from the title. */
-  readonly heading?: string;
+  readonly heading?: string | undefined;
+  /** 'noindex' on pages no search engine should keep (the lookup result: it holds an address). */
+  readonly robots?: 'noindex' | undefined;
 }
 
 const MAIN_CONTENT_ID = 'main-content';
 
-const { pageTitle, description, freshness, heading } = Astro.props;
+const { pageTitle, description, freshness, heading, robots } = Astro.props;
 const documentTitle = formatDocumentTitle(pageTitle);
 ---
 
@@ -32,6 +35,7 @@ const documentTitle = formatDocumentTitle(pageTitle);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{documentTitle}</title>
     <meta name="description" content={description} />
+    {robots !== undefined && <meta name="robots" content={robots} />}
   </head>
   <body class="flex min-h-screen flex-col">
     <a

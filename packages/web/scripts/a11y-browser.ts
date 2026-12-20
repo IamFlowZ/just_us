@@ -5,13 +5,23 @@
  * fails on any axe violation in light and dark (colour contrast and target size on), on
  * horizontal scrolling at a 320 px viewport (WCAG 1.4.10 reflow), or on a running animation under
  * prefers-reduced-motion.
+ *
+ * With `--lookup-origin <url>` it also checks the lookup's on-demand states (M2-09 §8.1) against a
+ * running fixture server: the form submitted as a browser without JavaScript and with it (resolved,
+ * no match, invalid), an empty submit moving focus to the error summary, and a valid submit
+ * announcing the pending text. The fixture server is the one lookup-route.integration.test.ts runs:
+ *   astro build --config astro.lookup-fixture.config.ts --outDir .integration-builds/browser
+ *   HOST=127.0.0.1 PORT=4600 LOOKUP_FIXTURE_SCENARIO=normal WEB_DATABASE_URL=… node scripts/serve-web.ts .integration-builds/browser
+ *   a11y-browser.ts .integration-builds/browser/client --lookup-origin http://127.0.0.1:4600
+ * Each submitted state costs one lookup (four of the server's ten per minute).
  */
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
-import { chromium, type Page } from 'playwright';
+import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '@just-us/geo/testing';
+import { type Browser, chromium, type Page } from 'playwright';
 import { z } from 'zod';
 import { PAGE_TYPES } from '../src/server/page-types.js';
 import { selectBrowserCheckPages } from './browser-check-pages.js';
@@ -73,11 +83,38 @@ function urlPathOf(relativePath: string): string {
 }
 
 async function checkPage(page: Page, url: string): Promise<readonly string[]> {
+  return checkLoadedPage(page, () => page.goto(url).then(() => undefined), true);
+}
+
+/** Waits for running CSS transitions and animations, so axe never reads a colour mid-change. */
+async function settleTransitions(page: Page): Promise<void> {
+  await page.evaluate(
+    'Promise.all(document.getAnimations().map((animation) => animation.finished)).then(() => true)',
+  );
+}
+
+/**
+ * The checks on whatever `load` brings up. `reloadPerCheck` false checks one load throughout (a form
+ * submission is a lookup, and each costs a rate-limit token): colour scheme, viewport and reduced
+ * motion are all live media changes.
+ */
+async function checkLoadedPage(
+  page: Page,
+  load: () => Promise<void>,
+  reloadPerCheck: boolean,
+): Promise<readonly string[]> {
   const problems: string[] = [];
   await page.setViewportSize(DESKTOP_VIEWPORT);
+  if (!reloadPerCheck) {
+    await load();
+  }
   for (const colorScheme of COLOUR_SCHEMES) {
     await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme });
-    await page.goto(url);
+    if (reloadPerCheck) {
+      await load();
+    } else {
+      await settleTransitions(page);
+    }
     const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
     for (const violation of axe.violations) {
       const targets = violation.nodes.map((node) => node.target.join(' ')).join(', ');
@@ -96,7 +133,9 @@ async function checkPage(page: Page, url: string): Promise<readonly string[]> {
   }
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload();
+  if (reloadPerCheck) {
+    await page.reload();
+  }
   const running = z
     .number()
     .parse(
@@ -110,11 +149,212 @@ async function checkPage(page: Page, url: string): Promise<readonly string[]> {
   return problems;
 }
 
+const LOOKUP_ORIGIN_FLAG = '--lookup-origin';
+const RESULTS_PATH_PATTERN = /\/lookup\/results$/;
+const PENDING_TEXT = 'Looking up your districts. This usually takes a few seconds.';
+const ERROR_SUMMARY_ID = 'address-error-summary';
+/** How long the pending check holds the POST, so the announcement can be read before navigation. */
+const PENDING_HOLD_MILLIS = 1_500;
+
+/** One state reached by submitting the form; the address is a public-building fixture or invented. */
+interface SubmittedLookupState {
+  readonly label: string;
+  readonly javaScriptEnabled: boolean;
+  readonly address: string;
+  readonly expectedText: string;
+}
+
+const SUBMITTED_LOOKUP_STATES: readonly SubmittedLookupState[] = [
+  {
+    label: 'resolved, no JavaScript',
+    javaScriptEnabled: false,
+    address: STATEHOUSE_FIXTURE.input,
+    expectedText: 'Your legislators',
+  },
+  {
+    label: 'no match, no JavaScript',
+    javaScriptEnabled: false,
+    address: NO_MATCH_FIXTURE.input,
+    expectedText: 'Two things usually help',
+  },
+  // `required` blocks an empty native submit; whitespace passes it and the server answers 422.
+  {
+    label: 'invalid, no JavaScript',
+    javaScriptEnabled: false,
+    address: '   ',
+    expectedText: 'There is a problem',
+  },
+  {
+    label: 'resolved, JavaScript',
+    javaScriptEnabled: true,
+    address: STATEHOUSE_FIXTURE.input,
+    expectedText: 'Your legislators',
+  },
+  {
+    label: 'no match, JavaScript',
+    javaScriptEnabled: true,
+    address: NO_MATCH_FIXTURE.input,
+    expectedText: 'Two things usually help',
+  },
+];
+
+/** Waits until the form island has hydrated (Astro removes the `ssr` attribute). */
+async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForSelector('astro-island:not([ssr])', { state: 'attached' });
+}
+
+/** Script elements removed: the page exactly as a browser without JavaScript shows it. */
+const SCRIPT_ELEMENT = /<script\b[^>]*>[\s\S]*?<\/script>/gi;
+
+/**
+ * Submits the form from /lookup and returns the result page's HTML (read from the response, since a
+ * context without JavaScript cannot evaluate anything in the page).
+ */
+async function submitLookup(
+  page: Page,
+  origin: string,
+  state: SubmittedLookupState,
+): Promise<string> {
+  await page.goto(`${origin}/lookup`);
+  if (state.javaScriptEnabled) {
+    await waitForHydration(page);
+  }
+  await page.fill('#address', state.address);
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) =>
+      RESULTS_PATH_PATTERN.test(new URL(candidate.url()).pathname),
+    ),
+    page.click('button[type="submit"]'),
+  ]);
+  await page.waitForURL(RESULTS_PATH_PATTERN);
+  const html = await response.text();
+  if (!html.includes(state.expectedText)) {
+    throw new Error(`${state.label}: the result page does not say "${state.expectedText}"`);
+  }
+  return html;
+}
+
+/** With JavaScript: an empty submit stays on the page and focuses the error summary. */
+async function checkEmptySubmitFocus(page: Page, origin: string): Promise<readonly string[]> {
+  await page.goto(`${origin}/lookup`);
+  await waitForHydration(page);
+  await page.click('button[type="submit"]');
+  await page.waitForSelector(`#${ERROR_SUMMARY_ID}`);
+  const focused = z.string().parse(await page.evaluate('document.activeElement?.id ?? ""'));
+  const invalid = await page.getAttribute('#address', 'aria-invalid');
+  return [
+    ...(focused === ERROR_SUMMARY_ID
+      ? []
+      : [`empty submit: focus is on "${focused}", not the error summary`]),
+    ...(invalid === 'true' ? [] : ['empty submit: the field is not aria-invalid']),
+    ...(RESULTS_PATH_PATTERN.test(page.url()) ? ['empty submit: the form was sent'] : []),
+  ];
+}
+
+/** With JavaScript: a valid submit announces the pending text in the live region before the result. */
+async function checkPendingAnnouncement(page: Page, origin: string): Promise<readonly string[]> {
+  await page.route(RESULTS_PATH_PATTERN, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, PENDING_HOLD_MILLIS));
+    await route.continue();
+  });
+  try {
+    await page.goto(`${origin}/lookup`);
+    await waitForHydration(page);
+    await page.fill('#address', NO_MATCH_FIXTURE.input);
+    // noWaitAfter: by default click waits for the navigation it starts, and the page is gone after.
+    await page.click('button[type="submit"]', { noWaitAfter: true });
+    // Vue applies the pending state on its next render; the POST is held, so there is time to see it.
+    // Read with evaluate: Playwright's selector waits stall while the navigation is pending.
+    const [status, disabled] = z.tuple([z.string().nullable(), z.string().nullable()]).parse(
+      await page.evaluate(
+        `new Promise((resolve) => requestAnimationFrame(() => resolve([
+            document.querySelector('[role="status"]')?.textContent ?? null,
+            document.querySelector('button[type="submit"]')?.getAttribute('aria-disabled') ?? null,
+          ])))`,
+      ),
+    );
+    await page.waitForURL(RESULTS_PATH_PATTERN);
+    return [
+      ...(status?.trim() === PENDING_TEXT
+        ? []
+        : [`valid submit: the live region says "${status?.trim() ?? ''}"`]),
+      ...(disabled === 'true' ? [] : ['valid submit: the button is not aria-disabled']),
+    ];
+  } finally {
+    await page.unroute(RESULTS_PATH_PATTERN);
+  }
+}
+
+/** Every on-demand state, in its own context (JavaScript on or off). Returns the failure count. */
+async function checkLookupStates(browser: Browser, origin: string): Promise<number> {
+  let failures = 0;
+  const report = (label: string, problems: readonly string[]): void => {
+    failures += problems.length;
+    console.error(`lookup ${label}: ${problems.length === 0 ? 'pass' : 'FAIL'}`);
+    for (const problem of problems) {
+      console.error(`  ${problem}`);
+    }
+  };
+  for (const state of SUBMITTED_LOOKUP_STATES) {
+    const context = await browser.newContext({ javaScriptEnabled: state.javaScriptEnabled });
+    try {
+      const page = await context.newPage();
+      if (state.javaScriptEnabled) {
+        report(
+          state.label,
+          await checkLoadedPage(
+            page,
+            () => submitLookup(page, origin, state).then(() => undefined),
+            false,
+          ),
+        );
+        continue;
+      }
+      // Without JavaScript nothing can run in the page, axe included: the result is audited in a
+      // scripted page at the same origin (so /_astro/ assets load), with its scripts removed.
+      const html = (await submitLookup(page, origin, state)).replace(SCRIPT_ELEMENT, '');
+      const auditContext = await browser.newContext();
+      try {
+        const auditPage = await auditContext.newPage();
+        const load = async (): Promise<void> => {
+          await auditPage.goto(`${origin}/lookup`);
+          await auditPage.setContent(html, { waitUntil: 'load' });
+        };
+        report(state.label, await checkLoadedPage(auditPage, load, false));
+      } finally {
+        await auditContext.close();
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  const context = await browser.newContext({ javaScriptEnabled: true });
+  try {
+    const page = await context.newPage();
+    report('empty submit, JavaScript', await checkEmptySubmitFocus(page, origin));
+    report('pending announcement, JavaScript', await checkPendingAnnouncement(page, origin));
+  } finally {
+    await context.close();
+  }
+  return failures;
+}
+
+/** `--lookup-origin <url>` from argv, parsed as an http(s) origin; undefined when absent. */
+function readLookupOrigin(argv: readonly string[]): string | undefined {
+  const index = argv.indexOf(LOOKUP_ORIGIN_FLAG);
+  if (index === -1) {
+    return undefined;
+  }
+  const value = z.url({ protocol: /^https?$/ }).parse(argv[index + 1]);
+  return new URL(value).origin;
+}
+
 runWebScript(async () => {
   const directory = process.argv[2];
-  if (directory === undefined) {
-    throw new Error('usage: a11y-browser.ts <dist/client directory>');
+  if (directory === undefined || directory.startsWith('--')) {
+    throw new Error(`usage: a11y-browser.ts <dist/client directory> [${LOOKUP_ORIGIN_FLAG} <url>]`);
   }
+  const lookupOrigin = readLookupOrigin(process.argv.slice(3));
   const site = await readBuiltSite(directory);
   const pagesToCheck = selectBrowserCheckPages(site, PAGE_TYPES);
   const server = await serveDirectory(directory);
@@ -137,6 +377,9 @@ runWebScript(async () => {
       for (const problem of problems) {
         console.error(`  ${problem}`);
       }
+    }
+    if (lookupOrigin !== undefined) {
+      failures += await checkLookupStates(browser, lookupOrigin);
     }
   } finally {
     await browser.close();

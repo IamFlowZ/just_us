@@ -1,0 +1,120 @@
+{
+  "asOfDate": "2026-12-19",
+  "cycle": "2022",
+  "representations": {
+    "congressional": {
+      "seat": "congressional",
+      "district": {
+        "id": "cad7baca-7455-43c7-891d-844f3cacffb7",
+        "code": "IN-CD-07",
+        "name": "Indiana's 7th congressional district",
+        "level": "federal",
+        "chamber": "house",
+        "number": 7,
+        "censusGeoid": "1807",
+        "cycle": "2022"
+      },
+      "seatCount": 1,
+      "legislators": [
+        {
+          "legislatorId": "183c735d-c6d5-4af6-a266-b16467a29f19",
+          "slug": "andre-carson",
+          "displayName": "André Carson",
+          "party": "Democratic",
+          "level": "federal",
+          "chamber": "house",
+          "termStartOn": "2025-01-03",
+          "termEndOn": null
+        }
+      ]
+    },
+    "usSenate": {
+      "seat": "usSenate",
+      "district": {
+        "id": "a4ea8d41-9631-4042-b26e-e621aaaa6cae",
+        "code": "IN-US-SEN",
+        "name": "Indiana (statewide, U.S. Senate)",
+        "level": "federal",
+        "chamber": "senate",
+        "number": null,
+        "censusGeoid": null,
+        "cycle": "2022"
+      },
+      "seatCount": 2,
+      "legislators": [
+        {
+          "legislatorId": "d99342f7-71a5-4e3c-9127-03a214630817",
+          "slug": "jim-banks",
+          "displayName": "Jim Banks",
+          "party": "Republican",
+          "level": "federal",
+          "chamber": "senate",
+          "termStartOn": "2025-01-03",
+          "termEndOn": null
+        },
+        {
+          "legislatorId": "c1dea360-6f34-4863-bbc9-86851d9cbe64",
+          "slug": "todd-young",
+          "displayName": "Todd Young",
+          "party": "Republican",
+          "level": "federal",
+          "chamber": "senate",
+          "termStartOn": "2025-01-03",
+          "termEndOn": null
+        }
+      ]
+    },
+    "stateSenate": {
+      "seat": "stateSenate",
+      "district": {
+        "id": "89ec55d0-a809-4f10-826f-3fffe3c6f988",
+        "code": "IN-SD-46",
+        "name": "Indiana Senate District 46",
+        "level": "state",
+        "chamber": "senate",
+        "number": 46,
+        "censusGeoid": "18046",
+        "cycle": "2022"
+      },
+      "seatCount": 1,
+      "legislators": [
+        {
+          "legislatorId": "c3c6b007-f39c-43f1-8d56-5c9769a7e4d8",
+          "slug": "andrea-hunley",
+          "displayName": "Andrea Hunley",
+          "party": "Democratic",
+          "level": "state",
+          "chamber": "senate",
+          "termStartOn": "2025-11-18",
+          "termEndOn": null
+        }
+      ]
+    },
+    "stateHouse": {
+      "seat": "stateHouse",
+      "district": {
+        "id": "e3fa1f49-e35f-4843-b9b9-cac3cd52ac57",
+        "code": "IN-HD-97",
+        "name": "Indiana House District 97",
+        "level": "state",
+        "chamber": "house",
+        "number": 97,
+        "censusGeoid": "18097",
+        "cycle": "2022"
+      },
+      "seatCount": 1,
+      "legislators": [
+        {
+          "legislatorId": "91ce4839-42f9-493d-bcb9-30564f8ca8e0",
+          "slug": "justin-moed",
+          "displayName": "Justin Moed",
+          "party": "Democratic",
+          "level": "state",
+          "chamber": "house",
+          "termStartOn": "2025-11-18",
+          "termEndOn": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+---
+/**
+ * POST /lookup/results, rendered on demand. Wiring only: services → handleLookupRequest (which never
+ * throws and logs once) → status, headers → the view. GET, HEAD and any query string get a 303 to
+ * /lookup.
+ */
+export const prerender = false;
+
+import LookupMiss from '@/components/lookup/lookup-miss.astro';
+import LookupProblem from '@/components/lookup/lookup-problem.astro';
+import LookupResolved from '@/components/lookup/lookup-resolved.astro';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { readClientAddress } from '@/server/lookup/client-network';
+import { handleLookupRequest } from '@/server/lookup/handle-lookup-request';
+import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+import { getLookupServices } from '@/server/lookup/lookup-services';
+import { headingOf } from '@/server/lookup/lookup-view-model';
+
+// getLookupServices is passed, not called: building the services happens inside the handler's
+// never-throws boundary.
+const plan = await handleLookupRequest(getLookupServices, {
+  request: Astro.request,
+  clientAddress: readClientAddress(() => Astro.clientAddress),
+});
+if (plan.kind === 'redirect') {
+  return Astro.redirect(plan.location, plan.status);
+}
+Astro.response.status = plan.status;
+// Empty, so Node sends the standard reason phrase ("429 Too Many Requests", not "429 OK").
+Astro.response.statusText = '';
+for (const [name, value] of Object.entries(plan.headers)) {
+  Astro.response.headers.set(name, value);
+}
+const { view } = plan;
+---
+
+<BaseLayout
+  pageTitle={view.title}
+  heading={headingOf(view)}
+  description={LOOKUP_COPY.site.description}
+  freshness={view.kind === 'resolved' ? view.resolved.freshness : undefined}
+  robots="noindex"
+>
+  {view.kind === 'resolved' && <LookupResolved view={view.resolved} />}
+  {view.kind === 'miss' && <LookupMiss view={view.miss} />}
+  {view.kind === 'problem' && <LookupProblem view={view.problem} />}
+</BaseLayout>
