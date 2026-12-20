@@ -24,14 +24,17 @@ import {
   LINKABLE_PAGE_TYPES,
   toBillRouteParameters,
 } from '@/server/site-routes';
+import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 
-export async function getStaticPaths() {
-  const { bills } = await getSitePages();
-  assertDistinctRoutePaths(
-    LINKABLE_PAGE_TYPES.bill,
-    bills.map((view) => ({ path: billPath(view.routeKey), describe: describeBillRouteKey(view.routeKey) })),
-  );
-  return bills.map((view) => ({ params: { ...toBillRouteParameters(view.routeKey) }, props: { view } }));
+export function getStaticPaths() {
+  return withErrorCodeInMessage(async () => {
+    const { bills } = await getSitePages();
+    assertDistinctRoutePaths(
+      LINKABLE_PAGE_TYPES.bill,
+      bills.map((view) => ({ path: billPath(view.routeKey), describe: describeBillRouteKey(view.routeKey) })),
+    );
+    return bills.map((view) => ({ params: { ...toBillRouteParameters(view.routeKey) }, props: { view } }));
+  });
 }
 
 export interface Props {

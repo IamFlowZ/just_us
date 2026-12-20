@@ -104,7 +104,8 @@ describe.each(REPRESENTATIVE_BILL_PAGES)('bill page %s', (_slug, view) => {
         expect(visibleText(header)).not.toBe('');
       }
       const region = table.parentElement;
-      expect(region?.getAttribute('role')).toBe('region');
+      // A <section> named by aria-labelledby is a region landmark.
+      expect(region?.tagName).toBe('SECTION');
       expect(region?.getAttribute('tabindex')).toBe('0');
       expect(region?.getAttribute('aria-labelledby')).toBe(caption?.id);
     }
