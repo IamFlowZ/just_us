@@ -2,7 +2,6 @@
  * `web-check` step: structural checks over every built page that html-validate does not make.
  * Pure core (auditBuiltSite) plus a thin command. Every failure is reported, not just the first.
  */
-import { JSDOM } from 'jsdom';
 import { WEB_ERROR_CODES } from '../src/server/errors.js';
 import {
   classifyBuiltPageAgainst,
@@ -11,11 +10,13 @@ import {
 } from '../src/server/page-types.js';
 import {
   type BuiltSite,
-  listBuiltPages,
+  iterateBuiltPages,
+  listBuiltPagePaths,
   readBuiltSite,
   readText,
   toSiteFilePath,
 } from './built-site.js';
+import { extractPageFacts } from './page-facts.js';
 import { runWebScript } from './run-web-script.js';
 
 export const AUDIT_CHECKS = {
@@ -43,8 +44,6 @@ export const SERVER_CODE_MARKERS = ['drizzle-orm', 'pg-protocol'] as const;
 const CLIENT_SCRIPT_PATTERN = /^_astro\/.+\.m?js$/;
 /** The reduced-motion media query, whitespace removed (minified CSS has none). */
 const REDUCED_MOTION_QUERY = 'prefers-reduced-motion:reduce';
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The built file an internal page link resolves to: '/x' → 'x/index.html' or 'x'. */
 function resolvesToFile(site: BuiltSite, urlPath: string): boolean {
@@ -68,93 +67,85 @@ function auditPage(
   const fail = (check: AuditCheck, detail: string): void => {
     failures.push({ relativePath, check, detail });
   };
-  const dom = new JSDOM(html);
-  try {
-    const document = dom.window.document;
+  const page = extractPageFacts(html);
 
-    if (!definition.javaScriptAllowed) {
-      const scripts = document.querySelectorAll('script').length;
-      if (scripts > 0) {
-        fail(
-          AUDIT_CHECKS.javaScript,
-          `${scripts} <script> element(s) on a page type without JavaScript`,
-        );
-      }
-      for (const element of document.querySelectorAll('*')) {
-        for (const attribute of element.getAttributeNames()) {
-          if (attribute.toLowerCase().startsWith('on')) {
-            fail(AUDIT_CHECKS.javaScript, `inline handler ${attribute} on <${element.localName}>`);
-          }
-        }
-      }
-    }
-
-    for (const element of document.querySelectorAll('[href], [src]')) {
-      const target = element.getAttribute('href') ?? element.getAttribute('src') ?? '';
-      if (target.startsWith('#')) {
-        const id = decodeURIComponent(target.slice(1));
-        if (id.length > 0 && document.getElementById(id) === null) {
-          fail(AUDIT_CHECKS.missingFragment, `${target} has no element with that id`);
-        }
-      } else if (!resolvesToFile(site, target)) {
-        fail(AUDIT_CHECKS.brokenLink, `${target} resolves to no built file`);
-      }
-    }
-
-    if (document.documentElement.getAttribute('lang') !== 'en') {
-      fail(AUDIT_CHECKS.documentStructure, '<html> lacks lang="en"');
-    }
-    const mains = document.querySelectorAll('main');
-    if (mains.length !== 1 || mains[0]?.id !== MAIN_CONTENT_ID) {
+  if (!definition.javaScriptAllowed) {
+    if (page.scriptCount > 0) {
       fail(
-        AUDIT_CHECKS.documentStructure,
-        `expected exactly one <main id="${MAIN_CONTENT_ID}">, found ${mains.length}`,
+        AUDIT_CHECKS.javaScript,
+        `${page.scriptCount} <script> element(s) on a page type without JavaScript`,
       );
     }
-    const headings = document.querySelectorAll('h1').length;
-    if (headings !== 1) {
-      fail(AUDIT_CHECKS.documentStructure, `expected exactly one <h1>, found ${headings}`);
+    for (const { elementName, attributeName } of page.inlineHandlers) {
+      fail(AUDIT_CHECKS.javaScript, `inline handler ${attributeName} on <${elementName}>`);
     }
+  }
 
-    const firstFocusable = document.querySelector(FOCUSABLE_SELECTOR);
-    if (firstFocusable?.getAttribute('href') !== `#${MAIN_CONTENT_ID}`) {
-      fail(
-        AUDIT_CHECKS.skipLink,
-        `the first focusable element is not a link to #${MAIN_CONTENT_ID}`,
-      );
+  for (const target of page.references) {
+    if (target.startsWith('#')) {
+      const id = decodeURIComponent(target.slice(1));
+      if (id.length > 0 && !page.elementIds.has(id)) {
+        fail(AUDIT_CHECKS.missingFragment, `${target} has no element with that id`);
+      }
+    } else if (!resolvesToFile(site, target)) {
+      fail(AUDIT_CHECKS.brokenLink, `${target} resolves to no built file`);
     }
+  }
 
-    const stylesheets = [...document.querySelectorAll('link[rel~="stylesheet"][href]')]
-      .map((link) => toSiteFilePath(link.getAttribute('href') ?? ''))
-      .flatMap((path) => (path === undefined ? [] : [readText(site, path) ?? '']));
-    if (!stylesheets.some((css) => css.replace(/\s+/g, '').includes(REDUCED_MOTION_QUERY))) {
-      fail(
-        AUDIT_CHECKS.reducedMotion,
-        'no linked stylesheet has a prefers-reduced-motion: reduce block',
-      );
-    }
-  } finally {
-    dom.window.close();
+  if (page.documentLanguage !== 'en') {
+    fail(AUDIT_CHECKS.documentStructure, '<html> lacks lang="en"');
+  }
+  const mains = page.mainElementIds;
+  if (mains.length !== 1 || mains[0] !== MAIN_CONTENT_ID) {
+    fail(
+      AUDIT_CHECKS.documentStructure,
+      `expected exactly one <main id="${MAIN_CONTENT_ID}">, found ${mains.length}`,
+    );
+  }
+  if (page.headingLevelOneCount !== 1) {
+    fail(
+      AUDIT_CHECKS.documentStructure,
+      `expected exactly one <h1>, found ${page.headingLevelOneCount}`,
+    );
+  }
+
+  if (page.firstFocusableHref !== `#${MAIN_CONTENT_ID}`) {
+    fail(AUDIT_CHECKS.skipLink, `the first focusable element is not a link to #${MAIN_CONTENT_ID}`);
+  }
+
+  const stylesheets = page.stylesheetHrefs
+    .map((href) => toSiteFilePath(href))
+    .flatMap((path) => (path === undefined ? [] : [readText(site, path) ?? '']));
+  if (!stylesheets.some((css) => css.replace(/\s+/g, '').includes(REDUCED_MOTION_QUERY))) {
+    fail(
+      AUDIT_CHECKS.reducedMotion,
+      'no linked stylesheet has a prefers-reduced-motion: reduce block',
+    );
   }
   return failures;
 }
 
-/** Audits every page and client chunk of the site. Pure apart from parsing. */
+/**
+ * Audits every page and client chunk of the site. Pure apart from parsing and the site's lazy
+ * reads: pages are read and parsed one at a time, and only their failures are kept.
+ */
 export function auditBuiltSite<Name extends string>(
   site: BuiltSite,
   pageTypes: Readonly<Record<Name, PageTypeDefinition>>,
 ): readonly AuditFailure[] {
-  const pageFailures = listBuiltPages(site).flatMap(({ relativePath, html }) => {
+  const pageFailures: AuditFailure[] = [];
+  for (const { relativePath, html } of iterateBuiltPages(site)) {
     const classified = classifyBuiltPageAgainst(relativePath, pageTypes);
     if (classified.kind === 'classified') {
-      return auditPage(site, relativePath, html, pageTypes[classified.pageType]);
+      pageFailures.push(...auditPage(site, relativePath, html, pageTypes[classified.pageType]));
+      continue;
     }
     const detail =
       classified.kind === 'ambiguous'
         ? `matches several page types: ${classified.matches.join(', ')}`
         : 'matches no page type';
-    return [{ relativePath, check: AUDIT_CHECKS.unclassified, detail }];
-  });
+    pageFailures.push({ relativePath, check: AUDIT_CHECKS.unclassified, detail });
+  }
   const chunkFailures = [...site.files.keys()]
     .filter((path) => CLIENT_SCRIPT_PATTERN.test(path))
     .flatMap((path) => {
@@ -182,7 +173,7 @@ if (isDirectRun) {
       throw new Error('usage: audit-dist.ts <dist/client directory>');
     }
     const site = await readBuiltSite(directory);
-    const pages = listBuiltPages(site).length;
+    const pages = listBuiltPagePaths(site).length;
     const failures = auditBuiltSite(site, PAGE_TYPES);
     if (failures.length > 0) {
       console.error(`audit-dist: ${failures.length} failure(s) over ${pages} page(s):`);

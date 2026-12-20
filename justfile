@@ -198,7 +198,7 @@ web-record-bill-fixtures:
 # Browser-less accessibility, HTML and weight checks over the built site
 web-check: web-build
     npm run -w @just-us/web typecheck:templates
-    npx -w @just-us/web html-validate "dist/client/**/*.html"
+    {{node_ts}} packages/web/scripts/validate-html.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
 

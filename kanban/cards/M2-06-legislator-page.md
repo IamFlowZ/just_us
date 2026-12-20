@@ -2,7 +2,7 @@
 id: M2-06
 title: Legislator page
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -44,3 +44,4 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
 - 2026-12-19 note amended to v0.2 for M2-05 §12 (`getSitePages().legislators`, limits/roles/types from read-models, structured route keys, injectable `LinkTargets`, no own error codes, decisions recorded; D18: Tyler Johnson's 301 Senate positions were marked removed on 2026-12-11 and Blake Johnson holds them live until M2-14). Orchestrator settled the date formatter: `calendar-dates.ts` (`formatCalendarDate`, `formatDisplayTime`) implemented by M2-05; note edited accordingly. Implementation waits for M2-05 to merge.
 - 2026-12-19 M2-05 merged; worktree `.claude/worktrees/M2-06-legislator-page`, branch `card/M2-06-legislator-page`, test db `justus_m2_06_test`; moved to implementation.
+- 2026-12-20 implementation handed back (6 commits, 02bef86..e1920fc): route `legislators/[slug].astro` with `props: { model }` (design §3.7; stored-data errors stop the build before any page), page model + copy, `legislator` page-type row, templates, `browser-check-pages.ts` first-and-largest picker and `a11y-browser` joins `check`, `document-title.ts` title-fitting (drops the seat phrase, then cuts at a word; max exactly 70), `withErrorCodeInMessage` so Astro's getStaticPaths error output keeps our codes (M2-07/M2-08 need the same wrapper). Timings on dev (198 legislators): `web-build` 11.8 s quiet / 27.7 s loaded (AC met), `web-check` 1:48 incl. build, heaviest page 9.2 of 60 KiB, no heap problems. Fixture substitutions: Tyler Johnson (votes restored by M2-14) → `allissa-impink` (new senator, no votes/bills); `greg-walker` as the real former legislator; incoming case by in-memory mutation. Check: unusable under load twice (Postgres timeouts, load 32); quiet re-runs of the 24 web integration files, unit project, typecheck, lint, web-check, a11y-browser all pass; attack-5 flaked on a role name shared with M2-10's concurrent run. Moved to testing (tester agent).
