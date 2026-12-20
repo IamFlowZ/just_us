@@ -3,10 +3,14 @@
  * needs a new release; if so build it into `releases/<name>.partial`, check it, write release.json,
  * rename it into place, swap `current` atomically and prune old releases. One log line per run.
  *
- *   release-site [--site-root <dir>] [--force] [--keep <n>]
+ *   release-site [--site-root <dir>] [--force] [--keep <n>] [--allow-fallback-origin]
  *
  * Environment: JUST_US_SITE_ROOT (default site root), JUST_US_GIT_REVISION (40 hex digits, baked
  * into the image), SITE_ORIGIN, WEB_DATABASE_URL (read-only role; also what the build reads).
+ *
+ * SITE_ORIGIN must be set: robots.txt and every sitemap URL are absolute on it (M2-15), so a release
+ * built on the https://example.invalid fallback would tell crawlers to fetch another site. Only the
+ * laptop stack, which has no public origin, passes --allow-fallback-origin.
  */
 import { spawn } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -25,6 +29,7 @@ import { z } from 'zod';
 import { createBuildDatabase } from '../src/server/build-database.js';
 import { ReleaseBuildFailedError, ReleaseSanityError } from '../src/server/errors.js';
 import { siteConfiguration } from '../src/server/site-configuration.js';
+import { UNSET_SITE_ORIGIN } from '../src/server/site-origin.js';
 import { loadWebEnvironment } from '../src/server/web-environment.js';
 import { readDataVersion } from './site-release/data-version.js';
 import {
@@ -202,6 +207,7 @@ const releaseSiteArgumentsSchema = z
     'site-root': z.string().min(1).optional(),
     force: z.boolean().default(false),
     keep: z.coerce.number().int().min(1).max(100).default(RELEASES_KEPT),
+    'allow-fallback-origin': z.boolean().default(false),
   })
   .strict();
 
@@ -223,11 +229,15 @@ export type ParsedReleaseSiteInvocation =
   | { readonly kind: 'invalid-usage'; readonly problem: string };
 
 export const RELEASE_SITE_USAGE =
-  'usage: release-site [--site-root <dir>] [--force] [--keep <n>]' as const;
+  'usage: release-site [--site-root <dir>] [--force] [--keep <n>] [--allow-fallback-origin]' as const;
+
+/** The refusal when SITE_ORIGIN resolves to the fallback and the flag is absent. */
+export const FALLBACK_ORIGIN_PROBLEM = `SITE_ORIGIN is unset, so robots.txt and the sitemap would point at ${UNSET_SITE_ORIGIN}; set SITE_ORIGIN (just-us-set-site-address) or, on a laptop stack only, pass --allow-fallback-origin`;
 
 /**
  * Pure: argv (after the script) and the environment → options, or the usage problem. Throws
- * SiteOriginInvalidError for a malformed SITE_ORIGIN (a configuration error, not usage).
+ * SiteOriginInvalidError for a malformed SITE_ORIGIN (a configuration error, not usage). An unset
+ * SITE_ORIGIN (the example.invalid fallback) is refused unless --allow-fallback-origin is given.
  */
 export function parseReleaseSiteInvocation(
   argv: readonly string[],
@@ -241,6 +251,7 @@ export function parseReleaseSiteInvocation(
         'site-root': { type: 'string' },
         force: { type: 'boolean' },
         keep: { type: 'string' },
+        'allow-fallback-origin': { type: 'boolean' },
       },
       strict: true,
       allowPositionals: false,
@@ -269,6 +280,10 @@ export function parseReleaseSiteInvocation(
   if (siteRoot === undefined) {
     return { kind: 'invalid-usage', problem: 'give --site-root or set JUST_US_SITE_ROOT' };
   }
+  const siteOrigin = siteConfiguration(parsedEnvironment.data.SITE_ORIGIN).site;
+  if (siteOrigin === UNSET_SITE_ORIGIN && !parsedArguments.data['allow-fallback-origin']) {
+    return { kind: 'invalid-usage', problem: FALLBACK_ORIGIN_PROBLEM };
+  }
   return {
     kind: 'ok',
     options: {
@@ -277,7 +292,7 @@ export function parseReleaseSiteInvocation(
       force: parsedArguments.data.force,
       keep: parsedArguments.data.keep,
       gitRevision: parsedEnvironment.data.JUST_US_GIT_REVISION,
-      siteOrigin: siteConfiguration(parsedEnvironment.data.SITE_ORIGIN).site,
+      siteOrigin,
     },
     logLevel: parsedEnvironment.data.LOG_LEVEL,
   };

@@ -346,9 +346,15 @@ describe.skipIf(!available)(
         expect(unchanged).toMatch(/up -d --wait/);
       });
 
-      it('--force reaches release-site; any other argument is a usage error', () => {
+      it('--force and --allow-fallback-origin reach release-site; any other argument is a usage error', () => {
         const forced = inContainer(base(`${run(`bash ${siteRelease} --force`)}\nreport`)).output;
         expect(forced).toContain('just-us-job release-site --force');
+        const laptop = inContainer(
+          base(`${run(`bash ${siteRelease} --force --allow-fallback-origin`)}\nreport`),
+        ).output;
+        expect(laptop).toContain('just-us-job release-site --force --allow-fallback-origin');
+        const timer = inContainer(base(`${run(`bash ${siteRelease}`)}\nreport`)).output;
+        expect(timer).not.toContain('--allow-fallback-origin');
         const bad = inContainer(base(`${run(`bash ${siteRelease} --nope`)}\nreport`)).output;
         expect(bad).toMatch(/code=2/);
         expect(bad).not.toContain('just-us-job release-site');

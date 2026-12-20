@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# just-us-site-release [--force]: build a release if needed (release-site in the jobs image), then
-# restart web only when the current symlink moved (M2-10 §4.3).
+# just-us-site-release [--force] [--allow-fallback-origin]: build a release if needed (release-site in
+# the jobs image), then restart web only when the current symlink moved (M2-10 §4.3).
+# --allow-fallback-origin lets release-site build with SITE_ORIGIN unset (https://example.invalid);
+# only the laptop stack passes it, since robots.txt and the sitemap carry the origin (M2-15).
 # Lock held: a timer run (no --force) exits 0, since the run in progress covers it; --force (deploys)
 # waits up to RELEASE_LOCK_WAIT_SECONDS and fails if the lock never frees, so a deploy can never
 # report success on the old release.
@@ -9,11 +11,14 @@ set -euo pipefail
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
 
 force=()
-case "$#:${1:-}" in
-  0:) ;;
-  1:--force) force=(--force) ;;
-  *) usage_exit "[--force]" ;;
-esac
+fallback_origin=()
+for argument in "$@"; do
+  case "$argument" in
+    --force) force=(--force) ;;
+    --allow-fallback-origin) fallback_origin=(--allow-fallback-origin) ;;
+    *) usage_exit "[--force] [--allow-fallback-origin]" ;;
+  esac
+done
 
 load_host_env
 load_image_tag
@@ -26,7 +31,7 @@ elif ! take_lock site-release; then
 fi
 
 before="$(current_release)"
-"$JUST_US_BIN_DIR/just-us-job" release-site ${force[@]+"${force[@]}"}
+"$JUST_US_BIN_DIR/just-us-job" release-site ${force[@]+"${force[@]}"} ${fallback_origin[@]+"${fallback_origin[@]}"}
 after="$(current_release)"
 [[ -n "$after" ]] || die "no current release after release-site"
 
