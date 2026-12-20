@@ -51,6 +51,12 @@ export const SYNTHETIC_PAGE_TYPES = {
     documentBudgetKibibytes: 90,
     fontBudgetKibibytes: 40,
   },
+  methodology: {
+    builtPathPattern: /^methodology\/index\.html$/,
+    javaScriptAllowed: false,
+    documentBudgetKibibytes: 60,
+    fontBudgetKibibytes: 40,
+  },
 } as const satisfies Readonly<Record<string, PageTypeDefinition>>;
 
 /** The defects `plantDefects` adds, one page each, so a test can assert exactly these failures. */
@@ -64,7 +70,7 @@ export const PLANTED_DEFECT_PAGES = {
 export const PLANTED_DEAD_LINK_TARGET = '/bills/never-built/';
 
 export interface SyntheticDistOptions {
-  /** Total HTML pages, including home, 404 and lookup. M2-05's dev build had 6,372. */
+  /** Total HTML pages, including home, 404, lookup and methodology. M2-05's dev build had 6,372. */
   readonly pageCount: number;
   /** Adds the three PLANTED_DEFECT_PAGES (counted inside pageCount). */
   readonly plantDefects?: boolean;
@@ -80,7 +86,12 @@ const LEGISLATOR_SHARE = 162 / 6370;
 const VOTE_SHARE = 2280 / 6370;
 /** Every BILL_LONG_SUMMARY_EVERY-th bill carries a long summary (H.R. 1 was 52.8 of 60 KiB). */
 const BILL_LONG_SUMMARY_EVERY = 97;
-const FIXED_PAGES = ['index.html', '404.html', 'lookup/index.html'] as const;
+const FIXED_PAGES = [
+  'index.html',
+  '404.html',
+  'lookup/index.html',
+  'methodology/index.html',
+] as const;
 const STYLESHEET = '_astro/build-database.Synth01.css';
 const LATIN_FONT = '_astro/atkinson-hyperlegible-next-latin-wght-normal.Synth01.woff2';
 const LATIN_EXT_FONT = '_astro/atkinson-hyperlegible-next-latin-ext-wght-normal.Synth01.woff2';
@@ -231,7 +242,7 @@ function layout(options: {
     options.body,
     ' </main> <footer class="border-t border-border"> <div class="mx-auto w-full max-w-3xl px-4 py-6 text-muted-foreground"> <p>',
     'Data last updated  <time datetime="2026-12-11T22:29:31.598Z">December 11, 2026</time>.',
-    '</p> <p>We describe what legislators did using official records. How we do it will be explained here.</p> </div> </footer> </body> </html>',
+    '</p> <p>We describe what legislators did using official records. <a href="/methodology">Read how this site works</a>.</p> </div> </footer> </body> </html>',
   ].join('');
 }
 
@@ -391,6 +402,14 @@ export async function writeSyntheticDist(
         }),
     ],
     ['lookup/index.html', lookupPage],
+    [
+      'methodology/index.html',
+      () =>
+        layout({
+          title: 'How this site works',
+          body: `<p>${paragraph(random, 2)}</p><section aria-labelledby="sources"><h2 id="sources">Sources</h2><p>${paragraph(random, 4)}</p></section>`,
+        }),
+    ],
     ...slugs.legislators.map(
       (slug, index) =>
         [`legislators/${slug}/index.html`, () => legislatorPage(random, slugs, index)] as const,

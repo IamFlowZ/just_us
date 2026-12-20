@@ -46,10 +46,25 @@ describe.each(FRESHNESS_STATES)('with data %s', (_state, freshness) => {
     expect(findings, describeAxeFindings(findings)).toEqual([]);
   });
 
+  it('site-footer.astro links the methodology page in place of the old placeholder sentence (M2-03 T13)', async () => {
+    const fragment = await renderAstroComponent(SiteFooter, { freshness });
+    expect(fragment).toContain(
+      'We describe what legislators did using official records. <a href="/methodology">Read how this site works</a>.',
+    );
+    expect(fragment).not.toContain('will be explained here');
+  });
+
   it('data-freshness.astro has no axe findings inside the layout', async () => {
     const fragment = await renderAstroComponent(DataFreshnessNotice, { freshness });
     const findings = await runAxeOnHtml(await inLayout(fragment));
     expect(findings, describeAxeFindings(findings)).toEqual([]);
+  });
+});
+
+describe('site-footer.astro without freshness (on-demand pages)', () => {
+  it('still links the methodology page (M2-03 T13)', async () => {
+    const fragment = await renderAstroComponent(SiteFooter, {});
+    expect(fragment).toContain('<a href="/methodology">Read how this site works</a>');
   });
 });
 

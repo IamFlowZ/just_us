@@ -1,10 +1,12 @@
 ---
 /**
- * The contentinfo landmark: when the data was last updated (when the page read any), and where the methodology will be
- * explained (M2-03 writes that page; the line stays plain text until it exists).
+ * The contentinfo landmark: when the data was last updated (when the page read any), and a link to the methodology page
+ * (M2-03) on every page.
  */
 import DataFreshnessNotice from '@/components/data-freshness.astro';
 import type { DataFreshness } from '@/server/data-freshness';
+import { METHODOLOGY_FOOTER_LINK_TEXT } from '@/server/methodology/methodology-copy';
+import { METHODOLOGY_PATH } from '@/server/site-routes';
 
 export interface Props {
   /** Absent on on-demand pages that read no data: the line is left out rather than guessed. */
@@ -17,6 +19,6 @@ const { freshness } = Astro.props;
 <footer class="border-t border-border">
   <div class="mx-auto w-full max-w-3xl px-4 py-6 text-muted-foreground">
     {freshness !== undefined && <DataFreshnessNotice freshness={freshness} />}
-    <p>We describe what legislators did using official records. How we do it will be explained here.</p>
+    <p>We describe what legislators did using official records. <a href={METHODOLOGY_PATH}>{METHODOLOGY_FOOTER_LINK_TEXT}</a>.</p>
   </div>
 </footer>
