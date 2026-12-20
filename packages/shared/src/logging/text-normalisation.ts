@@ -16,8 +16,11 @@
  * Normalisation is total and bounded: a malformed or unknown sequence (`%zz`, a lone `%`, `%C3` on
  * its own, `%u12`, `&bogus;`, `&#xFFFFFF;`) stays literal text, nothing here throws on any input,
  * each round is one linear pass whose output is never longer than its input, and there are at most
- * {@link MAX_NORMALISATION_ROUNDS} rounds.
+ * {@link MAX_NORMALISATION_ROUNDS} rounds. An optional {@link WorkMeter} is told the rounds run, the
+ * code units written and the sequences visited, so tests can hold that work to a linear bound.
  */
+
+import { NO_WORK_METER, type WorkMeter } from './work-meter.js';
 
 /** Half-open range `[start, end)` of UTF-16 code-unit indices into the original string. */
 export interface SourceSpan {
@@ -261,13 +264,15 @@ function decodeWholeSequence(sequence: string): string | null {
 /**
  * One normalisation round over `text`, whose code units map to the original through `sourceMap`.
  * One pass, linear in `text`; the local arrays are the only mutable state and never escape unfinished.
+ * `meter` hears of each batch of code units written and each sequence visited.
  */
-function normaliseOnce(text: string, sourceMap: SourceMap): NormalisedView {
+function normaliseOnce(text: string, sourceMap: SourceMap, meter: WorkMeter): NormalisedView {
   const chunks: string[] = [];
   const sourceStarts: number[] = [];
   const sourceEnds: number[] = [];
   const keep = (from: number, to: number): void => {
     chunks.push(text.slice(from, to));
+    meter.count('normalisation-code-unit', to - from);
     for (let index = from; index < to; index += 1) {
       sourceStarts.push(sourceMap.startOf(index));
       sourceEnds.push(sourceMap.endOf(index));
@@ -281,6 +286,7 @@ function normaliseOnce(text: string, sourceMap: SourceMap): NormalisedView {
     chunks.push(decoded);
     const start = sourceMap.startOf(from);
     const end = sourceMap.endOf(to - 1);
+    meter.count('normalisation-code-unit', decoded.length);
     // A character outside the BMP is two code units; both map to the same original span.
     for (let unit = 0; unit < decoded.length; unit += 1) {
       sourceStarts.push(start);
@@ -290,6 +296,7 @@ function normaliseOnce(text: string, sourceMap: SourceMap): NormalisedView {
   let cursor = 0;
   // `replace` only to visit each sequence with its offset (no match arrays); its result is unused.
   text.replace(NORMALISABLE_SEQUENCE_PATTERN, (sequence: string, offset: number): string => {
+    meter.count('normalisation-sequence', 1);
     keep(cursor, offset);
     if (PERCENT_ESCAPE_RUN_PATTERN.test(sequence)) {
       for (const piece of decodePercentEscapeRun(sequence)) {
@@ -326,23 +333,28 @@ function normaliseRounds(
   text: string,
   sourceMap: SourceMap,
   roundsLeft: number,
+  meter: WorkMeter,
 ): readonly NormalisedView[] {
   if (roundsLeft === 0 || !CONTAINS_NORMALISABLE_SEQUENCE_PATTERN.test(text)) {
     return [];
   }
-  const view = normaliseOnce(text, sourceMap);
+  meter.count('normalisation-round', 1);
+  const view = normaliseOnce(text, sourceMap, meter);
   if (view.text === text) {
     return [];
   }
-  return [view, ...normaliseRounds(view.text, sourceMapOf(view), roundsLeft - 1)];
+  return [view, ...normaliseRounds(view.text, sourceMapOf(view), roundsLeft - 1, meter)];
 }
 
 /**
  * Pure. Up to {@link MAX_NORMALISATION_ROUNDS} successive normalisations of `text` (percent and
  * `%uXXXX` escapes, `+`, HTML character references, JSON whitespace escapes), each mapped back to
  * spans of `text` itself. Rounds that change nothing are left out, so plain text yields `[]`. Never
- * throws.
+ * throws. `meter` (default: none) is told the work done; it never changes the result.
  */
-export function normalisedViews(text: string): readonly NormalisedView[] {
-  return normaliseRounds(text, IDENTITY_SOURCE_MAP, MAX_NORMALISATION_ROUNDS);
+export function normalisedViews(
+  text: string,
+  meter: WorkMeter = NO_WORK_METER,
+): readonly NormalisedView[] {
+  return normaliseRounds(text, IDENTITY_SOURCE_MAP, MAX_NORMALISATION_ROUNDS, meter);
 }

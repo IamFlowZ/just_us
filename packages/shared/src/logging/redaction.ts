@@ -4,6 +4,7 @@ import {
   type SourceSpan,
   sourceSpanOf,
 } from './text-normalisation.js';
+import { NO_WORK_METER, type WorkMeter } from './work-meter.js';
 
 /** What a street address inside a logged string is replaced with. */
 export const REDACTED_ADDRESS_PLACEHOLDER = '[redacted-address]' as const;
@@ -442,8 +443,10 @@ export function isLocationKey(key: string): boolean {
   return LOCATION_KEY_PATTERN.test(key);
 }
 
-/** Every match of {@link STREET_ADDRESS_PATTERN} in `text`, as spans of `text`. */
-function findStreetAddressSpans(text: string): readonly SourceSpan[] {
+/** Every match of {@link STREET_ADDRESS_PATTERN} in `text`, as spans of `text`. One pattern pass. */
+function findStreetAddressSpans(text: string, meter: WorkMeter): readonly SourceSpan[] {
+  meter.count('pattern-pass', 1);
+  meter.count('pattern-pass-code-unit', text.length);
   // `replace` always scans a global pattern from index 0 and leaves no `lastIndex` behind, and,
   // unlike `matchAll`, does not clone the (large) pattern on every call. The pattern has no
   // capturing groups, so the replacer's second argument is the match offset.
@@ -488,20 +491,25 @@ function replaceSpans(text: string, spans: readonly SourceSpan[]): string {
  * (percent-encoding, `+`, `%uXXXX`, HTML character references, JSON-escaped whitespace, and one
  * more layer of any of them), and a match there replaces the encoded characters it came from, so
  * `?q=200%20W%20Washington%20St` loses the address and keeps the rest of the URL byte for byte.
+ * `meter` (default: none) is told the pattern passes and normalisation work; it never changes the
+ * result.
  */
-export function scrubStreetAddresses(text: string): string {
+export function scrubStreetAddresses(text: string, meter: WorkMeter = NO_WORK_METER): string {
   const spans = [
-    ...findStreetAddressSpans(text),
-    ...normalisedViews(text).flatMap((view) =>
-      findStreetAddressSpans(view.text).map((span) => sourceSpanOf(view, span.start, span.end)),
+    ...findStreetAddressSpans(text, meter),
+    ...normalisedViews(text, meter).flatMap((view) =>
+      findStreetAddressSpans(view.text, meter).map((span) =>
+        sourceSpanOf(view, span.start, span.end),
+      ),
     ),
   ];
   return spans.length === 0 ? text : replaceSpans(text, mergeSpans(spans));
 }
 
-function redactAtDepth(value: unknown, depth: number): unknown {
+function redactAtDepth(value: unknown, depth: number, meter: WorkMeter): unknown {
+  meter.count('record-value', 1);
   if (typeof value === 'string') {
-    return scrubStreetAddresses(value);
+    return scrubStreetAddresses(value, meter);
   }
   if (typeof value !== 'object' || value === null) {
     return value;
@@ -510,15 +518,15 @@ function redactAtDepth(value: unknown, depth: number): unknown {
     return REDACTED_DEPTH_PLACEHOLDER;
   }
   if (Array.isArray(value)) {
-    return value.map((item: unknown) => redactAtDepth(item, depth + 1));
+    return value.map((item: unknown) => redactAtDepth(item, depth + 1, meter));
   }
   const keptEntries = Object.entries(value)
     .filter(([key]) => !isLocationKey(key))
     .map(([key, entryValue]): readonly [string, unknown] => [
-      scrubStreetAddresses(key),
-      redactAtDepth(entryValue, depth + 1),
+      scrubStreetAddresses(key, meter),
+      redactAtDepth(entryValue, depth + 1, meter),
     ]);
-  return Object.fromEntries(withDistinctKeys(keptEntries));
+  return Object.fromEntries(withDistinctKeys(keptEntries, meter));
 }
 
 /** A duplicate key's numbered spelling (`key (3)`) and the number in it. */
@@ -529,14 +537,16 @@ interface NumberedKey {
 
 /**
  * The first numbered spelling of `key` that is not in `taken`, trying `key (n)` for n counting up
- * from `firstCandidateNumber`.
+ * from `firstCandidateNumber`. `meter` hears of each spelling tried.
  */
 function firstFreeNumberedKey(
   key: string,
   taken: ReadonlySet<string>,
   firstCandidateNumber: number,
+  meter: WorkMeter,
 ): NumberedKey {
   for (let duplicateNumber = firstCandidateNumber; ; duplicateNumber += 1) {
+    meter.count('duplicate-key-probe', 1);
     const spelling = `${key} (${duplicateNumber})`;
     if (!taken.has(spelling)) {
       return { spelling, duplicateNumber };
@@ -559,6 +569,7 @@ function firstFreeNumberedKey(
  */
 function withDistinctKeys(
   entries: readonly (readonly [string, unknown])[],
+  meter: WorkMeter,
 ): readonly (readonly [string, unknown])[] {
   const taken = new Set<string>();
   const nextDuplicateNumberByKey = new Map<string, number>();
@@ -571,6 +582,7 @@ function withDistinctKeys(
       key,
       taken,
       nextDuplicateNumberByKey.get(key) ?? FIRST_DUPLICATE_KEY_NUMBER,
+      meter,
     );
     taken.add(numberedKey.spelling);
     nextDuplicateNumberByKey.set(key, numberedKey.duplicateNumber + 1);
@@ -585,23 +597,25 @@ function withDistinctKeys(
  * {@link MAX_REDACTION_DEPTH} is replaced by a placeholder rather than emitted unscanned.
  * Not idempotent: a second pass drops every key the first pass scrubbed, because the placeholder
  * contains `address`; production redacts each line exactly once, in the logger's `streamWrite`
- * hook ({@link redactSerializedLogLine}).
+ * hook ({@link redactSerializedLogLine}). `meter` (default: none) is told the values visited, the
+ * duplicate-key spellings tried, and the scrubbing work; it never changes the result.
  */
-export function redactLogRecord(value: unknown): unknown {
-  return redactAtDepth(value, 0);
+export function redactLogRecord(value: unknown, meter: WorkMeter = NO_WORK_METER): unknown {
+  return redactAtDepth(value, 0, meter);
 }
 
 /**
  * pino `hooks.streamWrite`: sees the fully serialised line (bindings, `msg`, `err`), so it is the one
  * place redaction cannot be bypassed. Unparseable input falls back to scrubbing the raw text.
+ * `meter` (default: none) is told the redaction work; it never changes the result.
  */
-export function redactSerializedLogLine(line: string): string {
+export function redactSerializedLogLine(line: string, meter: WorkMeter = NO_WORK_METER): string {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
   } catch {
     // Not JSON (pino only writes JSON, so this is defensive): scrub the text as-is.
-    return scrubStreetAddresses(line);
+    return scrubStreetAddresses(line, meter);
   }
-  return `${JSON.stringify(redactLogRecord(parsed))}\n`;
+  return `${JSON.stringify(redactLogRecord(parsed, meter))}\n`;
 }

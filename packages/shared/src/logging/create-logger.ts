@@ -116,7 +116,9 @@ export function createLogger(options: CreateLoggerOptions = {}): Logger {
       base: null,
       timestamp: pino.stdTimeFunctions.isoTime,
       serializers: { err: serializeError },
-      hooks: { streamWrite: redactSerializedLogLine },
+      // A wrapper, not the function itself: anything else pino might pass must never become the
+      // redactor's optional work meter.
+      hooks: { streamWrite: (line: string): string => redactSerializedLogLine(line) },
     },
     destination,
   );
