@@ -7,7 +7,9 @@
  * exact SQL text the build sends for child queries (one text in both modes, `= any($ids::uuid[])`).
  *
  * Each Index Cond must constrain its index's leading column (else the index is walked whole), and each
- * statement must use the indexes the design names for it.
+ * statement must use the indexes the design names for it. A scan of a partial index whose predicate
+ * the statement implies needs no Index Cond: the predicate is the condition. Statistics are refreshed
+ * with ANALYZE first, so the planner's choice does not depend on autovacuum timing.
  *
  * The only exemption: the 'all'-mode root queries (L1, B1, V1 without their key filter) read every
  * row once per build by definition. They are not EXPLAINed here; their keyed form is.
@@ -18,9 +20,12 @@ import {
   type RecordedStatement,
   useTestDatabase,
 } from '@just-us/db/testing';
-import type pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import {
+  PLANNING_TEST_TIMEOUT_MILLIS,
+  prepareForPlanning,
+  readIndexFacts,
+} from '../../testing/query-plan-database.js';
 import {
   collectIndexNames,
   explainResultSchema,
@@ -74,33 +79,18 @@ const EXPECTED_INDEXES: Readonly<Record<string, readonly (string | readonly stri
   ],
 };
 
-const leadingColumnRowSchema = z.object({ index_name: z.string(), leading_column: z.string() });
-
-/** Index name → its first column, for every index in the public schema. */
-async function readLeadingColumns(pool: pg.Pool): Promise<ReadonlyMap<string, string>> {
-  const result = await pool.query(`
-    select index_class.relname as index_name, attribute.attname as leading_column
-    from pg_index index_entry
-    join pg_class index_class on index_class.oid = index_entry.indexrelid
-    join pg_namespace namespace on namespace.oid = index_class.relnamespace
-    join pg_attribute attribute
-      on attribute.attrelid = index_entry.indrelid and attribute.attnum = index_entry.indkey[0]
-    where namespace.nspname = 'public'`);
-  return new Map(
-    result.rows.map((row) => {
-      const parsed = leadingColumnRowSchema.parse(row);
-      return [parsed.index_name, parsed.leading_column];
-    }),
-  );
-}
-
 describe('every read-model query has an index to use', () => {
   const testDatabase = useTestDatabase();
-  let statements: ReadonlyArray<{ readonly name: string; readonly statement: RecordedStatement }> =
-    [];
-
+  // Each test inserts only what it needs: the scenario and filler are slow on a loaded machine, and the
+  // file must stay well inside the test-database lock budget other files wait on.
   beforeEach(async () => {
     await seedAll(testDatabase.db);
+  });
+
+  /** The scenario, then the 12 statements the readers send in keyed mode with one key each. */
+  async function recordKeyedStatements(): Promise<
+    ReadonlyArray<{ readonly name: string; readonly statement: RecordedStatement }>
+  > {
     await insertReadModelScenario(testDatabase.db);
     const recording = createRecordingDatabase(testDatabase.pool);
     await readLegislatorPages(recording.db, LEGISLATOR_PAGE_LIMITS, {
@@ -124,20 +114,12 @@ describe('every read-model query has an index to use', () => {
       expect(recorded).toHaveLength(names.length);
       return recorded.map((statement, index) => ({ name: names[index] ?? '?', statement }));
     };
-    statements = [
+    return [
       ...name(STATEMENT_NAMES.legislator, legislatorStatements),
       ...name(STATEMENT_NAMES.bill, billStatements),
       ...name(STATEMENT_NAMES.vote, voteStatements),
     ];
-  });
-
-  it('records the 12 statements the build sends', () => {
-    expect(statements.map((entry) => entry.name)).toEqual([
-      ...STATEMENT_NAMES.legislator,
-      ...STATEMENT_NAMES.bill,
-      ...STATEMENT_NAMES.vote,
-    ]);
-  });
+  }
 
   /** EXPLAINs one recorded statement with seq scans, hash and merge joins off; returns its plan. */
   async function explainForcingIndexes(statement: RecordedStatement): Promise<PlanNode> {
@@ -172,19 +154,32 @@ describe('every read-model query has an index to use', () => {
     if (allModeRoot === undefined) {
       throw new Error('readVotePages sent no statement');
     }
-    const leadingColumns = await readLeadingColumns(testDatabase.pool);
+    const indexes = await readIndexFacts(testDatabase.pool);
     expect(
-      findUnindexedAccess(await explainForcingIndexes(allModeRoot), leadingColumns),
+      findUnindexedAccess(await explainForcingIndexes(allModeRoot), indexes, allModeRoot.sql),
     ).not.toEqual([]);
   });
 
-  it('plans every statement on its design indexes, each constrained on its leading column', async () => {
-    const leadingColumns = await readLeadingColumns(testDatabase.pool);
+  it('records the 12 statements and plans each on its design indexes, constrained on the leading column', {
+    timeout: PLANNING_TEST_TIMEOUT_MILLIS,
+  }, async () => {
+    const statements = await recordKeyedStatements();
+    expect(statements.map((entry) => entry.name)).toEqual([
+      ...STATEMENT_NAMES.legislator,
+      ...STATEMENT_NAMES.bill,
+      ...STATEMENT_NAMES.vote,
+    ]);
+    // Production proportions, then fresh statistics: the plan must depend neither on the scenario's
+    // tiny row counts nor on when autovacuum last ran.
+    await prepareForPlanning(testDatabase.pool);
+    const indexes = await readIndexFacts(testDatabase.pool);
     const failures: string[] = [];
     for (const { name, statement } of statements) {
       const plan = await explainForcingIndexes(statement);
       failures.push(
-        ...findUnindexedAccess(plan, leadingColumns).map((problem) => `${name}: ${problem}`),
+        ...findUnindexedAccess(plan, indexes, statement.sql).map(
+          (problem) => `${name}: ${problem}`,
+        ),
       );
       const used = collectIndexNames(plan);
       for (const expected of EXPECTED_INDEXES[name] ?? []) {
