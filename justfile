@@ -211,6 +211,7 @@ web-check: web-build
     # controls only; a <textarea> would stop Enter from submitting. .htmlvalidate.json allows no comments.
     {{node_ts}} packages/web/scripts/validate-html.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
+    {{node_ts}} packages/web/scripts/check-sitemap.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
 
 # Part of `check` (M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium, first and largest page per type
