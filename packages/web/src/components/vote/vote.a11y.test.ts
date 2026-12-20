@@ -3,7 +3,8 @@
  * html-validate with the site's rules (long titles included), and the table structure a screen
  * reader relies on (caption first, scope on every header, one row header per row, the focusable
  * region named by the caption). The page is rendered through the Container API with its database
- * edges replaced: getSitePages is never reached because props carry the view.
+ * edges replaced: getSitePages is never reached because props carry the model, built here under
+ * explicit link gates (gated and published), never the live PAGE_TYPES.
  */
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +19,11 @@ import VoteResult from '@/components/vote/vote-result.astro';
 import VoteSubject from '@/components/vote/vote-subject.astro';
 import VotePage from '@/pages/votes/[...vote].astro';
 import type { DataFreshness } from '@/server/data-freshness';
+import type { PublishedLinkBuilders } from '@/server/published-link-builders';
 import type { VotePageView } from '@/server/read-models/vote-page-view';
+import { billPath, legislatorPath } from '@/server/site-routes';
 import { toVotePageModel } from '@/server/vote-page/vote-page-model';
+import { orderPositions } from '@/server/vote-page/vote-positions';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import { ALL_PAGE_TYPES_BUILT, NO_PAGE_TYPES_BUILT } from '@/testing/published-links-for-tests';
 import { renderAstroComponent } from '@/testing/render-astro';
@@ -32,7 +36,7 @@ vi.mock('@/server/build-database', () => ({
 
 vi.mock('@/server/site-pages', () => ({
   getSitePages: async () => {
-    throw new Error('template tests pass the view as props; getSitePages must not be called');
+    throw new Error('template tests pass the model as props; getSitePages must not be called');
   },
 }));
 
@@ -47,9 +51,20 @@ function parse(html: string): Document {
   return new JSDOM(html).window.document;
 }
 
-async function renderPage(view: VotePageView): Promise<string> {
+/** Renders the route with a model built under explicit link gates (never the live PAGE_TYPES). */
+async function renderPage(view: VotePageView, links: PublishedLinkBuilders): Promise<string> {
   // The container omits the doctype; the built pages carry it (build integration tests).
-  return `<!DOCTYPE html>${await renderAstroComponent(VotePage, { view })}`;
+  const model = toVotePageModel(view, links);
+  return `<!DOCTYPE html>${await renderAstroComponent(VotePage, { model })}`;
+}
+
+/** The legislator slug of each row a published model links, in row order. */
+function linkedSlugs(view: VotePageView): readonly string[] {
+  return orderPositions(view.positions).flatMap((position) =>
+    position.legislator === null || position.seatedInOtherChamberAtVote
+      ? []
+      : [position.legislator.slug],
+  );
 }
 
 describe.each(VOTE_FIXTURE_NAMES)('the vote page for %s', (name) => {
@@ -58,7 +73,7 @@ describe.each(VOTE_FIXTURE_NAMES)('the vote page for %s', (name) => {
   let document: Document;
 
   beforeAll(async () => {
-    html = await renderPage(view);
+    html = await renderPage(view, NO_PAGE_TYPES_BUILT);
     document = parse(html);
   });
 
@@ -136,9 +151,24 @@ describe.each(VOTE_FIXTURE_NAMES)('the vote page for %s', (name) => {
     expect(region?.getAttribute('aria-labelledby')).toBe(caption?.id);
   });
 
-  it('links no legislator or bill while those page types are unbuilt', () => {
+  it('gated: links no legislator or bill while those page types are unbuilt', () => {
     const internalLinks = [...document.querySelectorAll('main a[href^="/"]')];
     expect(internalLinks).toEqual([]);
+  });
+
+  it('published: links every matched name to legislatorPath and the bill to billPath, axe-clean', async () => {
+    const published = await renderPage(view, ALL_PAGE_TYPES_BUILT);
+    const publishedDocument = parse(published);
+    const rowHrefs = [...publishedDocument.querySelectorAll('tbody th a')].map((link) =>
+      link.getAttribute('href'),
+    );
+    expect(rowHrefs).toEqual(linkedSlugs(view).map((slug) => legislatorPath(slug)));
+    const billHrefs = [...publishedDocument.querySelectorAll('main a[href^="/bills/"]')].map(
+      (link) => link.getAttribute('href'),
+    );
+    expect(billHrefs).toEqual(view.bill === null ? [] : [billPath(view.bill.routeKey)]);
+    const findings = await runAxeOnHtml(published);
+    expect(findings, describeAxeFindings(findings)).toEqual([]);
   });
 
   it('marks the date up as a time element', () => {

@@ -4,15 +4,29 @@
  * only a fallback for exotic content; real pages must fit (M2-08 tester D1). Serves a built
  * dist/client with node:http on the loopback interface.
  */
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, normalize } from 'node:path';
-import { chromium } from 'playwright';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { type Browser, chromium } from 'playwright';
 import { z } from 'zod';
 
 export const REFLOW_VIEWPORT_WIDTH = 320;
 const LOOPBACK_HOST = '127.0.0.1';
+const execFileAsync = promisify(execFile);
+/** Playwright's CLI (its package `bin`), run with this Node so a fresh checkout needs nothing global. */
+const PLAYWRIGHT_CLI = join(
+  dirname(fileURLToPath(import.meta.resolve('playwright/package.json'))),
+  'cli.js',
+);
+/** Same browser `just a11y-browser` installs: the headless shell only (no full Chromium download). */
+const BROWSER_INSTALL_ARGUMENTS = ['install', '--only-shell', 'chromium'] as const;
+const INSTALL_TIMEOUT_MILLIS = 300_000;
+/** Playwright's message when the browser binary for this version is not downloaded yet. */
+const MISSING_BROWSER = /Executable doesn't exist|browserType\.launch: .*(install|download)/i;
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -59,13 +73,39 @@ function serveDirectory(root: string): Promise<Server> {
   return new Promise((resolve) => server.listen(0, LOOPBACK_HOST, () => resolve(server)));
 }
 
+/**
+ * Launches headless Chromium, installing Playwright's headless shell first when this checkout has
+ * never downloaded it (a fresh clone's `just check` then works). A failed install throws with the
+ * installer's output; any other launch failure propagates unchanged.
+ */
+export async function launchChromiumInstallingIfMissing(): Promise<Browser> {
+  try {
+    return await chromium.launch();
+  } catch (error) {
+    if (!(error instanceof Error) || !MISSING_BROWSER.test(error.message)) {
+      throw error;
+    }
+    try {
+      await execFileAsync(process.execPath, [PLAYWRIGHT_CLI, ...BROWSER_INSTALL_ARGUMENTS], {
+        timeout: INSTALL_TIMEOUT_MILLIS,
+      });
+    } catch (installError) {
+      throw new Error(
+        `Chromium is missing and \`playwright ${BROWSER_INSTALL_ARGUMENTS.join(' ')}\` failed; run it by hand (it needs network access once).`,
+        { cause: installError },
+      );
+    }
+    return chromium.launch();
+  }
+}
+
 /** Measures each URL path ('/votes/in/2026/senate/40') of the built site under `clientDirectory`. */
 export async function measureTableReflow(
   clientDirectory: string,
   urlPaths: readonly string[],
 ): Promise<readonly TableReflowMeasurement[]> {
   const server = await serveDirectory(clientDirectory);
-  const browser = await chromium.launch();
+  const browser = await launchChromiumInstallingIfMissing();
   try {
     const { port } = server.address() as AddressInfo;
     const page = await browser.newPage({ viewport: { width: REFLOW_VIEWPORT_WIDTH, height: 800 } });

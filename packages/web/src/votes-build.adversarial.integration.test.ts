@@ -1,7 +1,7 @@
 /**
- * Independent build-level attacks on the vote pages (M2-08): the page count equals the live votes in
- * the database (counted by SQL, not by the scenario's constants), and stored data that does not parse
- * aborts the build before any page is written, with the error code visible in Astro's log.
+ * Independent build-level attacks on the vote pages (M2-08): stored data that does not parse aborts
+ * the build before any page is written, with the error code visible in Astro's log. (The page count
+ * against a SQL count lives in votes-build.integration.test.ts, which already builds the scenario.)
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
@@ -100,27 +100,6 @@ describe('vote pages: build-level attacks (M2-08)', () => {
     }
     await dropTestWebLoginRole(testDatabase.pool, ATTACK_ROLE);
   });
-
-  it(
-    'emits exactly one page per live vote in the database, none for removed votes',
-    async () => {
-      const { rows } = await testDatabase.pool.query<{ live: string }>(
-        'select count(*)::text as live from votes where removed_at is null',
-      );
-      const live = Number(rows[0]?.live);
-      expect(live).toBeGreaterThan(0);
-      const outDirectory = await scratchDirectory();
-      const result = await runBuild(outDirectory, webDatabaseUrl);
-      expect(result.exitCode, result.output).toBe(0);
-      const votePages = (await htmlFilesUnder(join(outDirectory, 'client'))).filter((path) =>
-        path.startsWith('votes/'),
-      );
-      expect(votePages).toHaveLength(live);
-      expect(SCENARIO_VOTE_KEYS.removedVote.sourceId).toBe('in:2026:house:rc:5');
-      expect(votePages).not.toContain('votes/in/2026/house/5/index.html');
-    },
-    BUILD_TIMEOUT_MILLIS,
-  );
 
   it(
     'aborts before writing any page when a stored vote document list does not parse, naming the code',

@@ -23,7 +23,12 @@ import { type BuiltSite, listBuiltPages, readBuiltSite, readText } from '../scri
 import { checkPageWeights } from '../scripts/check-page-weight.js';
 import type { WebLoginRoleCredentials } from '../scripts/web-login-role.js';
 import { PAGE_TYPES } from './server/page-types.js';
-import { insertReadModelScenario } from './testing/read-model-scenario.js';
+import { publishedLinkBuilders } from './server/published-link-builders.js';
+import {
+  insertReadModelScenario,
+  SCENARIO_BILL_ROUTE_KEYS,
+  SCENARIO_LEGISLATOR_SLUGS,
+} from './testing/read-model-scenario.js';
 import {
   describeTableReflowFailures,
   measureTableReflow,
@@ -49,6 +54,9 @@ const VOTE_BUILD_TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = {
   roleName: 'justus_web_m2_08_integration',
   password: 'integration-only-password-08b2',
 };
+
+/** The gate the build itself uses (live PAGE_TYPES). */
+const BUILD_LINKS = publishedLinkBuilders();
 
 /** The scenario's vote pages (SCENARIO_VOTE_KEYS) at their votePath. */
 const BUILT_VOTE_PAGES = {
@@ -92,12 +100,17 @@ describe('vote pages build from the database (M2-08)', () => {
   const testDatabase = useTestDatabase();
   let outDirectory = '';
   let site: BuiltSite;
+  let liveVoteCount = 0;
 
   beforeAll(async () => {
     // useTestDatabase truncates before each test, not before beforeAll: rows a previous file left collide.
     await truncateAllTables(testDatabase.db);
     await seedAll(testDatabase.db);
     await insertReadModelScenario(testDatabase.db);
+    const { rows } = await testDatabase.pool.query<{ live: string }>(
+      'select count(*)::text as live from votes where removed_at is null',
+    );
+    liveVoteCount = Number(rows[0]?.live);
     const webDatabaseUrl = await createTestWebLoginRole(
       testDatabase.pool,
       resolveTestDatabaseConnectionString(),
@@ -134,6 +147,8 @@ describe('vote pages build from the database (M2-08)', () => {
       [BUILT_VOTE_PAGES.house, BUILT_VOTE_PAGES.indianaSenate, BUILT_VOTE_PAGES.senate].sort(),
     );
     expect(readText(site, BUILT_VOTE_PAGES.removed)).toBeUndefined();
+    // Counted by SQL, not by the scenario's constants (folded in from the tester's attack file).
+    expect(votePages).toHaveLength(liveVoteCount);
   });
 
   it('passes the dist audit, the weight budgets and html-validate', async () => {
@@ -148,11 +163,22 @@ describe('vote pages build from the database (M2-08)', () => {
     expect(textOf(document, 'h1')).toBe('On Passage: H.R. 5');
     expect(textOf(document, 'caption')).toBe("Indiana's 2 U.S. House members: 2 yes");
     expect(textOf(document, '.vote-totals')).toContain('430');
-    const rowHeaders = [...document.querySelectorAll('tbody th')].map((cell) =>
-      cell.innerHTML.trim(),
+    const rows = [...document.querySelectorAll('tbody th')];
+    expect(rows.map((cell) => cell.textContent?.trim())).toEqual([
+      'Test Representative CD-07',
+      'Unresolved',
+    ]);
+    // The build links through the live gate: the matched member links to their exact
+    // legislatorPath once legislator pages are built, and is plain text before; the unresolved
+    // voter never links. (Both gate states over every fixture: vote.a11y.test.ts.)
+    const expectedHref = BUILD_LINKS.legislatorHref(
+      SCENARIO_LEGISLATOR_SLUGS.federalRepresentative,
     );
-    // Legislator pages are not built yet, so no name links (M2-06 link gating).
-    expect(rowHeaders).toEqual(['Test Representative CD-07', 'Unresolved']);
+    expect(rows[0]?.querySelector('a')?.getAttribute('href') ?? null).toBe(expectedHref);
+    expect(rows[1]?.querySelector('a')).toBeNull();
+    expect(document.querySelector('main a[href^="/bills/"]')?.getAttribute('href') ?? null).toBe(
+      BUILD_LINKS.billHref(SCENARIO_BILL_ROUTE_KEYS.federalHouseBill),
+    );
     expect(document.body.textContent).toContain('Names without a link are printed as they appear');
   });
 
@@ -180,6 +206,11 @@ describe('vote pages build from the database (M2-08)', () => {
     );
     expect(rowHeaders).toContain('Representative');
     expect(rowHeaders).not.toContain('Test State Representative HD-97');
+    // The guard's printed name never links, whatever the gate.
+    const printed = [...document.querySelectorAll('tbody th')].find(
+      (cell) => cell.textContent?.trim() === 'Representative',
+    );
+    expect(printed?.querySelector('a')).toBeNull();
     // Stored counts (3 yes, 1 no, 1 not voting) disagree with the live positions: shown as stored.
     expect(textOf(document, '.vote-totals')).toContain('Did not vote (includes excused)');
   });
