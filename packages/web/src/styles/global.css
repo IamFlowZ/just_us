@@ -125,6 +125,11 @@
     font-size: 0.875em;
   }
 
+  /* A table that breaks across pages repeats its column headers. */
+  thead {
+    display: table-header-group;
+  }
+
   tr,
   h2,
   h3 {
