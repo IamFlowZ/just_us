@@ -142,17 +142,6 @@ const READER_MEDIA_TYPES = [
   'application/pdf',
 ] as const satisfies readonly ReaderMediaType[];
 
-/** The only URL schemes a stored link may be rendered with; anything else is never an href. */
-const READER_URL_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
-
-/** True for an absolute http(s) URL. `javascript:`, `data:`, relative and unparsable URLs are not. */
-export function isReaderUrl(url: string): boolean {
-  if (!URL.canParse(url)) {
-    return false;
-  }
-  return READER_URL_PROTOCOLS.has(new URL(url).protocol);
-}
-
 /** Roles each level stores (M2-05 closes the vocabulary; the page refuses anything else too). */
 const FEDERAL_SPONSORSHIP_ROLES: ReadonlySet<SponsorshipRole> = new Set(['sponsor', 'cosponsor']);
 const INDIANA_SPONSORSHIP_ROLES: ReadonlySet<SponsorshipRole> = new Set(INDIANA_SPONSOR_ROLE_ORDER);
@@ -221,16 +210,14 @@ export function collapseDuplicateActions(
 }
 
 /**
- * text/html first, then application/pdf; other types skipped; at most one of each; only http(s)
- * URLs (the read model already refuses others; this is defence in depth). Pure.
+ * text/html first, then application/pdf; other types skipped; at most one of each. Every URL is
+ * already an absolute http(s) URL (read boundary: reader-url.ts). Pure.
  */
 export function selectReaderLinks(
   links: BillVersionView['links'],
 ): readonly { readonly mediaType: ReaderMediaType; readonly url: string }[] {
   return READER_MEDIA_TYPES.flatMap((mediaType) => {
-    const link = links.find(
-      (candidate) => candidate.mediaType === mediaType && isReaderUrl(candidate.url),
-    );
+    const link = links.find((candidate) => candidate.mediaType === mediaType);
     return link === undefined ? [] : [{ mediaType, url: link.url }];
   });
 }
@@ -241,7 +228,7 @@ export function toMetaDescription(title: string): string {
 }
 
 function officialPage(url: string | null): BillPageModel['officialPage'] {
-  if (url === null || !isReaderUrl(url)) {
+  if (url === null) {
     return null;
   }
   const host = new URL(url).hostname.replace(/^www\./, '');

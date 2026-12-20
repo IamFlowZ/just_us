@@ -15,7 +15,7 @@ const { document } = Astro.props;
     block.kind === 'paragraph' ? (
       <p class="mb-4"><SummaryInlines inlines={block.inlines} /></p>
     ) : block.ordered ? (
-      <ol class="mb-4 list-decimal pl-6">{block.items.map((item) => <li><SummaryInlines inlines={item} /></li>)}</ol>
+      <ol class="mb-4 list-decimal pl-6">{block.items.map((item, index) => <li value={block.numbers[index] ?? undefined}><SummaryInlines inlines={item} /></li>)}</ol>
     ) : (
       <ul class="mb-4 list-disc pl-6">{block.items.map((item) => <li><SummaryInlines inlines={item} /></li>)}</ul>
     ),

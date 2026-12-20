@@ -43,19 +43,36 @@ describe('parseSummaryMarkdown: blocks', () => {
         kind: 'list',
         ordered: false,
         items: [[text('covers sleep apnea;')], [text('expands testing.')]],
+        numbers: [null, null],
       },
     ]);
   });
 
   it('reads an ordered list when the first marker is a number', () => {
     expect(parseSummaryMarkdown('1. one\n2. two').blocks).toEqual([
-      { kind: 'list', ordered: true, items: [[text('one')], [text('two')]] },
+      { kind: 'list', ordered: true, items: [[text('one')], [text('two')]], numbers: [1, 2] },
     ]);
   });
 
   it('flattens nested items and keeps their text', () => {
     expect(parseSummaryMarkdown('- outer\n  1. inner\n- next').blocks).toEqual([
-      { kind: 'list', ordered: false, items: [[text('outer')], [text('inner')], [text('next')]] },
+      {
+        kind: 'list',
+        ordered: false,
+        items: [[text('outer')], [text('inner')], [text('next')]],
+        numbers: [null, 1, null],
+      },
+    ]);
+  });
+
+  it('keeps the source numbers of an ordered list that does not start at 1', () => {
+    expect(parseSummaryMarkdown('3. three\n4. four\n1. restarted').blocks).toEqual([
+      {
+        kind: 'list',
+        ordered: true,
+        items: [[text('three')], [text('four')], [text('restarted')]],
+        numbers: [3, 4, 1],
+      },
     ]);
   });
 

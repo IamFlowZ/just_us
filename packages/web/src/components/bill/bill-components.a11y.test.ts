@@ -209,7 +209,11 @@ describe('summary-body.astro renders text, never markup (S8)', () => {
     });
     expect(html).toContain('<p class="mb-4"><strong>Bold</strong> and <em>soft</em><br>next</p>');
     expect(html).toMatch(/<ul class="mb-4 list-disc pl-6"><li>one<\/li><li>two<\/li><\/ul>/);
-    expect(html).toMatch(/<ol class="mb-4 list-decimal pl-6"><li>first<\/li><\/ol>/);
+    expect(html).toMatch(/<ol class="mb-4 list-decimal pl-6"><li value="1">first<\/li><\/ol>/);
+    const renumbered = await renderAstroComponent(SummaryBody, {
+      document: parseSummaryMarkdown('3. three\n4. four'),
+    });
+    expect(renumbered).toContain('<li value="3">three</li><li value="4">four</li>');
     expect(
       await renderAstroComponent(SummaryInlines, { inlines: [{ kind: 'text', text: '<b>' }] }),
     ).toBe('&lt;b&gt;');

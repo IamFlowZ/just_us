@@ -13,7 +13,6 @@ import { billPath, legislatorPath, votePath } from '../site-routes.js';
 import {
   type BillPageModel,
   collapseDuplicateActions,
-  isReaderUrl,
   META_DESCRIPTION_MAX_CHARACTERS,
   orderActionsNewestFirst,
   orderVersions,
@@ -457,23 +456,7 @@ describe('roll calls', () => {
   });
 });
 
-describe('stored links and roles the page refuses', () => {
-  it.each([
-    ['https://www.congress.gov/a.htm', true],
-    ['http://iga.in.gov/a.pdf', true],
-    ['javascript:alert(1)', false],
-    ['data:text/html,x', false],
-    ['/relative/path', false],
-    ['not a url', false],
-  ] as const)('isReaderUrl(%j) is %s', (url, expected) => {
-    expect(isReaderUrl(url)).toBe(expected);
-  });
-
-  it('never selects a non-http link, and never links a non-http official page', () => {
-    expect(selectReaderLinks([{ mediaType: 'text/html', url: 'javascript:alert(1)' }])).toEqual([]);
-    expect(model({ ...HR_1, officialPageUrl: 'javascript:alert(1)' }).officialPage).toBeNull();
-  });
-
+describe('roles the page refuses', () => {
   it.each([
     ['an Indiana bill', HB_1001, 'frobnicator'],
     ['a federal bill', loadBillPageFixture('hr-9535-119'), 'author'],

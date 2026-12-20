@@ -19,6 +19,12 @@ export type SummaryBlock =
       readonly kind: 'list';
       readonly ordered: boolean;
       readonly items: readonly (readonly SummaryInline[])[];
+      /**
+       * Per item, the number its source marker carried ('3.' → 3), or null for a '-' item. An
+       * ordered list renders it as <li value>, so a list that starts at 3, or a flattened nested
+       * list that restarts at 1, keeps the source's numbering.
+       */
+      readonly numbers: readonly (number | null)[];
     };
 
 export interface SummaryDocument {
@@ -196,6 +202,7 @@ function parseBlockLines(lines: readonly string[]): readonly SummaryBlock[] {
   const blocks: SummaryBlock[] = [];
   let paragraphLines: string[] = [];
   let listItems: (readonly SummaryInline[])[] = [];
+  let listNumbers: (number | null)[] = [];
   let listOrdered = false;
   const flushParagraph = (): void => {
     if (paragraphLines.length > 0) {
@@ -208,8 +215,9 @@ function parseBlockLines(lines: readonly string[]): readonly SummaryBlock[] {
   };
   const flushList = (): void => {
     if (listItems.length > 0) {
-      blocks.push({ kind: 'list', ordered: listOrdered, items: listItems });
+      blocks.push({ kind: 'list', ordered: listOrdered, items: listItems, numbers: listNumbers });
       listItems = [];
+      listNumbers = [];
     }
   };
   for (const line of lines) {
@@ -227,6 +235,7 @@ function parseBlockLines(lines: readonly string[]): readonly SummaryBlock[] {
     const inlines = parseInlines(itemText);
     if (inlines.length > 0) {
       listItems.push(inlines);
+      listNumbers.push(ORDERED_MARKER.test(marker) ? Number.parseInt(marker, 10) : null);
     }
   }
   flushParagraph();

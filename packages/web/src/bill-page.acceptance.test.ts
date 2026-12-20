@@ -31,6 +31,7 @@ import type {
   BillRollCallView,
   OfficialSummaryCandidate,
 } from '@/server/read-models/bill-page-view';
+import { parseBillVersionLinks } from '@/server/read-models/bill-version-links';
 import { isPageTypeBuilt, legislatorPath, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import { renderAstroComponent } from '@/testing/render-astro';
@@ -1027,17 +1028,17 @@ describe('versions', () => {
     );
   });
 
-  it('link URLs with a script scheme are not rendered as links', async () => {
-    const base = loadBillPageFixture('hr-275-119');
-    const only = base.versions[0];
-    if (only === undefined) {
-      throw new Error('fixture has a version');
-    }
-    const html = await renderView({
-      ...base,
-      versions: [{ ...only, links: [{ mediaType: 'text/html', url: 'javascript:alert(1)' }] }],
-    });
-    expect(attributeNames(documentOf(html))).toEqual([]);
+  it('link URLs with a script scheme are not rendered as links', () => {
+    // Refused at the read boundary (review: the page model no longer filters): a stored
+    // javascript: link stops the build with WEB_STORED_DATA_INVALID before any page renders.
+    expect(
+      errorCodeOf(() =>
+        parseBillVersionLinks(
+          [{ media_type: 'text/html', url: 'javascript:alert(1)' }],
+          'hr-275-119 ih',
+        ),
+      ),
+    ).toBe('WEB_STORED_DATA_INVALID');
   });
 });
 
@@ -1087,7 +1088,9 @@ describe('roll calls and link gating', () => {
   });
 
   it('only the family that is built is linked', () => {
-    const onlyVotes = publishedLinkBuilders({ ...PAGE_TYPES, vote: PAGE_TYPES.bill });
+    // Legislator pages are built on main (M2-06), so the table without that row stands in.
+    const { legislator: _legislatorRow, ...withoutLegislators } = PAGE_TYPES;
+    const onlyVotes = publishedLinkBuilders({ ...withoutLegislators, vote: PAGE_TYPES.bill });
     expect(onlyVotes.legislatorHref('a-b')).toBeNull();
     const view = loadBillPageFixture('hr-1-119');
     const key = view.rollCalls[0]?.voteRouteKey;
