@@ -9,7 +9,7 @@
  * into the image), SITE_ORIGIN, WEB_DATABASE_URL (read-only role; also what the build reads).
  */
 import { spawn } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
@@ -272,7 +272,8 @@ export function parseReleaseSiteInvocation(
   return {
     kind: 'ok',
     options: {
-      siteRoot,
+      // Absolute: the build runs with packages/web as its working directory.
+      siteRoot: resolve(siteRoot),
       force: parsedArguments.data.force,
       keep: parsedArguments.data.keep,
       gitRevision: parsedEnvironment.data.JUST_US_GIT_REVISION,

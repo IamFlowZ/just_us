@@ -234,6 +234,11 @@ describe('parseReleaseSiteInvocation', () => {
     });
   });
 
+  it('resolves a relative --site-root against the working directory', () => {
+    const parsed = parseReleaseSiteInvocation(['--site-root', 'relative/site'], environment);
+    expect(parsed.kind === 'ok' && parsed.options.siteRoot).toBe(join(process.cwd(), 'relative/site'));
+  });
+
   it('takes --site-root, --force, --keep and SITE_ORIGIN', () => {
     const parsed = parseReleaseSiteInvocation(['--site-root', '/tmp/s', '--force', '--keep', '3'], {
       ...environment,
