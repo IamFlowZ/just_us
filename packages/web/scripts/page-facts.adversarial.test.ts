@@ -40,6 +40,25 @@ function oracle(html: string) {
             .filter(([, value]) => value !== null && value !== ''),
         ),
       ),
+      // M2-09: the facts the self-hosting and third-party checks read.
+      scriptSources: [...document.querySelectorAll('script[src]')].map(
+        (script) => script.getAttribute('src') ?? '',
+      ),
+      inlineScriptTexts: [...document.querySelectorAll('script:not([src])')].map(
+        (script) => script.textContent ?? '',
+      ),
+      styleTexts: [...document.querySelectorAll('style')].map((style) => style.textContent ?? ''),
+      styleAttributes: [...document.querySelectorAll('[style]')].map(
+        (element) => element.getAttribute('style') ?? '',
+      ),
+      links: [...document.querySelectorAll('link[href]')].map((link) => ({
+        href: link.getAttribute('href') ?? '',
+        relations: (link.getAttribute('rel') ?? '')
+          .toLowerCase()
+          .split(/[ \t\n\f\r]+/)
+          .filter((relation) => relation !== ''),
+        as: link.getAttribute('as'),
+      })),
     };
   } finally {
     dom.window.close();
@@ -118,6 +137,8 @@ const CASES: Readonly<Record<string, string>> = {
   formattingMisnest: '<html lang="en"><body><b><p><a href="/x"></b></p></a><h1>a<h1>b',
   isindexAndFrameset: '<html lang="en"><frameset><frame src="/f1"></frameset>',
   selectNested: '<html lang="en"><body><select><option><a href="/s">x</a></select><button><button>',
+  linksStylesAndInlineScripts:
+    '<html lang="en"><head><LINK REL="Preload  Font" AS="font" HREF="https://f.example/x.woff2" crossorigin><link rel="icon" href="//cdn.example/i.ico"><link href="/no-rel.css"><link rel="canonical"><style>@import url(https://f.example/a.css);</style><STYLE>b{}</STYLE><script>fetch("//t.example/p")</script><script src="/s.js">ignored</script><script type="module">import("/m.js")</script></head><body><div style="background:url(//cdn.example/x.png)"></div><p STYLE="">s</p><svg><style>c{}</style><script>svg()</script></svg><noscript><style>n{}</style></noscript><template><style>t{}</style></template></body></html>',
 };
 
 describe('extractPageFacts against a jsdom oracle on hostile markup', () => {

@@ -37,6 +37,31 @@ function clientServing(body: unknown) {
 }
 
 describe('lookupLegislatorsForAddress without a database', () => {
+  it('never calls a database function on a miss, and calls it once the address resolves', async () => {
+    let calls = 0;
+    const database = async () => {
+      calls += 1;
+      return untouchableDatabase();
+    };
+    const http = createHttpClient({
+      fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+      clock: instantClock(FIXED_NOW),
+    });
+    const miss = await lookupLegislatorsForAddress(
+      { http, db: database, clock },
+      addressOf(NO_MATCH_FIXTURE.input),
+    );
+    expect(miss.ok).toBe(false);
+    expect(calls).toBe(0);
+    await expect(
+      lookupLegislatorsForAddress(
+        { http, db: database, clock },
+        addressOf(STATEHOUSE_FIXTURE.input),
+      ),
+    ).rejects.toThrow('The database was touched');
+    expect(calls).toBe(1);
+  });
+
   it('returns a no-match over both address lists, in two requests, before any database access', async () => {
     const spy = spyOnFetch(replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }));
     const http = createHttpClient({ fetch: spy.fetch, clock: instantClock(FIXED_NOW) });

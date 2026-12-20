@@ -1,5 +1,7 @@
 ---
 /** The banner landmark: the site name (a link home) and the primary navigation. */
+import { LOOKUP_FORM_PATH } from '@/server/lookup/lookup-paths';
+
 export interface Props {
   readonly siteName: string;
 }
@@ -13,6 +15,7 @@ const { siteName } = Astro.props;
     <nav aria-label="Primary">
       <ul class="flex flex-wrap gap-4">
         <li><a href="/">Home</a></li>
+        <li><a href={LOOKUP_FORM_PATH}>Find your legislators</a></li>
       </ul>
     </nav>
   </div>

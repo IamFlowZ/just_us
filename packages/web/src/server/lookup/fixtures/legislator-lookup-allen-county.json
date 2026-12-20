@@ -1,0 +1,120 @@
+{
+  "asOfDate": "2026-12-19",
+  "cycle": "2022",
+  "representations": {
+    "congressional": {
+      "seat": "congressional",
+      "district": {
+        "id": "72c871da-4d1c-464e-9c2c-58d4e1fbfde1",
+        "code": "IN-CD-03",
+        "name": "Indiana's 3rd congressional district",
+        "level": "federal",
+        "chamber": "house",
+        "number": 3,
+        "censusGeoid": "1803",
+        "cycle": "2022"
+      },
+      "seatCount": 1,
+      "legislators": [
+        {
+          "legislatorId": "c5a6bc29-3aec-4620-97f6-f20f2e978a0b",
+          "slug": "marlin-a-stutzman",
+          "displayName": "Marlin A. Stutzman",
+          "party": "Republican",
+          "level": "federal",
+          "chamber": "house",
+          "termStartOn": "2025-01-03",
+          "termEndOn": null
+        }
+      ]
+    },
+    "usSenate": {
+      "seat": "usSenate",
+      "district": {
+        "id": "a4ea8d41-9631-4042-b26e-e621aaaa6cae",
+        "code": "IN-US-SEN",
+        "name": "Indiana (statewide, U.S. Senate)",
+        "level": "federal",
+        "chamber": "senate",
+        "number": null,
+        "censusGeoid": null,
+        "cycle": "2022"
+      },
+      "seatCount": 2,
+      "legislators": [
+        {
+          "legislatorId": "d99342f7-71a5-4e3c-9127-03a214630817",
+          "slug": "jim-banks",
+          "displayName": "Jim Banks",
+          "party": "Republican",
+          "level": "federal",
+          "chamber": "senate",
+          "termStartOn": "2025-01-03",
+          "termEndOn": null
+        },
+        {
+          "legislatorId": "c1dea360-6f34-4863-bbc9-86851d9cbe64",
+          "slug": "todd-young",
+          "displayName": "Todd Young",
+          "party": "Republican",
+          "level": "federal",
+          "chamber": "senate",
+          "termStartOn": "2025-01-03",
+          "termEndOn": null
+        }
+      ]
+    },
+    "stateSenate": {
+      "seat": "stateSenate",
+      "district": {
+        "id": "389c3bd7-2c67-4624-95cd-0a87865226ce",
+        "code": "IN-SD-16",
+        "name": "Indiana Senate District 16",
+        "level": "state",
+        "chamber": "senate",
+        "number": 16,
+        "censusGeoid": "18016",
+        "cycle": "2022"
+      },
+      "seatCount": 1,
+      "legislators": [
+        {
+          "legislatorId": "b20d2a48-c6f8-453c-aadb-0cb5ba16af1d",
+          "slug": "justin-busch",
+          "displayName": "Justin Busch",
+          "party": "Republican",
+          "level": "state",
+          "chamber": "senate",
+          "termStartOn": "2025-11-18",
+          "termEndOn": null
+        }
+      ]
+    },
+    "stateHouse": {
+      "seat": "stateHouse",
+      "district": {
+        "id": "2fb816e8-4422-4a50-bd37-c0e8b7dca025",
+        "code": "IN-HD-82",
+        "name": "Indiana House District 82",
+        "level": "state",
+        "chamber": "house",
+        "number": 82,
+        "censusGeoid": "18082",
+        "cycle": "2022"
+      },
+      "seatCount": 1,
+      "legislators": [
+        {
+          "legislatorId": "4b3880c2-7c84-4528-abbb-8536706da23a",
+          "slug": "kyle-miller",
+          "displayName": "Kyle Miller",
+          "party": "Democratic",
+          "level": "state",
+          "chamber": "house",
+          "termStartOn": "2025-11-18",
+          "termEndOn": null
+        }
+      ]
+    }
+  }
+}

@@ -16,7 +16,8 @@ import {
   readText,
   toSiteFilePath,
 } from './built-site.js';
-import { extractPageFacts } from './page-facts.js';
+import { collectModuleClosure, partitionPageModuleUrls } from './island-assets.js';
+import { extractPageFacts, ISLAND_MODULE_ATTRIBUTES } from './page-facts.js';
 import { runWebScript } from './run-web-script.js';
 
 export const AUDIT_CHECKS = {
@@ -28,6 +29,9 @@ export const AUDIT_CHECKS = {
   skipLink: 'skip-link',
   reducedMotion: 'reduced-motion-rule',
   serverCodeInClient: 'server-code-in-client-bundle',
+  unresolvedModule: 'unresolved-module',
+  thirdPartyScript: 'third-party-script',
+  thirdPartyAsset: 'third-party-asset',
 } as const;
 
 export type AuditCheck = (typeof AUDIT_CHECKS)[keyof typeof AUDIT_CHECKS];
@@ -44,6 +48,20 @@ export const SERVER_CODE_MARKERS = ['drizzle-orm', 'pg-protocol'] as const;
 const CLIENT_SCRIPT_PATTERN = /^_astro\/.+\.m?js$/;
 /** The reduced-motion media query, whitespace removed (minified CSS has none). */
 const REDUCED_MOTION_QUERY = 'prefers-reduced-motion:reduce';
+/** Where every script the site serves lives: Astro's hashed client assets. */
+const CLIENT_ASSET_PREFIX = '_astro/';
+/** A URL inside an inline script: a scheme, or a protocol-relative //host.tld. */
+const URL_IN_INLINE_SCRIPT = /\bhttps?:|(?<![\w:\\])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
+/** A reference that leaves the origin: a scheme other than data:, or protocol-relative //host. */
+const CROSS_ORIGIN_REFERENCE = /^\s*(?:\/\/|(?!data:)[a-z][a-z0-9+.-]*:)/i;
+/** `@import` or `url(` pointing at another origin, in any CSS (inline or a linked stylesheet). */
+const CROSS_ORIGIN_CSS_REFERENCE =
+  /@import\s+(?:url\(\s*)?["']?\s*(?:\/\/|(?!data:)[a-z][a-z0-9+.-]*:)|url\(\s*["']?\s*(?:\/\/|(?!data:)[a-z][a-z0-9+.-]*:)/i;
+/**
+ * Link relations that never fetch anything (a canonical URL is absolute by nature). Every other
+ * `<link href>` must stay on this origin: fonts and styles are self-hosted (AC 5).
+ */
+const NON_FETCHING_LINK_RELATIONS: ReadonlySet<string> = new Set(['canonical']);
 
 /** The built file an internal page link resolves to: '/x' → 'x/index.html' or 'x'. */
 function resolvesToFile(site: BuiltSite, urlPath: string): boolean {
@@ -57,7 +75,12 @@ function resolvesToFile(site: BuiltSite, urlPath: string): boolean {
   return candidates.some((candidate) => site.files.has(candidate));
 }
 
-function auditPage(
+/**
+ * The structural checks for one page against the built site it links into. Exported for pages that
+ * exist only on demand (the lookup result states), which the route integration test audits against
+ * the fixture build's dist/client.
+ */
+export function auditPage(
   site: BuiltSite,
   relativePath: string,
   html: string,
@@ -92,6 +115,66 @@ function auditPage(
     }
   }
 
+  // Islands (M2-09): every module an island names must exist, and so must everything it imports.
+  for (const island of page.islands) {
+    for (const attribute of ISLAND_MODULE_ATTRIBUTES) {
+      const url = island[attribute];
+      if (url !== undefined && !site.files.has(toSiteFilePath(url) ?? '')) {
+        fail(
+          AUDIT_CHECKS.unresolvedModule,
+          `<astro-island ${attribute}="${url}"> resolves to no built file`,
+        );
+      }
+    }
+  }
+  const { sitePaths } = partitionPageModuleUrls(page.moduleUrls);
+  for (const { from, specifier } of collectModuleClosure(site, sitePaths).unresolved) {
+    if (from !== '(page)') {
+      fail(
+        AUDIT_CHECKS.unresolvedModule,
+        `${from} imports "${specifier}", which resolves to no built file`,
+      );
+    }
+  }
+  if (definition.javaScriptAllowed) {
+    for (const url of [...new Set([...page.scriptSources, ...page.moduleUrls])]) {
+      const path = toSiteFilePath(url);
+      if (path === undefined || !path.startsWith(CLIENT_ASSET_PREFIX)) {
+        fail(
+          AUDIT_CHECKS.thirdPartyScript,
+          `script ${url} is not a same-origin /${CLIENT_ASSET_PREFIX} asset`,
+        );
+      }
+    }
+    for (const text of page.inlineScriptTexts) {
+      if (URL_IN_INLINE_SCRIPT.test(text)) {
+        fail(AUDIT_CHECKS.thirdPartyScript, 'an inline script contains a URL');
+      }
+    }
+  } else if (page.islands.length > 0) {
+    fail(AUDIT_CHECKS.javaScript, '<astro-island> on a page type without JavaScript');
+  }
+
+  // Self-hosted fonts and styles (M2-09, AC 5): no cross-origin link, @import or url().
+  for (const link of page.links) {
+    const fetchesNothing =
+      link.relations.length > 0 &&
+      link.relations.every((relation) => NON_FETCHING_LINK_RELATIONS.has(relation));
+    if (CROSS_ORIGIN_REFERENCE.test(link.href) && !fetchesNothing) {
+      fail(
+        AUDIT_CHECKS.thirdPartyAsset,
+        `<link rel="${link.relations.join(' ')}"${link.as === null ? '' : ` as="${link.as}"`}> loads ${link.href} from another origin`,
+      );
+    }
+  }
+  if (
+    [...page.styleTexts, ...page.styleAttributes].some((css) =>
+      CROSS_ORIGIN_CSS_REFERENCE.test(css),
+    )
+  ) {
+    fail(AUDIT_CHECKS.thirdPartyAsset, 'an inline style imports or references another origin');
+  }
+
   if (page.documentLanguage !== 'en') {
     fail(AUDIT_CHECKS.documentStructure, '<html> lacks lang="en"');
   }
@@ -113,9 +196,15 @@ function auditPage(
     fail(AUDIT_CHECKS.skipLink, `the first focusable element is not a link to #${MAIN_CONTENT_ID}`);
   }
 
-  const stylesheets = page.stylesheetHrefs
+  const stylesheetPaths = page.stylesheetHrefs
     .map((href) => toSiteFilePath(href))
-    .flatMap((path) => (path === undefined ? [] : [readText(site, path) ?? '']));
+    .flatMap((path) => (path === undefined ? [] : [path]));
+  for (const path of stylesheetPaths) {
+    if (CROSS_ORIGIN_CSS_REFERENCE.test(readText(site, path) ?? '')) {
+      fail(AUDIT_CHECKS.thirdPartyAsset, `${path} imports or references another origin`);
+    }
+  }
+  const stylesheets = stylesheetPaths.map((path) => readText(site, path) ?? '');
   if (!stylesheets.some((css) => css.replace(/\s+/g, '').includes(REDUCED_MOTION_QUERY))) {
     fail(
       AUDIT_CHECKS.reducedMotion,

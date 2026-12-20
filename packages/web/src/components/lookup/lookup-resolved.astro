@@ -1,0 +1,72 @@
+---
+/**
+ * The result: the address the Census matched (revealed here, once: the only reveal site in
+ * packages/web), which address list it came from, a ZIP-change notice, then the legislators under
+ * one heading per level. Headings and lists, not a table, so it reflows and reads naturally. No
+ * script and no island.
+ */
+
+import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+import { LOOKUP_FORM_PATH } from '@/server/lookup/lookup-paths';
+import type { ResolvedView } from '@/server/lookup/lookup-view-model';
+
+export interface Props {
+  readonly view: ResolvedView;
+}
+
+const { view } = Astro.props;
+const copy = LOOKUP_COPY.resolved;
+const groupHeadingId = (index: number): string => `legislator-group-${index + 1}`;
+---
+
+<div class="mb-8 flex flex-col gap-3">
+  <p>
+    {copy.matchedLead}
+    <strong class="block text-xl">{view.matchedAddress.reveal()}</strong>
+  </p>
+  <p>{view.addressListSentence}</p>
+  {view.fallbackNote !== null && <p>{view.fallbackNote}</p>}
+  {
+    view.zipNotice !== null && (
+      <p class="rounded-md border-2 border-foreground p-3 font-medium">{view.zipNotice}</p>
+    )
+  }
+  <p><a href={LOOKUP_FORM_PATH}>{copy.notYourAddress}</a></p>
+</div>
+
+<p class="mb-6">{view.asOfSentence}</p>
+
+{
+  view.groups.map((group, index) => (
+    <section aria-labelledby={groupHeadingId(index)} class="mb-8">
+      <h2 id={groupHeadingId(index)} class="mb-3 text-2xl font-bold">
+        {group.heading}
+      </h2>
+      <ul class="flex flex-col gap-4">
+        {group.seats.flatMap((seat) =>
+          seat.holders.length === 0
+            ? [
+                <li>
+                  <span class="block font-medium">{seat.office}</span>
+                  <span class="block">{seat.districtName}</span>
+                  <span class="block text-muted-foreground">{copy.vacancy}</span>
+                </li>,
+              ]
+            : seat.holders.map((holder) => (
+                <li>
+                  <span class="block text-xl font-bold">
+                    {holder.href === null ? holder.name : <a href={holder.href}>{holder.name}</a>}
+                  </span>
+                  <span class="block">
+                    {seat.office}, {seat.districtName}
+                  </span>
+                  {holder.party !== null && <span class="block">{holder.party}</span>}
+                </li>
+              )),
+        )}
+      </ul>
+    </section>
+  ))
+}
+
+<p><a href={LOOKUP_FORM_PATH}>{copy.anotherAddress}</a></p>

@@ -1,0 +1,37 @@
+---
+/**
+ * Everything that is not an answer: invalid input (the form again, with the field error and an error
+ * summary), a request the route does not accept, too many lookups, busy, the Census unreachable, or
+ * our own error. A message, then the next step.
+ */
+import LookupForm from '@/components/lookup/lookup-form.vue';
+import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+import { LOOKUP_FORM_PATH } from '@/server/lookup/lookup-paths';
+import { PROBLEM_KINDS_WITH_FORM, type ProblemView } from '@/server/lookup/lookup-view-model';
+
+export interface Props {
+  readonly view: ProblemView;
+}
+
+const { view } = Astro.props;
+const showsForm = PROBLEM_KINDS_WITH_FORM.has(view.kind);
+---
+
+{
+  view.paragraphs.length > 0 && (
+    <div class="mb-6 flex flex-col gap-3">
+      {view.paragraphs.map((paragraph) => (
+        <p>{paragraph}</p>
+      ))}
+    </div>
+  )
+}
+{
+  showsForm ? (
+    <LookupForm client:idle initialProblem={view.fieldError?.reason ?? null} />
+  ) : (
+    <p>
+      <a href={LOOKUP_FORM_PATH}>{LOOKUP_COPY.problems.goToForm}</a>
+    </p>
+  )
+}

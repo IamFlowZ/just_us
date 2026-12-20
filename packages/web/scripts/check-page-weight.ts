@@ -1,8 +1,9 @@
 /**
  * `web-check` step: page weight per page type. For each page, gzip level 9 of the HTML plus each
- * linked same-origin stylesheet and module script (and that script's static imports, one level
- * deep) must fit the type's document budget; the latin woff2 files its stylesheets reference must
- * fit the font budget (woff2 is already compressed, so raw bytes). Pure core plus a thin command.
+ * linked same-origin stylesheet and every module the page loads (module scripts and Astro island
+ * component, renderer and before-hydration modules, with their imports followed transitively) must
+ * fit the type's document budget; the latin woff2 files its stylesheets reference must fit the font
+ * budget (woff2 is already compressed, so raw bytes). Pure core plus a thin command.
  */
 import { gzipSync } from 'node:zlib';
 import {
@@ -18,6 +19,7 @@ import {
   readText,
   toSiteFilePath,
 } from './built-site.js';
+import { collectModuleClosure, partitionPageModuleUrls } from './island-assets.js';
 import { extractPageFacts } from './page-facts.js';
 import { runWebScript } from './run-web-script.js';
 
@@ -25,7 +27,6 @@ const GZIP_LEVEL = 9;
 /** 'A': a page's font cost is the files serving the latin subset (others download on demand). */
 const LATIN_PROBE_CODE_POINT = 0x41;
 const FONT_FACE_BLOCK = /@font-face\s*\{([^}]*)\}/g;
-const STATIC_IMPORT = /(?:import|export)\s*(?:[^'"()]*?\sfrom\s*)?["'](\.{1,2}\/[^"']+)["']/g;
 
 export interface PageWeight<Name extends string = string> {
   readonly relativePath: string;
@@ -74,7 +75,7 @@ export function latinFontFiles(css: string, stylesheetPath: string): readonly st
   });
 }
 
-/** A url() or import specifier, made a site path relative to the file that references it. */
+/** A url() reference, made a site path relative to the file that references it. */
 function resolveAssetPath(reference: string, fromPath: string): readonly string[] {
   if (reference.startsWith('/')) {
     const path = toSiteFilePath(reference);
@@ -85,12 +86,6 @@ function resolveAssetPath(reference: string, fromPath: string): readonly string[
   }
   const base = new URL(`file:///${fromPath}`);
   return [decodeURIComponent(new URL(reference, base).pathname.slice(1))];
-}
-
-function staticImports(source: string, scriptPath: string): readonly string[] {
-  return [...source.matchAll(STATIC_IMPORT)].flatMap((match) =>
-    resolveAssetPath(match[1] ?? '', scriptPath),
-  );
 }
 
 /**
@@ -110,12 +105,28 @@ export interface LinkedFileMeasure {
   gzipByteLength(relativePath: string): number;
   rawByteLength(relativePath: string): number;
   text(relativePath: string): string;
+  /**
+   * Every file the given module entries load, transitively (island-assets collectModuleClosure),
+   * memoised per entry set: pages of one type share their islands, so each closure is walked once.
+   */
+  moduleClosure(entryPaths: readonly string[]): readonly string[];
 }
 
 export function createLinkedFileMeasure(site: BuiltSite): LinkedFileMeasure {
   const gzipLengths = new Map<string, number>();
   const texts = new Map<string, string>();
+  const closures = new Map<string, readonly string[]>();
   return {
+    moduleClosure(entryPaths) {
+      const key = entryPaths.join('\n');
+      const known = closures.get(key);
+      if (known !== undefined) {
+        return known;
+      }
+      const files = collectModuleClosure(site, entryPaths).files;
+      closures.set(key, files);
+      return files;
+    },
     gzipByteLength(relativePath) {
       const known = gzipLengths.get(relativePath);
       if (known !== undefined) {
@@ -158,9 +169,8 @@ export function measurePageWeight<Name extends string>(
 ): PageWeight<Name> {
   const page = extractPageFacts(html);
   const stylesheets = sitePaths(page.stylesheetHrefs);
-  const modules = sitePaths(page.moduleUrls);
-  const moduleImports = modules.flatMap((path) => staticImports(linkedFiles.text(path), path));
-  const linked = [...new Set([...stylesheets, ...modules, ...moduleImports])];
+  const modules = linkedFiles.moduleClosure(partitionPageModuleUrls(page.moduleUrls).sitePaths);
+  const linked = [...new Set([...stylesheets, ...modules])];
   const documentBytes =
     gzipByteLength(textEncoder.encode(html)) +
     linked.reduce((sum, path) => sum + linkedFiles.gzipByteLength(path), 0);

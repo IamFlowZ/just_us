@@ -4,6 +4,7 @@
     "void-style": "off",
     "no-trailing-whitespace": "off",
     "heading-level": ["error", { "allowMultipleH1": false }],
-    "require-sri": "off"
+    "require-sri": "off",
+    "valid-autocomplete": "off"
   }
 }

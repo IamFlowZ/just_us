@@ -50,6 +50,7 @@ export {
   type DistrictsBySeat,
   isRosterComplete,
   type LegislatorLookup,
+  listCurrentLegislators,
   listRepresentations,
 } from './lookup/assemble-legislator-lookup.js';
 export { INDIANA_CIVIL_TIME_ZONE, indianaCalendarDate } from './lookup/indiana-calendar-date.js';
@@ -57,10 +58,19 @@ export {
   type AddressLookup,
   type AddressLookupDependencies,
   type AddressLookupOptions,
+  type DatabaseSource,
   type DistrictLookupOptions,
   lookupLegislatorsForAddress,
   lookupLegislatorsForDistricts,
 } from './lookup/lookup-legislators.js';
+export {
+  ADDRESS_LIST_NAMES,
+  describeNoMatchGuidance,
+  NO_MATCH_EXAMPLE_ADDRESS,
+  NO_MATCH_EXAMPLE_INTERSECTION,
+  NO_MATCH_GUIDANCE_EXAMPLES,
+  type NoMatchGuidance,
+} from './lookup/no-match-guidance.js';
 export {
   listRecentSponsorships,
   listRecentVotePositions,
@@ -68,3 +78,4 @@ export {
   type RecentSponsorship,
   type RecentVotePosition,
 } from './lookup/recent-activity.js';
+export { checkZipCorrection, ZIP_CHECKS, type ZipCheck } from './lookup/zip-correction.js';
