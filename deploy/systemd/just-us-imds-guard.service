@@ -1,0 +1,14 @@
+# M2-10 §1: host-networked containers (web, jobs; uid 1000) must not reach the instance role.
+# Only root (the AWS CLI in dump/deploy, the SSM agent) may talk to IMDS. Idempotent: -C before -I.
+[Unit]
+Description=just us: block IMDS for every uid except root
+Before=docker.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -C OUTPUT -d 169.254.169.254/32 -m owner ! --uid-owner 0 -j REJECT 2>/dev/null || iptables -I OUTPUT 1 -d 169.254.169.254/32 -m owner ! --uid-owner 0 -j REJECT'
+
+[Install]
+WantedBy=multi-user.target

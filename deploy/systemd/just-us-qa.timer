@@ -1,0 +1,11 @@
+# M2-10 §7.4.
+[Unit]
+Description=Daily data-quality report, after the Indiana run
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 America/Indiana/Indianapolis
+Persistent=true
+
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+# M2-10 §7.4.
+[Unit]
+Description=Hourly federal ingest
+
+[Timer]
+OnCalendar=*-*-* *:17:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

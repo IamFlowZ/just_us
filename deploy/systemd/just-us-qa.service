@@ -1,0 +1,15 @@
+# M2-10 §7.4. Installed by deploy/install/install.sh.
+[Unit]
+Description=just us: data-quality report
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+OnFailure=just-us-unit-failed@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/just-us/host.env
+ExecStart=/srv/just-us/bin/just-us-job qa
+TimeoutStartSec=30min
+TimeoutStopSec=90
+# 3 = findings: fails the unit, so OnFailure records it.
