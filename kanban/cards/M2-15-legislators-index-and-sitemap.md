@@ -2,7 +2,7 @@
 id: M2-15
 title: Legislators index page and sitemap
 milestone: M2
-status: testing
+status: review
 depends_on: [M2-06, M2-07, M2-08]
 branch: null
 approvals:
@@ -32,3 +32,4 @@ M2-06 design note Q5 (2026-12-11).
 - 2026-12-20 all three page cards merged; moved to design (combined note, designer agent) under the blanket approval: readers and search engines need a way in besides the lookup form before launch.
 - 2026-12-20 combined note handed back: `docs/design/M2-15-legislators-index-and-sitemap.md`. `legislatorIndex` page type (≈ 8 KiB), groups U.S. Senate/House, Indiana Senate/House, Former members; `Intl.Collator` family-name order (`LegislatorPageView` gains `familyName`, fixtures re-recorded); prerendered endpoints `sitemap.xml.ts` (index) + `sitemap-[group].xml.ts` + `robots.txt.ts` from the same `getSitePages()` snapshot and path functions; `check-sitemap.ts` web-check step (both-direction match with built pages, page-type → group table enforced by the compiler); "All legislators" nav link. Gate 1 approved with all recommendations; worktree `.claude/worktrees/M2-15-index-sitemap`, test db `justus_m2_15_test`; moved to implementation.
 - 2026-12-20 implementation handed back (5 commits, 258aef6..e1e7d39): `familyName` on the view (column added to the query), `legislator-index/` model/copy/name order, `sitemap/` groups/paths/xml/robots/endpoints, `check-sitemap.ts` in web-check, "All legislators" in the header and home. Dev: 6,410 HTML pages, sitemap 6,409 URLs (3/198/3,928/2,280), index groups 2/9/50/100 + 37 former, index 10.9 of 60 KiB; web-check and a11y-browser pass. Fixture drift: tyler-johnson has votes again (M2-14), so the read-model no-votes case is allissa-impink. Check: only lock timeouts (M2-19 fixes) and shared timing. Moved to testing (tester agent).
+- 2026-12-20 tester: PASS, no defects (31 tests, commit e41bcd1): groups 2/9/50/100 + 37 former with end dates, ordering (Deery < DeLaney < DeVon, compound surnames, suffixes, accents stable), incoming/former date boundaries, 6,409 sitemap URLs = built pages minus 404, robots exact, check-sitemap rejects 20 planted faults, zero scripts, html-validate and audit pass on 6,410 pages, "All legislators" on every page type, neutral copy. Check: only shared timing budgets failed. Moved to review (reviewer agent).
