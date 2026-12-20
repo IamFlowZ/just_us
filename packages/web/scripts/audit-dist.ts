@@ -168,6 +168,32 @@ export function auditBuiltSite<Name extends string>(
   return [...pageFailures, ...chunkFailures];
 }
 
+/**
+ * How many built pages each page type has, in the table's declaration order (zero included), so
+ * a build that silently dropped a type's pages shows in the audit output ("legislator: 162 pages").
+ * Unclassified and ambiguous pages are counted by the audit's failures, not here.
+ */
+export function countPagesByType<Name extends string>(
+  site: BuiltSite,
+  pageTypes: Readonly<Record<Name, PageTypeDefinition>>,
+): ReadonlyMap<Name, number> {
+  const names = Object.keys(pageTypes) as Name[];
+  const classified = listBuiltPages(site).flatMap(({ relativePath }) => {
+    const page = classifyBuiltPageAgainst(relativePath, pageTypes);
+    return page.kind === 'classified' ? [page.pageType] : [];
+  });
+  return new Map(
+    names.map((name) => [name, classified.filter((pageType) => pageType === name).length]),
+  );
+}
+
+/** 'legislator: 162 pages' per type, one per line. */
+export function formatPageCounts(counts: ReadonlyMap<string, number>): string {
+  return [...counts]
+    .map(([name, count]) => `  ${name}: ${count} ${count === 1 ? 'page' : 'pages'}`)
+    .join('\n');
+}
+
 export function formatAuditFailures(failures: readonly AuditFailure[]): string {
   return failures
     .map((failure) => `  ${failure.relativePath}: [${failure.check}] ${failure.detail}`)
@@ -184,6 +210,7 @@ if (isDirectRun) {
     const site = await readBuiltSite(directory);
     const pages = listBuiltPages(site).length;
     const failures = auditBuiltSite(site, PAGE_TYPES);
+    console.error(formatPageCounts(countPagesByType(site, PAGE_TYPES)));
     if (failures.length > 0) {
       console.error(`audit-dist: ${failures.length} failure(s) over ${pages} page(s):`);
       console.error(formatAuditFailures(failures));

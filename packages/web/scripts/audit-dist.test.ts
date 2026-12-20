@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageTypeDefinition } from '../src/server/page-types.js';
-import { AUDIT_CHECKS, auditBuiltSite } from './audit-dist.js';
+import { AUDIT_CHECKS, auditBuiltSite, countPagesByType, formatPageCounts } from './audit-dist.js';
 import { builtSiteFromText } from './built-site.js';
 
 const PAGE_TYPES_UNDER_TEST = {
@@ -121,5 +121,21 @@ describe('auditBuiltSite', () => {
         detail: 'contains "drizzle-orm": a browser chunk imports server code',
       },
     ]);
+  });
+});
+
+describe('countPagesByType', () => {
+  it('counts classified pages per type in declaration order, zero included', () => {
+    const site = builtSiteFromText({
+      'index.html': page(''),
+      'stray/index.html': page(''),
+      [STYLESHEET]: MOTION_CSS,
+    });
+    const counts = countPagesByType(site, PAGE_TYPES_UNDER_TEST);
+    expect([...counts]).toEqual([
+      ['home', 1],
+      ['about', 0],
+    ]);
+    expect(formatPageCounts(counts)).toBe('  home: 1 page\n  about: 0 pages');
   });
 });

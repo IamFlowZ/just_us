@@ -1,6 +1,7 @@
 /**
- * `just a11y-browser` (optional; joins `check` from M2-06): the checks that need a real browser.
- * Serves dist/client with node:http, visits one page per page type in headless Chromium, and
+ * `just a11y-browser` (part of `just check` since M2-06): the checks that need a real browser.
+ * Serves dist/client with node:http, visits the first and the largest page of each page type
+ * (selectBrowserCheckPages) in headless Chromium, and
  * fails on any axe violation in light and dark (colour contrast and target size on), on
  * horizontal scrolling at a 320 px viewport (WCAG 1.4.10 reflow), or on a running animation under
  * prefers-reduced-motion.
@@ -12,8 +13,9 @@ import { extname, join, normalize } from 'node:path';
 import { AxeBuilder } from '@axe-core/playwright';
 import { chromium, type Page } from 'playwright';
 import { z } from 'zod';
-import { classifyBuiltPage, type PageTypeName } from '../src/server/page-types.js';
-import { listBuiltPages, readBuiltSite } from './built-site.js';
+import { PAGE_TYPES } from '../src/server/page-types.js';
+import { selectBrowserCheckPages } from './browser-check-pages.js';
+import { readBuiltSite } from './built-site.js';
 import { runWebScript } from './run-web-script.js';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -114,13 +116,7 @@ runWebScript(async () => {
     throw new Error('usage: a11y-browser.ts <dist/client directory>');
   }
   const site = await readBuiltSite(directory);
-  const onePagePerType = new Map<PageTypeName, string>();
-  for (const { relativePath } of listBuiltPages(site)) {
-    const classified = classifyBuiltPage(relativePath);
-    if (classified.kind === 'classified' && !onePagePerType.has(classified.pageType)) {
-      onePagePerType.set(classified.pageType, relativePath);
-    }
-  }
+  const pagesToCheck = selectBrowserCheckPages(site, PAGE_TYPES);
   const server = await serveDirectory(directory);
   const { port } = server.address() as AddressInfo;
   const browser = await chromium.launch();
@@ -129,13 +125,15 @@ runWebScript(async () => {
     // AxeBuilder opens helper pages in the page's context, so the context must be explicit.
     const context = await browser.newContext();
     const page = await context.newPage();
-    for (const [pageType, relativePath] of onePagePerType) {
+    for (const { pageType, relativePath, reason } of pagesToCheck) {
       const problems = await checkPage(
         page,
         `http://${LOOPBACK_HOST}:${port}${urlPathOf(relativePath)}`,
       );
       failures += problems.length;
-      console.error(`${pageType} (${relativePath}): ${problems.length === 0 ? 'pass' : 'FAIL'}`);
+      console.error(
+        `${pageType}, ${reason} (${relativePath}): ${problems.length === 0 ? 'pass' : 'FAIL'}`,
+      );
       for (const problem of problems) {
         console.error(`  ${problem}`);
       }
