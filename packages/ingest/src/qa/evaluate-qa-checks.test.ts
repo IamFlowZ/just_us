@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateQaChecks, hasFailingCheck, type QaReportSections } from './evaluate-qa-checks.js';
-import { QA_CHECK_IDS, type QaCheck, type QaCheckId, type QaUnresolvedRate } from './qa-report.js';
+import {
+  QA_CHECK_IDS,
+  type QaCheck,
+  type QaCheckId,
+  type QaUnresolvedRate,
+  type QaVoterChamberMismatch,
+} from './qa-report.js';
 import { QA_THRESHOLDS } from './qa-thresholds.js';
 import {
   digestCoverage,
@@ -38,11 +44,12 @@ function withRate(
 }
 
 describe('evaluateQaChecks', () => {
-  it('returns the 21 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
+  it('returns the 22 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
     const checks = evaluateQaChecks(healthySections());
     expect(checks.map((qaCheck) => qaCheck.id)).toEqual([...QA_CHECK_IDS]);
-    // M1-08's 19, plus indiana-digest-coverage and summaries-official-only (M2-11).
-    expect(QA_CHECK_IDS).toHaveLength(21);
+    // M1-08's 19, plus indiana-digest-coverage and summaries-official-only (M2-11), plus
+    // indiana-voter-chamber-mismatch (M2-14).
+    expect(QA_CHECK_IDS).toHaveLength(22);
     expect(checks.filter((qaCheck) => qaCheck.status !== 'pass')).toEqual([]);
     expect(hasFailingCheck(checks)).toBe(false);
   });
@@ -313,6 +320,65 @@ describe('Indiana', () => {
     expect(checkOf(name(11), 'indiana-voter-name-concentration')).toMatchObject({
       status: 'fail',
       observed: "'Walker G' (2026 house) on 11 votes",
+    });
+  });
+
+  describe('indiana-voter-chamber-mismatch (M2-14)', () => {
+    const blakeOnSenate: QaVoterChamberMismatch = {
+      session: '2026',
+      chamber: 'senate',
+      voterName: 'Johnson',
+      legislatorSlug: 'blake-johnson',
+      legislatorName: 'Blake Johnson',
+      kind: 'not-seated',
+      positions: 301,
+      votes: 301,
+    };
+    const zayNoTerms: QaVoterChamberMismatch = {
+      session: '2026',
+      chamber: 'senate',
+      voterName: 'Zay',
+      legislatorSlug: 'andy-zay',
+      legislatorName: 'Andy Zay',
+      kind: 'no-terms',
+      positions: 6,
+      votes: 6,
+    };
+    const withMismatches = (
+      voterChamberMismatches: readonly QaVoterChamberMismatch[],
+    ): QaReportSections => ({ ...healthySections(), voterChamberMismatches });
+
+    it('passes with no entries', () => {
+      expect(checkOf(withMismatches([]), 'indiana-voter-chamber-mismatch')).toEqual({
+        id: 'indiana-voter-chamber-mismatch',
+        status: 'pass',
+        observed:
+          "every live Indiana position is credited to a member seated in the vote's chamber that day",
+        expectation:
+          "no live Indiana position credited to a legislator without a live term in the vote's chamber on the vote date (fail); none credited to a legislator with no terms at all (warn)",
+      });
+    });
+
+    it('warns when only no-terms legislators are credited', () => {
+      expect(checkOf(withMismatches([zayNoTerms]), 'indiana-voter-chamber-mismatch')).toMatchObject(
+        {
+          status: 'warn',
+          observed: "2026 senate 'Zay' → andy-zay (no terms): 6 positions on 6 votes",
+        },
+      );
+    });
+
+    it('fails on any cross-chamber attribution, listing it first', () => {
+      const result = checkOf(
+        withMismatches([blakeOnSenate, zayNoTerms]),
+        'indiana-voter-chamber-mismatch',
+      );
+      expect(result).toMatchObject({
+        status: 'fail',
+        observed:
+          "2026 senate 'Johnson' → blake-johnson: 301 positions on 301 votes, 2026 senate 'Zay' → andy-zay (no terms): 6 positions on 6 votes",
+      });
+      expect(hasFailingCheck(evaluateQaChecks(withMismatches([blakeOnSenate])))).toBe(true);
     });
   });
 

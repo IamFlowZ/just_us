@@ -2,7 +2,7 @@
 id: M2-07
 title: Bill page
 milestone: M2
-status: design-approval
+status: implementation
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -42,3 +42,5 @@ Process: Page card (lighter process, agreed 2026-11-07): one combined research-a
 - 2026-12-11 combined note handed back: `docs/design/M2-07-bill-page.md`. `BillPageView` via `listBillRouteKeys()` + `readBillPage(db, key)` (M2-05); route `/bills/us/119/hr/1`, `/bills/in/2026/hb/1001` (3,928 pages: 2,993 federal, 935 Indiana); two-layer summary guard (query filter + per-level re-check that fails the build; sentinel test that `llm`/`human` text never reaches HTML); tiny parser for the exact CRS/LSA markdown, escaped text only, no `set:html` (test-enforced), no deps; text links from `bill_versions.links` (federal `text_url` is the GovInfo API, 401 without a key); federal/Indiana ordering differences documented; federal primary sponsor + cosponsor count read from `bills.raw` (only Indiana members are stored as sponsorships). Adopts M2-06's `site-routes.ts`/`isPageTypeBuilt`. Nine open questions (Q1 route shape; Q2 raise bill budget 60→80 KiB, H.R. 1 ≈ 58–62 KiB; Q3 latest of several current CRS rows + count; Q4 collapse 3,483 duplicate federal actions on the page only; Q5 newest first; Q6 latest action as status, derived status later; Q7 one shared link mechanism; Q8 sponsor from raw; Q9 no federal short titles at launch, follow-up card). Conflict to settle: M2-06 assumed `/bills/<slug>`.
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Designer amending the note for M2-05 §12 before implementation starts.
+- 2026-12-19 note amended to v0.2 for M2-05 §12 (batched `getSitePages().bills`, `BillSponsorshipView`, shared routes/patterns, 80 KiB budget, errors `WEB_UNOFFICIAL_SUMMARY`/`WEB_SUMMARY_INVARIANT`/`WEB_UNKNOWN_BILL_TYPE`, decisions table, no open questions). Orchestrator to-do at merge: schema.md rule 1 gains "bill pages use the natural key path (level, session, type, number)". Shared date module `calendar-dates.ts` assigned to M2-05. Implementation waits for M2-05 to merge.
+- 2026-12-19 M2-05 merged; worktree `.claude/worktrees/M2-07-bill-page`, branch `card/M2-07-bill-page`, test db `justus_m2_07_test`; moved to implementation.

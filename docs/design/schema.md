@@ -306,7 +306,7 @@ create table vote_positions (
   id             uuid primary key default gen_random_uuid(),
   vote_id        uuid not null references votes(id) on delete cascade,
   legislator_id  uuid references legislators(id),  -- null when the voter could not be resolved (reported by QA)
-  voter_key      text not null,                    -- bioguide id | LIS id | Open States person id | name fallback
+  voter_key      text not null,                    -- bioguide id | LIS id | Open States person id | name fallback (also when the chamber rule rejects the upstream id, M2-14)
   voter_name     text not null,
   option         vote_option not null,
   raw_option     text not null,                    -- 'Yea' | 'Nay' | 'Not Voting' | 'Excused' …
@@ -440,7 +440,9 @@ create table ingest_runs (
                                       --   failedByKind?, holdsExpired?, votesMoved? (M1-08; written only when non-zero),
                                       --   apiRequests, apiRequestsLastUtcDay, apiRequestsOnLastUtcDay (M1-12 request meter;
                                       --   legacy apiRequestsAfterStartDay is read, no longer written),
-                                      --   holdsExpiredOldestAt? (M1-12; written only with holdsExpired) }
+                                      --   holdsExpiredOldestAt? (M1-12; written only with holdsExpired),
+                                      --   positionsChamberCorrected?, positionsChamberUnattributed? (M2-14, indiana:bills; mapping-level,
+                                      --   re-reported every run while upstream stays wrong) }
   watermark   timestamptz,            -- max source_updated_at seen; next run's default --since
   source_modified_at timestamptz,   -- M1-08 (migration 0002): the source's own freshness stamp for the run — the Senate menu's
                                     -- Last-Modified, Open States' latest_bill_update — so staleness checks compare like with like

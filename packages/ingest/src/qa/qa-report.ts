@@ -23,6 +23,7 @@ export const QA_CHECK_IDS = [
   'indiana-votes-have-positions',
   'indiana-voters-resolved',
   'indiana-voter-name-concentration',
+  'indiana-voter-chamber-mismatch',
   'indiana-sponsors-resolved',
   'indiana-digest-coverage',
   'presiding-officer',
@@ -203,6 +204,28 @@ export interface QaPresidingOfficerCredits {
   }[];
 }
 
+/** How a live Indiana position is credited outside the vote's chamber (M2-14). */
+export const QA_VOTER_CHAMBER_MISMATCH_KINDS = [
+  /** Has live terms, none in the vote's chamber covering the vote date: fail. */
+  'not-seated',
+  /** No live term at all (hydrated former member): seat unknown, warn. */
+  'no-terms',
+] as const;
+/** One of {@link QA_VOTER_CHAMBER_MISMATCH_KINDS}. */
+export type QaVoterChamberMismatchKind = (typeof QA_VOTER_CHAMBER_MISMATCH_KINDS)[number];
+
+/** Live Indiana positions credited to a legislator not seated in the vote's chamber on the vote date. */
+export interface QaVoterChamberMismatch {
+  readonly session: string;
+  readonly chamber: Chamber;
+  readonly voterName: string;
+  readonly legislatorSlug: string;
+  readonly legislatorName: string;
+  readonly kind: QaVoterChamberMismatchKind;
+  readonly positions: number;
+  readonly votes: number;
+}
+
 /** Removed rows split into one-time re-keys and rows that vanished upstream. */
 export interface QaRemovals {
   readonly table: string;
@@ -337,6 +360,8 @@ export interface QaReport {
   readonly votes: readonly QaVoteGroup[];
   readonly unresolved: QaUnresolved;
   readonly presidingOfficer: readonly QaPresidingOfficerCredits[];
+  /** M2-14. Sorted by kind, session, chamber, voter name, slug. */
+  readonly voterChamberMismatches: readonly QaVoterChamberMismatch[];
   readonly removals: readonly QaRemovals[];
   readonly identity: QaIdentity;
   readonly runs: readonly QaScopeRuns[];

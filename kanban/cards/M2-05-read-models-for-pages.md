@@ -2,7 +2,7 @@
 id: M2-05
 title: Read models for pages
 milestone: M2
-status: implementation
+status: done
 depends_on: [M2-04]
 branch: null
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-19
     note: "'consider everything approved' (2026-12-19). Q1 hierarchical routes; Q2 five-minute AC = `just web-build` wall time on the production stand-in, `web-check` recorded not budgeted. Page notes absorb design §12."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-19
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer request-changes findings all fixed."
 created: 2026-11-07
 updated: 2026-12-19
 ---
@@ -20,8 +23,8 @@ Pure query functions for the legislator, bill and vote pages and for the lists t
 Process: Full pipeline.
 
 ## Acceptance criteria
-- [ ] Legislator: identity, current term and district, sponsorships by role, recent votes with position. Bill: identity, sponsors, actions, versions with official links, roll calls, the current official summary when one exists. Vote: question, result, totals, positions by legislator with party and district.
-- [ ] Integration tests against the seeded test database; every query has an index to use.
+- [x] Legislator: identity, current term and district, sponsorships by role, recent votes with position. Bill: identity, sponsors, actions, versions with official links, roll calls, the current official summary when one exists. Vote: question, result, totals, positions by legislator with party and district.
+- [x] Integration tests against the seeded test database; every query has an index to use.
 - [ ] The static build enumerates all 162 legislators, every tracked bill and every roll call from the production stand-in in under five minutes.
 
 ## Research
@@ -46,3 +49,7 @@ Process: Full pipeline.
 - 2026-12-11 design handed back: `docs/design/M2-05-read-models-for-pages.md`. `packages/web/src/server/read-models/` (no new package); one read per page type (`readLegislatorPages`, `readBillPages`, `readVotePages`) in a single read-only snapshot via `readSitePages`/`getSitePages()` (12 queries per build, batch ≈ 2.5 s on dev); M2-05 owns `site-routes.ts` + `route-patterns.ts`; errors `WEB_ROUTE_KEY_INVALID`, `WEB_STORED_DATA_INVALID`; index test with `enable_seqscan = off`; test builders move to `@just-us/db/testing`; no schema change (`votes.session_id` needs no index), no deps. Build estimate 45 s–2.5 min; implementer's first task is a throwaway full build timing. §12 lists the changes M2-06/07/08/09 must absorb (applied after gate 1). Two open questions (Q1 hierarchical routes; Q2 the five-minute AC is `just web-build` wall time on the production stand-in).
 - 2026-12-11 moved to design-approval (gate 1); open questions consolidated for Dakota by the orchestrator.
 - 2026-12-19 gate 1 approved with all recommendations under Dakota's blanket approval. Worktree `.claude/worktrees/M2-05-read-models`, branch `card/M2-05-read-models`, test db `justus_m2_05_test`; moved to implementation (implementer agent).
+- 2026-12-19 implementation handed back (12 commits, 3246f05..784a9c5). Spike timings on dev: `web-build` for all 6,370 pages 16.0 s wall (getSitePages 3.05 s), so `build.concurrency` stays 1; `web-enumeration` 162/3,928/2,280 matching the tables. But `web-check` at that page count: astro check 9 s, html-validate 82 s, and `audit-dist` + `check-page-weight` run OUT OF HEAP at the default size (with 12 GiB heap: 531 s and 237 s; machine under heavy load) → follow-up card M2-16 filed and started before any page card can merge. html-validate `long-title` (>70 chars) will fail long vote questions (M2-08 must shorten). H.R. 1 at 52.8 of 60 KiB with one summary. Shared `calendar-dates.ts` added (`formatCalendarDate`, `formatDisplayTime`; `formatDisplayDate` delegates). Deviations: `seat_found` flag on positions; stricter `votePath`; tie-break with empty by_whom throws; bare `is_current` for the partial index; recorded-statement snapshot check. Check: 7,378 passed, 5 M1-11 timing fails at load ≈ 30, green on re-run. Moved to testing (tester agent).
+- 2026-12-19 tester: PASS, no blocker/major (interrupted by the network outage, resumed). Contract type-identical to M2-06 §4.2 / M2-07 §3.1 / M2-08 §4.1; soft deletes/restores, summary filter matrix, seats, nine bad-data cases, snapshot isolation all pass; planted-query test proves the plan walker can fail; dev enumeration 162/3,928/2,280 with 0 dangling links. Minor: a federal bill with null `raw.sponsors[0]` throws `WEB_STORED_DATA_INVALID` and stops the build (design silent; dev unaffected) → reviewer to judge; `lsa` on a federal bill / `crs` on Indiana pass the read model and rely on M2-07's guard (by design). Check: 7,455 passed, 2 shared timing fails, 5 web files lock-timed-out in parallel and passed on re-run. Gap: the five-minute `web-build` timing needs the page cards. Moved to review (reviewer agent).
+- 2026-12-19 reviewer: request changes. Major (1): a federal bill discovered but not yet detail-fetched (`raw` = listing, `detail_fetched_at` null; normal between budgeted runs) throws `WEB_STORED_DATA_INVALID` and aborts the whole build, and reads a missing `cosponsors` as 0 → fix: select `detail_fetched_at`, return `federalSponsor: null`, `federalCosponsorCount: null` and a `detailPending` flag; keep fail-fast for fetched bills with broken raw; add the case to the scenario; M2-07 note gains the null-sponsor state. Minor (2) plan test accepts an Index Cond on a non-leading column → pin expected index names; (3) drizzle `transaction` masks the original error on a broken connection → wrap in `readSitePages`; (4) failed read cached for the process under web-dev → note. Nits: `EnumerationMismatchError` code, test-file export, outer-transaction detection. Follow-ups filed: M2-18 (QA check for federal bills unfetched for N runs; `latest_action_text` denormalisation vs removed actions). Fix pass sent to the implementer; then final check, merge.
+- 2026-12-19 fix pass (4279aed detailPending typed state + listing-raw fixture from ingest's recorded /bill/119; d56263a plan walk pins leading columns and design §5 index names, B4 accepts any of the three summaries indexes; 83b10f9 `WEB_SITE_READ_FAILED` with cause/rollbackError; 71a2c16 cache comment, `WEB_ENUMERATION_MISMATCH`). Check: 7,440 passed; db/web files lock-timed-out in parallel and passed on re-run; 2 shared timing budgets at load 25. web-check green. Merged to main (--no-ff). AC3 (five-minute web-build) is measured when the page cards land; dev enumeration now 198 legislators (Open States published the post-election roster: 37 inactive with closed terms).

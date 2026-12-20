@@ -8,11 +8,14 @@ import { PRESIDING_OFFICER_NAME_KEYS } from '../constants.js';
 import { normalizeNameKey } from '../map/names.js';
 import type { OpenStatesSponsorshipRecord } from '../records/bill-record.js';
 import {
+  findEntryByLegislatorId,
   heldSeatOn,
+  heldSeatOnWithOpenFirstTerm,
   type NameMatchTier,
   resolveByPersonId,
   resolveName,
   type VoterDirectory,
+  type VoterDirectoryEntry,
 } from './voter-directory.js';
 
 /** Stored resolutions that survive roster changes (step 4, "previous"). */
@@ -35,6 +38,8 @@ export const POSITION_RESOLUTION_METHODS = [
   'family-name',
   'presiding-officer',
   'previous',
+  /** The upstream id's legislator was not seated in the vote's chamber that day; the printed name named a member who was. */
+  'chamber-name',
 ] as const;
 /** One of {@link POSITION_RESOLUTION_METHODS}. */
 export type PositionResolutionMethod = (typeof POSITION_RESOLUTION_METHODS)[number];
@@ -46,6 +51,8 @@ export const POSITION_UNRESOLVED_REASONS = [
   'ambiguous',
   'presiding-officer-undetermined',
   'duplicate-legislator',
+  /** The upstream id's legislator was not seated in the vote's chamber that day, and the printed name named no seated member uniquely. */
+  'not-seated-in-chamber',
 ] as const;
 /** One of {@link POSITION_UNRESOLVED_REASONS}. */
 export type PositionUnresolvedReason = (typeof POSITION_UNRESOLVED_REASONS)[number];
@@ -90,12 +97,93 @@ function resolveWithPersonId(directory: VoterDirectory, personId: string): Posit
   const entry = resolveByPersonId(directory, personId);
   return entry === null
     ? { kind: 'unresolved', reason: 'unknown-person-id' }
-    : {
+    : resolvedAsPersonId(entry);
+}
+
+function resolvedAsPersonId(entry: VoterDirectoryEntry): PositionResolution {
+  return {
+    kind: 'resolved',
+    legislatorId: entry.legislatorId,
+    personId: entry.personIds[0],
+    method: 'person-id',
+  };
+}
+
+const NOT_SEATED_IN_CHAMBER: PositionResolution = {
+  kind: 'unresolved',
+  reason: 'not-seated-in-chamber',
+};
+
+/**
+ * The chamber rule (M2-14) for a position carrying a person id. "Held a seat" is
+ * {@link heldSeatOnWithOpenFirstTerm}: the legislator's earliest live term is open-ended backwards
+ * when it is in the vote's chamber (derived term starts, D1). Let `entry` be the id's legislator:
+ *  a. it held a seat in `chamber` on `votedOn` → kept ('person-id');
+ *  b. the printed name, matched within `chamber`, names `entry` itself → kept ('person-id'): the name
+ *     agrees with upstream, so our term dates are the suspect (QA fails on it);
+ *  c. the name names another legislator uniquely, who held a seat in `chamber` on `votedOn` → that
+ *     legislator ('chamber-name'); requiring the seat keeps the rule from writing a position QA fails;
+ *  d. otherwise, `entry` has no terms at all (a hydrated former member, seat unknown) → kept
+ *     ('person-id'): nothing contradicts upstream (QA warns);
+ *  e. otherwise → unresolved 'not-seated-in-chamber', never the other chamber's member.
+ * An unknown id is 'unknown-person-id' and never falls through to names.
+ */
+function resolvePersonIdInChamber(
+  directory: VoterDirectory,
+  position: { readonly voterName: string; readonly voterPersonId: string },
+  chamber: Chamber,
+  votedOn: string,
+): PositionResolution {
+  const entry = resolveByPersonId(directory, position.voterPersonId);
+  if (entry === null) {
+    return { kind: 'unresolved', reason: 'unknown-person-id' };
+  }
+  if (heldSeatOnWithOpenFirstTerm(entry, chamber, votedOn)) {
+    return resolvedAsPersonId(entry);
+  }
+  const byName = resolveName(directory, position.voterName, chamber);
+  if (byName.kind === 'resolved') {
+    if (byName.legislatorId === entry.legislatorId) {
+      return resolvedAsPersonId(entry);
+    }
+    const target = findEntryByLegislatorId(directory, byName.legislatorId);
+    if (target !== null && heldSeatOnWithOpenFirstTerm(target, chamber, votedOn)) {
+      return {
         kind: 'resolved',
-        legislatorId: entry.legislatorId,
-        personId: entry.personIds[0],
-        method: 'person-id',
+        legislatorId: target.legislatorId,
+        personId: target.personIds[0],
+        method: 'chamber-name',
       };
+    }
+  }
+  return entry.terms.length === 0 ? resolvedAsPersonId(entry) : NOT_SEATED_IN_CHAMBER;
+}
+
+/**
+ * True when the chamber rule rejects the upstream person id of this position: its legislator is
+ * known but was not seated in the vote's chamber that day, and the printed name did not name that
+ * same legislator (the rule's outcome is 'chamber-name' or 'not-seated-in-chamber'). The mapper keys
+ * such a position by name whatever its final resolution (a later 'duplicate-legislator' included),
+ * so a rejected id never becomes a `voter_key`.
+ */
+export function isPersonIdRejectedInChamber(
+  directory: VoterDirectory,
+  position: { readonly voterName: string; readonly voterPersonId: string | null },
+  chamber: Chamber,
+  votedOn: string,
+): boolean {
+  if (position.voterPersonId === null) {
+    return false;
+  }
+  const resolution = resolvePersonIdInChamber(
+    directory,
+    { voterName: position.voterName, voterPersonId: position.voterPersonId },
+    chamber,
+    votedOn,
+  );
+  return resolution.kind === 'resolved'
+    ? resolution.method === 'chamber-name'
+    : resolution.reason === 'not-seated-in-chamber';
 }
 
 function resolveByNameInChamber(
@@ -200,8 +288,12 @@ function eliminatePresidingOfficer(
 
 /**
  * One resolution per position, in input order:
- *  1. a person id is authoritative: the directory's entry, else 'unknown-person-id' (reported for
- *     hydration; never falls through to names, so a departed "Smith" cannot become a current one);
+ *  1. a person id: unknown → 'unknown-person-id' (reported for hydration; never falls through to
+ *     names, so a departed "Smith" cannot become a current one). Known → the chamber rule
+ *     ({@link resolvePersonIdInChamber}): kept when its legislator held a seat in the vote's chamber on
+ *     the vote date, or when the printed name resolves to that same legislator; otherwise the printed
+ *     name decides ('chamber-name' for a uniquely named, seated member, else 'not-seated-in-chamber';
+ *     a legislator with no terms at all keeps the id);
  *  2. no person id → resolveName within the vote's chamber;
  *  3. presiding officer ('Mr. Speaker'): the stored resolution for (vote, name key) first, so a
  *     `--full` rerun never overwrites an earlier attribution; else by elimination only (never by
@@ -227,7 +319,12 @@ export function resolveVotePositions(
   const settled = markDuplicateLegislators(
     input.positions.map((position, index): PositionResolution => {
       if (position.voterPersonId !== null) {
-        return resolveWithPersonId(directory, position.voterPersonId);
+        return resolvePersonIdInChamber(
+          directory,
+          { voterName: position.voterName, voterPersonId: position.voterPersonId },
+          input.chamber,
+          input.votedOn,
+        );
       }
       if (isPresiding[index] === true) {
         return PRESIDING_OFFICER_UNDETERMINED;

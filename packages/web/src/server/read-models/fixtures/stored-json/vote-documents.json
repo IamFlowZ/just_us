@@ -1,0 +1,558 @@
+{
+  "documents": {
+    "congress_gov 119-1-150": [
+      {
+        "number": "2483",
+        "title": null,
+        "type": "H.R."
+      },
+      {
+        "number": "25",
+        "title": null,
+        "type": "HAMDT"
+      }
+    ],
+    "senate_gov 119-1-00546": [
+      {
+        "number": "18",
+        "title": "Paul Atkins, of Virginia, to be a Member of the Securities and Exchange Commission for a term expiring June 5, 2031",
+        "type": "PN"
+      },
+      {
+        "number": "25-3",
+        "title": "James Baehr, of Louisiana, to be General Counsel, Department of Veterans Affairs",
+        "type": "PN"
+      },
+      {
+        "number": "26-13",
+        "title": "Patrick David Davis, of Maryland, to be an Assistant Attorney General",
+        "type": "PN"
+      },
+      {
+        "number": "26-9",
+        "title": "Leah Campos, of Virginia, to be Ambassador to the Dominican Republic",
+        "type": "PN"
+      },
+      {
+        "number": "26-23",
+        "title": "Brandon Judd, of Idaho, to be Ambassador to the Republic of Chile",
+        "type": "PN"
+      },
+      {
+        "number": "55-33",
+        "title": "Joseph Popolo, of Texas, to be Ambassador to the Kingdom of the Netherlands",
+        "type": "PN"
+      },
+      {
+        "number": "26-21",
+        "title": "Catherine Jereza, of Maryland, to be an Assistant Secretary of Energy (Electricity)",
+        "type": "PN"
+      },
+      {
+        "number": "25-30",
+        "title": "Ned Mamula, of Pennsylvania, to be Director of the United States Geological Survey",
+        "type": "PN"
+      },
+      {
+        "number": "12-17",
+        "title": "David Fink, of New Hampshire, to be Administrator of the Federal Railroad Administration",
+        "type": "PN"
+      },
+      {
+        "number": "22-6",
+        "title": "Pierre Gentin, of New York, to be General Counsel of the Department of Commerce",
+        "type": "PN"
+      },
+      {
+        "number": "25-13",
+        "title": "David Fogel, of Connecticut, to be Assistant Secretary of Commerce and Director General of the United States and Foreign Commercial Service",
+        "type": "PN"
+      },
+      {
+        "number": "22-28",
+        "title": "Devon Westhill, of Florida, to be an Assistant Secretary of Agriculture",
+        "type": "PN"
+      },
+      {
+        "number": "24-1",
+        "title": "Kirsten Baesler, of North Dakota, to be Assistant Secretary for Elementary and Secondary Education, Department of Education",
+        "type": "PN"
+      },
+      {
+        "number": "25-38",
+        "title": "Wayne Palmer, of Virginia, to be Assistant Secretary of Labor for Mine Safety and Health",
+        "type": "PN"
+      },
+      {
+        "number": "55-22",
+        "title": "Julie Hocker, of Virginia, to be an Assistant Secretary of Labor",
+        "type": "PN"
+      },
+      {
+        "number": "55-35",
+        "title": "Marco Rajkovich, Jr., of Virginia, to be a Member of the Federal Mine Safety and Health Review Commission for a term of six years expiring August 30, 2030",
+        "type": "PN"
+      },
+      {
+        "number": "55-12",
+        "title": "John Busterud, of California, to be Assistant Administrator, Office of Solid Waste, Environmental Protection Agency",
+        "type": "PN"
+      },
+      {
+        "number": "129-16",
+        "title": "Stanley Woodward, Jr., of the District of Columbia, to be Associate Attorney General",
+        "type": "PN"
+      },
+      {
+        "number": "26-14",
+        "title": "Janet Dhillon, of Virginia, to be Director of the Pension Benefit Guaranty Corporation for a term of five years",
+        "type": "PN"
+      },
+      {
+        "number": "25-25",
+        "title": "David Keeling, of Kentucky, to be an Assistant Secretary of Labor",
+        "type": "PN"
+      },
+      {
+        "number": "25-46",
+        "title": "Kimberly Richey, of Texas, to be Assistant Secretary for Civil Rights, Department of Education",
+        "type": "PN"
+      },
+      {
+        "number": "60-5",
+        "title": "Jonathan Berry, of Maryland, to be Solicitor for the Department of Labor",
+        "type": "PN"
+      },
+      {
+        "number": "60-16",
+        "title": "Andrew Rogers, of Virginia, to be Administrator of the Wage and Hour Division, Department of Labor",
+        "type": "PN"
+      },
+      {
+        "number": "60-1",
+        "title": "Marc Andersen, of Virginia, to be an Assistant Secretary of the Army",
+        "type": "PN"
+      },
+      {
+        "number": "55-49",
+        "title": "James Woodruff II, of Florida, to be a Member of the Merit Systems Protection Board for the term of seven years expiring March 1, 2032",
+        "type": "PN"
+      },
+      {
+        "number": "129-12",
+        "title": "Kevin Rhodes, of Florida, to be Administrator for Federal Procurement Policy",
+        "type": "PN"
+      },
+      {
+        "number": "55-46",
+        "title": "Usha-Maria Turner, of Oklahoma, to be an Assistant Administrator of the Environmental Protection Agency",
+        "type": "PN"
+      },
+      {
+        "number": "141-17",
+        "title": "John Dever, of Illinois, to be General Counsel of the Office of the Director of National Intelligence",
+        "type": "PN"
+      },
+      {
+        "number": "25-4",
+        "title": "Joseph Barloon, of Maryland, to be a Deputy United States Trade Representative (Geneva Office), with the rank of Ambassador",
+        "type": "PN"
+      },
+      {
+        "number": "25-34",
+        "title": "Brian Morrissey, Jr., of Virginia, to be General Counsel for the Department of the Treasury",
+        "type": "PN"
+      },
+      {
+        "number": "25-55",
+        "title": "Craig Trainor, of Virginia, to be an Assistant Secretary of Housing and Urban Development",
+        "type": "PN"
+      },
+      {
+        "number": "129-3",
+        "title": "Francis Brooke, of Virginia, to be an Assistant Secretary of the Treasury",
+        "type": "PN"
+      },
+      {
+        "number": "129-11",
+        "title": "David Peters, of Virginia, to be an Assistant Secretary of Commerce",
+        "type": "PN"
+      },
+      {
+        "number": "25-47",
+        "title": "Mary Riley, of the District of Columbia, to be Assistant Secretary for Legislation and Congressional Affairs, Department of Education",
+        "type": "PN"
+      },
+      {
+        "number": "55-14",
+        "title": "Brian Christine, of Alabama, to be an Assistant Secretary of Health and Human Services",
+        "type": "PN"
+      },
+      {
+        "number": "55-40",
+        "title": "Jonathan Snare, of Virginia, to be a Member of the Occupational Safety and Health Review Commission for a term expiring April 27, 2029",
+        "type": "PN"
+      },
+      {
+        "number": "60-6",
+        "title": "David Brian Castillo, of Washington, to be Chief Financial Officer, Department of Labor",
+        "type": "PN"
+      },
+      {
+        "number": "141-6",
+        "title": "David Barker, of Iowa, to be Assistant Secretary for Postsecondary Education, Department of Education",
+        "type": "PN"
+      },
+      {
+        "number": "141-33",
+        "title": "Brittany Panuccio, of Florida, to be a Member of the Equal Employment Opportunity Commission for a term expiring July 1, 2029",
+        "type": "PN"
+      },
+      {
+        "number": "13-1",
+        "title": "Michael Boren, of Idaho, to be Under Secretary of Agriculture for Natural Resources and Environment",
+        "type": "PN"
+      },
+      {
+        "number": "25-48",
+        "title": "Audrey Robertson, of Colorado, to be an Assistant Secretary of Energy (Energy Efficiency and Renewable Energy)",
+        "type": "PN"
+      },
+      {
+        "number": "55-17",
+        "title": "Lanny Erdos, of Ohio, to be Director of the Office of Surface Mining Reclamation and Enforcement",
+        "type": "PN"
+      },
+      {
+        "number": "25-23",
+        "title": "Taylor Jordan, of the District of Columbia, to be an Assistant Secretary of Commerce",
+        "type": "PN"
+      },
+      {
+        "number": "55-4",
+        "title": "Derek Barrs, of Florida, to be Administrator of the Federal Motor Carrier Safety Administration",
+        "type": "PN"
+      },
+      {
+        "number": "55-38",
+        "title": "Michael Rutherford, of Florida, to be an Assistant Secretary of Transportation",
+        "type": "PN"
+      },
+      {
+        "number": "246-17",
+        "title": "Gregory Zerzan, of Texas, to be General Counsel of the Department of Transportation",
+        "type": "PN"
+      },
+      {
+        "number": "141-19",
+        "title": "Christopher Fox, of Virginia, to be Inspector General of the Intelligence Community, Office of the Director of National Intelligence",
+        "type": "PN"
+      },
+      {
+        "number": "55-1",
+        "title": "Alex Adams, of Idaho, to be Assistant Secretary for Family Support, Department of Health and Human Services",
+        "type": "PN"
+      },
+      {
+        "number": "246-9",
+        "title": "Jonathan McKernan, of Tennessee, to be an Under Secretary of the Treasury",
+        "type": "PN"
+      },
+      {
+        "number": "141-23",
+        "title": "Macon Hughes, of Texas, to be an Assistant Secretary of Defense",
+        "type": "PN"
+      },
+      {
+        "number": "129-15",
+        "title": "Philip Weinberg, of Virginia, to be an Assistant Secretary of the Air Force",
+        "type": "PN"
+      },
+      {
+        "number": "26-48",
+        "title": "Timothy John Walsh, of Colorado, to be an Assistant Secretary of Energy (Environmental Management)",
+        "type": "PN"
+      },
+      {
+        "number": "25-7",
+        "title": "Gustav Chiarello III, of Virginia, to be an Assistant Secretary of Health and Human Services",
+        "type": "PN"
+      },
+      {
+        "number": "25-52",
+        "title": "Michael Stuart, of West Virginia, to be General Counsel of the Department of Health and Human Services",
+        "type": "PN"
+      },
+      {
+        "number": "22-14",
+        "title": "William Kirkland, of Georgia, to be an Assistant Secretary of the Interior",
+        "type": "PN"
+      },
+      {
+        "number": "246-15",
+        "title": "Laura Swett, of Virginia, to be a Member of the Federal Energy Regulatory Commission for a term expiring June 30, 2030",
+        "type": "PN"
+      },
+      {
+        "number": "416-7",
+        "title": "David LaCerte, of Louisiana, to be a Member of the Federal Energy Regulatory Commission for the remainder of the term expiring June 30, 2026",
+        "type": "PN"
+      },
+      {
+        "number": "379-5",
+        "title": "Arch Capito, of West Virginia, to be United States Attorney for the Southern District of West Virginia for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "379-8",
+        "title": "David Dunavant, of Tennessee, to be United States Attorney for the Western District of Tennessee for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "379-14",
+        "title": "Matthew Harvey, of West Virginia, to be United States Attorney for the Northern District of West Virginia for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-21",
+        "title": "John Heekin, of Florida, to be United States Attorney for the Northern District of Florida for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-32",
+        "title": "Leif Olson, of Iowa, to be United States Attorney for the Northern District of Iowa for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-36",
+        "title": "Adam Sleeper, of the Virgin Islands, to be United States Attorney for the District of the Virgin Islands for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "379-24",
+        "title": "David Toepfer, of Ohio, to be United States Attorney for the Northern District of Ohio for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-3",
+        "title": "Kurt Alme, of Montana, to be United States Attorney for the District of Montana, for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-13",
+        "title": "Nicholas Chase, of North Dakota, to be United States Attorney for the District of North Dakota for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "60-7",
+        "title": "Bart McKay Davis, of Idaho, to be United States Attorney for the District of Idaho for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "26-32",
+        "title": "David Metcalf, of Pennsylvania, to be United States Attorney for the Eastern District of Pennsylvania for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-31",
+        "title": "Lesley Murphy, of Nebraska, to be United States Attorney for the District of Nebraska for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "60-15",
+        "title": "Ronald A. Parsons, Jr., of South Dakota, to be United States Attorney for the District of South Dakota for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-38",
+        "title": "Kurt Wall, of Louisiana, to be United States Attorney for the Middle District of Louisiana for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "60-18",
+        "title": "David Charles Waterman, of Iowa, to be United States Attorney for the Southern District of Iowa for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "141-34",
+        "title": "Daniel Rosen, of Florida, to be United States Attorney for the District of Minnesota for the term of four years",
+        "type": "PN"
+      },
+      {
+        "number": "26-17",
+        "title": "Somers Farkas, of New York, to be Ambassador to the Republic of Malta",
+        "type": "PN"
+      },
+      {
+        "number": "26-30",
+        "title": "Nicole McGraw, of Florida, to be Ambassador to the Republic of Croatia",
+        "type": "PN"
+      },
+      {
+        "number": "26-41",
+        "title": "Leandro Rizzuto, of Florida, to be Permanent Representative of the United States of America to the Organization of American States, with the rank of Ambassador",
+        "type": "PN"
+      },
+      {
+        "number": "54-1",
+        "title": "Herschel Walker, of Georgia, to be Ambassador to the Commonwealth of The Bahamas",
+        "type": "PN"
+      },
+      {
+        "number": "54-2",
+        "title": "Stacey Feinberg, of California, to be Ambassador to the Grand Duchy of Luxembourg",
+        "type": "PN"
+      },
+      {
+        "number": "54-3",
+        "title": "Kenneth Howery, of Texas, to be Ambassador to the Kingdom of Denmark",
+        "type": "PN"
+      },
+      {
+        "number": "54-4",
+        "title": "Richard Buchan III, of Florida, to be Ambassador to the Kingdom of Morocco",
+        "type": "PN"
+      },
+      {
+        "number": "55-5",
+        "title": "Bill Bazzi, of Michigan, to be Ambassador to the Republic of Tunisia",
+        "type": "PN"
+      },
+      {
+        "number": "55-8",
+        "title": "Lynda Blanchard, of Alabama, to be U.S. Representative to the United Nations Agencies for Food and Agriculture, with the rank of Ambassador",
+        "type": "PN"
+      },
+      {
+        "number": "55-11",
+        "title": "Howard Brodie, of Florida, to be Ambassador to the Republic of Finland",
+        "type": "PN"
+      },
+      {
+        "number": "55-19",
+        "title": "Arthur Fisher, of North Carolina, to be Ambassador to the Republic of Austria",
+        "type": "PN"
+      },
+      {
+        "number": "55-21",
+        "title": "Melinda Hildebrand, of Texas, to be Ambassador to the Republic of Costa Rica",
+        "type": "PN"
+      },
+      {
+        "number": "55-23",
+        "title": "Michel Issa, of Florida, to be Ambassador to the Lebanese Republic",
+        "type": "PN"
+      },
+      {
+        "number": "55-29",
+        "title": "Nicholas Merrick, of Texas, to be Ambassador to the Czech Republic",
+        "type": "PN"
+      },
+      {
+        "number": "55-32",
+        "title": "Roman Pipko, of Florida, to be Ambassador to the Republic of Estonia",
+        "type": "PN"
+      },
+      {
+        "number": "55-37",
+        "title": "Thomas Rose, of Florida, to be Ambassador to the Republic of Poland",
+        "type": "PN"
+      },
+      {
+        "number": "55-48",
+        "title": "William White, of New York, to be Ambassador to the Kingdom of Belgium",
+        "type": "PN"
+      },
+      {
+        "number": "129-5",
+        "title": "John Giordano, of Pennsylvania, to be Ambassador to the Republic of Namibia",
+        "type": "PN"
+      },
+      {
+        "number": "129-14",
+        "title": "Anjani Sinha, of Florida, to be Ambassador to the Republic of Singapore",
+        "type": "PN"
+      },
+      {
+        "number": "380-3",
+        "title": "Sean O'Neill, of Virginia, to be Ambassador to the Kingdom of Thailand",
+        "type": "PN"
+      },
+      {
+        "number": "380-4",
+        "title": "Julie Stufft, of Ohio, to be Ambassador to the Republic of Kazakhstan",
+        "type": "PN"
+      },
+      {
+        "number": "416-11",
+        "title": "Dan Negrea, of Connecticut, to be Representative of the United States of America on the Economic and Social Council of the United Nations, with the rank of Ambassador, and to serve concurrently and without additional compensation as an Alternate Representative of the United States of America to the Sessions of the General Assembly of the United Nations",
+        "type": "PN"
+      },
+      {
+        "number": "465-3",
+        "title": "Sergio Gor, of Florida, to be Ambassador to the Republic of India",
+        "type": "PN"
+      },
+      {
+        "number": "465-4",
+        "title": "Stephanie Hallett, of Florida, to be Ambassador to the Kingdom of Bahrain",
+        "type": "PN"
+      },
+      {
+        "number": "465-5",
+        "title": "James Holtsnider, of Iowa, to be Ambassador to the Hashemite Kingdom of Jordan",
+        "type": "PN"
+      },
+      {
+        "number": "12-21",
+        "title": "Jacob Helberg, of Florida, to be an Under Secretary of State (Economic Growth, Energy, and the Environment)",
+        "type": "PN"
+      },
+      {
+        "number": "25-5",
+        "title": "Benjamin Black, of New York, to be Chief Executive Officer of the United States International Development Finance Corporation",
+        "type": "PN"
+      },
+      {
+        "number": "25-10",
+        "title": "Thomas DiNanno, of Florida, to be Under Secretary of State for Arms Control and International Security",
+        "type": "PN"
+      },
+      {
+        "number": "25-24",
+        "title": "Paul Kapur, of California, to be Assistant Secretary of State for South Asian Affairs",
+        "type": "PN"
+      },
+      {
+        "number": "25-49",
+        "title": "Sarah Rogers, of New York, to be Under Secretary of State for Public Diplomacy",
+        "type": "PN"
+      },
+      {
+        "number": "55-15",
+        "title": "Michael DeSombre, of Illinois, to be an Assistant Secretary of State (East Asian and Pacific Affairs)",
+        "type": "PN"
+      },
+      {
+        "number": "345-1",
+        "title": "Riley Barnes, of Texas, to be Assistant Secretary of State for Democracy, Human Rights, and Labor",
+        "type": "PN"
+      },
+      {
+        "number": "345-19",
+        "title": "Todd Wilcox, of Florida, to be an Assistant Secretary of State (Diplomatic Security)",
+        "type": "PN"
+      },
+      {
+        "number": "22-9",
+        "title": "Neil Jacobs, of North Carolina, to be Under Secretary of Commerce for Oceans and Atmosphere",
+        "type": "PN"
+      }
+    ]
+  },
+  "header": {
+    "database": "justus",
+    "recordedAt": "2026-12-20T02:21:45.786Z",
+    "trimmed": null
+  }
+}

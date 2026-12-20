@@ -3,13 +3,14 @@
  */
 import { type DatabaseExecutor, ingestRuns, type RunStatus } from '@just-us/db';
 import { eq, max } from 'drizzle-orm';
+import { DISPLAY_TIME_ZONE, formatCalendarDate } from './calendar-dates.js';
+import { toIsoInstant } from './read-models/view-primitives.js';
+
+export { DISPLAY_TIME_ZONE };
 
 export type DataFreshness =
   | { readonly kind: 'never-loaded' }
   | { readonly kind: 'loaded'; readonly lastSuccessfulRunFinishedAt: Date };
-
-/** The time zone dates are shown in: Indiana's, where the readers are. */
-export const DISPLAY_TIME_ZONE = 'America/Indiana/Indianapolis';
 
 const SUCCEEDED_RUN_STATUS: RunStatus = 'succeeded';
 
@@ -29,14 +30,9 @@ export async function readDataFreshness(executor: DatabaseExecutor): Promise<Dat
   return toDataFreshness({ lastFinishedAt: rows[0]?.lastFinishedAt ?? null });
 }
 
-const LONG_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'long',
-  timeZone: DISPLAY_TIME_ZONE,
-});
-
-/** 'November 15, 2026', in Indiana time. */
+/** 'November 15, 2026', in Indiana time (delegates to the shared calendar-dates module). */
 export function formatDisplayDate(instant: Date): string {
-  return LONG_DATE_FORMAT.format(instant);
+  return formatCalendarDate(toIsoInstant(instant));
 }
 
 /** The machine-readable `<time datetime>` value: the ISO instant. */

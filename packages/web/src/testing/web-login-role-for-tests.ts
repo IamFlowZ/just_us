@@ -11,6 +11,12 @@ export const TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = {
   password: 'integration-only-password-7f3a',
 };
 
+/** The read-model suite's own login role, so it never drops a role another suite is using. */
+export const READ_MODEL_TEST_WEB_LOGIN_ROLE: WebLoginRoleCredentials = {
+  roleName: 'justus_web_m2_05_integration',
+  password: 'integration-only-password-5c1e',
+};
+
 /**
  * Creates (or updates) a test login role; returns a connection string as that role. Suites that run
  * a server for a while pass their own credentials, so another file's cleanup cannot drop the role

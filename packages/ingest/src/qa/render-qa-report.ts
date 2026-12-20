@@ -341,6 +341,13 @@ function presidingOfficerSection(report: QaReport): readonly string[] {
   );
 }
 
+function voterChamberSection(report: QaReport): readonly string[] {
+  return report.voterChamberMismatches.map(
+    (mismatch) =>
+      `  ${mismatch.kind} ${mismatch.session} ${mismatch.chamber}: '${mismatch.voterName}' → ${mismatch.legislatorSlug} (${mismatch.legislatorName}): ${number(mismatch.positions)} positions on ${number(mismatch.votes)} votes`,
+  );
+}
+
 function removalsSection(report: QaReport): readonly string[] {
   return renderTable(
     ['table', 'removed', 'superseded (re-keys)', 'vanished'],
@@ -385,6 +392,7 @@ export function renderQaReport(report: QaReport): string {
       ...namesSection(report.unresolved.sponsors, 'bills'),
     ]),
     ...section('PRESIDING OFFICER', presidingOfficerSection(report)),
+    ...section('VOTER CHAMBER', voterChamberSection(report)),
     ...section('REMOVALS', removalsSection(report)),
     ...section('IDENTITY', identitySection(report)),
     '',

@@ -25,6 +25,7 @@ const SECTION_TITLES = [
   'UNRESOLVED VOTERS',
   'UNRESOLVED SPONSORS',
   'PRESIDING OFFICER',
+  'VOTER CHAMBER',
   'REMOVALS',
   'IDENTITY',
 ] as const;
@@ -67,6 +68,30 @@ describe('renderQaReport', () => {
       }),
     );
     expect(withAnomaly).toContain('  2026 not current: HB 1001');
+  });
+
+  it('prints the VOTER CHAMBER entries, or (none) (M2-14)', () => {
+    const lines = renderQaReport(report()).split('\n');
+    expect(lines[lines.indexOf('VOTER CHAMBER') + 1]).toBe('  (none)');
+    const text = renderQaReport(
+      report({
+        voterChamberMismatches: [
+          {
+            session: '2026',
+            chamber: 'senate',
+            voterName: 'Johnson',
+            legislatorSlug: 'blake-johnson',
+            legislatorName: 'Blake Johnson',
+            kind: 'not-seated',
+            positions: 1_301,
+            votes: 301,
+          },
+        ],
+      }),
+    );
+    expect(text).toContain(
+      "  not-seated 2026 senate: 'Johnson' → blake-johnson (Blake Johnson): 1,301 positions on 301 votes",
+    );
   });
 
   it('prints every check with its status, observation and rule', () => {
@@ -186,5 +211,64 @@ describe('renderQaReport', () => {
     const text = renderQaReport(report({ removals: [] }));
     expect(text).toMatch(/REMOVALS\n {2}table/);
     expect(text).not.toMatch(/address|zip|latitude|longitude/i);
+  });
+});
+
+describe('VOTER CHAMBER section (M2-14, adversarial)', () => {
+  const NOT_SEATED = {
+    session: '2026',
+    chamber: 'senate',
+    voterName: 'Johnson',
+    legislatorSlug: 'blake-johnson',
+    legislatorName: 'Blake Johnson',
+    kind: 'not-seated',
+    positions: 301,
+    votes: 301,
+  } as const;
+  const NO_TERMS = {
+    ...NOT_SEATED,
+    voterName: 'Zay',
+    legislatorSlug: 'andy-zay',
+    legislatorName: 'Andy Zay',
+    kind: 'no-terms',
+    positions: 1,
+    votes: 1,
+  } as const;
+
+  function sectionAndCheck(mismatches: QaReport['voterChamberMismatches']) {
+    const sections = { ...healthySections(), voterChamberMismatches: mismatches };
+    const full = report({ ...sections, checks: evaluateQaChecks(sections) });
+    const lines = renderQaReport(full).split('\n');
+    const start = lines.indexOf('VOTER CHAMBER');
+    const end = lines.indexOf('REMOVALS');
+    return {
+      section: lines.slice(start + 1, end).filter((line) => line.trim().length > 0),
+      check: full.checks.find((entry) => entry.id === 'indiana-voter-chamber-mismatch'),
+      count: full.checks.length,
+    };
+  }
+
+  it('pass: empty section, 22 checks', () => {
+    const result = sectionAndCheck([]);
+    expect(result.check?.status).toBe('pass');
+    expect(result.count).toBe(22);
+    expect(result.section.join('\n')).not.toContain('Johnson');
+  });
+
+  it('warn: only no-terms rows', () => {
+    const result = sectionAndCheck([NO_TERMS]);
+    expect(result.check?.status).toBe('warn');
+    expect(result.section).toHaveLength(1);
+    expect(result.section[0]).toContain(
+      "no-terms 2026 senate: 'Zay' → andy-zay (Andy Zay): 1 positions on 1 votes",
+    );
+  });
+
+  it('fail: any not-seated row, with thousands separators', () => {
+    const result = sectionAndCheck([NOT_SEATED, NO_TERMS]);
+    expect(result.check?.status).toBe('fail');
+    expect(result.section).toHaveLength(2);
+    expect(result.section[0]).toContain('not-seated 2026 senate');
+    expect(result.section[0]).toContain('301 positions on 301 votes');
   });
 });

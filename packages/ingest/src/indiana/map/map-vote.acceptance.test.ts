@@ -151,6 +151,7 @@ const HUNLEY: VoterDirectoryEntry = {
   otherNames: [],
   chambers: ['senate'],
   terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null }],
+  slug: null,
 };
 
 describe('mapVoteRecord (AC3/AC4/AC5 vote row and positions)', () => {

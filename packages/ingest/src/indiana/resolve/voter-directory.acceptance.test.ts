@@ -135,6 +135,7 @@ describe('resolveName: tier precedence and chamber scoping (constructed, determi
     otherNames: ['Walker G'],
     chambers: ['senate'],
     terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null }],
+    slug: null,
   };
   const senateWalkerK: VoterDirectoryEntry = {
     legislatorId: 'L-walker-k',
@@ -145,6 +146,7 @@ describe('resolveName: tier precedence and chamber scoping (constructed, determi
     otherNames: ['Walker K'],
     chambers: ['senate'],
     terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null }],
+    slug: null,
   };
   const directory = buildVoterDirectory([senateWalkerG, senateWalkerK]);
 
