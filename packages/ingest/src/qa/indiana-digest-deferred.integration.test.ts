@@ -17,7 +17,7 @@ import type { QaCheckStatus, QaReport } from './qa-report.js';
 
 const database = useIsolatedTestDatabase();
 
-/** Eleven roster seats are enough: these runs are about one bill's digest. */
+/** Twenty roster seats are enough: these runs are about one bill's digest. */
 const ROSTER = recordedRosterSlice(20);
 const FIRST_RUN_AT = Date.parse('2026-09-27T22:00:00.000Z');
 const MINUTE_MS = 60_000;
