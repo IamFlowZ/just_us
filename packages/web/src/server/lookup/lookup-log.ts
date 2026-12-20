@@ -5,7 +5,7 @@
  * the ZIP check, the URL query or any request header.
  */
 import { isRosterComplete, listCurrentLegislators, listRepresentations } from '@just-us/geo';
-import { assertNever, type Logger } from '@just-us/shared';
+import { assertNever, createLogger, type Logger } from '@just-us/shared';
 import {
   type LookupOutcome,
   type LookupOutcomeKind,
@@ -126,4 +126,39 @@ export function writeLookupLog(logger: Logger, record: LookupLogRecord): void {
 /** Once per process, in production, on the first loopback client address (design §6.1). No address. */
 export function writeSharedBucketWarning(logger: Logger): void {
   logger.warn(SHARED_BUCKET_WARNING_MESSAGE);
+}
+
+/** The message of the line written when the read-only pool reports an idle-client error. */
+export const DATABASE_POOL_ERROR_MESSAGE = 'web database pool error';
+
+/** The pool-error line's fields: the error's class and code, never its message. */
+export interface DatabasePoolErrorRecord {
+  readonly errorName: string;
+  readonly errorCode: string | null;
+}
+
+/** Pure: a pool error → its closed-vocabulary record (pg messages can quote the connection). */
+export function toDatabasePoolErrorRecord(error: unknown): DatabasePoolErrorRecord {
+  if (!(error instanceof Error)) {
+    return { errorName: 'non-error', errorCode: null };
+  }
+  const code = 'code' in error && typeof error.code === 'string' ? error.code : null;
+  return { errorName: error.name, errorCode: code };
+}
+
+/**
+ * Logs an error the pg pool emits for an idle client (the server lost its connection). pg requires a
+ * listener in long-running processes: an unhandled 'error' event would end the server (db client.ts).
+ */
+export function writeDatabasePoolError(logger: Logger, error: unknown): void {
+  logger.error(toDatabasePoolErrorRecord(error), DATABASE_POOL_ERROR_MESSAGE);
+}
+
+/** Written when the services cannot even be built (a bad environment), so there is no logger yet. */
+let fallbackLogger: Logger | undefined;
+
+/** The request line for a request that failed before the services existed. */
+export function writeServicesUnavailable(record: LookupLogRecord): void {
+  fallbackLogger ??= createLogger({ bindings: { component: 'web-lookup' } });
+  writeLookupLog(fallbackLogger, record);
 }

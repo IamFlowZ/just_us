@@ -35,6 +35,11 @@ import { webEnvironmentSchema } from '../web-environment.js';
 import { handleLookupRequest } from './handle-lookup-request.js';
 import type { ResolvedView } from './lookup-view-model.js';
 
+/** A pool error during these tests is a failure of the test environment, so it fails loudly. */
+const FAIL_ON_POOL_ERROR = (error: unknown): never => {
+  throw error;
+};
+
 const HANDLER_TEST_ROLE = {
   roleName: 'justus_web_m2_09_handler',
   password: 'integration-only-password-9c41',
@@ -64,6 +69,7 @@ describe('handleLookupRequest against Postgres', () => {
   async function lookUp(fetch: FetchFunction) {
     const database = createServerDatabase(
       loadEnvironment(webEnvironmentSchema, { WEB_DATABASE_URL: webDatabaseUrl }),
+      FAIL_ON_POOL_ERROR,
     );
     const subject = createLookupHandlerHarness({ fetch, database: () => database });
     const plan = await handleLookupRequest(subject.services, {
@@ -152,6 +158,7 @@ describe('handleLookupRequest against Postgres', () => {
       loadEnvironment(webEnvironmentSchema, {
         WEB_DATABASE_URL: resolveTestDatabaseConnectionString(),
       }),
+      FAIL_ON_POOL_ERROR,
     );
     const subject = createLookupHandlerHarness({
       fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),

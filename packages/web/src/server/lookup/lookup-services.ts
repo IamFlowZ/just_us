@@ -20,7 +20,7 @@ import { loadWebEnvironment } from '../web-environment.js';
 import { isLoopbackClientAddress } from './client-network.js';
 import { type ClientRateLimiter, createClientRateLimiter } from './client-rate-limiter.js';
 import { type ConcurrencyGate, createConcurrencyGate } from './concurrency-gate.js';
-import { writeSharedBucketWarning } from './lookup-log.js';
+import { writeDatabasePoolError, writeSharedBucketWarning } from './lookup-log.js';
 import { LOOKUP_SETTINGS } from './lookup-settings.js';
 
 export interface LookupServices {
@@ -96,7 +96,7 @@ export function createLookupServices(
   });
   return Object.freeze({
     http: overrides.http ?? createHttpClient({ logger }),
-    database: getServerDatabase,
+    database: () => getServerDatabase((error) => writeDatabasePoolError(logger, error)),
     clock: systemClock,
     logger,
     rateLimiter: warnOnSharedBucket(
