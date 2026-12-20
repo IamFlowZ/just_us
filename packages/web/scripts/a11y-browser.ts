@@ -369,7 +369,7 @@ runWebScript(async () => {
       onePagePerType.set(classified.pageType, relativePath);
     }
   }
-  const builtPaths = new Set(listBuiltPages(site).map((page) => page.relativePath));
+  const builtPaths = new Set(listBuiltPagePaths(site));
   const pagesToVisit: readonly (readonly [string, string])[] = [
     ...onePagePerType,
     ...WORST_CASE_PAGES.filter(
