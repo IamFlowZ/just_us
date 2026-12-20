@@ -35,6 +35,7 @@ export const AUDIT_CHECKS = {
   serverCodeInClient: 'server-code-in-client-bundle',
   unresolvedModule: 'unresolved-module',
   thirdPartyScript: 'third-party-script',
+  thirdPartyAsset: 'third-party-asset',
 } as const;
 
 export type AuditCheck = (typeof AUDIT_CHECKS)[keyof typeof AUDIT_CHECKS];
@@ -52,6 +53,16 @@ const CLIENT_SCRIPT_PATTERN = /^_astro\/.+\.m?js$/;
 /** Where every script the site serves lives: Astro's hashed client assets. */
 const CLIENT_ASSET_PREFIX = '_astro/';
 /** A URL inside an inline script: a scheme, or a protocol-relative //host.tld. */
+/** A reference that leaves the origin: a scheme other than data:, or protocol-relative //host. */
+const CROSS_ORIGIN_REFERENCE = /^\s*(?:\/\/|(?!data:)[a-z][a-z0-9+.-]*:)/i;
+/** `@import` or `url(` pointing at another origin, in any CSS (inline or a linked stylesheet). */
+const CROSS_ORIGIN_CSS_REFERENCE =
+  /@import\s+(?:url\(\s*)?["']?\s*(?:\/\/|(?!data:)[a-z][a-z0-9+.-]*:)|url\(\s*["']?\s*(?:\/\/|(?!data:)[a-z][a-z0-9+.-]*:)/i;
+/**
+ * Link relations that never fetch anything (a canonical URL is absolute by nature). Every other
+ * `<link href>` must stay on this origin: fonts and styles are self-hosted (AC 5).
+ */
+const NON_FETCHING_LINK_RELATIONS: ReadonlySet<string> = new Set(['canonical']);
 const URL_IN_INLINE_SCRIPT = /\bhttps?:|(?<![\w:\\])\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
 /** The reduced-motion media query, whitespace removed (minified CSS has none). */
 const REDUCED_MOTION_QUERY = 'prefers-reduced-motion:reduce';
@@ -184,9 +195,39 @@ export function auditPage(
       );
     }
 
-    const stylesheets = [...document.querySelectorAll('link[rel~="stylesheet"][href]')]
+    for (const link of document.querySelectorAll('link[href]')) {
+      const href = link.getAttribute('href') ?? '';
+      const relations = (link.getAttribute('rel') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const fetchesNothing =
+        relations.length > 0 &&
+        relations.every((relation) => NON_FETCHING_LINK_RELATIONS.has(relation));
+      if (CROSS_ORIGIN_REFERENCE.test(href) && !fetchesNothing) {
+        const as = link.getAttribute('as');
+        fail(
+          AUDIT_CHECKS.thirdPartyAsset,
+          `<link rel="${relations.join(' ')}"${as === null ? '' : ` as="${as}"`}> loads ${href} from another origin`,
+        );
+      }
+    }
+    const inlineStyles = [
+      ...[...document.querySelectorAll('style')].map((style) => style.textContent ?? ''),
+      ...[...document.querySelectorAll('[style]')].map(
+        (element) => element.getAttribute('style') ?? '',
+      ),
+    ];
+    if (inlineStyles.some((css) => CROSS_ORIGIN_CSS_REFERENCE.test(css))) {
+      fail(AUDIT_CHECKS.thirdPartyAsset, 'an inline style imports or references another origin');
+    }
+
+    const stylesheetPaths = [...document.querySelectorAll('link[rel~="stylesheet"][href]')]
       .map((link) => toSiteFilePath(link.getAttribute('href') ?? ''))
-      .flatMap((path) => (path === undefined ? [] : [readText(site, path) ?? '']));
+      .flatMap((path) => (path === undefined ? [] : [path]));
+    for (const path of stylesheetPaths) {
+      if (CROSS_ORIGIN_CSS_REFERENCE.test(readText(site, path) ?? '')) {
+        fail(AUDIT_CHECKS.thirdPartyAsset, `${path} imports or references another origin`);
+      }
+    }
+    const stylesheets = stylesheetPaths.map((path) => readText(site, path) ?? '');
     if (!stylesheets.some((css) => css.replace(/\s+/g, '').includes(REDUCED_MOTION_QUERY))) {
       fail(
         AUDIT_CHECKS.reducedMotion,

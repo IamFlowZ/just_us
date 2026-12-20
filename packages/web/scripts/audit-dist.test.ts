@@ -215,4 +215,74 @@ describe('auditBuiltSite', () => {
       expect(checksOf(failures)).toEqual([AUDIT_CHECKS.javaScript]);
     });
   });
+
+  describe('self-hosted fonts and styles (AC 5, tester defect D1)', () => {
+    it.each([
+      [
+        'a third-party stylesheet',
+        '<link rel="stylesheet" href="https://fonts.example/css?family=X">',
+      ],
+      ['a protocol-relative stylesheet', '<link rel="stylesheet" href="//fonts.example/a.css">'],
+      [
+        'a third-party preloaded font',
+        '<link rel="preload" as="font" href="https://fonts.example/x.woff2" crossorigin>',
+      ],
+      [
+        'a third-party preloaded style',
+        '<link rel="preload" as="style" href="https://cdn.example/s.css">',
+      ],
+      ['any other cross-origin link', '<link rel="icon" href="https://cdn.example/favicon.ico">'],
+    ])('fails %s', (_label, planted) => {
+      const failures = audit({ 'index.html': page('', { head: planted }) });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.thirdPartyAsset]);
+    });
+
+    it.each([
+      [
+        'an @import in a style element',
+        '<style>@import url("https://fonts.example/a.css");</style>',
+      ],
+      ['a bare @import', "<style>@import 'https://fonts.example/a.css';</style>"],
+      [
+        'a url() in a style element',
+        '<style>@font-face{src:url(https://fonts.example/x.woff2)}</style>',
+      ],
+      [
+        'a protocol-relative url() in a style attribute',
+        '<div style="background:url(//cdn.example/x.png)"></div>',
+      ],
+    ])('fails %s', (_label, planted) => {
+      const failures = audit({ 'index.html': page(planted) });
+      expect(checksOf(failures)).toEqual([AUDIT_CHECKS.thirdPartyAsset]);
+    });
+
+    it('fails a linked same-origin stylesheet that pulls from another origin', () => {
+      const failures = audit({
+        'index.html': page(''),
+        [STYLESHEET]: `${MOTION_CSS}@import url(https://fonts.example/a.css);`,
+      });
+      expect(failures).toEqual([
+        {
+          relativePath: 'index.html',
+          check: AUDIT_CHECKS.thirdPartyAsset,
+          detail: `${STYLESHEET} imports or references another origin`,
+        },
+      ]);
+    });
+
+    it('passes same-origin and data: references, and a canonical link', () => {
+      expect(
+        audit({
+          'index.html': page(
+            '<div style="background:url(/_astro/a.png)"></div><style>.x{background:url(data:image/png;base64,AA==)}</style>',
+            {
+              head: '<link rel="preload" as="font" href="/_astro/x.woff2" crossorigin><link rel="canonical" href="https://example.invalid/">',
+            },
+          ),
+          '_astro/x.woff2': 'w',
+          '_astro/a.png': 'p',
+        }),
+      ).toEqual([]);
+    });
+  });
 });
