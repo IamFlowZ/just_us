@@ -37,4 +37,16 @@ describe('truncateAtWord', () => {
     expect(() => truncateAtWord('text', 1)).toThrow(RangeError);
     expect(() => truncateAtWord('text', 2.5)).toThrow(RangeError);
   });
+
+  it('never splits a surrogate pair or a combining mark on a hard cut', () => {
+    for (let limit = 2; limit <= 12; limit += 1) {
+      const result = truncateAtWord('𝔄'.repeat(20), limit);
+      expect(result.length).toBeLessThanOrEqual(limit);
+      expect(
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(result),
+      ).toBe(false);
+    }
+    // 'e' + U+0301 is one grapheme: kept whole or dropped whole.
+    expect(truncateAtWord('e\u0301'.repeat(10), 6)).toBe(`e\u0301e\u0301${TRUNCATION_MARK}`);
+  });
 });

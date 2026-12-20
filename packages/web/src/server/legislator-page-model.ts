@@ -5,11 +5,7 @@
  */
 import type { GovernmentLevel } from '@just-us/db';
 import { formatCalendarDate } from './calendar-dates.js';
-import {
-  fitsDocumentTitle,
-  formatDocumentTitle,
-  MAX_DOCUMENT_TITLE_CHARACTERS,
-} from './document-title.js';
+import { fitsDocumentTitle } from './document-title.js';
 import { WebStoredDataInvalidError } from './errors.js';
 import {
   AUTHORITY_SENTENCE,
@@ -47,7 +43,7 @@ import type { BillRouteKey, VoteRouteKey } from './read-models/route-keys.js';
 import type { SponsorshipRole } from './read-models/sponsorship-roles.js';
 import type { IsoDate } from './read-models/view-primitives.js';
 import { billPath, isPageTypeBuilt, LINKABLE_PAGE_TYPES, votePath } from './site-routes.js';
-import { truncateAtWord } from './truncate-at-word.js';
+import { TRUNCATION_MARK, truncateAtWord } from './truncate-at-word.js';
 
 /** Vote descriptions (nominations, en bloc lists, D15) are cut at a word boundary; the vote page has the full text. */
 export const VOTE_DESCRIPTION_MAX_CHARACTERS = 240;
@@ -293,9 +289,19 @@ function pageTitleOf(displayName: string, level: GovernmentLevel, seat: SeatStat
         return [`${displayName}, Indiana legislator`];
     }
   })();
+  const fitting = [...candidates, displayName].find(fitsDocumentTitle);
+  if (fitting !== undefined) {
+    return fitting;
+  }
+  // Cut the name at a word, tightening until its escaped document title fits; a limit of 2 keeps at
+  // most one grapheme and '…', which always fits.
+  const limits = Array.from(
+    { length: displayName.length - 1 },
+    (_, index) => displayName.length - index,
+  );
   return (
-    [...candidates, displayName].find(fitsDocumentTitle) ??
-    truncateAtWord(displayName, MAX_DOCUMENT_TITLE_CHARACTERS - formatDocumentTitle('').length)
+    limits.map((limit) => truncateAtWord(displayName, limit)).find(fitsDocumentTitle) ??
+    TRUNCATION_MARK
   );
 }
 
