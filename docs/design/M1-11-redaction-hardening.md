@@ -465,3 +465,7 @@ None blocking. For awareness, these are accepted in this design rather than aske
 - No log-line size cap.
 
 Schema changes: none. New dependencies: none.
+
+## Amendment at fix pass (2026-12-21)
+
+For the lowercase comma rule (§3.1 row #1), a five-digit number followed by a measurement unit (ms, s, sec, seconds, min, minutes, rows, bytes, KiB, MiB, %) is not a ZIP. A typeless street confirmed only by that rule may not start with a log count noun (`LOG_COUNT_NOUNS`). `3 times, then gave up, in 30000 ms` is now kept. The remaining accepted cost is a count noun off the stoplist followed by a bare five-digit number (`took 7 tries, ok, in 20500`).
