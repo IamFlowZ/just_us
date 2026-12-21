@@ -42,16 +42,19 @@ const measurementSchema = z.object({
 });
 
 /**
- * Runs in the page. For every word of every `tbody th` text node, a Range over the word returns one
- * client rect per line box it occupies; more than one distinct top means the word was broken.
+ * Runs in the page. For every word piece (split at whitespace and after hyphens) of every `tbody th`
+ * text node, a Range over the piece returns one client rect per line box it occupies; more than one
+ * distinct top means the word was broken somewhere other than at a hyphen.
  */
 // String.raw keeps the regex's backslash: a plain template literal would turn \S into S.
-const MEASURE_IN_PAGE = String.raw`(() => {
+export const MEASURE_IN_PAGE = String.raw`(() => {
   const splitRowHeaderWords = [];
   for (const cell of document.querySelectorAll('tbody th')) {
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      for (const match of node.data.matchAll(/\S+/g)) {
+      // A hyphen is a break opportunity ('SD-46' may wrap after 'SD-'), so each hyphen-ended piece
+      // is measured on its own: only a break inside a piece is a mid-word break.
+      for (const match of node.data.matchAll(/[^\s-]+-*|-+/g)) {
         const range = document.createRange();
         range.setStart(node, match.index);
         range.setEnd(node, match.index + match[0].length);
