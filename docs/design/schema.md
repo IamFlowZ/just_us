@@ -48,6 +48,7 @@ create type digest_cadence   as enum ('weekly', 'monthly');
 create type issue_status     as enum ('draft', 'sending', 'sent', 'skipped');
 create type send_status      as enum ('queued', 'sent', 'delivered', 'bounced', 'complained', 'failed', 'skipped');
 create type run_status       as enum ('running', 'succeeded', 'failed');
+create type term_date_source as enum ('derived', 'published');   -- M2-17
 ```
 
 ## Entity overview
@@ -135,10 +136,15 @@ create table terms (
                                                  -- A successor starting 2027-01-03 means end_on 2027-01-02.
                                                  -- "Current on D" ⇔ start_on ≤ D and (end_on is null or D ≤ end_on).
   source_ref     text,                           -- 'congress:119' | 'openstates:current_role' | 'congress_legislators'
+  start_source   term_date_source not null default 'derived',  -- M2-17: 'published' when a source states the day
+                                                 -- (Indiana: openstates/people YAML at a pinned commit); federal terms
+                                                 -- are computed from term years and stay 'derived'
+  end_source     term_date_source not null default 'derived',  -- describes end_on; an open term is 'derived'
   removed_at     timestamptz,                   -- rule 6: set when the row vanishes from its source or set; null = live
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
-  unique (legislator_id, district_id, start_on)
+  unique (legislator_id, district_id, start_on),
+  check (end_on is not null or end_source = 'derived')   -- terms_open_end_derived (M2-17)
 );
 create index terms_current_idx on terms (district_id) where end_on is null;
 ```
@@ -443,6 +449,10 @@ create table ingest_runs (
                                       --   holdsExpiredOldestAt? (M1-12; written only with holdsExpired),
                                       --   positionsChamberCorrected?, positionsChamberUnattributed? (M2-14, indiana:bills; mapping-level,
                                       --   re-reported every run while upstream stays wrong),
+                                      --   indiana:term-history (M2-17): filesListed, startsConfirmed, startsRedated, startsUnpublished,
+                                      --   endsPublished, endsLaterThanObserved, termsWithoutPublishedRole, termsAmbiguous,
+                                      --   legislatorsWithoutTerms, legislatorsMissingFromSource, and sourceCommit (the pinned
+                                      --   openstates/people commit, a string),
                                       --   latestActionsCorrected? (M2-18; bills whose latest_action_* the loader's SQL re-check rewrote;
                                       --   non-zero means the mapper and SQL rules disagree), rejectedUrls? (M2-18; source URLs refused
                                       --   and nulled, dropped or skipped); both written only when non-zero }
@@ -491,7 +501,8 @@ Soft deletes (M1-10): `replaceChildSet` marks stale rows `removed_at = now()` (o
 `upsertBySourceKey` and `upsertByNaturalKey` restore as well; `upsertByNaturalKey` returns
 `{ inserted, updated, unchanged, restored }`. `removed_at` is loader-owned and may not appear in
 `managedColumns`. Outcomes: `UPSERT_OUTCOMES = inserted | updated | unchanged | restored`;
-`LOAD_OUTCOMES` adds `removed`. Readers use `notRemoved(table)` (also exported: `isRemovableTable`,
+`LOAD_OUTCOMES` adds `removed`. The QA removals report splits `terms` into vanished and superseded (a removed
+`openstates:current_role` term with a live sibling of the same legislator, district and chamber; M2-17). Readers use `notRemoved(table)` (also exported: `isRemovableTable`,
 `listRemovableTables`); tests can wrap a scope in `withDeletesForbidden`. Removable tables:
 bill_actions, bill_versions, sponsorships, vote_positions, votes, terms, subscriber_districts.
 
@@ -561,6 +572,12 @@ What M1-04, M1-05 and M1-06 already do, recorded as the rule for later ingest ca
    step and the crosswalk both write federal identifiers, and both run inside `ingest federal`'s single lock, so
    they never interleave. Indiana's people step gets the same protection from M1-13's R1. Until then it relies on
    its single roster transaction.
+5. **Published dates (M2-17).** `ingest indiana-term-history` re-dates `openstates:current_role` terms from the
+   openstates/people YAML at a pinned commit. A changed `start_on` is a correction: in the legislator's transaction,
+   `markRowsRemoved` scoped by `(legislator_id, source_ref)` marks the derived row, and the published row is upserted on
+   `(legislator_id, district_id, start_on)`. That upsert restores an earlier published row with the same key. A published
+   end is taken only when it is not later than the stored end. The daily people step never re-dates an open term and
+   never writes `start_source`; it writes `end_source = 'derived'` with every term it opens.
 
 ### Other decisions
 
