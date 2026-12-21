@@ -145,7 +145,7 @@ function adversarialCases(): readonly BenchCase[] {
       ]),
     ],
     [
-      'M1-11 spelled-number, typeless and long-city near misses',
+      'M1-11 spelled, typeless, long-city',
       adversarialOf([
         'one ',
         'One Hundred ',
