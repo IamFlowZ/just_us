@@ -350,6 +350,66 @@ describe('sanitizeThrownValue on partly decoded echoes (fix-pass amendment 1)', 
   });
 });
 
+describe('sanitizeThrownValue, final-pass amendments', () => {
+  it('normalises the original text, so a short secret cannot split a decoded echo', () => {
+    const url = new URL(
+      'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=Indianapolis%2C+IN+46204&zip=46204',
+    );
+    const copy = sanitizeThrownValue(
+      new Error('no route for Indianapolis%2C IN 46204'),
+      collectQuerySecrets(url),
+      url.pathname,
+    ) as Error;
+    expect(copy.message).toBe(`no route for ${QUERY_WITHHELD_MARKER}`);
+    expect(copy.message).not.toContain('Indianapolis');
+  });
+
+  it.each([
+    [
+      'a truncated raw echo',
+      (href: string): string => `GET ${href.slice(0, href.indexOf('+Ave'))}… failed`,
+    ],
+    [
+      'a truncated href inside JSON',
+      (href: string): string => JSON.stringify({ url: href.slice(0, -12) }),
+    ],
+    ['a truncated href in angle brackets', (href: string): string => `<${href.slice(0, -5)}>`],
+    ['a truncated href in parentheses', (href: string): string => `(${href.slice(0, -5)})`],
+  ])('withholds everything after the request path and "?" in %s', (_label, build) => {
+    const url = addressUrl();
+    const text = build(url.href);
+    const copy = sanitizeThrownValue(
+      new Error(text),
+      collectQuerySecrets(url),
+      url.pathname,
+    ) as Error;
+    expect(copy.message).toContain(`${url.pathname}${QUERY_WITHHELD_MARKER}`);
+    expect(copy.message).not.toContain('Exam');
+    expect(copy.message).not.toMatch(/\?[^\s[]/);
+    expect(copy.message).not.toContain(`${url.pathname}?`);
+    expect(copy.stack).not.toContain('Exam');
+  });
+
+  it('keeps text after the terminator, and leaves an already withheld query alone', () => {
+    const url = addressUrl();
+    const copy = sanitizeThrownValue(
+      new Error(`"${url.pathname}?address=200+Exam" was refused`),
+      collectQuerySecrets(url),
+      url.pathname,
+    ) as Error;
+    expect(copy.message).toBe(`"${url.pathname}${QUERY_WITHHELD_MARKER}" was refused`);
+  });
+
+  it('applies no prefix rule without a request path', () => {
+    const url = addressUrl();
+    const copy = sanitizeThrownValue(
+      new Error(`${url.pathname}?address=200+Exam`),
+      collectQuerySecrets(url),
+    ) as Error;
+    expect(copy.message).toBe(`${url.pathname}?address=200+Exam`);
+  });
+});
+
 describe('createFailureSanitizer', () => {
   it('is the identity for a host that may log its query', () => {
     const original = new Error(`refused ${COORDINATES_URL.href}`);
@@ -365,10 +425,21 @@ describe('createFailureSanitizer', () => {
     expect(sanitize(original)).toBe(original);
   });
 
+  it('withholds what the request sent even when the caller mutates its URL afterwards', () => {
+    const url = new URL(COORDINATES_URL.href);
+    const sanitize = createFailureSanitizer(url, { logQueryString: false });
+    url.search = '?q=other';
+    const copy = sanitize(new Error(`refused ${COORDINATES_URL.search}`)) as Error;
+    expect(copy.message).toBe(`refused ${QUERY_WITHHELD_MARKER}`);
+    const again = sanitize(new Error(`again ${COORDINATES_URL.search}`)) as Error;
+    expect(again.message).toBe(`again ${QUERY_WITHHELD_MARKER}`);
+  });
+
   it('strips the request query for a private host', () => {
     const sanitize = createFailureSanitizer(COORDINATES_URL, { logQueryString: false });
     const copy = sanitize(new Error(`refused ${COORDINATES_URL.href}`)) as Error;
-    expect(copy.message).not.toContain('?');
-    expect(copy.message).toContain(QUERY_WITHHELD_MARKER);
+    expect(copy.message).toBe(
+      `refused https://geocoding.geo.census.gov/geocoder/geographies/coordinates${QUERY_WITHHELD_MARKER}`,
+    );
   });
 });

@@ -122,13 +122,18 @@ export function collectQuerySecrets(url: URL): readonly string[] {
  * because percent-escapes vary in case (`%2C` / `%2c`). With no secrets, `text` comes back unchanged.
  */
 export function stripQuerySecrets(text: string, secrets: readonly string[]): string {
-  const nonEmptySecrets = secrets.filter((secret) => secret !== '');
+  const pattern = compileSecretPattern(secrets);
+  return pattern === null ? text : text.replace(pattern, QUERY_WITHHELD_MARKER);
+}
+
+/** One alternation of the escaped secrets, longest first, flags `gi`; null when there is nothing to match. */
+function compileSecretPattern(secrets: readonly string[]): RegExp | null {
+  const nonEmptySecrets = [...new Set(secrets.filter((secret) => secret !== ''))];
   if (nonEmptySecrets.length === 0) {
-    return text;
+    return null;
   }
   const longestFirst = nonEmptySecrets.toSorted((left, right) => right.length - left.length);
-  const pattern = new RegExp(longestFirst.map(escapeRegExpLiteral).join('|'), 'gi');
-  return text.replace(pattern, QUERY_WITHHELD_MARKER);
+  return new RegExp(longestFirst.map(escapeRegExpLiteral).join('|'), 'gi');
 }
 
 /**
@@ -148,14 +153,19 @@ const HEXADECIMAL_RADIX = 16;
 /** Rounds of percent-decoding applied to a haystack: one for an echo, one for an echo of an echo. */
 const PERCENT_DECODING_ROUNDS = 2;
 
-/** One round of percent-decoding that never throws: malformed UTF-8 becomes U+FFFD (TextDecoder, non-fatal). */
+/**
+ * Non-fatal (malformed UTF-8 becomes U+FFFD) and never used in streaming mode, so it holds no state between
+ * calls: one instance serves every sanitiser.
+ */
+const TOLERANT_UTF8_DECODER = new TextDecoder();
+
+/** One round of percent-decoding that never throws. */
 function decodePercentEscapesTolerantly(text: string): string {
-  const decoder = new TextDecoder();
   return text.replace(PERCENT_ESCAPE_RUN, (run) => {
     const bytes = Array.from(run.matchAll(PERCENT_ESCAPE), (match) =>
       Number.parseInt(match[1] ?? '', HEXADECIMAL_RADIX),
     );
-    return decoder.decode(Uint8Array.from(bytes));
+    return TOLERANT_UTF8_DECODER.decode(Uint8Array.from(bytes));
   });
 }
 
@@ -168,19 +178,63 @@ function normalizeEscapes(text: string): string {
   return normalized;
 }
 
-/**
- * Strips a transport error's text: first the raw forms, then, on the escape-normalised text, the decoded
- * forms, so an echo a proxy only partly decoded (`200%20Example+Ave, Indianapolis%2C IN`) is caught too
- * (fix-pass amendment 1). The normalised text is kept only when it revealed a secret, so a message without
- * any echo comes back byte for byte.
- */
-function stripTransportText(text: string, secrets: readonly string[]): string {
-  const rawStripped = stripQuerySecrets(text, secrets);
-  const normalized = normalizeEscapes(rawStripped);
-  if (normalized === rawStripped) {
-    return rawStripped;
+/** Characters that end a truncated query echo after `path?`: whitespace, quotes, `)` and `>`. */
+const QUERY_ECHO_TERMINATORS = '\\s"\'`)>';
+
+/** Everything one request's failures are stripped with, compiled once (on the first failure, in the client). */
+interface QueryRedaction {
+  /** The secrets and their escape-normalised forms, longest first. */
+  readonly secretPattern: RegExp;
+  /** `(path)?…` up to a terminator; null when the request path is unknown. */
+  readonly pathQueryPattern: RegExp | null;
+}
+
+/** Null when there are no secrets (nothing to hide). */
+function compileQueryRedaction(
+  secrets: readonly string[],
+  requestPath: string | null,
+): QueryRedaction | null {
+  const normalizedSecrets = secrets
+    .map(normalizeEscapes)
+    .filter((secret) => secret.length >= MIN_QUERY_VALUE_SECRET_LENGTH);
+  const secretPattern = compileSecretPattern([...secrets, ...normalizedSecrets]);
+  if (secretPattern === null) {
+    return null;
   }
-  const normalizedStripped = stripQuerySecrets(normalized, secrets);
+  const pathQueryPattern =
+    requestPath === null || requestPath === ''
+      ? null
+      : new RegExp(`(${escapeRegExpLiteral(requestPath)})\\?[^${QUERY_ECHO_TERMINATORS}]*`, 'gi');
+  return { secretPattern, pathQueryPattern };
+}
+
+/**
+ * The prefix rule (fix-pass amendment 4): after the request's path, everything from `?` to the next
+ * whitespace, quote, `)` or `>` becomes `[query withheld]`, so a truncated echo (`…?address=200+Exam…`)
+ * that matches no whole secret still loses its query. The `?` goes too, as it does when a whole raw search
+ * is stripped, so no `path?` is left for a reader (or the geo leak scans) to find.
+ */
+function withholdQueryAfterPath(text: string, redaction: QueryRedaction): string {
+  return redaction.pathQueryPattern === null
+    ? text
+    : text.replace(redaction.pathQueryPattern, `$1${QUERY_WITHHELD_MARKER}`);
+}
+
+/**
+ * Strips a transport error's text. The raw text gets the prefix rule and the secrets. Independently, the
+ * escape-normalised form of the prefix-ruled text (not of the raw-stripped one, which a short secret such as
+ * a ZIP could have split: fix-pass amendment 1) gets the prefix rule again and the secrets, raw and
+ * normalised. When the normalised form revealed something, it is what the copy carries; otherwise the
+ * raw-stripped text is, so a message without any echo comes back byte for byte.
+ */
+function stripTransportText(text: string, redaction: QueryRedaction): string {
+  const prefixRuled = withholdQueryAfterPath(text, redaction);
+  const rawStripped = prefixRuled.replace(redaction.secretPattern, QUERY_WITHHELD_MARKER);
+  const normalized = normalizeEscapes(prefixRuled);
+  const normalizedStripped = withholdQueryAfterPath(normalized, redaction).replace(
+    redaction.secretPattern,
+    QUERY_WITHHELD_MARKER,
+  );
   return normalizedStripped === normalized ? rawStripped : normalizedStripped;
 }
 
@@ -224,25 +278,25 @@ function describeNonError(value: unknown): string {
   }
 }
 
-function readMessage(error: Error, secrets: readonly string[]): string {
+function readMessage(error: Error, redaction: QueryRedaction): string {
   const read = readPropertySafely(error, 'message');
   if (!read.readable) {
     return UNREADABLE_TRANSPORT_ERROR_MESSAGE;
   }
-  return typeof read.value === 'string' ? stripTransportText(read.value, secrets) : '';
+  return typeof read.value === 'string' ? stripTransportText(read.value, redaction) : '';
 }
 
 function copyErrorAtDepth(
   error: Error,
-  secrets: readonly string[],
+  redaction: QueryRedaction,
   depth: number,
   visited: ReadonlySet<object>,
 ): SanitizedTransportError {
   const name = stripTransportText(
     readStringProperty(error, 'name') ?? FALLBACK_ERROR_NAME,
-    secrets,
+    redaction,
   );
-  const message = readMessage(error, secrets);
+  const message = readMessage(error, redaction);
   const originalStack = readStringProperty(error, 'stack');
   const originalCode = readStringProperty(error, 'code');
   const causeRead = readPropertySafely(error, 'cause');
@@ -253,34 +307,34 @@ function copyErrorAtDepth(
   const cause =
     rawCause === undefined || depth >= MAX_SANITIZED_CAUSE_DEPTH || causeIsRevisit
       ? undefined
-      : sanitizeAtDepth(rawCause, secrets, depth + 1, nextVisited);
+      : sanitizeAtDepth(rawCause, redaction, depth + 1, nextVisited);
   return new SanitizedTransportError({
     name,
-    code: originalCode === undefined ? undefined : stripTransportText(originalCode, secrets),
+    code: originalCode === undefined ? undefined : stripTransportText(originalCode, redaction),
     message,
     cause,
     // An unreadable message means the stack (which repeats it) is not trusted either.
     stack:
       originalStack === undefined || message === UNREADABLE_TRANSPORT_ERROR_MESSAGE
         ? `${name}: ${message}`
-        : stripTransportText(originalStack, secrets),
+        : stripTransportText(originalStack, redaction),
   });
 }
 
 function sanitizeAtDepth(
   thrown: unknown,
-  secrets: readonly string[],
+  redaction: QueryRedaction,
   depth: number,
   visited: ReadonlySet<object>,
 ): unknown {
   if (isErrorSafely(thrown)) {
-    return copyErrorAtDepth(thrown, secrets, depth, visited);
+    return copyErrorAtDepth(thrown, redaction, depth, visited);
   }
   if (typeof thrown === 'string') {
-    return stripTransportText(thrown, secrets);
+    return stripTransportText(thrown, redaction);
   }
   if ((typeof thrown === 'object' && thrown !== null) || typeof thrown === 'function') {
-    const message = stripTransportText(describeNonError(thrown), secrets);
+    const message = stripTransportText(describeNonError(thrown), redaction);
     return new SanitizedTransportError({
       name: NON_ERROR_NAME,
       code: undefined,
@@ -307,12 +361,16 @@ function sanitizeAtDepth(
  *   toString fallback, as in serializeError);
  * - undefined, null, number, boolean, bigint, symbol → returned as is (they cannot carry a query).
  * With no secrets, every value comes back by reference (nothing to hide, nothing copied).
+ * With `requestPath` (the request URL's pathname), the prefix rule also applies: after that path, everything
+ * from `?` (included) to the next whitespace, quote, `)` or `>` becomes `[query withheld]`.
  */
-export function sanitizeThrownValue(thrown: unknown, secrets: readonly string[]): unknown {
-  if (secrets.length === 0) {
-    return thrown;
-  }
-  return sanitizeAtDepth(thrown, secrets, 0, new Set());
+export function sanitizeThrownValue(
+  thrown: unknown,
+  secrets: readonly string[],
+  requestPath: string | null = null,
+): unknown {
+  const redaction = compileQueryRedaction(secrets, requestPath);
+  return redaction === null ? thrown : sanitizeAtDepth(thrown, redaction, 0, new Set());
 }
 
 /** The identity sanitiser: hosts that may log their query, and URLs with nothing to hide. */
@@ -322,19 +380,29 @@ function keepThrownValue(thrown: unknown): unknown {
 
 /**
  * The per-request sanitiser the client uses: the identity function when `policy.logQueryString` is true or the
- * URL has no query, else `(thrown) => sanitizeThrownValue(thrown, collectQuerySecrets(url))` with the secrets
- * collected once.
+ * URL has no query, else `(thrown) => sanitizeThrownValue(thrown, collectQuerySecrets(url), url.pathname)`.
+ * Secrets, patterns and the path are compiled once, on the first failure, so a successful request pays only
+ * for reading `url.href`.
  */
 export function createFailureSanitizer(
   url: URL,
   policy: Pick<HostPolicy, 'logQueryString'>,
 ): (thrown: unknown) => unknown {
-  if (policy.logQueryString) {
+  if (policy.logQueryString || url.search === '') {
     return keepThrownValue;
   }
-  const secrets = collectQuerySecrets(url);
-  if (secrets.length === 0) {
-    return keepThrownValue;
-  }
-  return (thrown: unknown): unknown => sanitizeThrownValue(thrown, secrets);
+  // A snapshot, so a caller that mutates its URL after the request cannot change what is withheld.
+  const requestHref = url.href;
+  // Memo of the one compilation, filled by the first failure; local to this request's closure.
+  let compiled: { readonly redaction: QueryRedaction | null } | undefined;
+  return (thrown: unknown): unknown => {
+    if (compiled === undefined) {
+      const requestUrl = new URL(requestHref);
+      compiled = {
+        redaction: compileQueryRedaction(collectQuerySecrets(requestUrl), requestUrl.pathname),
+      };
+    }
+    const { redaction } = compiled;
+    return redaction === null ? thrown : sanitizeAtDepth(thrown, redaction, 0, new Set());
+  };
 }
