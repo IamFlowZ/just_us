@@ -658,6 +658,21 @@ describe('scrubStreetAddresses — robustness', () => {
   });
 });
 
+describe('scrubStreetAddresses — whitespace runs after an address (M1-11 final pass)', () => {
+  const RUN_LENGTH = 16_000;
+
+  it.each([
+    ['spaces', ' '],
+    ['line breaks', '\n'],
+    ['mixed whitespace', ' \n\t'],
+  ])('scans an address followed by 16,000 %s in linear work', (_kind, whitespace) => {
+    // A break of two adjacent optional whitespace runs ("\s*,?\s*" before a ZIP) split a long run
+    // every possible way: 1.4 s at 16,000 spaces before the fix pass, 1.5 ms after.
+    const text = `1 Main St${whitespace.repeat(Math.ceil(RUN_LENGTH / whitespace.length))}x`;
+    expect(scrubInLinearWork(text)).toBe(`${REDACTED_ADDRESS_PLACEHOLDER}${text.slice(9)}`);
+  });
+});
+
 describe('scrubStreetAddresses — quarter-mebibyte encoded lines', () => {
   const QUARTER_MEBIBYTE = 256 * 1_024;
   const noise =

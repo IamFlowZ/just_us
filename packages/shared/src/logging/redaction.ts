@@ -254,7 +254,7 @@ const COMMA_BREAK = oneOf([String.raw`\s*,\s*`, QUERY_FIELD_BREAK]);
 /** A comma, a structured query field, or whitespace (line breaks included) between address parts. */
 const PART_BREAK = oneOf([String.raw`\s*,\s*`, QUERY_FIELD_BREAK, WHITESPACE]);
 /** Before a ZIP: optional whitespace and comma ("IN 46204", "IN, 46204"), or a query field. */
-const ZIP_BREAK = oneOf([String.raw`\s*,?\s*`, QUERY_FIELD_BREAK]);
+const ZIP_BREAK = oneOf([String.raw`\s*(?:,\s*)?`, QUERY_FIELD_BREAK]);
 
 /** N, S, E, W, NE…SW (with or without periods), and the spelled-out forms, in any case. */
 const DIRECTIONAL =
@@ -401,7 +401,7 @@ const STATE_PART = oneOf([
 ]);
 const ZIP_PART = `${ZIP_BREAK}${ZIP_CODE}`;
 const COUNTRY_PART =
-  String.raw`\s*,?\s*` +
+  String.raw`\s*(?:,\s*)?` +
   anyCase(String.raw`(?:USA|U\.S\.A\.?|United\s+States(?:\s+of\s+America)?)`) +
   TOKEN_END;
 /** Everything after the street and unit: optional city, state, ZIP (or ZIP+4) and country. */

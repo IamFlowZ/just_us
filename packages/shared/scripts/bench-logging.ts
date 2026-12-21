@@ -159,6 +159,9 @@ function adversarialCases(): readonly BenchCase[] {
       'M1-11 military near misses',
       adversarialOf(['PSC 1 ', 'Unit 1 Box 1 ', 'APO AE ', 'USS A B ']),
     ],
+    // Quadratic before the M1-11 final pass: a ZIP break of two adjacent optional whitespace runs.
+    ['address, then 16 Ki spaces', `1 Main St${' '.repeat(16 * KIBIBYTE)}x`],
+    ['address, then 16 Ki line breaks', `1 Main St${'\n'.repeat(16 * KIBIBYTE)}x`],
   ];
   return inputs.map(([name, text]) => ({
     name: `scrub: ${name}`,
