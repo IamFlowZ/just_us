@@ -1,20 +1,49 @@
 /**
  * The methodology page's copy (M2-03 §3.4) as data. Plain language (grade-8 target: short sentences,
  * one idea each), neutral (describe, never judge), and every claim rests on a verified fact of the
- * design (§0, V1–V24). Facts only Dakota can supply are `placeholder(...)` parts: they render as
- * visible marks and `web-check` fails until each is replaced here and its registry row deleted.
+ * design (§0, V1–V24). The nine facts only Dakota could supply were filled on 2026-12-21 (design
+ * "Amendments at fill"); the operator facts live in site-operator.ts.
  *
  * Pinned by methodology-copy.test.ts: sentence length, a banned-word scan, the privacy claims, link
- * shapes, and that every registered placeholder is still used.
+ * shapes, and the repository sentence.
  */
 import type { LookupLogKey } from '../lookup/lookup-log.js';
+import { CONTRIBUTOR_LICENSE_AGREEMENT_PATH, TRADEMARK_POLICY_PATH } from '../site-routes.js';
 import {
+  type ContentBlock,
   link,
   list,
+  type MethodologyHref,
   type MethodologySection,
   paragraph,
-  placeholder,
 } from './methodology-content.js';
+import {
+  CORRECTIONS_EMAIL_ADDRESS,
+  CORRECTIONS_EMAIL_HREF,
+  CORRECTIONS_REPLY_AIM,
+  OPERATOR_NAME,
+} from './site-operator.js';
+
+/** The AGPL's text, linked from this page and the trademark policy. */
+export const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.html' as const;
+
+/**
+ * The public URL of the code repository, or null while it is not published (2026-12-21: the
+ * repository is private and its address waits on the domain). Setting it is the whole follow-up:
+ * the open-source section then links it instead of saying the code is not published yet.
+ */
+export const REPOSITORY_URL: MethodologyHref | null = null;
+
+/** The repository sentence while REPOSITORY_URL is null. */
+export const REPOSITORY_NOT_PUBLISHED_SENTENCE =
+  'The code is not published yet. A link will appear here when it is.';
+
+/** The open-source section's repository paragraph for a repository URL, or for none yet. Pure. */
+export function repositoryParagraph(repositoryUrl: MethodologyHref | null): ContentBlock {
+  return repositoryUrl === null
+    ? paragraph(REPOSITORY_NOT_PUBLISHED_SENTENCE)
+    : paragraph('The code is at ', link(repositoryUrl, repositoryUrl), '.');
+}
 
 export const METHODOLOGY_PAGE_TITLE = 'How this site works';
 export const METHODOLOGY_DESCRIPTION =
@@ -203,10 +232,8 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
       ),
       paragraph(
         'If something looks wrong, please tell us. Include the web address of the page and what looks wrong. Email: ',
-        placeholder('correctionsContact'),
-        '. We aim to reply ',
-        placeholder('correctionsReplyTime'),
-        '.',
+        link(CORRECTIONS_EMAIL_ADDRESS, CORRECTIONS_EMAIL_HREF),
+        `. We aim to reply ${CORRECTIONS_REPLY_AIM}.`,
       ),
       paragraph(
         'If the mistake is in our work, we fix it. If it is in the official record, we tell you where to report it.',
@@ -219,26 +246,19 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
     blocks: [
       paragraph(
         'The code that runs this site is open source under the ',
-        link(
-          'GNU Affero General Public License, version 3',
-          'https://www.gnu.org/licenses/agpl-3.0.html',
-        ),
+        link('GNU Affero General Public License, version 3', AGPL_URL),
         '. Anyone may read it, copy it, and run their own version. Anyone who runs a changed version as a website has to offer its users the full source code of their version.',
       ),
-      paragraph('The code is at ', placeholder('repositoryUrl'), '.'),
+      repositoryParagraph(REPOSITORY_URL),
       paragraph(
-        'People who contribute code sign a contributor license agreement (',
-        placeholder('claDocument'),
-        '). It lets ',
-        placeholder('rightsHolder'),
-        ' change the license later. For example, the project might move to a nonprofit.',
+        'People who contribute code agree to a ',
+        link('contributor license agreement', CONTRIBUTOR_LICENSE_AGREEMENT_PATH),
+        `. It lets ${OPERATOR_NAME} change the license later. For example, the project might move to a nonprofit.`,
       ),
       paragraph(
-        'The name "just us" belongs to ',
-        placeholder('rightsHolder'),
-        '. A copy of this site that changes its rules on privacy or neutrality has to use a different name (',
-        placeholder('trademarkPolicyDocument'),
-        ').',
+        `The name "just us" belongs to ${OPERATOR_NAME}. A copy of this site that changes its rules on privacy or neutrality has to use a different name. Read the `,
+        link('trademark and fork policy', TRADEMARK_POLICY_PATH),
+        '.',
       ),
     ],
   },
@@ -246,9 +266,18 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
     id: 'who-runs-this',
     heading: 'Who runs this site',
     blocks: [
-      paragraph(placeholder('operatorIdentity')),
-      paragraph(placeholder('organisationalStatus')),
-      paragraph(placeholder('funding')),
+      paragraph(
+        `One person built this site and runs it: ${OPERATOR_NAME}, a software engineer. It is a personal project.`,
+      ),
+      paragraph(
+        'The site is not connected to any political party, campaign, or lawmaker. No employer has a part in it.',
+      ),
+      paragraph(
+        `${OPERATOR_NAME} runs the site as an individual. It is not a company or a nonprofit.`,
+      ),
+      paragraph(
+        `${OPERATOR_NAME} pays for the site personally and takes no money from anyone else. If enough people find it useful, it may become a nonprofit later.`,
+      ),
     ],
   },
 ];

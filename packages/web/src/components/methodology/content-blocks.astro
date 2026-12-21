@@ -1,0 +1,33 @@
+---
+/**
+ * The blocks of one section of methodology or policy-document copy (M2-03): paragraphs and bulleted
+ * lists, each run rendered by methodology-inline.astro. Shared by /methodology and its policy
+ * documents so both pages read the same way.
+ */
+import type { ContentBlock } from '@/server/methodology/methodology-content';
+import MethodologyInline from './methodology-inline.astro';
+
+export interface Props {
+  readonly blocks: readonly ContentBlock[];
+}
+
+const { blocks } = Astro.props;
+---
+
+{
+  blocks.map((block) =>
+    block.kind === 'paragraph' ? (
+      <p class="mt-3">
+        <MethodologyInline parts={block.parts} />
+      </p>
+    ) : (
+      <ul class="mt-3 list-disc space-y-2 pl-6">
+        {block.items.map((item) => (
+          <li>
+            <MethodologyInline parts={item} />
+          </li>
+        ))}
+      </ul>
+    ),
+  )
+}

@@ -61,9 +61,9 @@ describe('copy quality', () => {
       /\b(corrupt|radical|extreme|extremist|failed|failure|disastrous|shameful|heroic|good|bad|best|worst|wasteful|obstruct\w*|reckless|dangerous|socialist|fascist|woke|pro-?life|pro-?choice|anti-\w+|controversial|landmark|sweeping|bipartisan|partisan|liberal|conservative)\b/i;
     expect(planText.match(banned)).toBeNull();
   });
-  it('every link is https or a site path, with non-empty text and no bare "click here"', () => {
+  it('every link is https, a site path or a mailto address, with non-empty text and no bare "click here"', () => {
     for (const { text, href } of listLinks(METHODOLOGY_SECTIONS)) {
-      expect(href).toMatch(/^(https:\/\/[a-z0-9.-]+\/|\/)/);
+      expect(href).toMatch(/^(https:\/\/[a-z0-9.-]+\/|\/|mailto:[^@\s]+@[a-z0-9.-]+$)/);
       expect(text.trim().length).toBeGreaterThan(3);
       expect(text).not.toMatch(/^(click here|here|link|read more)$/i);
     }
@@ -185,15 +185,16 @@ describe.skipIf(!builtAvailable)('built site', () => {
       .replace(/<(?:\/)?(?:a|mark)\b[^>]*>/g, '')
       .replace(/<[^>]+>/g, ' ');
     expect(text).not.toMatch(/[a-z]{2}(?:Email|PLACEHOLDER)/);
+    expect(text).not.toContain('PLACEHOLDER');
     // an inline link must not touch a letter on either side
     expect(methodologyHtml).not.toMatch(/[A-Za-z]<a [^>]*>/);
     expect(methodologyHtml).not.toMatch(/<\/a>[A-Za-z]/);
     expect(methodologyHtml).not.toMatch(/[A-Za-z]<mark/);
     expect(methodologyHtml).not.toMatch(/<\/mark>[A-Za-z]/);
   });
-  it('marks are announced sensibly: each carries visible text starting PLACEHOLDER:', () => {
-    const marks = [...methodologyHtml.matchAll(/<mark\b[^>]*>([^<]*)<\/mark>/g)];
-    expect(marks.length).toBeGreaterThan(0);
-    for (const mark of marks) expect(mark[1]).toMatch(/^PLACEHOLDER: \S/);
+  it('no placeholder mark is left now that the facts are filled (2026-12-21)', () => {
+    expect(methodologyHtml).not.toMatch(/<mark\b/);
+    expect(methodologyHtml).not.toContain('data-placeholder');
+    expect(methodologyHtml).not.toContain('PLACEHOLDER:');
   });
 });

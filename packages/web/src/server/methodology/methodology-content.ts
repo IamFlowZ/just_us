@@ -1,13 +1,15 @@
 /**
- * The methodology page's content model (M2-03 §3.3): copy as data, so the plain-language, neutrality
- * and privacy tests read the same text the page renders, and every placeholder is a typed id.
- * Builders and readers are pure.
+ * The content model of the methodology page and its policy documents (M2-03 §3.3, amended at fill):
+ * copy as data, so the plain-language, neutrality and privacy tests read the same text the pages
+ * render. Builders and readers are pure.
  */
 import { assertNever } from '@just-us/shared';
-import type { MethodologyPlaceholderId } from './methodology-placeholders.js';
 
-/** An https URL or a site path: the only hrefs the copy may hold (T5). */
-export type MethodologyHref = `https://${string}` | `/${string}`;
+/**
+ * An https URL, a site path, or a mailto address: the only hrefs the copy may hold (T5). `mailto:`
+ * was added at fill for the corrections address (2026-12-21).
+ */
+export type MethodologyHref = `https://${string}` | `/${string}` | `mailto:${string}`;
 
 export interface LinkPart {
   readonly kind: 'link';
@@ -15,13 +17,14 @@ export interface LinkPart {
   readonly href: MethodologyHref;
 }
 
-export interface PlaceholderPart {
-  readonly kind: 'placeholder';
-  readonly id: MethodologyPlaceholderId;
+/** Literal text a reader may type, such as a command or a line of a commit message; rendered as <code>. */
+export interface CodePart {
+  readonly kind: 'code';
+  readonly text: string;
 }
 
 /** A bare string is plain text. */
-export type InlinePart = string | LinkPart | PlaceholderPart;
+export type InlinePart = string | LinkPart | CodePart;
 
 export type ContentBlock =
   | { readonly kind: 'paragraph'; readonly parts: readonly InlinePart[] }
@@ -38,19 +41,22 @@ export const METHODOLOGY_SECTION_IDS = [
 ] as const;
 export type MethodologySectionId = (typeof METHODOLOGY_SECTION_IDS)[number];
 
-export interface MethodologySection {
-  /** The <section>'s heading id and the "On this page" fragment. */
-  readonly id: MethodologySectionId;
+/** One headed section of a page: its h2, its heading id, and its blocks. */
+export interface ContentSection<Id extends string = string> {
+  /** The <section>'s heading id (and, on the methodology page, the "On this page" fragment). */
+  readonly id: Id;
   readonly heading: string;
   readonly blocks: readonly ContentBlock[];
 }
+
+export type MethodologySection = ContentSection<MethodologySectionId>;
 
 export function link(text: string, href: MethodologyHref): LinkPart {
   return { kind: 'link', text, href };
 }
 
-export function placeholder(id: MethodologyPlaceholderId): PlaceholderPart {
-  return { kind: 'placeholder', id };
+export function code(text: string): CodePart {
+  return { kind: 'code', text };
 }
 
 export function paragraph(...parts: readonly InlinePart[]): ContentBlock {
@@ -73,28 +79,27 @@ function blockParts(block: ContentBlock): readonly (readonly InlinePart[])[] {
   }
 }
 
+/** Every inline part of the blocks, in reading order. Pure. */
+export function listBlockInlineParts(blocks: readonly ContentBlock[]): readonly InlinePart[] {
+  return blocks.flatMap(blockParts).flat();
+}
+
 /** Every inline part of the sections, in reading order. Pure. */
-export function listInlineParts(sections: readonly MethodologySection[]): readonly InlinePart[] {
-  return sections.flatMap((section) => section.blocks.flatMap(blockParts).flat());
+export function listInlineParts(sections: readonly ContentSection[]): readonly InlinePart[] {
+  return sections.flatMap((section) => listBlockInlineParts(section.blocks));
+}
+
+/** Every link part of the parts, in reading order. Pure. */
+export function linksOf(parts: readonly InlinePart[]): readonly LinkPart[] {
+  return parts.filter((part): part is LinkPart => typeof part !== 'string' && part.kind === 'link');
 }
 
 /** Every link part of the sections, in reading order. Pure. */
-export function listLinks(sections: readonly MethodologySection[]): readonly LinkPart[] {
-  return listInlineParts(sections).filter(
-    (part): part is LinkPart => typeof part !== 'string' && part.kind === 'link',
-  );
+export function listLinks(sections: readonly ContentSection[]): readonly LinkPart[] {
+  return linksOf(listInlineParts(sections));
 }
 
-/** Every placeholder id in reading order, duplicates kept. Pure. */
-export function listPlaceholders(
-  sections: readonly MethodologySection[],
-): readonly MethodologyPlaceholderId[] {
-  return listInlineParts(sections).flatMap((part) =>
-    typeof part !== 'string' && part.kind === 'placeholder' ? [part.id] : [],
-  );
-}
-
-/** The text a reader sees for one part; a placeholder contributes nothing. */
+/** The text a reader sees for one part. */
 function inlinePlainText(part: InlinePart): string {
   if (typeof part === 'string') {
     return part;
@@ -102,8 +107,8 @@ function inlinePlainText(part: InlinePart): string {
   switch (part.kind) {
     case 'link':
       return part.text;
-    case 'placeholder':
-      return '';
+    case 'code':
+      return part.text;
     default:
       return assertNever(part);
   }
@@ -114,13 +119,18 @@ function partsPlainText(parts: readonly InlinePart[]): string {
   return parts.map(inlinePlainText).join('').replace(/\s+/g, ' ').trim();
 }
 
-/** Headings and text the reader sees, placeholders left out, one block per line. Pure; for the copy tests. */
-export function toPlainText(sections: readonly MethodologySection[]): string {
+/** The text of blocks, one line per paragraph or list item, empty lines dropped. Pure. */
+export function blocksToPlainLines(blocks: readonly ContentBlock[]): readonly string[] {
+  return blocks
+    .flatMap(blockParts)
+    .map(partsPlainText)
+    .filter((line) => line !== '');
+}
+
+/** Headings and text the reader sees, one block per line. Pure; for the copy tests. */
+export function toPlainText(sections: readonly ContentSection[]): string {
   return sections
-    .flatMap((section) => [
-      section.heading,
-      ...section.blocks.flatMap(blockParts).map(partsPlainText),
-    ])
+    .flatMap((section) => [section.heading, ...blocksToPlainLines(section.blocks)])
     .filter((line) => line !== '')
     .join('\n');
 }

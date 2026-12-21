@@ -30,9 +30,8 @@ import {
   formatSitemapFailures,
   type SitemapReport,
 } from '../scripts/check-sitemap.js';
-import { listPlaceholders } from './server/methodology/methodology-content.js';
-import { METHODOLOGY_SECTIONS } from './server/methodology/methodology-copy.js';
 import { PLACEHOLDER_MARKER } from './server/methodology/methodology-placeholders.js';
+import { POLICY_DOCUMENTS } from './server/methodology/policy-documents.js';
 import { classifyBuiltPage, PAGE_TYPES } from './server/page-types.js';
 import { publishedLinkBuilders } from './server/published-link-builders.js';
 import type { VoteRouteKey } from './server/read-models/route-keys.js';
@@ -199,12 +198,16 @@ describe('the built site passes every web check (M2-04)', () => {
     expect(await validateHtml(clientDirectory)).toEqual([]);
     const sitemap = checkBuiltSitemap(site);
     expectFooterLinkAndNoCookieOnEveryPage(site);
-    // M2-03: the methodology page is built, in sitemap-pages.xml, and shows every placeholder mark
-    // (check-placeholders fails web-check on them until Dakota's facts land).
+    // M2-03: the methodology page and its policy documents are built and in sitemap-pages.xml, and
+    // no page carries a placeholder marker (Dakota's facts were filled on 2026-12-21).
     expect(readText(site, 'sitemap-pages.xml')).toContain(`${UNSET_SITE_ORIGIN}/methodology</loc>`);
-    expect(readText(site, 'methodology/index.html')?.split(PLACEHOLDER_MARKER)).toHaveLength(
-      listPlaceholders(METHODOLOGY_SECTIONS).length + 1,
-    );
+    for (const { path } of POLICY_DOCUMENTS) {
+      expect(readText(site, 'sitemap-pages.xml')).toContain(`${UNSET_SITE_ORIGIN}${path}</loc>`);
+      expect(readText(site, `${path.slice(1)}/index.html`), path).toContain('<h1');
+    }
+    for (const { relativePath, html } of listBuiltPages(site)) {
+      expect(html, relativePath).not.toContain(PLACEHOLDER_MARKER);
+    }
     expect(readText(site, 'robots.txt')).toBe(
       `User-agent: *\nDisallow: /lookup/results\n\nSitemap: ${UNSET_SITE_ORIGIN}/sitemap.xml\n`,
     );

@@ -1,6 +1,7 @@
 /**
  * `web-check` step (M2-03 §3.5): fails while any built page contains PLACEHOLDER_MARKER, so the site
- * cannot launch with a fact only Dakota can supply still missing. Scans every HTML page, not only
+ * cannot launch with a fact only Dakota can supply still missing. Dakota's nine facts were filled on
+ * 2026-12-21 and the copy renders no marks; the step stays so a placeholder added later still fails. Scans every HTML page, not only
  * /methodology, so a placeholder typed into the footer or any template is caught too. No override
  * flag on purpose: the only way past it is to fill the fact. Pure core plus a thin command.
  *
@@ -115,7 +116,7 @@ if (isDirectRun) {
     const findings = findPlaceholders(site);
     if (findings.length > 0) {
       console.error(
-        `check-placeholders: [${PLACEHOLDER_CHECK}] ${findings.length} page(s) still contain "${PLACEHOLDER_MARKER}"; replace each in methodology-copy.ts and delete its row in methodology-placeholders.ts:`,
+        `check-placeholders: [${PLACEHOLDER_CHECK}] ${findings.length} page(s) still contain "${PLACEHOLDER_MARKER}"; replace each with the real text before release:`,
       );
       console.error(formatPlaceholderFindings(findings));
       process.exitCode = 1;

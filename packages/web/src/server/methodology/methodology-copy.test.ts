@@ -1,14 +1,30 @@
 /**
  * The methodology copy (M2-03 §8): plain language (T2), neutral (T3), privacy claims pinned (T4),
- * links to official sources only in allowed shapes (T5), and the placeholder registry closed (T6).
+ * links to official sources only in allowed shapes (T5), and the facts filled on 2026-12-21 (no
+ * placeholder left, the repository sentence tied to REPOSITORY_URL).
  */
 import { describe, expect, it } from 'vitest';
+import {
+  BANNED_IDIOMS,
+  BRITISH_SPELLINGS,
+  JUDGEMENT_WORDS,
+  MAX_MEAN_WORDS_PER_SENTENCE,
+  MAX_WORDS_PER_SENTENCE,
+  meanWordsPerSentence,
+  sentencesOf,
+  sentencesOverLimit,
+  wordCount,
+} from '../../testing/plain-language.js';
 import { LOOKUP_LOG_KEYS } from '../lookup/lookup-log.js';
 import { LOOKUP_FORM_PATH, LOOKUP_RESULTS_PATH } from '../lookup/lookup-paths.js';
-import { LEGISLATOR_INDEX_PATH, METHODOLOGY_PATH } from '../site-routes.js';
+import {
+  CONTRIBUTOR_LICENSE_AGREEMENT_PATH,
+  LEGISLATOR_INDEX_PATH,
+  METHODOLOGY_PATH,
+  TRADEMARK_POLICY_PATH,
+} from '../site-routes.js';
 import {
   listLinks,
-  listPlaceholders,
   METHODOLOGY_SECTION_IDS,
   type MethodologySection,
   toPlainText,
@@ -22,25 +38,25 @@ import {
   METHODOLOGY_SECTIONS,
   NO_ACCOUNTS_SENTENCE,
   NO_COOKIES_SENTENCE,
+  REPOSITORY_NOT_PUBLISHED_SENTENCE,
+  REPOSITORY_URL,
+  repositoryParagraph,
 } from './methodology-copy.js';
-import { METHODOLOGY_PLACEHOLDERS } from './methodology-placeholders.js';
+import { PLACEHOLDER_MARKER } from './methodology-placeholders.js';
+import {
+  CORRECTIONS_EMAIL_ADDRESS,
+  CORRECTIONS_EMAIL_HREF,
+  CORRECTIONS_REPLY_AIM,
+  OPERATOR_NAME,
+} from './site-operator.js';
 
-const MAX_WORDS_PER_SENTENCE = 25;
-const MAX_MEAN_WORDS_PER_SENTENCE = 16;
-const BANNED_IDIOMS = [
-  'on the record',
-  'fall through the cracks',
-  'at a glance',
-  'in a nutshell',
-] as const;
-/** T3. "only", "just" and "still" are allowed here: "Indiana only" and the site name are descriptive. */
-const JUDGEMENT_WORDS =
-  /\b(controversial|landmark|historic|radical|extreme|partisan|bipartisan|good|bad|great|terrible|best|worst|unfortunately|fortunately|should|must|unbiased|objective|trustworthy|trusted|conservative|liberal|progressive|corrupt)\b/i;
 /** Site paths the copy may link (T5): the paths site-routes.ts and lookup-paths.ts export. */
 const KNOWN_SITE_PATHS: ReadonlySet<string> = new Set([
   '/',
   LEGISLATOR_INDEX_PATH,
   METHODOLOGY_PATH,
+  CONTRIBUTOR_LICENSE_AGREEMENT_PATH,
+  TRADEMARK_POLICY_PATH,
   LOOKUP_FORM_PATH,
   LOOKUP_RESULTS_PATH,
 ]);
@@ -51,26 +67,6 @@ const OFFICIAL_SOURCE_HOSTS = [
   'iga.in.gov',
   'geocoding.geo.census.gov',
 ] as const;
-
-/** Abbreviations whose full stop does not end a sentence, replaced before splitting. */
-const ABBREVIATIONS = [['U.S.', 'US']] as const;
-
-/** Sentences of plain text: split at . ! ? (optionally inside a closing quote) followed by space. */
-function sentencesOf(text: string): readonly string[] {
-  const protectedText = ABBREVIATIONS.reduce(
-    (current, [abbreviation, replacement]) => current.replaceAll(abbreviation, replacement),
-    text,
-  );
-  return protectedText
-    .split('\n')
-    .flatMap((line) => line.split(/(?<=[.!?]["”]?)\s+/))
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence !== '');
-}
-
-function wordCount(sentence: string): number {
-  return sentence.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
-}
 
 function sectionText(id: MethodologySection['id']): string {
   const section = METHODOLOGY_SECTIONS.find((candidate) => candidate.id === id);
@@ -105,13 +101,29 @@ describe('methodology copy: plain language (T2)', () => {
   const sentences = sentencesOf(PAGE_TEXT);
 
   it(`has no sentence over ${MAX_WORDS_PER_SENTENCE} words`, () => {
-    const long = sentences.filter((sentence) => wordCount(sentence) > MAX_WORDS_PER_SENTENCE);
-    expect(long.map((sentence) => `${wordCount(sentence)}: ${sentence}`)).toEqual([]);
+    expect(sentencesOverLimit(PAGE_TEXT)).toEqual([]);
   });
 
   it(`averages ${MAX_MEAN_WORDS_PER_SENTENCE} words a sentence or fewer`, () => {
-    const total = sentences.reduce((sum, sentence) => sum + wordCount(sentence), 0);
-    expect(total / sentences.length).toBeLessThanOrEqual(MAX_MEAN_WORDS_PER_SENTENCE);
+    expect(sentences.length).toBeGreaterThan(0);
+    expect(meanWordsPerSentence(PAGE_TEXT)).toBeLessThanOrEqual(MAX_MEAN_WORDS_PER_SENTENCE);
+  });
+
+  it('keeps the sentences that carry the facts filled on 2026-12-21 at 20 words or fewer', () => {
+    const filled = sentencesOf(
+      [sectionText('who-runs-this'), sectionText('open-source'), sectionText('accuracy')].join(
+        '\n',
+      ),
+    ).filter(
+      (sentence) =>
+        sentence.includes(OPERATOR_NAME) ||
+        sentence.includes(CORRECTIONS_EMAIL_ADDRESS) ||
+        sentence.includes(CORRECTIONS_REPLY_AIM) ||
+        sentence.includes('not published yet') ||
+        /contributor license agreement|trademark and fork policy/.test(sentence),
+    );
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.filter((sentence) => wordCount(sentence) > 20)).toEqual([]);
   });
 
   it('uses no banned idiom', () => {
@@ -198,7 +210,7 @@ describe('methodology copy: privacy claims (T4)', () => {
   });
 
   it('uses American spelling in public copy', () => {
-    expect(PAGE_TEXT).not.toMatch(/licence|labelled|organisation/i);
+    expect(PAGE_TEXT).not.toMatch(BRITISH_SPELLINGS);
   });
 
   it('makes the cookie claim (pinned by the no-Set-Cookie tests, T9)', () => {
@@ -211,11 +223,21 @@ describe('methodology copy: privacy claims (T4)', () => {
 describe('methodology copy: links (T5)', () => {
   const links = listLinks(METHODOLOGY_SECTIONS);
 
-  it('links only https URLs or known site paths', () => {
+  it('links only https URLs, known site paths, or the corrections mailto address', () => {
     for (const { href } of links) {
-      const allowed = href.startsWith('https://') ? URL.canParse(href) : KNOWN_SITE_PATHS.has(href);
+      const allowed = href.startsWith('https://')
+        ? URL.canParse(href)
+        : href.startsWith('mailto:')
+          ? href === CORRECTIONS_EMAIL_HREF
+          : KNOWN_SITE_PATHS.has(href);
       expect(allowed, href).toBe(true);
     }
+  });
+
+  it('links the contributor license agreement and the trademark policy pages', () => {
+    const hrefs = links.map(({ href }) => href);
+    expect(hrefs).toContain(CONTRIBUTOR_LICENSE_AGREEMENT_PATH);
+    expect(hrefs).toContain(TRADEMARK_POLICY_PATH);
   });
 
   it("links each official source's home page", () => {
@@ -239,10 +261,71 @@ describe('methodology copy: links (T5)', () => {
   });
 });
 
-describe('methodology copy: placeholders (T6)', () => {
-  it('uses every registered placeholder and no other', () => {
-    expect([...new Set(listPlaceholders(METHODOLOGY_SECTIONS))].toSorted()).toEqual(
-      Object.keys(METHODOLOGY_PLACEHOLDERS).toSorted(),
+describe('methodology copy: the facts filled on 2026-12-21', () => {
+  it('carries no placeholder marker anywhere', () => {
+    expect(PAGE_TEXT).not.toContain(PLACEHOLDER_MARKER);
+    expect(PAGE_TEXT).not.toMatch(/placeholder:/i);
+  });
+
+  it('names who runs the site, its status and its funding, and states no ties', () => {
+    const who = sectionText('who-runs-this');
+    expect(who).toContain(
+      'One person built this site and runs it: Dakota Lewallen, a software engineer.',
+    );
+    expect(who).toContain('It is a personal project.');
+    expect(who).toContain(
+      'The site is not connected to any political party, campaign, or lawmaker.',
+    );
+    expect(who).toContain('No employer has a part in it.');
+    expect(who).toContain('It is not a company or a nonprofit.');
+    expect(who).toContain('takes no money from anyone else');
+  });
+
+  it('gives the corrections address as a mailto link and the reply time as an aim', () => {
+    const corrections = listLinks(METHODOLOGY_SECTIONS).filter(({ href }) =>
+      href.startsWith('mailto:'),
+    );
+    expect(corrections).toEqual([
+      { kind: 'link', text: CORRECTIONS_EMAIL_ADDRESS, href: CORRECTIONS_EMAIL_HREF },
+    ]);
+    expect(sectionText('accuracy')).toContain('We aim to reply within two weeks.');
+  });
+
+  it('names Dakota Lewallen as the holder of the license rights and the name', () => {
+    const openSource = sectionText('open-source');
+    expect(openSource).toContain('It lets Dakota Lewallen change the license later.');
+    expect(openSource).toContain('The name "just us" belongs to Dakota Lewallen.');
+  });
+});
+
+describe('methodology copy: the repository sentence', () => {
+  it('says the code is not published while REPOSITORY_URL is null, and links it once set', () => {
+    const openSource = sectionText('open-source');
+    if (REPOSITORY_URL === null) {
+      expect(openSource).toContain(REPOSITORY_NOT_PUBLISHED_SENTENCE);
+    } else {
+      // Fails if REPOSITORY_URL is set but the "not published yet" sentence survived.
+      expect(openSource).not.toContain('not published yet');
+      expect(listLinks(METHODOLOGY_SECTIONS).map(({ href }) => href)).toContain(REPOSITORY_URL);
+    }
+  });
+
+  it('builds both forms of the paragraph (repositoryParagraph)', () => {
+    expect(repositoryParagraph(null)).toEqual({
+      kind: 'paragraph',
+      parts: [REPOSITORY_NOT_PUBLISHED_SENTENCE],
+    });
+    const published = repositoryParagraph('https://example.org/just-us');
+    expect(published).toEqual({
+      kind: 'paragraph',
+      parts: [
+        'The code is at ',
+        { kind: 'link', text: 'https://example.org/just-us', href: 'https://example.org/just-us' },
+        '.',
+      ],
+    });
+    expect(toPlainText([{ id: 'open-source', heading: 'H', blocks: [published] }])).not.toContain(
+      'not published yet',
     );
   });
 });

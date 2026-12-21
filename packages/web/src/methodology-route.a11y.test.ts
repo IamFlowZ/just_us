@@ -1,29 +1,26 @@
 /**
  * The methodology route (pages/methodology.astro) through the Container API (M2-03 T1, T7, T8). The
  * database edge is replaced: readDataFreshness returns the state under test. This file lives outside
- * src/pages because Astro routes every .ts file there as an endpoint. The page as it will read with
- * the placeholders filled is covered by methodology-route-filled.a11y.test.ts.
+ * src/pages because Astro routes every .ts file there as an endpoint. Dakota's facts were filled on
+ * 2026-12-21, so the page renders no placeholder mark. The policy documents' route is covered by
+ * policy-document-route.a11y.test.ts.
  */
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BaseLayout from '@/layouts/base-layout.astro';
 import type { DataFreshness } from '@/server/data-freshness';
-import {
-  listPlaceholders,
-  METHODOLOGY_SECTION_IDS,
-} from '@/server/methodology/methodology-content';
+import { METHODOLOGY_SECTION_IDS } from '@/server/methodology/methodology-content';
 import {
   METHODOLOGY_NAV_LABEL,
   METHODOLOGY_SECTIONS,
   NO_COOKIES_SENTENCE,
 } from '@/server/methodology/methodology-copy';
-import {
-  METHODOLOGY_PLACEHOLDERS,
-  PLACEHOLDER_MARKER,
-} from '@/server/methodology/methodology-placeholders';
+import { PLACEHOLDER_MARKER } from '@/server/methodology/methodology-placeholders';
+import { CORRECTIONS_EMAIL_HREF } from '@/server/methodology/site-operator';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import { renderAstroComponent } from '@/testing/render-astro';
 import { FRESHNESS_STATES, LOADED } from '@/testing/representative-data';
+import ContentBlocks from './components/methodology/content-blocks.astro';
 import MethodologyInline from './components/methodology/methodology-inline.astro';
 import MethodologyRoute from './pages/methodology.astro';
 
@@ -93,26 +90,25 @@ describe('pages/methodology.astro', () => {
     ]);
   });
 
-  it.each(FRESHNESS_STATES)(
-    'has no axe findings with the placeholders present, data %s (T8)',
-    async (_state, freshness) => {
-      freshnessUnderTest.current = freshness;
-      const findings = await runAxeOnHtml(await renderAstroComponent(MethodologyRoute, {}));
-      expect(findings, describeAxeFindings(findings)).toEqual([]);
-    },
-  );
+  it.each(FRESHNESS_STATES)('has no axe findings, data %s (T8)', async (_state, freshness) => {
+    freshnessUnderTest.current = freshness;
+    const findings = await runAxeOnHtml(await renderAstroComponent(MethodologyRoute, {}));
+    expect(findings, describeAxeFindings(findings)).toEqual([]);
+  });
 
-  it('shows every placeholder as a visible mark naming what it needs', async () => {
-    const document = parse(await renderAstroComponent(MethodologyRoute, {}));
-    const marks = [...document.querySelectorAll('mark[data-placeholder]')];
-    expect(marks.map((mark) => mark.getAttribute('data-placeholder'))).toEqual(
-      listPlaceholders(METHODOLOGY_SECTIONS),
-    );
-    const descriptions: Readonly<Record<string, string>> = METHODOLOGY_PLACEHOLDERS;
-    for (const mark of marks) {
-      const id = mark.getAttribute('data-placeholder') ?? '';
-      expect(mark.textContent, id).toBe(`${PLACEHOLDER_MARKER} ${descriptions[id]}`);
-    }
+  it('renders no placeholder mark now that the facts are filled', async () => {
+    const html = await renderAstroComponent(MethodologyRoute, {});
+    expect(html).not.toContain(PLACEHOLDER_MARKER);
+    expect(html).not.toContain('<mark');
+    expect(html).not.toContain('data-placeholder');
+  });
+
+  it('links the corrections address and both policy documents', async () => {
+    const html = await renderAstroComponent(MethodologyRoute, {});
+    expect(html).toContain(`href="${CORRECTIONS_EMAIL_HREF}"`);
+    expect(html).toContain('href="/methodology/contributor-license-agreement"');
+    expect(html).toContain('href="/methodology/trademark-policy"');
+    expect(html).toContain('Dakota Lewallen');
   });
 
   it('links each official source and states the cookie claim pinned by T9', async () => {
@@ -138,19 +134,26 @@ describe('pages/methodology.astro', () => {
 });
 
 describe('components/methodology/methodology-inline.astro', () => {
-  it('renders text, a link and a mark with no whitespace between parts', async () => {
+  it('renders text, a link and code with no whitespace between parts', async () => {
     const html = await renderAstroComponent(MethodologyInline, {
       parts: [
         'Before ',
         { kind: 'link', text: 'a source', href: 'https://example.org/' },
         ', then ',
-        { kind: 'placeholder', id: 'funding' },
+        { kind: 'code', text: 'git commit -s' },
         '.',
       ],
     });
     expect(html.trim()).toBe(
-      `Before <a href="https://example.org/">a source</a>, then <mark class="bg-destructive px-1 text-destructive-foreground" data-placeholder="funding">${PLACEHOLDER_MARKER} ${METHODOLOGY_PLACEHOLDERS.funding}</mark>.`,
+      'Before <a href="https://example.org/">a source</a>, then <code>git commit -s</code>.',
     );
+  });
+
+  it('escapes code text', async () => {
+    const html = await renderAstroComponent(MethodologyInline, {
+      parts: [{ kind: 'code', text: 'Signed-off-by: A <a@example.org>' }],
+    });
+    expect(html.trim()).toBe('<code>Signed-off-by: A &lt;a@example.org&gt;</code>');
   });
 
   it('escapes text: copy can never inject markup', async () => {
@@ -161,6 +164,36 @@ describe('components/methodology/methodology-inline.astro', () => {
         BaseLayout,
         { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED },
         `<p>${html}</p>`,
+      ),
+    );
+    expect(findings, describeAxeFindings(findings)).toEqual([]);
+  });
+});
+
+describe('components/methodology/content-blocks.astro', () => {
+  it('renders paragraphs and bulleted lists, with no axe findings', async () => {
+    const html = await renderAstroComponent(ContentBlocks, {
+      blocks: [
+        { kind: 'paragraph', parts: ['First.'] },
+        {
+          kind: 'list',
+          items: [['One.'], ['Two ', { kind: 'link', text: 'home', href: '/' }, '.']],
+        },
+      ],
+    });
+    const fragment = parse(`<body>${html}</body>`);
+    expect([...fragment.querySelectorAll('p')].map((p) => p.textContent?.trim())).toEqual([
+      'First.',
+    ]);
+    expect([...fragment.querySelectorAll('ul > li')].map((li) => li.textContent?.trim())).toEqual([
+      'One.',
+      'Two home.',
+    ]);
+    const findings = await runAxeOnHtml(
+      await renderAstroComponent(
+        BaseLayout,
+        { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED },
+        html,
       ),
     );
     expect(findings, describeAxeFindings(findings)).toEqual([]);

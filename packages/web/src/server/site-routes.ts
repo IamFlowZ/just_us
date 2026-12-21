@@ -44,6 +44,13 @@ export const LEGISLATOR_INDEX_PATH = '/legislators' as const;
 /** The methodology page (M2-03). Always built, so links to it need no gating. */
 export const METHODOLOGY_PATH = '/methodology' as const;
 
+/** The contributor license agreement, published under the methodology page (M2-03 fill). Always built. */
+export const CONTRIBUTOR_LICENSE_AGREEMENT_PATH =
+  '/methodology/contributor-license-agreement' as const;
+
+/** The trademark and fork policy, published under the methodology page (M2-03 fill). Always built. */
+export const TRADEMARK_POLICY_PATH = '/methodology/trademark-policy' as const;
+
 const LEGISLATORS_PREFIX = '/legislators/';
 const BILLS_PREFIX = '/bills/';
 const VOTES_PREFIX = '/votes/';

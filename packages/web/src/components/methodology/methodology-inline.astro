@@ -1,12 +1,11 @@
 ---
 /**
- * One run of methodology copy (M2-03 §3.3): plain text, links (same tab), and visible placeholder
- * marks "PLACEHOLDER: …" that check-placeholders.ts fails on in the built site. Every part is text
- * Astro escapes; nothing is inserted as raw HTML. The parts render on one line: whitespace between them would show as spaces
- * before punctuation.
+ * One run of methodology or policy-document copy (M2-03 §3.3): plain text, links (same tab), and
+ * literal text a reader may type (<code>). Every part is text Astro escapes; nothing is inserted as
+ * raw HTML. The parts render on one line: whitespace between them would show as spaces before
+ * punctuation.
  */
 import type { InlinePart } from '@/server/methodology/methodology-content';
-import { placeholderText } from '@/server/methodology/methodology-placeholders';
 
 export interface Props {
   readonly parts: readonly InlinePart[];
@@ -15,4 +14,4 @@ export interface Props {
 const { parts } = Astro.props;
 ---
 
-{parts.map((part) => (typeof part === 'string' ? part : part.kind === 'link' ? <a href={part.href}>{part.text}</a> : <mark class="bg-destructive px-1 text-destructive-foreground" data-placeholder={part.id}>{placeholderText(part.id)}</mark>))}
+{parts.map((part) => (typeof part === 'string' ? part : part.kind === 'link' ? <a href={part.href}>{part.text}</a> : <code>{part.text}</code>))}
