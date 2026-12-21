@@ -2,8 +2,9 @@
  * Pins the one assumption the point's privacy rests on (design §5.1 item 8): when a connection
  * fails, the runtime's own error names the host and port, never the path or the query, so the
  * retry-exhausted message built from it cannot carry a point. The Census host policy hides the
- * query in everything the HTTP client builds itself; the transport's error text is the one thing it
- * does not control, and the shared redaction only knows street addresses, not coordinate pairs.
+ * query in everything the HTTP client builds itself, and since M1-15 the client also strips the
+ * request's query from the transport's own error text, cause chain and stack before the error leaves
+ * it. This pin stays as the live guard underneath that: it shows what the real transport says.
  *
  * A documented exception to the unit tier's no-I/O rule (CLAUDE.md), kept after the M1-14 review:
  * it opens real loopback sockets because only Node 24's own fetch (undici) can show which parts of a

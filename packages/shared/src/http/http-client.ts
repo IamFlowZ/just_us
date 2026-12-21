@@ -1,6 +1,7 @@
 import pino, { type Logger } from 'pino';
 import type { ZodType } from 'zod';
 import { assertNever } from '../assert-never.js';
+import { isJustUsError, type JustUsError } from '../errors/just-us-error.js';
 import { scrubStreetAddresses } from '../logging/redaction.js';
 import { err, ok, type Result } from '../result.js';
 import { type Clock, systemClock } from './clock.js';
@@ -57,6 +58,7 @@ import {
   SERVER_PUSHBACK_STATUSES,
   type StatusClass,
 } from './retry.js';
+import { createFailureSanitizer } from './transport-error-sanitizer.js';
 import { parseXml, type XmlParseOptions } from './xml.js';
 
 /** Per-call options shared by every `get*` helper. */
@@ -359,6 +361,79 @@ function withholdBodyDigest(meta: HttpResponseMeta): HttpResponseMeta {
   return Object.freeze({ ...meta, bodySha256: null });
 }
 
+/** Strips a private host's query from a foreign thrown value before it leaves the client (M1-15). */
+type FailureSanitizer = (thrown: unknown) => unknown;
+
+/**
+ * What a non-abort failure is rethrown as: our own typed errors keep their identity, so callers'
+ * `hasErrorCode` / `instanceof` checks hold (their messages are log-safe by contract); anything foreign
+ * leaves as its sanitised copy (design M1-15 §2.2).
+ */
+function toRethrowable(error: unknown, sanitizeFailure: FailureSanitizer): unknown {
+  let ownError: JustUsError | null;
+  try {
+    ownError = isJustUsError(error) ? error : null;
+  } catch {
+    // A Proxy whose getPrototypeOf trap throws is certainly not one of ours.
+    ownError = null;
+  }
+  return ownError === null ? sanitizeFailure(error) : withSanitizedCause(ownError, sanitizeFailure);
+}
+
+/**
+ * Our own error keeps its identity, but its `cause` may be foreign and echo the URL (fix-pass amendment 4),
+ * so the cause is replaced by its sanitised copy. Mutating `cause` is acceptable here, unlike on a foreign
+ * error: the object is an instance of our own class, built by our code (or a test transport) for this
+ * request, and nothing else holds a reference that relies on the raw cause. When `cause` cannot be
+ * redefined (non-configurable), a clone with the same prototype and own properties carries the sanitised
+ * cause instead, so `instanceof` and `hasErrorCode` still hold. If reading `cause` or redefining it throws
+ * (a hostile getter or a Proxy around our class), the error leaves as its sanitised copy instead.
+ */
+function withSanitizedCause(error: JustUsError, sanitizeFailure: FailureSanitizer): unknown {
+  try {
+    const cause = error.cause;
+    if (cause === undefined) {
+      return error;
+    }
+    const sanitizedCause = sanitizeFailure(cause);
+    if (sanitizedCause === cause) {
+      return error;
+    }
+    const causeDescriptor = {
+      value: sanitizedCause,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    } as const;
+    if (Reflect.defineProperty(error, 'cause', causeDescriptor)) {
+      return error;
+    }
+    const { cause: _rawCause, ...otherDescriptors } = Object.getOwnPropertyDescriptors(error);
+    const clone: JustUsError = Object.create(Object.getPrototypeOf(error), otherDescriptors);
+    Object.defineProperty(clone, 'cause', causeDescriptor);
+    return clone;
+  } catch {
+    // Never the raw error: whatever threw may have been about to hand back a URL-echoing cause.
+    return sanitizeFailure(error);
+  }
+}
+
+/**
+ * {@link classifyFetchFailure}, but a thrown value whose properties throw when read (a hostile getter or
+ * Proxy) is `unknown` rather than an exception that escapes the client raw (fix-pass amendment 3).
+ */
+function classifyFetchFailureSafely(
+  error: unknown,
+  timeoutReason: unknown,
+  callerSignal: AbortSignal | undefined,
+): ReturnType<typeof classifyFetchFailure> {
+  try {
+    return classifyFetchFailure(error, timeoutReason, callerSignal);
+  } catch {
+    return 'unknown';
+  }
+}
+
 /** Reads the whole body, but gives up with `signal.reason` as soon as the signal aborts. */
 function readBodyUnderSignal(response: Response, signal: AbortSignal): Promise<Uint8Array> {
   return new Promise<Uint8Array>((resolve, reject) => {
@@ -477,14 +552,15 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     operation: () => Promise<T>,
     signal: AbortSignal | undefined,
     endpoint: string,
+    sanitizeFailure: FailureSanitizer,
   ): Promise<T> => {
     try {
       return await operation();
     } catch (error) {
       if (signal?.aborted === true) {
-        throw new HttpAbortedError({ endpoint, cause: error });
+        throw new HttpAbortedError({ endpoint, cause: sanitizeFailure(error) });
       }
-      throw error;
+      throw toRethrowable(error, sanitizeFailure);
     }
   };
 
@@ -494,6 +570,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     timeoutMs: number,
     callerSignal: AbortSignal | undefined,
     endpoint: string,
+    sanitizeFailure: FailureSanitizer,
   ): Promise<AttemptResult> => {
     // Our own reason object, so a timeout is recognised by identity rather than by message.
     const timeoutReason = new DOMException(
@@ -517,17 +594,25 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       const bytes = await readBodyUnderSignal(response, signal);
       return { kind: 'response', response, bytes };
     } catch (error) {
-      const failureKind = classifyFetchFailure(error, timeoutReason, callerSignal);
+      // Classified on the raw error: a timeout is recognised by identity, a network failure by class.
+      const failureKind = classifyFetchFailureSafely(error, timeoutReason, callerSignal);
       switch (failureKind) {
         case 'timeout':
-          return { kind: 'failure', outcome: Object.freeze({ kind: 'timeout', timeoutMs }), error };
-        case 'network':
-          return { kind: 'failure', outcome: describeNetworkFailure(error), error };
+          return {
+            kind: 'failure',
+            outcome: Object.freeze({ kind: 'timeout', timeoutMs }),
+            error: sanitizeFailure(error),
+          };
+        case 'network': {
+          const sanitized = sanitizeFailure(error);
+          // The outcome (attempts, retry-exhausted message, retry warn line) is built from the copy.
+          return { kind: 'failure', outcome: describeNetworkFailure(sanitized), error: sanitized };
+        }
         case 'aborted':
-          throw new HttpAbortedError({ endpoint, cause: error });
+          throw new HttpAbortedError({ endpoint, cause: sanitizeFailure(error) });
         case 'unknown':
           // Not a transport failure: a programmer error or an impossible state. Never retried.
-          throw error;
+          throw toRethrowable(error, sanitizeFailure);
         default:
           return assertNever(failureKind, 'Unhandled fetch failure kind');
       }
@@ -566,6 +651,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     signal: AbortSignal | undefined,
     endpoint: string,
     attempts: readonly HttpAttempt[],
+    sanitizeFailure: FailureSanitizer,
   ): Promise<number> => {
     assertHostNotPaused(hostState, endpoint, attempts);
     const release = hostState.pauseReleases.signal();
@@ -575,7 +661,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       );
     } catch (error) {
       if (signal?.aborted === true) {
-        throw new HttpAbortedError({ endpoint, cause: error });
+        throw new HttpAbortedError({ endpoint, cause: sanitizeFailure(error) });
       }
       if (error instanceof HostPauseRelease) {
         throw new HttpHostPausedError({
@@ -585,7 +671,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
           attempts,
         });
       }
-      throw error;
+      throw toRethrowable(error, sanitizeFailure);
     }
   };
 
@@ -773,6 +859,8 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     const hostState = getHostState(url.hostname);
     const { policy } = hostState;
     const endpoint = describeEndpoint(HTTP_METHOD_GET, url, policy.logQueryString);
+    // One per request, secrets collected once; the identity for hosts that may log their query.
+    const sanitizeFailure = createFailureSanitizer(url, policy);
     const signal = requestOptions.signal;
     warnOnceIfUnregistered(hostState);
     const headers = buildRequestHeaders(accept, requestOptions, userAgent);
@@ -784,19 +872,26 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
 
     for (let attempt = 1; ; attempt += 1) {
       if (signal?.aborted === true) {
-        throw new HttpAbortedError({ endpoint, cause: signal.reason });
+        throw new HttpAbortedError({ endpoint, cause: sanitizeFailure(signal.reason) });
       }
       // Steps 1 to 3 of the attempt lifecycle (createHttpClient JSDoc): pause check, budget before
       // limiter, limiter.
       assertHostNotPaused(hostState, endpoint, attempts);
       const { dailyBudget } = hostState;
       if (dailyBudget !== null) {
-        await abortable(() => dailyBudget.consume(signal), signal, endpoint);
+        await abortable(() => dailyBudget.consume(signal), signal, endpoint, sanitizeFailure);
       }
-      waitedMs += await acquireSlot(hostState, signal, endpoint, attempts);
+      waitedMs += await acquireSlot(hostState, signal, endpoint, attempts, sanitizeFailure);
 
       const attemptStartedAt = clock.now();
-      const result = await performAttempt(url, headers, timeoutMs, signal, endpoint);
+      const result = await performAttempt(
+        url,
+        headers,
+        timeoutMs,
+        signal,
+        endpoint,
+        sanitizeFailure,
+      );
       const attemptEndedAt = clock.now();
       const decision = decideAfterAttempt({
         hostState,
@@ -840,7 +935,12 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
         { endpoint, attempt, outcome: decision.outcome, delayMs: decision.delayMs },
         'HTTP attempt failed; retrying',
       );
-      await abortable(() => clock.sleep(decision.delayMs, signal), signal, endpoint);
+      await abortable(
+        () => clock.sleep(decision.delayMs, signal),
+        signal,
+        endpoint,
+        sanitizeFailure,
+      );
     }
   };
 
