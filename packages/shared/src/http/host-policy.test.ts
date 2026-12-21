@@ -4,6 +4,7 @@ import {
   DEFAULT_HOST_POLICIES,
   DEFAULT_HOST_POLICY,
   DEFAULT_RETRY_POLICY,
+  GITHUB_ANONYMOUS_REQUESTS_PER_HOUR,
   type HostPolicy,
   isKnownHost,
   isRegisteredHost,
@@ -54,6 +55,29 @@ describe('DEFAULT_HOST_POLICIES', () => {
       rateLimit: { tokensPerSecond: 2, burst: 2 },
       timeoutMs: 60_000,
       logQueryString: true,
+    });
+  });
+
+  it('registers the two GitHub hosts for the term-history backfill without a daily budget (M2-17)', () => {
+    expect(KNOWN_HOSTS.gitHubApi).toBe('api.github.com');
+    expect(KNOWN_HOSTS.gitHubRaw).toBe('raw.githubusercontent.com');
+    const api = DEFAULT_HOST_POLICIES[KNOWN_HOSTS.gitHubApi];
+    expect(api.rateLimit).toEqual(perHour(GITHUB_ANONYMOUS_REQUESTS_PER_HOUR, 2));
+    expect(api.rateLimit.tokensPerSecond * 3_600).toBeCloseTo(60, 10);
+    expect(api).toMatchObject({
+      dailyBudget: null,
+      timeoutMs: 30_000,
+      retry: DEFAULT_RETRY_POLICY,
+      logQueryString: true,
+      captureBodyPreview: true,
+    });
+    expect(DEFAULT_HOST_POLICIES[KNOWN_HOSTS.gitHubRaw]).toMatchObject({
+      rateLimit: perSecond(2, 2),
+      dailyBudget: null,
+      timeoutMs: 30_000,
+      retry: DEFAULT_RETRY_POLICY,
+      logQueryString: true,
+      captureBodyPreview: true,
     });
   });
 
