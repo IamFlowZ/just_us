@@ -12,6 +12,7 @@ import {
   type QaCheckId,
   type QaCheckStatus,
   type QaDigestCoverage,
+  type QaPendingFederalBill,
   type QaReport,
   type QaUnresolvedRate,
   type QaVoteGroup,
@@ -492,6 +493,35 @@ function federalPartialBills(report: QaReportSections): QaCheck {
   );
 }
 
+function federalDetailPending(report: QaReportSections, thresholds: QaThresholds): QaCheck {
+  const warnRuns = thresholds.federalDetailPendingRunsWarn;
+  const failRuns = 2 * warnRuns;
+  const entries = report.federalDetailPending;
+  const most = entries.reduce((max, entry) => Math.max(max, entry.maxRunsSinceCreated), 0);
+  const partial = entries.reduce((total, entry) => total + entry.partialBills, 0);
+  const overdue = entries.reduce((total, entry) => total + entry.overdueAtWarn, 0);
+  const oldest = entries
+    .flatMap((entry) => entry.overdue)
+    .reduce<QaPendingFederalBill | undefined>(
+      (best, bill) =>
+        best === undefined || bill.runsSinceCreated > best.runsSinceCreated ? bill : best,
+      undefined,
+    );
+  const status: QaCheckStatus = most >= failRuns ? 'fail' : most >= warnRuns ? 'warn' : 'pass';
+  const congresses = entries.map((entry) => entry.congress);
+  const congressHint = congresses.length === 0 ? '<congress>' : congresses.join(' / ');
+  return check(
+    'federal-detail-pending',
+    status,
+    partial === 0
+      ? 'no federal bill without detail'
+      : status === 'pass'
+        ? `${count(partial)} partial federal bills, none after ≥ ${warnRuns} bills runs (most: ${most})`
+        : `${count(overdue)} federal bills without detail after ≥ ${warnRuns} bills runs (oldest: ${oldest?.slug ?? '?'} after ${most} runs); ${count(partial)} partial in total`,
+    `no federal bill without detail after ${warnRuns} completed bills runs (warn) / ${failRuns} (fail); run: just ingest federal --congress ${congressHint} --only bills --hydrate`,
+  );
+}
+
 function clerkSourcedVotes(report: QaReportSections, thresholds: QaThresholds): QaCheck {
   const house = report.votes.filter(
     (group) => group.source === 'congress_gov' && group.chamber === 'house',
@@ -602,6 +632,7 @@ export function evaluateQaChecks(
     'federal-people-resolved': () => federalPeopleResolved(report),
     'federal-delegation-positions': () => federalDelegationPositions(report),
     'federal-partial-bills': () => federalPartialBills(report),
+    'federal-detail-pending': () => federalDetailPending(report, thresholds),
     'clerk-sourced-votes': () => clerkSourcedVotes(report, thresholds),
     'house-vote-tallies': () => houseVoteTallies(report, thresholds),
     'identifier-conflicts': () => identifierConflicts(report),

@@ -134,6 +134,7 @@ export function healthySections(): QaReportSections {
       federal: { congress: 119, members: fullDelegation() },
     },
     bills: [],
+    federalDetailPending: [],
     latestActionDrift: [
       { source: 'openstates', billsWithLiveActions: 935, drifted: 0, exampleSlugs: [] },
       { source: 'congress_gov', billsWithLiveActions: 2_993, drifted: 0, exampleSlugs: [] },

@@ -160,7 +160,19 @@ function rosterSection(report: QaReport): readonly string[] {
 }
 
 function billsSection(report: QaReport): readonly string[] {
-  return [...billGroupsTable(report), ...latestActionDriftLines(report)];
+  return [
+    ...billGroupsTable(report),
+    ...federalDetailPendingLines(report),
+    ...latestActionDriftLines(report),
+  ];
+}
+
+/** M2-18 U3: one line per congress with partial federal bills, then its overdue bills. */
+function federalDetailPendingLines(report: QaReport): readonly string[] {
+  return report.federalDetailPending.flatMap((entry) => [
+    `  ${entry.scope}: ${number(entry.partialBills)} without detail; most runs since created ${number(entry.maxRunsSinceCreated)}; ${number(entry.overdueAtWarn)} overdue (warn), ${number(entry.overdueAtFail)} (fail)`,
+    ...entry.overdue.map((bill) => `    ${bill.slug} ${number(bill.runsSinceCreated)} runs`),
+  ]);
 }
 
 /** M2-18 U1: one line per bill source. */

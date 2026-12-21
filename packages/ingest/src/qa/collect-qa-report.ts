@@ -11,6 +11,7 @@ import { evaluateQaChecks } from './evaluate-qa-checks.js';
 import { QA_REPORT_SCHEMA_VERSION, type QaReport } from './qa-report.js';
 import { readBillGroups } from './sections/bills.js';
 import { readIndianaDigestCoverage, readSummaryProvenance } from './sections/digests.js';
+import { readFederalDetailPending } from './sections/federal-detail-pending.js';
 import { readIdentity } from './sections/identity.js';
 import { readScopeRuns } from './sections/ingest-runs.js';
 import { readLatestActionDriftSection } from './sections/latest-action-drift.js';
@@ -48,6 +49,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
       const indiana = await readIndianaSeats(transaction, indianaDate);
       const members = await readFederalDelegation(transaction, congress);
       const bills = await readBillGroups(transaction);
+      const federalDetailPending = await readFederalDetailPending(transaction);
       const latestActionDrift = await readLatestActionDriftSection(transaction);
       const digests = await readIndianaDigestCoverage(transaction);
       const summaryProvenance = await readSummaryProvenance(transaction);
@@ -63,6 +65,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
         sessions,
         roster: { indianaDate, indiana, federal: { congress, members } },
         bills,
+        federalDetailPending,
         latestActionDrift,
         digests,
         summaryProvenance,

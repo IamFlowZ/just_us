@@ -39,9 +39,13 @@ const DESIGN_CHECK_IDS = [
   'federal-people-resolved',
   'federal-delegation-positions',
   'federal-partial-bills',
+  // M2-18 U3.
+  'federal-detail-pending',
   'clerk-sourced-votes',
   'house-vote-tallies',
   'identifier-conflicts',
+  // M2-18 U1.
+  'latest-action-drift',
   'summaries-official-only',
 ] as const;
 

@@ -44,12 +44,12 @@ function withRate(
 }
 
 describe('evaluateQaChecks', () => {
-  it('returns the 23 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
+  it('returns the 24 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
     const checks = evaluateQaChecks(healthySections());
     expect(checks.map((qaCheck) => qaCheck.id)).toEqual([...QA_CHECK_IDS]);
     // M1-08's 19, plus indiana-digest-coverage and summaries-official-only (M2-11), plus
-    // indiana-voter-chamber-mismatch (M2-14), plus latest-action-drift (M2-18).
-    expect(QA_CHECK_IDS).toHaveLength(23);
+    // indiana-voter-chamber-mismatch (M2-14), plus federal-detail-pending and latest-action-drift (M2-18).
+    expect(QA_CHECK_IDS).toHaveLength(24);
     expect(checks.filter((qaCheck) => qaCheck.status !== 'pass')).toEqual([]);
     expect(hasFailingCheck(checks)).toBe(false);
   });
@@ -66,6 +66,7 @@ describe('evaluateQaChecks', () => {
       houseVoteTallyMin: 400,
       staleRunningRunAgeMs: 21_600_000,
       indianaDigestCoverageMin: 0.85,
+      federalDetailPendingRunsWarn: 12,
     });
   });
 });
@@ -936,5 +937,67 @@ describe('latest-action-drift (M2-18 U1)', () => {
       status: 'pass',
       observed: 'no bills',
     });
+  });
+});
+
+describe('federal-detail-pending (M2-18 U3)', () => {
+  const N = QA_THRESHOLDS.federalDetailPendingRunsWarn;
+
+  /** One congress with one partial bill that has waited `runs` runs, grouped as the section does. */
+  function pendingAfter(runs: number, partialBills = 41) {
+    return {
+      ...healthySections(),
+      federalDetailPending: [
+        {
+          congress: '119',
+          scope: 'federal:bills:119',
+          partialBills,
+          overdue: runs >= N ? [{ slug: 'hr-123-119', runsSinceCreated: runs }] : [],
+          overdueAtWarn: runs >= N ? 1 : 0,
+          overdueAtFail: runs >= 2 * N ? 1 : 0,
+          maxRunsSinceCreated: runs,
+        },
+      ],
+    };
+  }
+
+  const pendingCheck = (sections: ReturnType<typeof healthySections>) =>
+    evaluateQaChecks(sections).find((entry) => entry.id === 'federal-detail-pending');
+
+  it.each([
+    [N - 1, 'pass'],
+    [N, 'warn'],
+    [2 * N - 1, 'warn'],
+    [2 * N, 'fail'],
+  ] as const)('%i runs since created → %s', (runs, status) => {
+    expect(pendingCheck(pendingAfter(runs))?.status).toBe(status);
+  });
+
+  it('names the oldest bill and its run count, and the partial total', () => {
+    expect(pendingCheck(pendingAfter(30))?.observed).toBe(
+      '1 federal bills without detail after ≥ 12 bills runs (oldest: hr-123-119 after 30 runs); 41 partial in total',
+    );
+  });
+
+  it('the expectation gives both thresholds, the congress and the --hydrate remedy', () => {
+    const expectation = pendingCheck(pendingAfter(N))?.expectation ?? '';
+    expect(expectation).toBe(
+      'no federal bill without detail after 12 completed bills runs (warn) / 24 (fail); run: just ingest federal --congress 119 --only bills --hydrate',
+    );
+  });
+
+  it('passes with no partial bills, and says how long the oldest has waited when under N', () => {
+    expect(pendingCheck(healthySections())).toMatchObject({
+      status: 'pass',
+      observed: 'no federal bill without detail',
+    });
+    expect(pendingCheck(pendingAfter(3))?.observed).toBe(
+      '41 partial federal bills, none after ≥ 12 bills runs (most: 3)',
+    );
+  });
+
+  it('a failing check makes just qa exit 3', () => {
+    expect(hasFailingCheck(evaluateQaChecks(pendingAfter(2 * N)))).toBe(true);
+    expect(hasFailingCheck(evaluateQaChecks(pendingAfter(2 * N - 1)))).toBe(false);
   });
 });
