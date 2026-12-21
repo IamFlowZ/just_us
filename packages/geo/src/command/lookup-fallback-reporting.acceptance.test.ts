@@ -864,8 +864,8 @@ describe('AC3: hostile answers that echo the location never put it on stdout, st
   });
 
   it('prints one line for a failure: only the first line of a multi-line error message reaches stderr', async () => {
-    // A transport that put the request into its message is the documented residual (see the todo below),
-    // which reaches the log; what this pins is that the terminal still gets the first line only.
+    // The query in this message is withheld by the shared client before the error leaves it (M1-15; the
+    // test below covers every channel). What this pins is that the terminal gets the first line only.
     const run = await runCommand(
       statehouseGapRoutes(recordings, {
         pointGeographies: (url) =>
@@ -886,9 +886,43 @@ describe('AC3: hostile answers that echo the location never put it on stdout, st
   it.todo(
     'KNOWN RESIDUAL (M1-12 AC6, design §5.1): a non-JSON 2xx/3xx body from the point or locations request leaves meta.bodySha256, a digest of a body that may echo the location, in the failure log line',
   );
-  it.todo(
-    'KNOWN RESIDUAL (design §5.1 item 8): a transport whose error message embeds the request URL would carry the point through the retry-exhausted message to stderr and the log; real undici names the host and port only, and the shared scrubber knows street addresses, not coordinate pairs',
-  );
+  it('a transport whose error message embeds the request URL leaks nothing to stdout, stderr or the log', async () => {
+    // Formerly a known residual (design M1-14 §5.1 item 8). Real undici names the host and port only;
+    // this transport does what a proxy might, and the shared client withholds the query (M1-15).
+    const networkFailureEmbeddingUrl: FetchStep = (url) =>
+      Promise.reject(
+        new TypeError('fetch failed', {
+          cause: Object.assign(new Error(`connect ECONNREFUSED via proxy ${url.href}`), {
+            code: 'ECONNREFUSED',
+          }),
+        }),
+      );
+    const unknownFailureEmbeddingUrl: FetchStep = (url) =>
+      Promise.reject(new Error(`proxy refused the request\nfor ${url.href}`));
+    const transports = [
+      [
+        'network-shaped, on every attempt',
+        () => inOrder(networkFailureEmbeddingUrl, networkFailureEmbeddingUrl),
+      ],
+      ['unknown-shaped', () => unknownFailureEmbeddingUrl],
+    ] as const;
+    for (const stage of ['fallbackLocations', 'pointGeographies'] as const) {
+      for (const [_shape, transport] of transports) {
+        const step = transport();
+        const run = await runCommand(
+          statehouseGapRoutes(
+            recordings,
+            stage === 'fallbackLocations'
+              ? { fallbackLocations: step }
+              : { pointGeographies: step },
+          ),
+          STATEHOUSE_FIXTURE.input,
+        );
+        expect(run.code).toBe(LOOKUP_EXIT_CODES.failure);
+        expectNoLocationInAnyChannel(run);
+      }
+    }
+  });
 });
 
 /**
