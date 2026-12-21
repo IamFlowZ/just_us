@@ -69,8 +69,9 @@ const REJECT: ReadonlyArray<readonly [string, string]> = [
   ['uppercase javascript', 'JAVASCRIPT:alert(1)'],
 ];
 
-const baird = recordedCurrentPeople().find((p) => p.name === 'Beau Baird');
-if (baird === undefined) throw new Error('fixture lost Beau Baird');
+const foundBaird = recordedCurrentPeople().find((p) => p.name === 'Beau Baird');
+if (foundBaird === undefined) throw new Error('fixture lost Beau Baird');
+const baird: NonNullable<typeof foundBaird> = foundBaird;
 function draftOf(person: typeof baird) {
   const mapped = mapPerson(person, 'current');
   if (mapped.kind !== 'legislator') throw new Error('skipped');
