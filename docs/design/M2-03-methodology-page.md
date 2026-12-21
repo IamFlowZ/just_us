@@ -488,3 +488,12 @@ Dakota supplied the nine facts of §3.2 (Q6). The fill changes the design as fol
   two Markdown files and fails unless their headings, paragraphs, list items and link targets equal the page data.
 - **Inline code.** `InlinePart` gains `{ kind: 'code' }` (rendered `<code>`) for the agreement line, `git commit -s`
   and the `Signed-off-by` example.
+- **Review fixes (same day).** While `REPOSITORY_URL` is null the open-source section states the reuse rights as a
+  condition ("Once it is published, anyone may read it, copy it, and run their own version."), and as a present fact
+  only once the URL is set; `REPOSITORY_URL` is typed `https://${string}`. The page names both "just_us" and "just us".
+  The trademark policy's privacy rule reads "From an address, it stores only the resolved districts." and separates
+  branding from plain attribution. The CLA defines the rights holder as Dakota Lewallen and any person or organization
+  the project is transferred to, grants the right to "sublicense it, and license it under any terms", and extends the
+  patent license to everyone who receives the project, for claims infringed alone or combined with the project. The
+  Markdown parity reader keeps code spans in backticks and rejects single emphasis. `a11y-browser` visits every
+  `policyDocument` page (`BROWSER_CHECK_EVERY_PAGE_TYPES`).
