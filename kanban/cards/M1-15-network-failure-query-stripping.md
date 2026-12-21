@@ -2,7 +2,7 @@
 id: M1-15
 title: Strip request query strings from network-failure messages for private hosts
 milestone: M1
-status: testing
+status: done
 depends_on: [M1-12]
 branch: card/M1-15-query-stripping
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-21
     note: "'consider everything approved' (2026-12-19) blanket approval; both judgement calls (JustUsErrors keep identity at top level; values ≥ 3 chars withheld) taken as designed."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-21
+    note: "'consider everything approved' (2026-12-19) blanket approval; tester defects and all reviewer minors fixed; just check green first run."
 created: 2026-10-03
 updated: 2026-12-21
 ---
@@ -40,6 +43,7 @@ M1-14 test report (tester defect 3) and review follow-ups, 2026-10-03.
 ## Test report
 
 ## Review
+2026-12-21 reviewer: approve, five minors, all fixed in the final pass (a325a15, f33c88e): guarded `withSanitizedCause`; normalised strip on the original text; prefix rule `path?…` → `path[query withheld]`; client tests at the sleep/limiter/timeout hook sites and a public-host identity test; lazy compile. `just check` green first run (node 7,678, web 2,448, web-build 71).
 
 ## Log
 - 2026-10-03 created from the M1-14 review follow-ups.
@@ -48,3 +52,6 @@ M1-14 test report (tester defect 3) and review follow-ups, 2026-10-03.
 - 2026-12-21 design handed back and approved under the blanket; worktree `.claude/worktrees/M1-15-query-stripping`, test db `justus_m1_15_test`; implementer started.
 - 2026-12-21 implementation handed back; commit trailers normalised; moved to testing (tester agent).
 - 2026-12-21 tester: ACs 1–3 pass; four minor defects left as 7 failing adversarial tests (40c9d9d): partially decoded echoes survive; `name`/`code` copied unstripped; throwing `message` getter / Proxy escapes raw via `classifyFetchFailure`; a `JustUsError` keeps a URL-echoing `cause`. Fix pass sent to the implementer (normalise haystack, strip name/code, classify in try/catch, replace our own error's cause).
+- 2026-12-21 fix pass done (a7e2a00, 76eddb9): raw strip, then normalised (+→space, two tolerant decode rounds) strip; name/code stripped; classification wrapped and every property read guarded; our own error's cause replaced by the sanitised chain (clone when not configurable). Tester's 7 tests pass unchanged; `just check` green (web-build rerun after the usual contention). Design amendments appended by the orchestrator. Moved to review (reviewer agent).
+- 2026-12-21 reviewer: APPROVE, five minors (unguarded `cause` read in `withSanitizedCause`; raw-first strip can split a longer normalised match; truncated echoes survive vs AC2 wording; no client-level tests at the sleep/limiter/timeout hook sites; regex/decoder rebuilt per call and secrets collected on successful requests). Final pass sent with all five, incl. a prefix rule (`<path>?…` to the next delimiter withheld) for AC2.
+- 2026-12-21 final pass done; merged into main (`--no-ff`); branch and worktree removed; `justus_m1_15_test` dropped; main check queued.
