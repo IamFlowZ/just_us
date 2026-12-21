@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { hasErrorCode, SHARED_ERROR_CODES } from '../errors/just-us-error.js';
 import { createLogger, serializeError } from '../logging/create-logger.js';
-import { createHttpClient } from './http-client.js';
+import { type Clock, systemClock } from './clock.js';
+import { perMinute } from './host-policy.js';
+import { createHttpClient, type HttpClientOptions } from './http-client.js';
 import {
   HttpAbortedError,
   HttpFixtureMissingError,
@@ -292,5 +294,173 @@ describe('our own typed errors from the transport', () => {
     expect(hasErrorCode(thrown, SHARED_ERROR_CODES.HTTP_FIXTURE_MISSING)).toBe(true);
     expect((thrown as Error).cause).toBeInstanceOf(SanitizedTransportError);
     expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
+});
+
+/**
+ * A client whose clock aborts the caller's controller with `reason` on the first sleep after the first
+ * fetch: the backoff sleep after a failed attempt, or the rate-limit wait of a second request.
+ */
+function buildAbortingOnSleep(
+  steps: readonly FetchStep[],
+  reason: unknown,
+  hosts: HttpClientOptions['hosts'] = undefined,
+) {
+  const capture = logCapture();
+  const logger = createLogger({ level: 'debug', destination: capture.destination });
+  const controller = new AbortController();
+  const calls: string[] = [];
+  const clock: Clock = {
+    now: systemClock.now,
+    sleep: (ms, signal) => {
+      if (calls.length >= 1 && !controller.signal.aborted) {
+        controller.abort(reason);
+      }
+      return systemClock.sleep(ms, signal);
+    },
+  };
+  const client = createHttpClient({
+    fetch: (url) => {
+      calls.push(url.href);
+      const step = steps[calls.length - 1];
+      if (step === undefined) {
+        return Promise.reject(new Error('no step scripted'));
+      }
+      if (step.kind === 'reject') {
+        return Promise.reject(step.error);
+      }
+      if (step.kind === 'respond') {
+        return Promise.resolve(
+          new Response(step.body, { status: step.status, headers: step.headers }),
+        );
+      }
+      return Promise.reject(new Error('hang is not used here'));
+    },
+    clock,
+    random: () => 0,
+    logger,
+    hosts,
+  });
+  return { client, capture, logger, calls, signal: controller.signal };
+}
+
+describe('the other failure paths on the Census host', () => {
+  it('abort during the backoff sleep: the aborted error, its causes, stack and log lines are clean', async () => {
+    const url = censusUrl();
+    const built = buildAbortingOnSleep(
+      [
+        rejectWith(networkFailureEmbedding(url.href)),
+        rejectWith(networkFailureEmbedding(url.href)),
+      ],
+      new Error(`cancelled during backoff for ${url.href}`),
+    );
+    const thrown = await run(built.client.getJson(url, anySchema, { signal: built.signal }));
+
+    expect(thrown).toBeInstanceOf(HttpAbortedError);
+    expect(built.calls).toHaveLength(1);
+    const cause = (thrown as HttpAbortedError).cause;
+    expect(cause).toBeInstanceOf(SanitizedTransportError);
+    expect((cause as Error).message).toContain(QUERY_WITHHELD_MARKER);
+    expect((cause as Error).stack).toContain(QUERY_WITHHELD_MARKER);
+    expect(
+      built.capture.records().filter((record) => record.msg === 'HTTP attempt failed; retrying'),
+    ).toHaveLength(1);
+    expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
+
+  it('abort during the rate-limit wait: the aborted error, its causes, stack and log lines are clean', async () => {
+    const url = censusUrl();
+    const built = buildAbortingOnSleep(
+      [
+        {
+          kind: 'respond',
+          status: 200,
+          body: '{}',
+          headers: { 'content-type': 'application/json' },
+        },
+      ],
+      new Error(`cancelled in the queue for ${url.href}`),
+      { 'geocoding.geo.census.gov': { rateLimit: perMinute(1, 1) } },
+    );
+    const first = settle(built.client.getJson(url, anySchema, { signal: built.signal }));
+    await vi.runAllTimersAsync();
+    expect((await first).status).toBe('fulfilled');
+    const thrown = await run(built.client.getJson(url, anySchema, { signal: built.signal }));
+
+    expect(thrown).toBeInstanceOf(HttpAbortedError);
+    expect(built.calls).toHaveLength(1);
+    const cause = (thrown as HttpAbortedError).cause;
+    expect(cause).toBeInstanceOf(SanitizedTransportError);
+    expect((cause as Error).message).toContain(QUERY_WITHHELD_MARKER);
+    expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
+
+  it('timeouts on every attempt: the retry-exhausted error carries a sanitised copy and nothing leaks', async () => {
+    const url = censusUrl();
+    const built = build(Array.from({ length: SCRIPTED_ATTEMPTS }, () => HANG_UNTIL_ABORTED));
+    const thrown = await run(built.client.getJson(url, anySchema));
+
+    expect(thrown).toBeInstanceOf(HttpRetryExhaustedError);
+    const exhausted = thrown as HttpRetryExhaustedError;
+    for (const attempt of exhausted.attempts) {
+      expect(attempt.outcome.kind).toBe('timeout');
+    }
+    expect(exhausted.cause).toBeInstanceOf(SanitizedTransportError);
+    expect((exhausted.cause as Error).name).toBe('TimeoutError');
+    expect(
+      built.capture.records().filter((record) => record.msg === 'HTTP attempt failed; retrying'),
+    ).toHaveLength(exhausted.attempts.length - 1);
+    expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
+
+  it('withholds a truncated echo after the request path (prefix rule), in text and JSON', async () => {
+    const url = censusUrl();
+    const truncated = `${url.origin}${url.pathname}?x=-86.15`;
+    for (const text of [`via ${truncated}…`, JSON.stringify({ url: truncated })]) {
+      const built = build([rejectWith(new Error(`proxy refused ${text}`))]);
+      const thrown = (await run(built.client.getJson(url, anySchema))) as Error;
+      expect(thrown.message).toContain(`${url.pathname}${QUERY_WITHHELD_MARKER}`);
+      expectNoQueryIn(everythingVisible(thrown, built).all, url);
+      expect(thrown.message).not.toContain('-86.15');
+    }
+  });
+
+  it("falls back to a sanitised copy when our own error's cause getter throws a URL-echoing error", async () => {
+    const url = censusUrl();
+    const own = new HttpFixtureMissingError({ method: 'GET', url: 'fixture-only', file: 'f.json' });
+    Object.defineProperty(own, 'cause', {
+      get(): never {
+        throw new Error(`cause exploded for ${url.href}`);
+      },
+    });
+    const built = build([rejectWith(own)]);
+    const thrown = await run(built.client.getJson(url, anySchema));
+
+    expect(thrown).toBeInstanceOf(SanitizedTransportError);
+    expect((thrown as SanitizedTransportError).name).toBe('HttpFixtureMissingError');
+    expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
+});
+
+describe('scope: abort reasons on a host that may log its query', () => {
+  it("keeps the caller's reason as HttpAbortedError.cause by reference, in flight and pre-aborted", async () => {
+    const reason = new Error(`cancelled ${publicUrl().href}`);
+    const inFlight = build([HANG_UNTIL_ABORTED]);
+    const controller = new AbortController();
+    const pending = settle(
+      inFlight.client.getJson(publicUrl(), anySchema, { signal: controller.signal }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort(reason);
+    await vi.runAllTimersAsync();
+    const inFlightThrown = rejectionOf(await pending);
+    expect(inFlightThrown).toBeInstanceOf(HttpAbortedError);
+    expect((inFlightThrown as HttpAbortedError).cause).toBe(reason);
+
+    const preAborted = build([]);
+    const preAbortedThrown = await run(
+      preAborted.client.getJson(publicUrl(), anySchema, { signal: AbortSignal.abort(reason) }),
+    );
+    expect((preAbortedThrown as HttpAbortedError).cause).toBe(reason);
   });
 });

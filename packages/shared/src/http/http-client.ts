@@ -386,30 +386,36 @@ function toRethrowable(error: unknown, sanitizeFailure: FailureSanitizer): unkno
  * error: the object is an instance of our own class, built by our code (or a test transport) for this
  * request, and nothing else holds a reference that relies on the raw cause. When `cause` cannot be
  * redefined (non-configurable), a clone with the same prototype and own properties carries the sanitised
- * cause instead, so `instanceof` and `hasErrorCode` still hold.
+ * cause instead, so `instanceof` and `hasErrorCode` still hold. If reading `cause` or redefining it throws
+ * (a hostile getter or a Proxy around our class), the error leaves as its sanitised copy instead.
  */
-function withSanitizedCause(error: JustUsError, sanitizeFailure: FailureSanitizer): JustUsError {
-  const cause = error.cause;
-  if (cause === undefined) {
-    return error;
+function withSanitizedCause(error: JustUsError, sanitizeFailure: FailureSanitizer): unknown {
+  try {
+    const cause = error.cause;
+    if (cause === undefined) {
+      return error;
+    }
+    const sanitizedCause = sanitizeFailure(cause);
+    if (sanitizedCause === cause) {
+      return error;
+    }
+    const causeDescriptor = {
+      value: sanitizedCause,
+      writable: true,
+      enumerable: false,
+      configurable: true,
+    } as const;
+    if (Reflect.defineProperty(error, 'cause', causeDescriptor)) {
+      return error;
+    }
+    const { cause: _rawCause, ...otherDescriptors } = Object.getOwnPropertyDescriptors(error);
+    const clone: JustUsError = Object.create(Object.getPrototypeOf(error), otherDescriptors);
+    Object.defineProperty(clone, 'cause', causeDescriptor);
+    return clone;
+  } catch {
+    // Never the raw error: whatever threw may have been about to hand back a URL-echoing cause.
+    return sanitizeFailure(error);
   }
-  const sanitizedCause = sanitizeFailure(cause);
-  if (sanitizedCause === cause) {
-    return error;
-  }
-  const causeDescriptor = {
-    value: sanitizedCause,
-    writable: true,
-    enumerable: false,
-    configurable: true,
-  } as const;
-  if (Reflect.defineProperty(error, 'cause', causeDescriptor)) {
-    return error;
-  }
-  const { cause: _rawCause, ...otherDescriptors } = Object.getOwnPropertyDescriptors(error);
-  const clone: JustUsError = Object.create(Object.getPrototypeOf(error), otherDescriptors);
-  Object.defineProperty(clone, 'cause', causeDescriptor);
-  return clone;
 }
 
 /**
