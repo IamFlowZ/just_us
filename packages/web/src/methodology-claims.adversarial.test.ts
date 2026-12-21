@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { LOOKUP_LOG_KEYS } from '@/server/lookup/lookup-log';
 import { listLinks, toPlainText } from '@/server/methodology/methodology-content';
-import { METHODOLOGY_SECTIONS } from '@/server/methodology/methodology-copy';
+import { LOOKUP_LOG_DISCLOSURE, METHODOLOGY_SECTIONS } from '@/server/methodology/methodology-copy';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(REPO_ROOT, 'packages/web/dist/client');
@@ -119,8 +119,14 @@ describe('claims against the repository', () => {
       expect(key).not.toMatch(/address|zip|ip$|coordinate|latitude|longitude|user/i);
     }
   });
-  it.fails('DEFECT: copy says district numbers are kept only while the page builds and logs record no pages viewed, but the lookup log writes districtCodes per request', () => {
-    expect(LOOKUP_LOG_KEYS).not.toContain('districtCodes');
+  it('the privacy copy names what the lookup log records, for every LOOKUP_LOG_KEYS entry (was DEFECT D1)', () => {
+    const privacy = toPlainText(METHODOLOGY_SECTIONS.filter((section) => section.id === 'privacy'));
+    for (const key of LOOKUP_LOG_KEYS) {
+      expect(privacy, key).toContain(LOOKUP_LOG_DISCLOSURE[key]);
+    }
+    expect(LOOKUP_LOG_KEYS).toContain('districtCodes');
+    expect(privacy).toContain('which districts the lookup found');
+    expect(privacy).not.toMatch(/only while we build|then they are gone/i);
   });
 });
 

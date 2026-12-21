@@ -7,6 +7,7 @@
  * Pinned by methodology-copy.test.ts: sentence length, a banned-word scan, the privacy claims, link
  * shapes, and that every registered placeholder is still used.
  */
+import type { LookupLogKey } from '../lookup/lookup-log.js';
 import {
   link,
   list,
@@ -39,6 +40,26 @@ export const NO_COOKIES_SENTENCE =
  */
 export const NO_ACCOUNTS_SENTENCE =
   'There are no accounts and no sign-ups. We do not ask for your name or your email address.';
+
+/**
+ * What the lookup's request log line records, in the words the privacy section uses, one phrase per
+ * key of LOOKUP_LOG_KEYS (lookup-log.ts). `satisfies Record<LookupLogKey, …>` makes a new log key a
+ * compile error until it is described here, and methodology-copy.test.ts fails until every phrase
+ * appears in the privacy section, so the copy cannot drift from what is logged (M2-03 review D1).
+ */
+export const LOOKUP_LOG_DISCLOSURE = {
+  districtCodes: 'which districts the lookup found',
+  seat: 'which districts the lookup found',
+  outcome: 'whether it worked',
+  httpStatus: 'whether it worked',
+  err: 'whether it worked',
+  benchmark: "which of the Census Bureau's lists matched",
+  benchmarksTried: "which of the Census Bureau's lists matched",
+  matchCount: 'how many matches and lawmakers it found',
+  legislatorCount: 'how many matches and lawmakers it found',
+  rosterComplete: 'how many matches and lawmakers it found',
+  durationMs: 'how long it took',
+} as const satisfies Readonly<Record<LookupLogKey, string>>;
 
 export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
   {
@@ -131,15 +152,17 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
         "Our server sends your address to one place: the U.S. Census Bureau's Geocoder. Your browser does not contact the Census Bureau. The Census Bureau sends back your district numbers, and we use them to find your lawmakers.",
       ),
       paragraph(
-        "We do not save your address. We do not write it in our logs. The address travels inside the form, never in the page's web address. The results page is not stored by your browser's cache or by search engines.",
+        "We never store your address or write it in a log. The address travels inside the form, never in the page's web address. The results page is not stored by your browser's cache or by search engines.",
       ),
       paragraph(
-        'We keep your district numbers only while we build your results page. Then they are gone.',
+        `Our server writes a log line for each lookup, so we can fix problems. It records ${LOOKUP_LOG_DISCLOSURE.districtCodes} and ${LOOKUP_LOG_DISCLOSURE.outcome}. It also records ${LOOKUP_LOG_DISCLOSURE.benchmark}, ${LOOKUP_LOG_DISCLOSURE.matchCount}, and ${LOOKUP_LOG_DISCLOSURE.durationMs}. It never records your address, your IP address, or anything else about you.`,
       ),
       paragraph(
         'We do not save your IP address. To stop one computer from sending too many lookups, our server keeps a short count in its memory. The count is labelled with a scrambled code, not your address or your IP address. It is erased within ten minutes and is never written to disk.',
       ),
-      paragraph("Our server logs do not record visitors' IP addresses or the pages they view."),
+      paragraph(
+        'Apart from lookups, our web server does not log visits. It does not record IP addresses or which pages people view.',
+      ),
       paragraph(NO_ACCOUNTS_SENTENCE),
       paragraph(`${NO_COOKIES_SENTENCE} Every page works without JavaScript.`),
     ],
@@ -196,9 +219,9 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
       paragraph(
         'People who contribute code sign a contributor licence agreement (',
         placeholder('claDocument'),
-        '), so that ',
+        '). It lets ',
         placeholder('rightsHolder'),
-        ' can change the licence later, for example if the project moves to a nonprofit.',
+        ' change the licence later. For example, the project might move to a nonprofit.',
       ),
       paragraph(
         'The name "just us" belongs to ',

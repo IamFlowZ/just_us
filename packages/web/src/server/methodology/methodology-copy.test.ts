@@ -3,6 +3,7 @@
  * links to official sources only in allowed shapes (T5), and the placeholder registry closed (T6).
  */
 import { describe, expect, it } from 'vitest';
+import { LOOKUP_LOG_KEYS } from '../lookup/lookup-log.js';
 import { LOOKUP_FORM_PATH, LOOKUP_RESULTS_PATH } from '../lookup/lookup-paths.js';
 import { LEGISLATOR_INDEX_PATH, METHODOLOGY_PATH } from '../site-routes.js';
 import {
@@ -13,6 +14,7 @@ import {
   toPlainText,
 } from './methodology-content.js';
 import {
+  LOOKUP_LOG_DISCLOSURE,
   METHODOLOGY_DESCRIPTION,
   METHODOLOGY_INTRO,
   METHODOLOGY_PAGE_TITLE,
@@ -144,7 +146,7 @@ describe('methodology copy: privacy claims (T4)', () => {
   const privacySentences = sentencesOf(privacy);
 
   it('says the address is not saved and names the Census Geocoder as the one recipient', () => {
-    expect(privacy).toContain('We do not save your address.');
+    expect(privacy).toContain('We never store your address or write it in a log.');
     expect(privacy).toContain(
       "Our server sends your address to one place: the U.S. Census Bureau's Geocoder.",
     );
@@ -164,6 +166,17 @@ describe('methodology copy: privacy claims (T4)', () => {
       (sentence) => keeping.test(sentence) && location.test(sentence) && !negated.test(sentence),
     );
     expect(claims).toEqual([]);
+  });
+
+  it('names everything the lookup log line records, derived from LOOKUP_LOG_KEYS (review D1)', () => {
+    for (const key of LOOKUP_LOG_KEYS) {
+      expect(privacy, key).toContain(LOOKUP_LOG_DISCLOSURE[key]);
+    }
+    expect(privacy).toContain(
+      'It never records your address, your IP address, or anything else about you.',
+    );
+    // The withdrawn claim: district numbers are logged, so the copy must not say they are discarded.
+    expect(privacy).not.toMatch(/only while we build|then they are gone/i);
   });
 
   it('makes the cookie claim (pinned by the no-Set-Cookie tests, T9)', () => {
