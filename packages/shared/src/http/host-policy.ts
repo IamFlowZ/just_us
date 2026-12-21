@@ -92,6 +92,10 @@ export const KNOWN_HOSTS = {
   censusGeocoder: 'geocoding.geo.census.gov',
   /** @unitedstates congress-legislators files (identifier crosswalk, M1-05). */
   unitedStatesGitHubPages: 'unitedstates.github.io',
+  /** GitHub REST API: directory listings of openstates/people at a pinned commit (M2-17). Anonymous. */
+  gitHubApi: 'api.github.com',
+  /** Raw files of a GitHub repository at a pinned commit (M2-17). */
+  gitHubRaw: 'raw.githubusercontent.com',
 } as const;
 
 /** One of the {@link KNOWN_HOSTS} hostnames. */
@@ -105,6 +109,8 @@ export const GOVINFO_REQUESTS_PER_HOUR = 36_000;
 export const OPENSTATES_REQUESTS_PER_MINUTE = 10;
 /** Open States default tier, day bucket resetting at 00:00 UTC (undocumented, verified in source). */
 export const OPENSTATES_REQUESTS_PER_DAY = 250;
+/** GitHub's anonymous REST limit per IP (rolling hour). The term-history backfill makes two calls per run. */
+export const GITHUB_ANONYMOUS_REQUESTS_PER_HOUR = 60;
 /** For hosts without a published limit (senate.gov, clerk.house.gov, Census, GitHub Pages, S3). */
 export const POLITE_REQUESTS_PER_SECOND = 2;
 
@@ -116,6 +122,8 @@ const API_DATA_GOV_BURST = 10;
  */
 const OPENSTATES_BURST = 1;
 const POLITE_BURST = 2;
+/** The two directory listings of one term-history run may go out back to back. */
+const GITHUB_API_BURST = 2;
 const DEFAULT_TIMEOUT_MS = 30 * MILLISECONDS_PER_SECOND;
 const OPENSTATES_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // per_page 20 → multi-MB pages
 const LARGE_FILE_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // legislators-current.json is 1.4 MB
@@ -198,6 +206,20 @@ export const DEFAULT_HOST_POLICIES: Readonly<Record<KnownHost, HostPolicy>> = Ob
     ...DEFAULT_HOST_POLICY,
     rateLimit: POLITE_RATE_LIMIT,
     timeoutMs: LARGE_FILE_TIMEOUT_MS,
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  // `?ref=<sha>` and the responses are public repository data.
+  [KNOWN_HOSTS.gitHubApi]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: perHour(GITHUB_ANONYMOUS_REQUESTS_PER_HOUR, GITHUB_API_BURST),
+    logQueryString: true,
+    captureBodyPreview: true,
+  }),
+  // About 187 person files per backfill at 2/s: roughly 95 s.
+  [KNOWN_HOSTS.gitHubRaw]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: POLITE_RATE_LIMIT,
     logQueryString: true,
     captureBodyPreview: true,
   }),

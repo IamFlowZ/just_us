@@ -234,10 +234,14 @@ export async function loadPeople(
         startOn: open.start.date,
         endOn: null,
         sourceRef: OPENSTATES_TERM_SOURCE_REF,
+        // M2-17: an open term's end is derived, so a reopened or restored row never keeps a stale
+        // published end. start_source is deliberately not managed: an open that meets a published
+        // row with the same key keeps 'published'.
+        endSource: 'derived' as const,
       })),
       {
         conflictTarget: [terms.legislatorId, terms.districtId, terms.startOn],
-        managedColumns: ['chamber', 'party', 'endOn', 'sourceRef'],
+        managedColumns: ['chamber', 'party', 'endOn', 'sourceRef', 'endSource'],
       },
     );
     return {

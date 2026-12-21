@@ -199,6 +199,8 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'federal-partial-bills',
     'clerk-sourced-votes',
     'house-vote-tallies',
+    // M2-17.
+    'indiana-open-first-term-seating',
   ];
 
   /** Checks that can both fail and warn (M2-11 adds the digest coverage check, M2-14 the voter chamber check). */
@@ -210,8 +212,8 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'indiana-voter-chamber-mismatch',
   ];
 
-  it('every check can fail or warn only as the design table says (24 checks, none unaccounted for)', () => {
-    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(24);
+  it('every check can fail or warn only as the design table says (25 checks, none unaccounted for)', () => {
+    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(25);
     expect(
       evaluateQaChecks(healthySections())
         .map((entry) => entry.id)

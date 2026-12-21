@@ -81,3 +81,8 @@ export const sendStatusEnum = pgEnum('send_status', SEND_STATUSES);
 export const RUN_STATUSES = ['running', 'succeeded', 'failed'] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 export const runStatusEnum = pgEnum('run_status', RUN_STATUSES);
+
+/** Who set a term's date: computed by our ingest from what it observed, or stated by a source (M2-17). */
+export const TERM_DATE_SOURCES = ['derived', 'published'] as const;
+export type TermDateSource = (typeof TERM_DATE_SOURCES)[number];
+export const termDateSourceEnum = pgEnum('term_date_source', TERM_DATE_SOURCES);

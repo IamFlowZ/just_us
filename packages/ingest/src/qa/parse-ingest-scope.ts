@@ -14,6 +14,8 @@ export type IngestScopeRef =
   | { readonly kind: 'federal-identifiers' }
   | { readonly kind: 'indiana-sessions' }
   | { readonly kind: 'indiana-people' }
+  /** M2-17: the manual term-history backfill from the openstates/people YAML. */
+  | { readonly kind: 'indiana-term-history' }
   | { readonly kind: 'indiana-bills'; readonly session: string }
   | { readonly kind: 'unknown'; readonly scope: string };
 
@@ -44,6 +46,8 @@ export function parseIngestScope(scope: string): IngestScopeRef {
       return { kind: 'indiana-sessions' };
     case 'indiana:people':
       return { kind: 'indiana-people' };
+    case 'indiana:term-history':
+      return { kind: 'indiana-term-history' };
     default:
       break;
   }

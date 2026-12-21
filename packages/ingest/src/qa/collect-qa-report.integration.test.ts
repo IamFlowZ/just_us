@@ -776,8 +776,8 @@ describe('collectQaReport', () => {
     expect(report.removals.find((entry) => entry.table === 'terms')).toEqual({
       table: 'terms',
       removed: 0,
-      superseded: null,
-      vanished: null,
+      superseded: 0,
+      vanished: 0,
     });
     expect(report.bills).toEqual([
       expect.objectContaining({

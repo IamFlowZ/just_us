@@ -69,12 +69,15 @@ interface RecordedBillsPageBody {
 }
 
 function recordedIdentifiersPageBody(): RecordedBillsPageBody {
-  const file = readdirSync(CLIENT_FIXTURES_DIRECTORY).find((candidate) => {
-    const exchange = recordedExchangeSchema.parse(
-      JSON.parse(readFileSync(join(CLIENT_FIXTURES_DIRECTORY, candidate), 'utf8')),
-    );
-    return new URL(exchange.request.url).searchParams.has('identifier');
-  });
+  // `.json` only: the openstates/people exchanges live in a subdirectory (M2-17).
+  const file = readdirSync(CLIENT_FIXTURES_DIRECTORY)
+    .filter((candidate) => candidate.endsWith('.json'))
+    .find((candidate) => {
+      const exchange = recordedExchangeSchema.parse(
+        JSON.parse(readFileSync(join(CLIENT_FIXTURES_DIRECTORY, candidate), 'utf8')),
+      );
+      return new URL(exchange.request.url).searchParams.has('identifier');
+    });
   const exchange = recordedExchangeSchema.parse(
     JSON.parse(readFileSync(join(CLIENT_FIXTURES_DIRECTORY, file ?? ''), 'utf8')),
   );

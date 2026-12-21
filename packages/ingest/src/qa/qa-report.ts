@@ -3,7 +3,13 @@
  * that judge it. Plain data, so it serialises as the `--json` output; every array is sorted
  * deterministically so two snapshots diff cleanly.
  */
-import type { Chamber, GovernmentLevel, RunStatus, SourceSystem } from '@just-us/db';
+import type {
+  Chamber,
+  GovernmentLevel,
+  RunStatus,
+  SourceSystem,
+  TermDateSource,
+} from '@just-us/db';
 import type { BillSource } from '../common/latest-action-rule.js';
 
 /** Bumped when the JSON shape changes incompatibly. */
@@ -25,6 +31,7 @@ export const QA_CHECK_IDS = [
   'indiana-voters-resolved',
   'indiana-voter-name-concentration',
   'indiana-voter-chamber-mismatch',
+  'indiana-open-first-term-seating',
   'indiana-sponsors-resolved',
   'indiana-digest-coverage',
   'presiding-officer',
@@ -264,6 +271,34 @@ export interface QaVoterChamberMismatch {
   readonly votes: number;
 }
 
+/**
+ * M2-17. Live Indiana positions seated only because the legislator's earliest live term counts as
+ * open backwards (M2-14 §3.2a). One group per session, chamber, legislator and allowance term.
+ */
+export interface QaOpenFirstTermSeating {
+  readonly session: string;
+  readonly chamber: Chamber;
+  readonly legislatorSlug: string;
+  readonly legislatorName: string;
+  /** The allowance term: its stored start and who set it. 'published' here means a vote predates a published start. */
+  readonly termStartOn: string;
+  readonly termStartSource: TermDateSource;
+  readonly positions: number;
+  readonly votes: number;
+  readonly earliestVotedOn: string;
+  readonly latestVotedOn: string;
+}
+
+/** M2-17. Distinct totals over every allowance-seated position (a shared roll call is one vote). */
+export interface QaOpenFirstTermSeatingTotals {
+  readonly positions: number;
+  readonly votes: number;
+  readonly legislators: number;
+}
+
+/** M2-17. Live open Indiana terms by start source (AC1's flag, visible in `just qa`). */
+export type QaIndianaOpenTermStarts = Readonly<Record<TermDateSource, number>>;
+
 /** Removed rows split into one-time re-keys and rows that vanished upstream. */
 export interface QaRemovals {
   readonly table: string;
@@ -413,6 +448,12 @@ export interface QaReport {
   readonly presidingOfficer: readonly QaPresidingOfficerCredits[];
   /** M2-14. Sorted by kind, session, chamber, voter name, slug. */
   readonly voterChamberMismatches: readonly QaVoterChamberMismatch[];
+  /** M2-17. Sorted by session, chamber, slug, term start. Additive. */
+  readonly openFirstTermSeatings: readonly QaOpenFirstTermSeating[];
+  /** M2-17. Additive. */
+  readonly openFirstTermSeatingTotals: QaOpenFirstTermSeatingTotals;
+  /** M2-17. Additive. */
+  readonly indianaOpenTermStarts: QaIndianaOpenTermStarts;
   readonly removals: readonly QaRemovals[];
   readonly identity: QaIdentity;
   readonly runs: readonly QaScopeRuns[];

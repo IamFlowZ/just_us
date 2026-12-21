@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-21T14:57:38.314Z",
+  "request": {
+    "method": "GET",
+    "url": "https://raw.githubusercontent.com/openstates/people/d69af5a338378c3c585347b4cb23568a51b30bc8/data/in/retired/Holli-Sullivan-636b7e08-fde1-4068-8bd8-323ce56dbfb4.yml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "content-length": "371",
+      "date": "Mon, 21 Dec 2026 14:57:38 GMT",
+      "etag": "W/\"875779f0afb7a0bec9f7eea73608529e44195aaeef18948d20a4426ba3b5e96c\"",
+      "cache-control": "max-age=300",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "id: ocd-person/636b7e08-fde1-4068-8bd8-323ce56dbfb4\nname: Holli Sullivan\ngiven_name: Holli\nfamily_name: Sullivan\nparty:\n- name: Republican\nroles:\n- end_date: '2021-03-16'\n  type: lower\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '78'\n- start_date: '2021-03-16'\n  end_date: '2022-12-31'\n  type: secretary of state\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n"
+  }
+}

@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   char,
+  check,
   date,
   index,
   integer,
@@ -23,7 +24,7 @@ import {
   timestamptzColumn,
   updatedAtColumn,
 } from './column-helpers.js';
-import { chamberEnum, governmentLevelEnum, sourceSystemEnum } from './enums.js';
+import { chamberEnum, governmentLevelEnum, sourceSystemEnum, termDateSourceEnum } from './enums.js';
 
 /**
  * A federal or Indiana legislator, upserted by source key and never deleted (marked inactive
@@ -177,6 +178,14 @@ export const terms = pgTable(
     endOn: date('end_on'),
     /** 'congress:119' | 'openstates:current_role' | 'congress_legislators' */
     sourceRef: text('source_ref'),
+    /**
+     * M2-17. 'published' when a source states the first day (Indiana: openstates/people YAML at a
+     * pinned commit); 'derived' when our ingest computed it from what it observed. Federal terms are
+     * computed from term years and stay 'derived'.
+     */
+    startSource: termDateSourceEnum('start_source').notNull().default('derived'),
+    /** M2-17. Describes `end_on`; an open term is always 'derived' (check `terms_open_end_derived`). */
+    endSource: termDateSourceEnum('end_source').notNull().default('derived'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
     /**
@@ -192,6 +201,10 @@ export const terms = pgTable(
       table.startOn,
     ),
     index('terms_current_idx').on(table.districtId).where(sql`${table.endOn} is null`),
+    check(
+      'terms_open_end_derived',
+      sql`${table.endOn} is not null or ${table.endSource} = 'derived'`,
+    ),
   ],
 );
 

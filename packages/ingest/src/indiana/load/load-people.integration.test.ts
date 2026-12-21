@@ -290,4 +290,86 @@ describe('loadPeople', () => {
     });
     expect((await hunley())?.isActive).toBe(true);
   });
+
+  /** Hunley's term rows, live or removed, with the M2-17 source columns. */
+  async function hunleyTermRows() {
+    return database.db
+      .select({
+        id: terms.id,
+        startOn: terms.startOn,
+        endOn: terms.endOn,
+        startSource: terms.startSource,
+        endSource: terms.endSource,
+        removedAt: terms.removedAt,
+        updatedAt: terms.updatedAt,
+      })
+      .from(terms)
+      .innerJoin(legislators, eq(legislators.id, terms.legislatorId))
+      .where(eq(legislators.sourceId, HUNLEY_ID))
+      .orderBy(asc(terms.startOn));
+  }
+
+  it('M2-17: a daily load leaves a published open term alone (start and start_source kept)', async () => {
+    await load(recordedRosterSlice(3, [HUNLEY_ID]), FIRST_SYNC);
+    const [derived] = await hunleyTermRows();
+    if (derived === undefined) {
+      throw new Error('Hunley has a term after the first sync');
+    }
+    // What the backfill does on a re-date: the derived row removed, a published row in its place.
+    await database.db
+      .update(terms)
+      .set({ removedAt: new Date('2026-12-21T15:00:00Z') })
+      .where(eq(terms.id, derived.id));
+    const [hunleyRow] = await database.db
+      .select({ id: legislators.id })
+      .from(legislators)
+      .where(eq(legislators.sourceId, HUNLEY_ID));
+    const [district] = await database.db
+      .select({ id: districts.id })
+      .from(districts)
+      .where(eq(districts.code, 'IN-SD-46'));
+    await database.db.insert(terms).values({
+      legislatorId: hunleyRow?.id ?? '',
+      districtId: district?.id ?? '',
+      chamber: 'senate',
+      party: 'Democratic',
+      startOn: '2018-11-07',
+      endOn: null,
+      sourceRef: 'openstates:current_role',
+      startSource: 'published',
+    });
+    const before = await hunleyTermRows();
+
+    const outcome = await withDeletesForbidden(database.pool, SOFT_DELETE_TABLES, () =>
+      load(recordedRosterSlice(3, [HUNLEY_ID]), SAME_DAY),
+    );
+    expect(outcome).toMatchObject({ termsUnchanged: 4, termsRestored: 0 });
+    expect(await hunleyTermRows()).toEqual(before);
+  });
+
+  it('M2-17: reopening a row that carries a published end writes end_source derived (the open-end check holds)', async () => {
+    await load(recordedRosterSlice(3, [HUNLEY_ID]), FIRST_SYNC);
+    const [opened] = await hunleyTermRows();
+    if (opened === undefined) {
+      throw new Error('Hunley has a term after the first sync');
+    }
+    // A closed term whose end the backfill took from the source.
+    await database.db
+      .update(terms)
+      .set({ endOn: '2026-01-28', endSource: 'published', startSource: 'published' })
+      .where(eq(terms.id, opened.id));
+
+    // The same first-sync window opens the same key again: the row is reopened in place.
+    await load(recordedRosterSlice(3, [HUNLEY_ID]), FIRST_SYNC);
+    expect(await hunleyTermRows()).toEqual([
+      expect.objectContaining({
+        id: opened.id,
+        startOn: '2025-11-18',
+        endOn: null,
+        startSource: 'published',
+        endSource: 'derived',
+        removedAt: null,
+      }),
+    ]);
+  });
 });

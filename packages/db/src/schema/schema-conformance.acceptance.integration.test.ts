@@ -227,6 +227,20 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'end_on', dataType: 'date', nullable: true },
       { name: 'source_ref', dataType: 'text', nullable: true },
       {
+        name: 'start_source',
+        dataType: 'USER-DEFINED',
+        udtName: 'term_date_source',
+        nullable: false,
+        defaultContains: "'derived'",
+      },
+      {
+        name: 'end_source',
+        dataType: 'USER-DEFINED',
+        udtName: 'term_date_source',
+        nullable: false,
+        defaultContains: "'derived'",
+      },
+      {
         name: 'created_at',
         dataType: 'timestamp with time zone',
         nullable: false,
@@ -688,6 +702,7 @@ const ENUM_SPECS: ReadonlyArray<EnumSpec> = [
     values: ['queued', 'sent', 'delivered', 'bounced', 'complained', 'failed', 'skipped'],
   },
   { name: 'run_status', values: ['running', 'succeeded', 'failed'] },
+  { name: 'term_date_source', values: ['derived', 'published'] },
 ];
 
 interface ForeignKeySpec {
@@ -1115,6 +1130,15 @@ describe('schema conformance (docs/design/schema.md)', () => {
         ),
       ).toBeDefined();
       expect(findIndex(indexes, (def) => def.includes('(legislator_id, vote_id)'))).toBeDefined();
+    });
+
+    it('terms: an open term is always derived-ended (M2-17 check terms_open_end_derived)', () => {
+      const definitions = snapshot().checkConstraintsByTable.get('terms') ?? [];
+      expect(
+        definitions.some((definition) =>
+          /end_on IS NOT NULL\) OR \(end_source = 'derived'/.test(definition),
+        ),
+      ).toBe(true);
     });
 
     it('summaries: the exactly-one-target check constraint exists', () => {

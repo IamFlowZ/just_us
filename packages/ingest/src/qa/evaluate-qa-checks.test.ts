@@ -4,6 +4,7 @@ import {
   QA_CHECK_IDS,
   type QaCheck,
   type QaCheckId,
+  type QaOpenFirstTermSeating,
   type QaUnresolvedRate,
   type QaVoterChamberMismatch,
 } from './qa-report.js';
@@ -44,12 +45,16 @@ function withRate(
 }
 
 describe('evaluateQaChecks', () => {
-  it('returns the 24 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
+  it('returns the 25 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
     const checks = evaluateQaChecks(healthySections());
     expect(checks.map((qaCheck) => qaCheck.id)).toEqual([...QA_CHECK_IDS]);
     // M1-08's 19, plus indiana-digest-coverage and summaries-official-only (M2-11), plus
-    // indiana-voter-chamber-mismatch (M2-14), plus federal-detail-pending and latest-action-drift (M2-18).
-    expect(QA_CHECK_IDS).toHaveLength(24);
+    // indiana-voter-chamber-mismatch (M2-14), plus federal-detail-pending and latest-action-drift (M2-18),
+    // plus indiana-open-first-term-seating (M2-17).
+    expect(QA_CHECK_IDS).toHaveLength(25);
+    expect(QA_CHECK_IDS.indexOf('indiana-open-first-term-seating')).toBe(
+      QA_CHECK_IDS.indexOf('indiana-voter-chamber-mismatch') + 1,
+    );
     expect(checks.filter((qaCheck) => qaCheck.status !== 'pass')).toEqual([]);
     expect(hasFailingCheck(checks)).toBe(false);
   });
@@ -380,6 +385,76 @@ describe('Indiana', () => {
           "2026 senate 'Johnson' → blake-johnson: 301 positions on 301 votes, 2026 senate 'Zay' → andy-zay (no terms): 6 positions on 6 votes",
       });
       expect(hasFailingCheck(evaluateQaChecks(withMismatches([blakeOnSenate])))).toBe(true);
+    });
+  });
+
+  describe('indiana-open-first-term-seating (M2-17)', () => {
+    const tyler: QaOpenFirstTermSeating = {
+      session: '2026',
+      chamber: 'senate',
+      legislatorSlug: 'tyler-johnson',
+      legislatorName: 'Tyler Johnson',
+      termStartOn: '2026-11-04',
+      termStartSource: 'derived',
+      positions: 50,
+      votes: 1,
+      earliestVotedOn: '2026-01-14',
+      latestVotedOn: '2026-01-14',
+    };
+    const RULE =
+      "no live Indiana position is seated only because its legislator's earliest term counts as open backwards";
+
+    it('passes with no group, still stating the open-term split', () => {
+      expect(checkOf(healthySections(), 'indiana-open-first-term-seating')).toEqual({
+        id: 'indiana-open-first-term-seating',
+        status: 'pass',
+        observed:
+          '0 positions on 0 votes (0 legislators) seated only through the open-first-term allowance; open Indiana terms: 150 published starts, 0 derived',
+        expectation: RULE,
+      });
+    });
+
+    it('warns (never fails) on any group, stating the distinct SQL totals', () => {
+      const sections: QaReportSections = {
+        ...healthySections(),
+        openFirstTermSeatings: [
+          tyler,
+          { ...tyler, session: '2025', positions: 2_000, votes: 40 },
+          {
+            ...tyler,
+            legislatorSlug: 'ann-vermilion',
+            termStartSource: 'published',
+            positions: 3,
+            votes: 2,
+          },
+        ],
+        openFirstTermSeatingTotals: { positions: 2_053, votes: 41, legislators: 2 },
+        indianaOpenTermStarts: { published: 1, derived: 149 },
+      };
+      expect(checkOf(sections, 'indiana-open-first-term-seating')).toEqual({
+        id: 'indiana-open-first-term-seating',
+        status: 'warn',
+        observed:
+          '2,053 positions on 41 votes (2 legislators) seated only through the open-first-term allowance; open Indiana terms: 1 published starts, 149 derived',
+        expectation: RULE,
+      });
+      expect(hasFailingCheck(evaluateQaChecks(sections))).toBe(false);
+    });
+
+    it('takes the vote count from the distinct totals, never the sum of the groups (three legislators, one roll call)', () => {
+      const shared = { ...tyler, positions: 1, votes: 1 };
+      const sections: QaReportSections = {
+        ...healthySections(),
+        openFirstTermSeatings: [
+          shared,
+          { ...shared, legislatorSlug: 'ann-vermilion' },
+          { ...shared, legislatorSlug: 'bea-bluff' },
+        ],
+        openFirstTermSeatingTotals: { positions: 3, votes: 1, legislators: 3 },
+      };
+      expect(checkOf(sections, 'indiana-open-first-term-seating').observed).toMatch(
+        /^3 positions on 1 vote \(3 legislators\) seated only/,
+      );
     });
   });
 

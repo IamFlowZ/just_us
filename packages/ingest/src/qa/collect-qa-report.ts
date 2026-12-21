@@ -15,6 +15,11 @@ import { readFederalDetailPending } from './sections/federal-detail-pending.js';
 import { readIdentity } from './sections/identity.js';
 import { readScopeRuns } from './sections/ingest-runs.js';
 import { readLatestActionDriftSection } from './sections/latest-action-drift.js';
+import {
+  readIndianaOpenTermStarts,
+  readOpenFirstTermSeatings,
+  readOpenFirstTermSeatingTotals,
+} from './sections/open-first-term-seating.js';
 import { readPresidingOfficerCredits } from './sections/presiding-officer.js';
 import { readRemovals } from './sections/removals.js';
 import {
@@ -57,6 +62,9 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
       const unresolved = await readUnresolved(transaction);
       const presidingOfficer = await readPresidingOfficerCredits(transaction);
       const voterChamberMismatches = await readVoterChamberMismatches(transaction);
+      const openFirstTermSeatings = await readOpenFirstTermSeatings(transaction);
+      const openFirstTermSeatingTotals = await readOpenFirstTermSeatingTotals(transaction);
+      const indianaOpenTermStarts = await readIndianaOpenTermStarts(transaction);
       const removals = await readRemovals(transaction);
       const identity = await readIdentity(transaction, members);
       const runs = await readScopeRuns(transaction, now, votes);
@@ -73,6 +81,9 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
         unresolved,
         presidingOfficer,
         voterChamberMismatches,
+        openFirstTermSeatings,
+        openFirstTermSeatingTotals,
+        indianaOpenTermStarts,
         removals,
         identity,
         runs,

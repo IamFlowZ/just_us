@@ -22,6 +22,9 @@ describe('parseIngestScope', () => {
     expect(parseIngestScope(CROSSWALK_SCOPE)).toEqual({ kind: 'federal-identifiers' });
     expect(parseIngestScope(INDIANA_INGEST_SCOPES.sessions)).toEqual({ kind: 'indiana-sessions' });
     expect(parseIngestScope(INDIANA_INGEST_SCOPES.people)).toEqual({ kind: 'indiana-people' });
+    expect(parseIngestScope(INDIANA_INGEST_SCOPES.termHistory)).toEqual({
+      kind: 'indiana-term-history',
+    });
     expect(parseIngestScope(indianaBillsScope('2026'))).toEqual({
       kind: 'indiana-bills',
       session: '2026',

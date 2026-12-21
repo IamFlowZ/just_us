@@ -19,7 +19,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../../..', import.meta.url));
 const TIMEOUT_MS = 120_000;
 const database = useIsolatedTestDatabase();
 
-/** The 19 checks in the order the design lists them (§3.6), plus M2-11's two (§7.1) and M2-14's one. */
+/** The 19 checks in the order the design lists them (§3.6), plus M2-11's two (§7.1), M2-14's one, M2-18's two and M2-17's one. */
 const DESIGN_CHECK_IDS = [
   'latest-runs-succeeded',
   'no-stale-running-runs',
@@ -30,6 +30,8 @@ const DESIGN_CHECK_IDS = [
   'indiana-voters-resolved',
   'indiana-voter-name-concentration',
   'indiana-voter-chamber-mismatch',
+  // M2-17.
+  'indiana-open-first-term-seating',
   'indiana-sponsors-resolved',
   'indiana-digest-coverage',
   'presiding-officer',
@@ -145,6 +147,7 @@ describe('just qa on an empty, seeded database', () => {
         'UNRESOLVED VOTERS',
         'UNRESOLVED SPONSORS',
         'PRESIDING OFFICER',
+        'OPEN FIRST TERM',
         'REMOVALS',
         'IDENTITY',
       ]) {

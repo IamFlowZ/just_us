@@ -60,6 +60,7 @@ export function describeExpiredHoldRemedy(
     case 'federal-identifiers':
     case 'indiana-sessions':
     case 'indiana-people':
+    case 'indiana-term-history':
     case 'unknown':
       return 'after the fix, rerun the scope with --since the hold date (or --full)';
   }

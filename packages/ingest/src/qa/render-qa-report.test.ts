@@ -26,6 +26,7 @@ const SECTION_TITLES = [
   'UNRESOLVED SPONSORS',
   'PRESIDING OFFICER',
   'VOTER CHAMBER',
+  'OPEN FIRST TERM',
   'REMOVALS',
   'IDENTITY',
 ] as const;
@@ -270,7 +271,7 @@ describe('VOTER CHAMBER section (M2-14, adversarial)', () => {
     const full = report({ ...sections, checks: evaluateQaChecks(sections) });
     const lines = renderQaReport(full).split('\n');
     const start = lines.indexOf('VOTER CHAMBER');
-    const end = lines.indexOf('REMOVALS');
+    const end = lines.indexOf('OPEN FIRST TERM');
     return {
       section: lines.slice(start + 1, end).filter((line) => line.trim().length > 0),
       check: full.checks.find((entry) => entry.id === 'indiana-voter-chamber-mismatch'),
@@ -300,6 +301,68 @@ describe('VOTER CHAMBER section (M2-14, adversarial)', () => {
     expect(result.section).toHaveLength(2);
     expect(result.section[0]).toContain('not-seated 2026 senate');
     expect(result.section[0]).toContain('301 positions on 301 votes');
+  });
+});
+
+describe('OPEN FIRST TERM section (M2-17)', () => {
+  const SEATING = {
+    session: '2026',
+    chamber: 'senate',
+    legislatorSlug: 'tyler-johnson',
+    legislatorName: 'Tyler Johnson',
+    termStartOn: '2026-11-04',
+    termStartSource: 'derived',
+    positions: 50,
+    votes: 1,
+    earliestVotedOn: '2026-01-14',
+    latestVotedOn: '2026-01-14',
+  } as const;
+
+  function sectionAndCheck(overrides: Partial<QaReport>) {
+    const sections = { ...healthySections(), ...overrides };
+    const full = report({ ...sections, checks: evaluateQaChecks(sections) });
+    const lines = renderQaReport(full).split('\n');
+    return {
+      section: lines
+        .slice(lines.indexOf('OPEN FIRST TERM') + 1, lines.indexOf('REMOVALS'))
+        .filter((line) => line.trim().length > 0),
+      check: full.checks.find((entry) => entry.id === 'indiana-open-first-term-seating'),
+      text: lines.join('\n'),
+    };
+  }
+
+  it('none: only the open-term header line, and a passing check line', () => {
+    const result = sectionAndCheck({});
+    expect(result.section).toEqual(['  open Indiana terms: 150 published starts, 0 derived']);
+    expect(result.check?.status).toBe('pass');
+    expect(result.text).toContain('PASS    indiana-open-first-term-seating');
+  });
+
+  it('one line per group, singular vote, the term start and its source', () => {
+    const result = sectionAndCheck({
+      openFirstTermSeatings: [
+        SEATING,
+        {
+          ...SEATING,
+          chamber: 'house',
+          legislatorSlug: 'ann-vermilion',
+          legislatorName: 'Ann Vermilion',
+          termStartOn: '2026-02-01',
+          termStartSource: 'published',
+          positions: 1_204,
+          votes: 12,
+          latestVotedOn: '2026-01-29',
+        },
+      ],
+      indianaOpenTermStarts: { published: 146, derived: 4 },
+    });
+    expect(result.section).toEqual([
+      '  open Indiana terms: 146 published starts, 4 derived',
+      '  2026 senate: tyler-johnson (Tyler Johnson): 50 positions on 1 vote, 2026-01-14..2026-01-14; first term starts 2026-11-04 (derived)',
+      '  2026 house: ann-vermilion (Ann Vermilion): 1,204 positions on 12 votes, 2026-01-14..2026-01-29; first term starts 2026-02-01 (published)',
+    ]);
+    expect(result.check?.status).toBe('warn');
+    expect(result.text).toContain('WARN    indiana-open-first-term-seating');
   });
 });
 
