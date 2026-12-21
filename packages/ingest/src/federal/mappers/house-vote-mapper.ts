@@ -1,6 +1,7 @@
 /** `house-vote` member votes → vote row, bill reference and tracked-state positions. Pure. */
 import type { HttpSuccess } from '@just-us/shared';
 import { SourceDataError } from '../../common/errors.js';
+import { checkOptionalUrl } from '../../common/rejected-url.js';
 import { billKeyFromParts, billTypeEntry } from '../bill-types.js';
 import type { CongressSession } from '../calendar.js';
 import type { HouseVoteMemberVotes } from '../congress-gov/schemas/house-votes.js';
@@ -58,6 +59,7 @@ export function mapHouseVote(
     });
   }
   const trackedResults = results.filter((result) => result.voteState === context.stateCode);
+  const sourceUrl = checkOptionalUrl('vote.source_url', fields.sourceDataURL);
   const voterKeys = trackedResults.map((result) => result.bioguideID);
   if (new Set(voterKeys).size !== voterKeys.length) {
     throw new SourceDataError({
@@ -118,7 +120,7 @@ export function mapHouseVote(
         amendmentNumber,
       }),
       amendmentNumber,
-      sourceUrl: fields.sourceDataURL ?? null,
+      sourceUrl: sourceUrl.url,
       sourceUpdatedAt: new Date(fields.updateDate),
       contentSha256: memberVotes.meta.bodySha256,
       raw: { via: 'congress-gov', ...fields, results: trackedResults },
@@ -132,5 +134,6 @@ export function mapHouseVote(
           },
     positions,
     unresolvedCount: positions.filter((position) => position.legislatorId === null).length,
+    rejectedUrls: sourceUrl.rejected,
   };
 }

@@ -15,6 +15,7 @@ import type {
 import { selectLatestAction } from '@just-us/db';
 import { err, ok, type Result } from '@just-us/shared';
 import { LATEST_ACTION_TIE_BREAK_BY_SOURCE } from '../../common/latest-action-rule.js';
+import { checkOptionalUrl, firstAcceptedUrl } from '../../common/rejected-url.js';
 import { SPONSORSHIP_ROLES, type SponsorshipRole } from '../constants.js';
 import type {
   OpenStatesActionRecord,
@@ -36,7 +37,7 @@ import {
   type VoteBundle,
   type VoterChamberCorrection,
 } from './map-vote.js';
-import type { BillMappingFailure, MappingIssue } from './mapping-issues.js';
+import { type BillMappingFailure, type MappingIssue, rejectedUrlIssue } from './mapping-issues.js';
 import type { MotionKindBasis } from './motion-kind.js';
 import { normalizeNameKey } from './names.js';
 import type { OwnedColumns } from './owned-columns.js';
@@ -227,6 +228,12 @@ function mapVersions(
   const issues: MappingIssue[] = [];
   const usedKeys = new Map<string, number>();
   const rows = ordered.map((candidate, index): IndianaBillVersionRow => {
+    // The version key reads every link (keys stay stable); only checked links are stored (M2-18).
+    const links = candidate.version.links.flatMap((link) => {
+      const checked = checkOptionalUrl('bill_version.links.url', link.url);
+      issues.push(...checked.rejected.map(rejectedUrlIssue));
+      return checked.url === null ? [] : [{ mediaType: link.mediaType, url: checked.url }];
+    });
     const baseKey =
       candidate.printName ?? `note:${candidate.version.note}|date:${candidate.version.date}`;
     if (candidate.printName === null) {
@@ -244,9 +251,8 @@ function mapVersions(
       sourceKey,
       name: candidate.version.note,
       publishedOn: isIsoDate(published) ? published : null,
-      links: candidate.version.links.map((link) => ({ media_type: link.mediaType, url: link.url })),
-      textUrl:
-        candidate.version.links.find((link) => link.mediaType === PDF_MEDIA_TYPE)?.url ?? null,
+      links: links.map((link) => ({ media_type: link.mediaType, url: link.url })),
+      textUrl: links.find((link) => link.mediaType === PDF_MEDIA_TYPE)?.url ?? null,
     };
   });
   return { rows, issues };
@@ -391,6 +397,8 @@ export function mapBillRecord(
     LATEST_ACTION_TIE_BREAK_BY_SOURCE.openstates,
   );
   const igaPage = record.sources.find((source) => source.url.startsWith(IGA_BILL_PAGE_PREFIX));
+  const sourceUrl = firstAcceptedUrl('bill.source_url', [igaPage?.url, record.openstatesUrl]);
+  issues.push(...sourceUrl.rejected.map(rejectedUrlIssue));
   return ok({
     bill: {
       level: 'state',
@@ -408,7 +416,7 @@ export function mapBillRecord(
       latestActionOn: latestAction?.actedOn ?? null,
       latestActionText: latestAction?.description ?? null,
       detailFetchedAt: new Date(record.fetchedAt),
-      sourceUrl: igaPage?.url ?? record.openstatesUrl ?? null,
+      sourceUrl: sourceUrl.url,
       sourceUpdatedAt: record.updatedAt === null ? null : new Date(record.updatedAt),
       raw: record.raw,
     },

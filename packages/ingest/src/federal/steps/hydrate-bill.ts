@@ -5,6 +5,7 @@
 
 import { SourceDataError } from '../../common/errors.js';
 import type { ItemTag } from '../../common/item-results.js';
+import { logRejectedUrls } from '../../common/rejected-url.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { type BillKey, billKeyFromParts, billSourceId, isSameBill } from '../bill-types.js';
 import { mapHydratedBill } from '../mappers/bill-detail-mapper.js';
@@ -80,11 +81,13 @@ export async function hydrateBill(
       stateCode: TRACKED_STATE_CODE,
     },
   );
+  logRejectedUrls(deps.logger, record.bill.sourceId, record.rejectedUrls);
   const loaded = await deps.writer.loadHydratedBill(record, stored);
   return loadedOutcome(loaded, {
     tags: [input.tag],
     unresolved: record.unresolvedCount,
     deferredSummaries: record.deferredSummaryCount,
     seenUpdate: updatedAt,
+    rejectedUrls: record.rejectedUrls.length,
   });
 }

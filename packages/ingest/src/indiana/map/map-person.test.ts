@@ -8,6 +8,14 @@ import {
 import { chooseWebsiteUrl, holdsLegislativeSeat, mapPerson } from './map-person.js';
 
 const HUNLEY_ID = 'ocd-person/f22b3c5a-950d-4e0c-83c8-bf9a7c005c73';
+/**
+ * Recorded Hunley's first link glues two URLs together; it was always skipped for the next link,
+ * and since M2-18 the skip is reported (scheme and host only).
+ */
+const HUNLEY_GLUED_HOMEPAGE_ISSUE = {
+  kind: 'rejected-url',
+  detail: 'legislator.website_url glued-urls https://indianasenatedemocrats.orghttps',
+} as const;
 
 function recordedPerson(name: string): OpenStatesPersonDto {
   const person = recordedCurrentPeople().find((candidate) => candidate.name === name);
@@ -48,7 +56,7 @@ describe('mapPerson (current roster)', () => {
     expect(draft.identifiers).toEqual([{ scheme: 'openstates', value: HUNLEY_ID }]);
     expect(draft.seat).toEqual({ chamber: 'senate', districtCode: 'IN-SD-46' });
     expect(draft.otherNames).toEqual(['A. Hunley', 'A.M. Hunley', 'Hunley, A.']);
-    expect(draft.issues).toEqual([]);
+    expect(draft.issues).toEqual([HUNLEY_GLUED_HOMEPAGE_ISSUE]);
   });
 
   it('maps a House member to an IN-HD code (Beau Baird, district 44)', () => {
@@ -58,13 +66,13 @@ describe('mapPerson (current roster)', () => {
     });
   });
 
-  it('maps all 150 recorded legislators with a usable seat, a recognised party and no issues', () => {
+  it('maps all 150 recorded legislators with a usable seat, a recognised party and no issue but Hunley’s glued link', () => {
     const drafts = recordedCurrentPeople().flatMap((person) => {
       const mapped = mapPerson(person, 'current');
       return mapped.kind === 'legislator' ? [mapped.draft] : [];
     });
     expect(drafts).toHaveLength(150);
-    expect(drafts.flatMap((draft) => draft.issues)).toEqual([]);
+    expect(drafts.flatMap((draft) => draft.issues)).toEqual([HUNLEY_GLUED_HOMEPAGE_ISSUE]);
     const codes = drafts.map((draft) => draft.seat?.districtCode);
     expect(new Set(codes).size).toBe(150);
     expect(codes.filter((code) => code?.startsWith('IN-SD-'))).toHaveLength(50);
@@ -96,6 +104,7 @@ describe('mapPerson (current roster)', () => {
         kind: 'unusable-district',
         detail: `${HUNLEY_ID}: district 51 is outside the senate's 1–50`,
       },
+      HUNLEY_GLUED_HOMEPAGE_ISSUE,
     ]);
   });
 
@@ -103,7 +112,10 @@ describe('mapPerson (current roster)', () => {
     const hunley = recordedPerson('Andrea Hunley');
     const draft = draftOf({ ...hunley, party: 'Green', given_name: '', email: ' ' });
     expect(draft.row).toMatchObject({ party: 'Green', givenName: null, email: null });
-    expect(draft.issues).toEqual([{ kind: 'unrecognized-party', detail: `${HUNLEY_ID}: Green` }]);
+    expect(draft.issues).toEqual([
+      { kind: 'unrecognized-party', detail: `${HUNLEY_ID}: Green` },
+      HUNLEY_GLUED_HOMEPAGE_ISSUE,
+    ]);
   });
 });
 

@@ -6,6 +6,7 @@ import { type Chamber, selectLatestAction } from '@just-us/db';
 import { type HttpSuccess, sha256Hex } from '@just-us/shared';
 import { SourceDataError } from '../../common/errors.js';
 import { LATEST_ACTION_TIE_BREAK_BY_SOURCE } from '../../common/latest-action-rule.js';
+import { checkOptionalUrl, type RejectedUrl } from '../../common/rejected-url.js';
 import {
   type BillKey,
   billKeyFromParts,
@@ -62,6 +63,8 @@ export interface HydratedBillRecord {
   readonly deferredSummaryCount: number;
   /** Tracked-state sponsorships whose bioguide is not a legislator yet. */
   readonly unresolvedCount: number;
+  /** M2-18 U2. Source URLs refused: a version link dropped, or source_url replaced by the built page URL. */
+  readonly rejectedUrls: readonly RejectedUrl[];
 }
 
 /** Context of {@link mapHydratedBill}. */
@@ -173,18 +176,22 @@ function mapActions(actions: readonly BillActionItem[], key: BillKey): readonly 
 function mapVersions(
   versions: readonly BillTextVersion[],
   key: BillKey,
-): readonly BillVersionDraft[] {
+): { readonly drafts: readonly BillVersionDraft[]; readonly rejected: readonly RejectedUrl[] } {
+  const rejected: RejectedUrl[] = [];
   const drafts = versions.map((version, index): BillVersionDraft => {
+    // The package (and so text_url and the key) is read from every format URL; only checked links are stored.
     const gpoPackage = packageOfVersion(version, key);
+    const links = version.formats.flatMap((format) => {
+      const checked = checkOptionalUrl('bill_version.links.url', format.url);
+      rejected.push(...checked.rejected);
+      return checked.url === null ? [] : [checked.url];
+    });
     return {
       sequence: index + 1,
       sourceKey: versionSourceKey(version, key),
       name: version.type,
       publishedOn: version.date === null ? null : easternCalendarDate(new Date(version.date)),
-      links: version.formats.map((format) => ({
-        media_type: mediaTypeForTextUrl(format.url),
-        url: format.url,
-      })),
+      links: links.map((url) => ({ media_type: mediaTypeForTextUrl(url), url })),
       textUrl: gpoPackage === undefined ? null : govInfoTextUrl(gpoPackage.packageId),
     };
   });
@@ -198,7 +205,7 @@ function mapVersions(
       problem: `duplicate text version keys ${[...new Set(duplicates)].join(', ')}`,
     });
   }
-  return drafts;
+  return { drafts, rejected };
 }
 
 function mapSponsorships(
@@ -265,8 +272,10 @@ export function mapHydratedBill(
     });
   }
   const sponsorships = mapSponsorships(detail, bundle.cosponsors, context);
-  const versions = mapVersions(bundle.textVersions, key);
+  const { drafts: versions, rejected: rejectedLinks } = mapVersions(bundle.textVersions, key);
   const summaries = mapCrsSummaries(bundle.summaries, versions);
+  // The detail's legislationUrl, else the page URL built from the key (always http(s)).
+  const legislationUrl = checkOptionalUrl('bill.source_url', detail.legislationUrl);
   const actions = mapActions(bundle.actions, key);
   // The rule over the /actions list reproduces the detail's own latestAction (M2-18 U1); the
   // detail's value is kept only for a bill whose action list is empty.
@@ -279,7 +288,7 @@ export function mapHydratedBill(
       introducedOn: detail.introducedDate,
       latestActionOn: latestAction?.actedOn ?? detail.latestAction?.actionDate ?? null,
       latestActionText: latestAction?.description ?? detail.latestAction?.text ?? null,
-      sourceUrl: detail.legislationUrl ?? billWebUrl(key),
+      sourceUrl: legislationUrl.url ?? billWebUrl(key),
       raw: detail,
       detailFetchedAt: new Date(bundle.detail.meta.fetchedAt),
       sourceUpdatedAt: new Date(detail.updateDateIncludingText),
@@ -290,5 +299,6 @@ export function mapHydratedBill(
     crsSummaries: summaries.drafts,
     deferredSummaryCount: summaries.deferredCount,
     unresolvedCount: sponsorships.unresolvedCount,
+    rejectedUrls: [...rejectedLinks, ...legislationUrl.rejected],
   };
 }

@@ -110,3 +110,13 @@ describe('optionalRunCounts: the §12 record keys (M1-12 fix)', () => {
     expect(optionalRunCounts({})).toEqual({});
   });
 });
+
+describe('optionalRunCounts: M2-18 keys', () => {
+  it('writes latestActionsCorrected and rejectedUrls only when positive', () => {
+    expect(optionalRunCounts({ latestActionsCorrected: 0, rejectedUrls: 0 })).toEqual({});
+    expect(optionalRunCounts({ latestActionsCorrected: 2, rejectedUrls: 1 })).toEqual({
+      latestActionsCorrected: 2,
+      rejectedUrls: 1,
+    });
+  });
+});

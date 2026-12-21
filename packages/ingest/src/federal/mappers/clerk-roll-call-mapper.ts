@@ -147,5 +147,7 @@ export function mapClerkRollCall(
           },
     positions,
     unresolvedCount: positions.filter((position) => position.legislatorId === null).length,
+    // The Clerk XML URL is built from constants, never taken from the payload.
+    rejectedUrls: [],
   };
 }

@@ -6,6 +6,7 @@
 
 import { describeErrorForRun } from '../../common/errors.js';
 import { optionalRunCounts } from '../../common/failure-kinds.js';
+import { REJECTED_URL_LOG_MESSAGE } from '../../common/rejected-url.js';
 import {
   earliestHoldAt,
   foldWatermark,
@@ -337,6 +338,14 @@ async function processBillRecord(
       .length,
     voteCountMismatches: issueCount(bundle.issues, 'vote-count-mismatch'),
   });
+  // M2-18 U2: refused source URLs, counted in dry runs too; the detail is field, reason, scheme and host.
+  for (const issue of bundle.issues.filter((candidate) => candidate.kind === 'rejected-url')) {
+    tally.rejectedUrls += 1;
+    logger.warn(
+      { openstatesBillId: record.openstatesBillId, detail: issue.detail },
+      REJECTED_URL_LOG_MESSAGE,
+    );
+  }
   for (const message of digestWarnings(bundle.issues)) {
     // Ids only: never the digest text.
     logger.warn(
@@ -572,6 +581,14 @@ async function hydrateReferencedPeople(
         }
         const mapped = mapPerson(item.value, 'referenced');
         if (mapped.kind === 'legislator') {
+          for (const issue of mapped.draft.issues.filter(
+            (entry) => entry.kind === 'rejected-url',
+          )) {
+            logger.warn(
+              { openstatesId: item.value.id, detail: issue.detail },
+              REJECTED_URL_LOG_MESSAGE,
+            );
+          }
           drafts.push(mapped.draft);
         }
       }

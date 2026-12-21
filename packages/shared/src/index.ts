@@ -204,3 +204,13 @@ export {
   type RecordingOperationalEventSink,
 } from './operations/operational-event-sinks.js';
 export { type Err, err, isErr, isOk, type Ok, ok, type Result, unwrapOrThrow } from './result.js';
+export {
+  HTTP_URL_REJECTION_REASONS,
+  HTTP_URL_SCHEMES,
+  type HttpUrlRejection,
+  type HttpUrlRejectionReason,
+  type HttpUrlScheme,
+  httpUrlSchema,
+  parseHttpUrl,
+  parseOptionalHttpUrl,
+} from './url/http-url.js';

@@ -1,9 +1,10 @@
 /** Open States people → legislator drafts with identifiers and seats (design §3.6, §4.2). Pure. */
 import type { Chamber, LegislatorInsert, SourceKeyFields } from '@just-us/db';
+import { type CheckedUrl, checkOptionalUrl, firstAcceptedUrl } from '../../common/rejected-url.js';
 import type { OpenStatesPersonDto } from '../client/dtos.js';
 import { OPENSTATES_CHAMBER_BY_ORG_CLASSIFICATION } from '../constants.js';
 import { formatIndianaStateDistrictCode, parseIndianaDistrictNumber } from './district-code.js';
-import type { MappingIssue } from './mapping-issues.js';
+import { type MappingIssue, rejectedUrlIssue } from './mapping-issues.js';
 import { toSlugSegment } from './names.js';
 import type { OwnedColumns } from './owned-columns.js';
 import { normalizePartyName } from './party.js';
@@ -59,25 +60,7 @@ export type PersonMappingMode = 'current' | 'referenced';
 
 const IGA_LEGISLATOR_LINK_PATTERN =
   /^https?:\/\/iga\.in\.gov\/legislative\/(\d{4})\/legislators\//i;
-const HTTP_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
 const FALLBACK_SLUG = 'legislator';
-
-const SCHEME_SEPARATOR = '://';
-
-/**
- * A usable http(s) link. A second '://' marks two URLs glued together, which the URL parser
- * accepts (the first host gains an empty port: 'https://site.orghttps://www.site.org/s46').
- */
-function isHttpUrl(value: string): boolean {
-  if (value.indexOf(SCHEME_SEPARATOR) !== value.lastIndexOf(SCHEME_SEPARATOR)) {
-    return false;
-  }
-  try {
-    return HTTP_PROTOCOLS.has(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-}
 
 function emptyToNull(value: string): string | null {
   const trimmed = value.trim();
@@ -87,14 +70,24 @@ function emptyToNull(value: string): string | null {
 /**
  * The official IGA legislator page for the most recent session year when there is one ('Beau
  * Baird' links 2019, 2021, 2024 and 2026 pages), else the first link that is a valid http(s) URL
- * (some caucus links upstream are malformed), else null.
+ * (some caucus links upstream are malformed, e.g. two URLs glued together), else null. Every
+ * candidate goes through `parseHttpUrl` (M2-18); the refused ones met before the chosen link are
+ * reported, since they are the ones that changed what is stored.
  */
-export function chooseWebsiteUrl(links: readonly { readonly url: string }[]): string | null {
+export function checkWebsiteUrl(links: readonly { readonly url: string }[]): CheckedUrl {
   const igaPages = links
     .map((link) => ({ url: link.url, year: IGA_LEGISLATOR_LINK_PATTERN.exec(link.url)?.[1] }))
     .filter((link): link is { url: string; year: string } => link.year !== undefined)
     .sort((left, right) => Number(right.year) - Number(left.year));
-  return igaPages[0]?.url ?? links.find((link) => isHttpUrl(link.url))?.url ?? null;
+  const candidates = [
+    ...new Set([...igaPages.map((page) => page.url), ...links.map((link) => link.url)]),
+  ];
+  return firstAcceptedUrl('legislator.website_url', candidates);
+}
+
+/** {@link checkWebsiteUrl}'s chosen link alone. */
+export function chooseWebsiteUrl(links: readonly { readonly url: string }[]): string | null {
+  return checkWebsiteUrl(links).url;
 }
 
 function mapSeat(person: OpenStatesPersonDto): {
@@ -150,6 +143,12 @@ export function mapPerson(person: OpenStatesPersonDto, mode: PersonMappingMode):
   const { seat, issues: seatIssues } =
     mode === 'current' ? mapSeat(person) : { seat: null, issues: [] };
   const igaIdentifier = person.other_identifiers.find((identifier) => identifier.scheme === 'iga');
+  const imageUrl = checkOptionalUrl('legislator.image_url', person.image);
+  const websiteUrl = checkWebsiteUrl(person.links);
+  const sourceUrl = checkOptionalUrl('legislator.source_url', person.openstates_url);
+  const urlIssues = [...imageUrl.rejected, ...websiteUrl.rejected, ...sourceUrl.rejected].map(
+    rejectedUrlIssue,
+  );
   return {
     kind: 'legislator',
     draft: {
@@ -161,11 +160,11 @@ export function mapPerson(person: OpenStatesPersonDto, mode: PersonMappingMode):
         givenName: emptyToNull(person.given_name),
         familyName: emptyToNull(person.family_name),
         party: emptyToNull(party.party),
-        imageUrl: emptyToNull(person.image),
-        websiteUrl: chooseWebsiteUrl(person.links),
+        imageUrl: imageUrl.url,
+        websiteUrl: websiteUrl.url,
         email: emptyToNull(person.email),
         isActive: mode === 'current',
-        sourceUrl: emptyToNull(person.openstates_url),
+        sourceUrl: sourceUrl.url,
         sourceUpdatedAt: new Date(person.updated_at),
         raw: person,
       },
@@ -178,7 +177,7 @@ export function mapPerson(person: OpenStatesPersonDto, mode: PersonMappingMode):
       ],
       seat,
       otherNames: person.other_names.map((otherName) => otherName.name),
-      issues: [...partyIssues, ...seatIssues],
+      issues: [...partyIssues, ...seatIssues, ...urlIssues],
     },
   };
 }
