@@ -16,7 +16,10 @@ import {
   innocentDisplayTitles,
   MAX_GENERATED_LINE_LENGTH,
 } from './testing/address-grammar.js';
-import { loadBillTitleSamples } from './testing/bill-title-samples.js';
+import {
+  DISPLAY_FORM_ALTERED_IDENTIFIERS,
+  loadBillTitleSamples,
+} from './testing/bill-title-samples.js';
 import { assertLinearWork, measureWork } from './testing/linear-work.js';
 import type { WorkMeter } from './work-meter.js';
 
@@ -119,7 +122,7 @@ describe('scrubStreetAddresses — grammar fuzz (seeded)', () => {
     const random = createSeededRandom(REDACTION_FUZZ_SEED);
     const displayTitles = innocentDisplayTitles(
       loadBillTitleSamples().rows,
-      (display) => scrubStreetAddresses(display) === display,
+      DISPLAY_FORM_ALTERED_IDENTIFIERS,
     );
     expect(displayTitles.length).toBeGreaterThan(100);
     const failures: FuzzFailure[] = [];

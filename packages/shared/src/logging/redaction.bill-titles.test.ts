@@ -3,7 +3,9 @@ import { scrubStreetAddresses } from './redaction.js';
 import {
   type BillTitleSample,
   billDisplayForm,
+  DISPLAY_FORM_FALSE_POSITIVE_IDENTIFIERS,
   loadBillTitleSamples,
+  TITLE_ALONE_ALTERED_IDENTIFIERS,
 } from './testing/bill-title-samples.js';
 
 /**
@@ -32,30 +34,6 @@ import {
  * A new address alternative that alters one more title fails here.
  */
 
-const TITLE_ALONE_ALTERED = [
-  'H.R. 10526',
-  'H.R. 4635',
-  'H.R. 6006',
-  'S. 3382',
-  'HCR 10',
-  'HCR 4',
-] as const;
-
-const DISPLAY_FORM_FALSE_POSITIVES = [
-  'H.R. 5763',
-  'H.R. 5764',
-  'H.R. 6955',
-  'H.R. 703',
-  'H.Res. 1004',
-  'H.Res. 48',
-  'S. 213',
-  'S. 2223',
-  'S. 4198',
-  'HR 4',
-  'SR 6',
-  'SR 61',
-] as const;
-
 const samples = loadBillTitleSamples();
 
 function isAltered(text: string): boolean {
@@ -80,16 +58,18 @@ describe('scrubStreetAddresses — real bill titles (false positives)', () => {
   it('alters the title alone for exactly the 6 known address-bearing titles', () => {
     const altered = identifiersWhere((sample) => isAltered(sample.title));
     expect(altered).toHaveLength(6);
-    expect(altered).toEqual([...TITLE_ALONE_ALTERED].sort());
+    expect(altered).toEqual([...TITLE_ALONE_ALTERED_IDENTIFIERS].sort());
   });
 
   it('alters the display form "<identifier> <title>" for exactly the 18 known bills', () => {
     const altered = identifiersWhere((sample) => isAltered(billDisplayForm(sample)));
     expect(altered).toHaveLength(18);
-    expect(altered).toEqual([...TITLE_ALONE_ALTERED, ...DISPLAY_FORM_FALSE_POSITIVES].sort());
+    expect(altered).toEqual(
+      [...TITLE_ALONE_ALTERED_IDENTIFIERS, ...DISPLAY_FORM_FALSE_POSITIVE_IDENTIFIERS].sort(),
+    );
   });
 
-  it.each(DISPLAY_FORM_FALSE_POSITIVES)(
+  it.each(DISPLAY_FORM_FALSE_POSITIVE_IDENTIFIERS)(
     'keeps the title of %s whole when it stands alone (only the display form is a false positive)',
     (identifier) => {
       const sample = samples.rows.find((row) => row.identifier === identifier);

@@ -40,3 +40,42 @@ export function loadBillTitleSamples(): BillTitleSamples {
 export function billDisplayForm(sample: BillTitleSample): string {
   return `${sample.identifier} ${sample.title}`;
 }
+
+/**
+ * Bills whose title alone the scrubber alters (measured 2026-12-21): real addresses and numbered
+ * routes in post-office and road-naming titles. Pinned by `redaction.bill-titles.test.ts`.
+ */
+export const TITLE_ALONE_ALTERED_IDENTIFIERS = [
+  'H.R. 10526',
+  'H.R. 4635',
+  'H.R. 6006',
+  'S. 3382',
+  'HCR 10',
+  'HCR 4',
+] as const;
+
+/**
+ * Bills whose display form `"<identifier> <title>"` the scrubber alters although the title alone
+ * stays whole: the accepted "Main Street … Act" and "Dr." honorific false positives. Pinned by
+ * `redaction.bill-titles.test.ts`.
+ */
+export const DISPLAY_FORM_FALSE_POSITIVE_IDENTIFIERS = [
+  'H.R. 5763',
+  'H.R. 5764',
+  'H.R. 6955',
+  'H.R. 703',
+  'H.Res. 1004',
+  'H.Res. 48',
+  'S. 213',
+  'S. 2223',
+  'S. 4198',
+  'HR 4',
+  'SR 6',
+  'SR 61',
+] as const;
+
+/** Every bill whose display form the scrubber alters: the pinned 6 plus the pinned 12. */
+export const DISPLAY_FORM_ALTERED_IDENTIFIERS: ReadonlySet<string> = new Set([
+  ...TITLE_ALONE_ALTERED_IDENTIFIERS,
+  ...DISPLAY_FORM_FALSE_POSITIVE_IDENTIFIERS,
+]);
