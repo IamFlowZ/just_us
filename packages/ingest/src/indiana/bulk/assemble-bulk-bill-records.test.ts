@@ -314,7 +314,8 @@ const recordedExchangeSchema = z.object({
 /** The API fixture recorded for the same three bills (`identifier=` request). */
 function readApiBills(): z.output<typeof apiBillsPageSchema>['results'] {
   const directory = join(import.meta.dirname, '..', 'client', 'fixtures');
-  for (const name of readdirSync(directory)) {
+  // `.json` only: the openstates/people exchanges live in a subdirectory (M2-17).
+  for (const name of readdirSync(directory).filter((entry) => entry.endsWith('.json'))) {
     const exchange = recordedExchangeSchema.parse(
       JSON.parse(readFileSync(join(directory, name), 'utf8')),
     );
