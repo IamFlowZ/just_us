@@ -2,7 +2,7 @@
 id: M1-11
 title: Address-redaction hardening (residuals from M1-03 fuzzing)
 milestone: M1
-status: testing
+status: done
 depends_on: [M1-03]
 branch: card/M1-11-redaction-hardening
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-21
     note: "'consider everything approved' (2026-12-19) blanket approval; 4 residuals caught, 3 accepted and pinned by tests; title guard accepted untuned (no logger joins identifier and title); no log-line size cap."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-21
+    note: "'consider everything approved' (2026-12-19) blanket approval; tester pass, reviewer approve, all minors and the pre-existing whitespace backtracking fixed; just check green."
 created: 2026-09-27
 updated: 2026-12-21
 ---
@@ -44,6 +47,7 @@ Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test rep
 ## Test report
 
 ## Review
+2026-12-21 reviewer: approve, minors all fixed in the final pass (cbb4a77, 9bf7457, d084b0e): domain count nouns and more units, lowercase spelled numbers need a capitalised street or state + ZIP, fuzz innocents from the pinned classification, and the quadratic whitespace backtracking (ZIP/country breaks `\s*,?\s*` → `\s*(?:,\s*)?`) 886 ms → 1.5 ms on 16 Ki spaces with linear-work tests and bench rows. `just check` exit 0 (node 7,838, web 2,449, web-build 71).
 
 ## Log
 - 2026-09-27 created from M1-03 fuzz residuals.
@@ -54,3 +58,6 @@ Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test rep
 - 2026-12-21 design handed back and approved under the blanket; worktree `.claude/worktrees/M1-11-redaction-hardening`, test db `justus_m1_11_test`; implementer started.
 - 2026-12-21 implementation handed back; trailers normalised; moved to testing (tester agent).
 - 2026-12-21 tester: PASS (598ad10, 102 tests), all six ACs hold, mutation checks fail as expected. One minor defect: the lowercase-typeless rule eats timing/progress lines (`fetched 7 pages, ok, in 20500 ms` loses words); fix pass sent (unit token after the ZIP and a count-noun stoplist exclude them). Accepted and pinned: "One Hundred St. Louis fans" and `postalWorker` dropped as a key.
+- 2026-12-21 fix pass done (339bec5): `MEASUREMENT_UNITS` lookahead and `LOG_COUNT_NOUNS` stoplist on the lowercase branch only; all tester examples pinned as kept; the design's named false positive no longer occurs; remaining cost `took 7 tries, ok, in 20500`. `just check` exit 0 (node 7,823, web 2,449, web-build 71); bench within budget. Design amendment committed on main. Moved to review (reviewer agent).
+- 2026-12-21 reviewer: APPROVE, minors (stoplist lacks domain nouns and checks only the first word; unit list short; lowercase spelled-number rule eats prose like "found one district in St. Joseph County"; fuzz innocent titles chosen circularly) and one pre-existing major found by probe: quadratic backtracking on a whitespace run after an address (16,000 spaces → 0.8 s, same on main). Final pass sent with all of it, incl. the whitespace fix under AC3.
+- 2026-12-21 final pass done; merged into main as a89e1e5 (`--no-ff`); branch and worktree removed; `justus_m1_11_test` dropped; main check queued.

@@ -29,3 +29,4 @@ M2-17 design open question 3 (2026-12-21).
 
 ## Log
 - 2026-12-21 filed from the M2-17 design.
+- 2026-12-21 from the M2-17 review: the backfill matches only the open role, so back-to-back roles in the same seat (Mike Young, SD-35, split 2022-07-27, recorded since 1986) make "In this seat since" read the latest start; consider merging contiguous same-seat roles on display under (b).
