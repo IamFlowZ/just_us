@@ -205,7 +205,7 @@ describe('public surface (design §3.7)', () => {
     ]);
   });
 
-  it('lists the 19 QA checks of §3.6 in report order, plus the two of M2-11 §7.1 and the one of M2-14', async () => {
+  it('lists the 19 QA checks of §3.6 in report order, plus the two of M2-11 §7.1, the one of M2-14 and the two of M2-18', async () => {
     const { QA_CHECK_IDS, QA_REPORT_SCHEMA_VERSION } = await import('./index.js');
     expect(QA_REPORT_SCHEMA_VERSION).toBe(1);
     expect([...QA_CHECK_IDS]).toEqual([
@@ -227,9 +227,11 @@ describe('public surface (design §3.7)', () => {
       'federal-people-resolved',
       'federal-delegation-positions',
       'federal-partial-bills',
+      'federal-detail-pending',
       'clerk-sourced-votes',
       'house-vote-tallies',
       'identifier-conflicts',
+      'latest-action-drift',
       'summaries-official-only',
     ]);
   });
