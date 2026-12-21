@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createSeededRandom } from '../testing/seeded-random.js';
 import { assertLinearNormalisation } from './testing/linear-work.js';
 import {
   ESCAPED_WHITESPACE_STAND_IN,
@@ -53,24 +54,19 @@ function expectConsistentWithOriginal(original: string, view: NormalisedView): v
   expect(spansInOrder).toBe(true);
 }
 
-/** Deterministic pseudo-random strings (a linear congruential generator; no Math.random in tests). */
+/** The seed the generated-string tests have always used. */
+const GENERATED_STRINGS_SEED = 20_260_927;
+/** Generated strings are 0 to 23 characters long. */
+const GENERATED_STRING_LENGTH_BOUND = 24;
+
+/** Deterministic pseudo-random strings (the shared seeded LCG; no Math.random in tests). */
 function generateStrings(count: number, alphabet: readonly string[]): readonly string[] {
-  const modulus = 2 ** 31;
-  const multiplier = 1_103_515_245;
-  const increment = 12_345;
-  const strings: string[] = [];
-  let state = 20_260_927;
-  for (let index = 0; index < count; index += 1) {
-    state = (state * multiplier + increment) % modulus;
-    const length = state % 24;
-    let text = '';
-    for (let position = 0; position < length; position += 1) {
-      state = (state * multiplier + increment) % modulus;
-      text += alphabet[state % alphabet.length] ?? '';
-    }
-    strings.push(text);
-  }
-  return strings;
+  const random = createSeededRandom(GENERATED_STRINGS_SEED);
+  return Array.from({ length: count }, () =>
+    Array.from({ length: random.integerBelow(GENERATED_STRING_LENGTH_BOUND) }, () =>
+      random.pick(alphabet),
+    ).join(''),
+  );
 }
 
 describe('normalisedViews', () => {

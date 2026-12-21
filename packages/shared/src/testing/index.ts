@@ -11,3 +11,10 @@ export {
   LinearBoundExceededError,
   timeAgainstLinearCalibration,
 } from './calibrated-linear-time.js';
+export {
+  createSeededRandom,
+  LCG_INCREMENT,
+  LCG_MULTIPLIER,
+  nextLcgState,
+  type SeededRandom,
+} from './seeded-random.js';
