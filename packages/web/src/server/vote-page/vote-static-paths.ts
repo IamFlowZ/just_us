@@ -2,7 +2,7 @@
  * The vote route's getStaticPaths (M2-08 §5.1): one page per live roll call in M2-05's snapshot,
  * each path checked distinct and each page model built before Astro writes anything, so bad stored
  * data stops the build naming the vote and an error code (the route wraps this in
- * withErrorCodeInMessage, as M2-06's does).
+ * withErrorCodeAsync, as M2-06's does).
  */
 import { isJustUsError } from '@just-us/shared';
 import { WebStoredDataInvalidError } from '../errors.js';

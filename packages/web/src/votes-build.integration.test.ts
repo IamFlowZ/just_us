@@ -213,13 +213,15 @@ describe('vote pages build from the database (M2-08)', () => {
     // Stored counts (3 yes, 1 no, 1 not voting) disagree with the live positions: shown as stored.
     expect(textOf(document, '.vote-totals')).toContain('Did not vote (includes excused)');
   });
-  it('fits every positions table in a 320 px viewport without sideways scrolling (1.4.10)', async () => {
+  it('fits every positions table in a 320 px viewport without sideways scrolling or a name broken mid-word (1.4.10)', async () => {
     const urlPaths = listBuiltPages(site)
       .map((page) => page.relativePath)
       .filter((path) => path.startsWith('votes/'))
       .map((path) => `/${path.replace(/\/index\.html$/, '')}`);
     const measurements = await measureTableReflow(join(outDirectory, 'client'), urlPaths);
     expect(measurements.every((measurement) => measurement.regions.length === 1)).toBe(true);
+    // M2-18: no word of any row header (a member's name) spans two line boxes.
+    expect(measurements.flatMap((measurement) => measurement.splitRowHeaderWords)).toEqual([]);
     expect(describeTableReflowFailures(measurements)).toEqual([]);
   });
 });

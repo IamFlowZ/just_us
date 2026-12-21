@@ -4,6 +4,7 @@
  * group emits no file and is left out of the index.
  */
 import type { APIRoute, GetStaticPaths } from 'astro';
+import { withErrorCodeAsync } from '@/server/error-code-in-message';
 import { getSitePages } from '@/server/site-pages';
 import {
   nonEmptySitemapGroups,
@@ -13,17 +14,16 @@ import {
 import { parseSitemapGroup } from '@/server/sitemap/sitemap-groups';
 import { sitemapPathsByGroup } from '@/server/sitemap/sitemap-paths';
 import { renderUrlset } from '@/server/sitemap/sitemap-xml';
-import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 
 export const getStaticPaths = (() =>
-  withErrorCodeInMessage(async () =>
+  withErrorCodeAsync(async () =>
     nonEmptySitemapGroups(sitemapPathsByGroup(await getSitePages())).map((group) => ({
       params: { group },
     })),
   )) satisfies GetStaticPaths;
 
 export const GET: APIRoute = (context) =>
-  withErrorCodeInMessage(async () => {
+  withErrorCodeAsync(async () => {
     const group = parseSitemapGroup(context.params['group']);
     if (group === undefined) {
       throw new Error(

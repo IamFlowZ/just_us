@@ -191,20 +191,26 @@ h2 {
   }
 
   /* 320 CSS px is 1280 px at 400 % zoom (1.4.10): four columns fit without sideways scrolling.
-   * Tighter cells and a slightly smaller table font; names wrap between words; the District header
+   * Tighter cells and a slightly smaller table font; names wrap between words only; the District header
    * shows "Dist." while its full label stays readable to screen readers. */
   @media (max-width: 30rem) {
     .positions-table {
       font-size: 0.875rem;
     }
 
+    /* M2-18: 2 px side padding (was 4 px). With names no longer broken mid-word, the 320 px browser
+     * test measured the table 4 px too wide at 4 px; 2 px leaves 12 px of room. */
     .positions-table th,
     .positions-table td {
-      padding: 0.25rem;
+      padding: 0.25rem 0.125rem;
     }
 
+    /* M2-18: a name wraps between words, never inside one (anywhere split "Representative" at
+     * 320 px); the floor keeps the column wide enough for the longest recorded word, and
+     * break-word still splits a word only if it alone could not fit the row. */
     .positions-table tbody th {
-      overflow-wrap: anywhere;
+      min-width: 6em;
+      overflow-wrap: break-word;
     }
 
     .column-label-short {

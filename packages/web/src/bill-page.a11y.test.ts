@@ -44,7 +44,7 @@ const SECTION_HEADINGS = [
 ] as const;
 
 /**
- * The page re-throws project errors with the code at the start of the message (render-errors.ts),
+ * The page re-throws project errors with the code at the start of the message (error-code-in-message.ts),
  * keeping the original as cause.
  */
 function isUnofficialSummaryRejection(error: unknown): boolean {

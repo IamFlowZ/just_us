@@ -1,8 +1,10 @@
 /**
  * M2-19: `just test` without arguments runs `node` alone first, then `web` and `web-build`
  * concurrently, prints each run under a header, and fails when any run fails; with arguments it is
- * one vitest run over every project. Drives the real `just` and the real justfile with
- * `--set vitest` pointing at a stub that records each run and exits as told. No database, no tests run.
+ * one vitest run over every project. M2-18: in both branches it installs Playwright's Chromium
+ * (`playwright_install`) before any vitest run, and stops if that fails. Drives the real `just` and
+ * the real justfile with `--set vitest` and `--set playwright_install` pointing at stubs that record
+ * each run and exit as told. No database, no tests run, nothing downloaded.
  */
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -39,8 +41,18 @@ setTimeout(() => {
 }, ${STUB_RUN_MILLIS});
 `;
 
+/** Records `{event: 'install', args, at}` and exits with STUB_EXIT_install (default 0) at once. */
+const INSTALL_STUB_SOURCE = `
+import { appendFileSync } from 'node:fs';
+appendFileSync(
+  process.env.STUB_LOG,
+  JSON.stringify({ event: 'install', args: process.argv.slice(2), at: Date.now() }) + '\\n',
+);
+process.exit(Number(process.env.STUB_EXIT_install ?? '0'));
+`;
+
 const stubRecordSchema = z.object({
-  event: z.enum(['start', 'end']),
+  event: z.enum(['start', 'end', 'install']),
   args: z.array(z.string()),
   at: z.number(),
 });
@@ -55,12 +67,15 @@ interface RecipeOutcome {
 describe('just test (M2-19)', () => {
   let directory = '';
   let stubPath = '';
+  let installStubPath = '';
   let runCount = 0;
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), 'just-test-recipe-'));
     stubPath = join(directory, 'vitest-stub.mjs');
     await writeFile(stubPath, STUB_SOURCE);
+    installStubPath = join(directory, 'playwright-install-stub.mjs');
+    await writeFile(installStubPath, INSTALL_STUB_SOURCE);
   });
 
   afterAll(async () => {
@@ -69,7 +84,7 @@ describe('just test (M2-19)', () => {
 
   async function runJustTest(
     args: readonly string[],
-    exitCodes: Partial<Record<ProjectName, number>> = {},
+    exitCodes: Partial<Record<ProjectName | 'install', number>> = {},
   ): Promise<RecipeOutcome> {
     runCount += 1;
     const log = join(directory, `run-${runCount}.jsonl`);
@@ -83,7 +98,16 @@ describe('just test (M2-19)', () => {
     try {
       ({ stdout } = await execFileAsync(
         'just',
-        ['--set', 'vitest', `node ${stubPath}`, 'test', ...args],
+        [
+          '--set',
+          'vitest',
+          `node ${stubPath}`,
+          '--set',
+          'playwright_install',
+          `node ${installStubPath} install --only-shell chromium`,
+          'test',
+          ...args,
+        ],
         { cwd: REPO_ROOT, timeout: TIMEOUT_MS, env },
       ));
     } catch (error) {
@@ -123,7 +147,13 @@ describe('just test (M2-19)', () => {
           PROJECTS.map((project) => ['run', '--passWithNoTests', '--project', project]),
         ),
       );
-      expect(records).toHaveLength(PROJECTS.length * 2);
+      expect(records).toHaveLength(PROJECTS.length * 2 + 1);
+      // M2-18: Chromium is installed once, before any vitest run.
+      expect(records[0]).toMatchObject({
+        event: 'install',
+        args: ['install', '--only-shell', 'chromium'],
+      });
+      expect(records.filter((record) => record.event === 'install')).toHaveLength(1);
       const nodeEnd = timeOf(records, 'node', 'end');
       expect(timeOf(records, 'web', 'start')).toBeGreaterThanOrEqual(nodeEnd);
       expect(timeOf(records, 'web-build', 'start')).toBeGreaterThanOrEqual(nodeEnd);
@@ -151,6 +181,7 @@ describe('just test (M2-19)', () => {
       const { exitCode, stdout, records } = await runJustTest([], { [failing]: 1 });
       expect(exitCode).not.toBe(0);
       expect(records.filter((record) => record.event === 'end')).toHaveLength(PROJECTS.length);
+      expect(records[0]?.event).toBe('install');
       const expected = PROJECTS.map((project) => `${project} exit ${project === failing ? 1 : 0}`);
       expect(stdout).toContain(`just test: ${expected.join(', ')}`);
     },
@@ -166,9 +197,33 @@ describe('just test (M2-19)', () => {
       expect(records.filter((record) => record.event === 'start').map((r) => r.args)).toEqual([
         ['run', '--passWithNoTests', file, '-t', "a name; with 'quotes'"],
       ]);
+      // M2-18: the install runs first in this branch too.
+      expect(records.map((record) => record.event)).toEqual(['install', 'start', 'end']);
     },
     TIMEOUT_MS,
   );
+
+  it.each([
+    ['without arguments', [] as readonly string[]],
+    ['with arguments', ['--project', 'web'] as readonly string[]],
+  ])(
+    '%s, a failed Chromium install fails the recipe before any vitest run (M2-18)',
+    async (_label, args) => {
+      const { exitCode, records } = await runJustTest(args, { install: 1 });
+      expect(exitCode).not.toBe(0);
+      expect(records.map((record) => record.event)).toEqual(['install']);
+    },
+    TIMEOUT_MS,
+  );
+
+  it('a11y-browser installs Chromium through the same playwright_install variable (M2-18)', async () => {
+    const { stdout } = await execFileAsync('just', ['--show', 'a11y-browser'], {
+      cwd: REPO_ROOT,
+      timeout: TIMEOUT_MS,
+    });
+    expect(stdout).toMatch(/\{\{\s*playwright_install\s*\}\}/);
+    expect(stdout).not.toContain('playwright install');
+  });
 
   it(
     'with arguments, exits with the run’s own code',

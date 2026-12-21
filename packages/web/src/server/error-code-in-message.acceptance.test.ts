@@ -1,11 +1,11 @@
 import { JustUsError } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
+import { withErrorCodeAsync } from './error-code-in-message.js';
 import { WebDatabaseUnavailableError, WebStoredDataInvalidError } from './errors.js';
-import { withErrorCodeInMessage } from './static-paths-errors.js';
 
-describe('withErrorCodeInMessage (acceptance)', () => {
+describe('withErrorCodeAsync (acceptance)', () => {
   it('returns the result untouched', async () => {
-    await expect(withErrorCodeInMessage(async () => [1, 2])).resolves.toEqual([1, 2]);
+    await expect(withErrorCodeAsync(async () => [1, 2])).resolves.toEqual([1, 2]);
   });
 
   it('puts the stable code first in the message and keeps the original as cause', async () => {
@@ -13,7 +13,7 @@ describe('withErrorCodeInMessage (acceptance)', () => {
       { table: 'legislators', naturalKey: 'x', column: 'website_url' },
       'bad',
     );
-    const thrown = await withErrorCodeInMessage(async () => {
+    const thrown = await withErrorCodeAsync(async () => {
       throw original;
     }).catch((error: unknown) => error);
     expect(thrown).toBeInstanceOf(Error);
@@ -23,7 +23,7 @@ describe('withErrorCodeInMessage (acceptance)', () => {
   });
 
   it('keeps WEB_DATABASE_UNAVAILABLE and does not echo credentials', async () => {
-    const thrown = await withErrorCodeInMessage(async () => {
+    const thrown = await withErrorCodeAsync(async () => {
       throw new WebDatabaseUnavailableError('127.0.0.1:1/justus', new Error('ECONNREFUSED'));
     }).catch((error: unknown) => error);
     expect((thrown as Error).message).toMatch(/^WEB_DATABASE_UNAVAILABLE: /);
@@ -32,12 +32,12 @@ describe('withErrorCodeInMessage (acceptance)', () => {
   it('lets foreign errors and non-errors through unchanged', async () => {
     const foreign = new TypeError('boom');
     await expect(
-      withErrorCodeInMessage(async () => {
+      withErrorCodeAsync(async () => {
         throw foreign;
       }),
     ).rejects.toBe(foreign);
     await expect(
-      withErrorCodeInMessage(async () => {
+      withErrorCodeAsync(async () => {
         throw 'text';
       }),
     ).rejects.toBe('text');
@@ -50,7 +50,7 @@ describe('withErrorCodeInMessage (acceptance)', () => {
       }
     }
     await expect(
-      withErrorCodeInMessage(async () => {
+      withErrorCodeAsync(async () => {
         throw new Custom();
       }),
     ).rejects.toThrow(/^CUSTOM_CODE: custom/);

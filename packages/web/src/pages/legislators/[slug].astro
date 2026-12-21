@@ -12,13 +12,13 @@ import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { todayInIndiana } from '@/server/build-date';
 import { readDataFreshness } from '@/server/data-freshness';
+import { withErrorCodeAsync } from '@/server/error-code-in-message';
 import { type LegislatorPageModel, toLegislatorPageModel } from '@/server/legislator-page-model';
 import { getSitePages } from '@/server/site-pages';
 import { assertDistinctRoutePaths, LINKABLE_PAGE_TYPES, legislatorPath } from '@/server/site-routes';
-import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 
 export const getStaticPaths = (() =>
-  withErrorCodeInMessage(async () => {
+  withErrorCodeAsync(async () => {
     const { legislators } = await getSitePages();
     const asOfDate = todayInIndiana(new Date());
     assertDistinctRoutePaths(

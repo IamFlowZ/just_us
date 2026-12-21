@@ -14,9 +14,9 @@ import BaseLayout from '@/layouts/base-layout.astro';
 import { toBillPageModel } from '@/server/bill-page/bill-page-model';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
+import { withErrorCode, withErrorCodeAsync } from '@/server/error-code-in-message';
 import { publishedLinkBuilders } from '@/server/published-link-builders';
 import type { BillPageView } from '@/server/read-models/bill-page-view';
-import { withErrorCodeInRenderError } from '@/server/render-errors';
 import { getSitePages } from '@/server/site-pages';
 import {
   assertDistinctRoutePaths,
@@ -25,10 +25,9 @@ import {
   LINKABLE_PAGE_TYPES,
   toBillRouteParameters,
 } from '@/server/site-routes';
-import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 
 export function getStaticPaths() {
-  return withErrorCodeInMessage(async () => {
+  return withErrorCodeAsync(async () => {
     const { bills } = await getSitePages();
     assertDistinctRoutePaths(
       LINKABLE_PAGE_TYPES.bill,
@@ -45,7 +44,7 @@ export interface Props {
 const { view } = Astro.props;
 const freshness = await readDataFreshness(await getBuildDatabase());
 // The summary guard and the stored-data checks throw here; keep their codes in the build log.
-const page = withErrorCodeInRenderError(() => toBillPageModel(view, publishedLinkBuilders()));
+const page = withErrorCode(() => toBillPageModel(view, publishedLinkBuilders()));
 ---
 
 <BaseLayout pageTitle={page.documentTitle} heading={page.heading} description={page.metaDescription} freshness={freshness}>
