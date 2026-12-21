@@ -2,7 +2,7 @@
 id: M2-18
 title: Ingest follow-ups from the read-model review
 milestone: M2
-status: implementation
+status: review
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -41,3 +41,4 @@ M2-05 review 2026-12-19 (findings 1, 3 and follow-ups).
 - 2026-12-20 design handed back and approved with all recommendations; worktree `.claude/worktrees/M2-18-ingest-followups`, test db `justus_m2_18_test`; moved to implementation.
 - 2026-12-20 implementation handed back (3c768a9 U4 `withTransaction` + pooled-client error listener, 17 call sites, killed-backend tests; 2ea6292 U1 per-source rule in mappers + SQL re-check in loaders, `ingest repair-latest-actions`, QA `latest-action-drift`, 13 recorded federal pairs match; 459b4e4 U3 `federal-detail-pending` 12/24 + bare `--hydrate` on the hourly service; 3f999f1 U2 `httpUrlSchema`/`parseHttpUrl` in six mappers with `rejectedUrls`; 9f0fe7b U5 one error-code module, Name column, Playwright install in the justfile). Check green: 7,429 + 2,442 + 71, web-check and a11y-browser pass. Dev dry run: 62 Indiana drifted, 0 federal. Deviations: narrower small-screen cell padding; nested isolation config now throws; one recorded legislator link (two URLs glued) will count as `rejectedUrls: 1`; empty Indiana `source_url` stored as null. Moved to testing (tester agent).
 - 2026-12-20 tester: pass with one minor (14 test files). D1: TypeScript tie-break compares UTF-16 code units while SQL uses `collate "C"` byte order, so astral vs BMP `source_key` values disagree (unreachable with ASCII `order:N` keys; determinism guard) → compare by code points/UTF-8 bytes. L1 measured: a connection lost after the body returns surfaces Drizzle's rollback error with the connection error as cause; body result lost (accepted). Observations: reflow checker splits on `\S+` so a hyphen-wrapped name would be flagged (none today); `parseHttpUrl` rejects a URL with a second `://` in its query as glued; two pending congresses render "119 / 120". Check: 7,556 passed, only the 2 intended D1 tests. Fix pass sent; then review.
+- 2026-12-20 fix pass done (335546b code-point tie-break matching `collate "C"`; 5bf52de glued-URL check before `?`/`#` only; 2b9433f reflow checker breaks at hyphens; 1ebe39a congress hint wording). Check green: 7,566 + 2,449 + 71, web-check and a11y-browser pass. Moved to review (reviewer agent).
