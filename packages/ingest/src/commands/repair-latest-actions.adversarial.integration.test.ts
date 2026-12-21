@@ -39,17 +39,15 @@ async function seedStaleIndianaBill(): Promise<void> {
     })
     .returning({ id: bills.id });
   if (bill === undefined) throw new Error('no bill');
-  await database.db
-    .insert(billActions)
-    .values([
-      {
-        billId: bill.id,
-        sequence: 1,
-        actedOn: '2026-02-01',
-        description: 'new',
-        sourceKey: 'order:1',
-      },
-    ]);
+  await database.db.insert(billActions).values([
+    {
+      billId: bill.id,
+      sequence: 1,
+      actedOn: '2026-02-01',
+      description: 'new',
+      sourceKey: 'order:1',
+    },
+  ]);
 }
 
 describe('repair-latest-actions locks (tester)', () => {
