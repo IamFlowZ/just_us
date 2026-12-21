@@ -57,10 +57,11 @@ describe('parseHttpUrl matrix', () => {
     });
   });
 
-  it('a URL whose query contains a literal second "://" is a glued-urls rejection (documented trade-off)', () => {
-    const result = parseHttpUrl('https://example.com/r?to=https://other.org');
-    // Recorded behaviour: refused as glued. Callers must not see this as a crash.
-    expect(result.ok).toBe(false);
+  it('a URL whose query contains a literal second "://" is accepted (the glued check covers the path only)', () => {
+    expect(parseHttpUrl('https://example.com/r?to=https://other.org')).toEqual({
+      ok: true,
+      value: 'https://example.com/r?to=https://other.org',
+    });
   });
 
   it('a rejection never contains the path, query, fragment or credentials', () => {

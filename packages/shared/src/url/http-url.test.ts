@@ -35,6 +35,17 @@ describe('parseHttpUrl (M2-18 U2)', () => {
     expect(parseHttpUrl(value)).toEqual({ ok: false, error: rejection });
   });
 
+  it.each([
+    'https://example.com/r?to=https://other.org',
+    'https://example.com/r#https://other.org',
+  ])('accepts %s: a second "://" after ? or # is not a glued URL', (value) => {
+    expect(parseHttpUrl(value)).toEqual({ ok: true, value });
+  });
+
+  it('still rejects a glued URL whose second "://" comes before the query', () => {
+    expect(parseHttpUrl('https://a.orghttps://b.org/x?y=1').ok).toBe(false);
+  });
+
   it('never carries the path, query or fragment in a rejection', () => {
     const result = parseHttpUrl('ftp://files.example.org/private/path?token=secret#frag');
     expect(JSON.stringify(result)).not.toMatch(/private|secret|frag/);

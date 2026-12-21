@@ -51,7 +51,7 @@ function rejection(
  * Result-style check: ok(trimmed value) or err(rejection). Whitespace is trimmed; the value is
  * otherwise kept as given, so stored values do not change. Rejects anything that does not parse as
  * an absolute URL, a scheme other than http/https, a missing, IP-literal or single-label host, and
- * two URLs glued together (a second '://', which the URL parser accepts: the first host gains an
+ * two URLs glued together (a second '://' before any '?' or '#', which the URL parser accepts: the first host gains an
  * empty port, 'https://site.orghttps://www.site.org/s46'). Pure.
  */
 export function parseHttpUrl(value: string): Result<string, HttpUrlRejection> {
@@ -70,7 +70,10 @@ export function parseHttpUrl(value: string): Result<string, HttpUrlRejection> {
   if (!isDomainHost(host)) {
     return err(rejection('host', scheme, host));
   }
-  if (trimmed.indexOf(SCHEME_SEPARATOR) !== trimmed.lastIndexOf(SCHEME_SEPARATOR)) {
+  // Only the scheme, authority and path can be glued: a '://' inside the query or fragment
+  // ('…/r?to=https://other.org') is an ordinary parameter value.
+  const beforeQuery = trimmed.split(/[?#]/, 1)[0] ?? trimmed;
+  if (beforeQuery.indexOf(SCHEME_SEPARATOR) !== beforeQuery.lastIndexOf(SCHEME_SEPARATOR)) {
     return err(rejection('glued-urls', scheme, host));
   }
   return ok(trimmed);
