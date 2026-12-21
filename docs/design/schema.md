@@ -442,7 +442,10 @@ create table ingest_runs (
                                       --   legacy apiRequestsAfterStartDay is read, no longer written),
                                       --   holdsExpiredOldestAt? (M1-12; written only with holdsExpired),
                                       --   positionsChamberCorrected?, positionsChamberUnattributed? (M2-14, indiana:bills; mapping-level,
-                                      --   re-reported every run while upstream stays wrong) }
+                                      --   re-reported every run while upstream stays wrong),
+                                      --   latestActionsCorrected? (M2-18; bills whose latest_action_* the loader's SQL re-check rewrote;
+                                      --   non-zero means the mapper and SQL rules disagree), rejectedUrls? (M2-18; source URLs refused
+                                      --   and nulled, dropped or skipped); both written only when non-zero }
   watermark   timestamptz,            -- max source_updated_at seen; next run's default --since
   source_modified_at timestamptz,   -- M1-08 (migration 0002): the source's own freshness stamp for the run — the Senate menu's
                                     -- Last-Modified, Open States' latest_bill_update — so staleness checks compare like with like
@@ -522,6 +525,17 @@ chunk. Rows the conflict guard skips are still not returned, so the follow-up SE
 `TODO(PG18)` in `loaders/upsert-outcome.ts`.
 
 ## Notes on specific decisions
+
+### Transactions and the latest action (M2-18)
+
+Every transaction goes through `withTransaction(executor, body, config?)`: the body's error is re-thrown unchanged,
+or as the `cause` of `TransactionRollbackFailedError` when the rollback also fails; `config` is top-level only. A run's
+lock connection losing its backend fails the run with `INGEST_RUN_LOCK_LOST`. `recomputeLatestActions(executor,
+{ tieBreak, scope })` and `readLatestActionDrift(executor, { tieBreak, scope, exampleLimit })` share one SQL rule; the
+loaders run the recompute after `replaceChildSet(bill_actions)`. Latest action: newest live `acted_on`; same-day ties
+by `sequence`, highest for `openstates` (upstream order), lowest for `congress_gov` (the list is newest first, which
+reproduces the API's `latestAction`); then lowest `source_key` by code point. A bill with no live action keeps what
+its mapper wrote. Stored URLs are absolute http(s) only; anything else is refused at ingest and counted.
 
 ### Writing legislators, identifiers and terms (M1-09 A17)
 
