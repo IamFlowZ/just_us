@@ -2,14 +2,17 @@
 id: M1-11
 title: Address-redaction hardening (residuals from M1-03 fuzzing)
 milestone: M1
-status: backlog
+status: testing
 depends_on: [M1-03]
-branch: null
+branch: card/M1-11-redaction-hardening
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-21
+    note: "'consider everything approved' (2026-12-19) blanket approval; 4 residuals caught, 3 accepted and pinned by tests; title guard accepted untuned (no logger joins identifier and title); no log-line size cap."
   final: null
 created: 2026-09-27
-updated: 2026-09-27
+updated: 2026-12-21
 ---
 ## Goal
 The logger's street-address redaction is a safety net behind the structural guards (no query strings or body
@@ -30,9 +33,13 @@ forgotten.
 ## Research
 Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test report and Fix pass sections).
 
+2026-12-21 `docs/research/M1-11-redaction-residuals.md`: every residual form is uncaught today (two partial); title false positives 12/3,928 (0.31%) and only in the `identifier + ' ' + title` form ("Main Street … Act", "Dr." honorifics); none of the compound location keys match; the geo harness logs through the redaction hook; `fast-check` not in the lockfile, a seeded LCG exists in `text-normalisation.test.ts`; of the geo sub-items only the 04:30Z case is done.
+
 ## Design
+`docs/design/M1-11-redaction-hardening.md` (2026-12-21): per-residual decision table (caught: lowercase typeless street with comma-set city + state + ZIP, spelled-out numbers with distinctive street types, military APO/FPO/DPO, 4–5-word cities and escaped line breaks under state + ZIP confirmation; accepted: lowercase Run/Way, triple encoding, unconfirmed tails); case-sensitive `LOCATION_KEY_PATTERN` with the compound keys plus `addr` and `coordinate`; `createUnredactedLogger` test helper and `findSafetyNetChanges` for the geo harness, `isLocationKey` imported not duplicated; seeded fuzz test (seed 20_261_221, 2,000 addresses + 1,000 innocent lines, six encodings, linear work, idempotence) with a corrected 32-bit LCG helper; geo leftovers (`GEO_LOOKUP_INTERRUPTED` exit 130, quoting test to integration tier, `MAX_RECENT_ACTIVITY_LIMIT`, fixtures via temp dir).
 
 ## Implementation log
+2026-12-21 ten commits on `card/M1-11-redaction-hardening`: residual rules + compound location keys (`redaction.ts`), residual-decision, bill-title (fixture of 1,414 public titles from dev, counts pinned at 6/18) and seeded fuzz tests, exact 32-bit LCG helper, `createUnredactedLogger` + `findSafetyNetChanges`, geo harness reads logs before the hook, Ctrl-C after Census → exit 130 (`GEO_LOOKUP_INTERRUPTED`), `MAX_RECENT_ACTIVITY_LIMIT` in messages, quoting test to integration tier, fixtures via temp dir (`fixture-commit-plan.ts`). `just check` exit 0 first run (node 7,708, web 2,448, web-build 71). Bench rows all within budget (worst: adversarial street shapes 148 ms / 79× calib). No dependency. Deviations: Ctrl-C unit test aborts after the 2020 answer resolves; integration test detects the first recent-activity query via a Proxy; one old vector now expects the escaped-break tail gone.
 
 ## Test report
 
@@ -42,3 +49,7 @@ Tester rounds 1–2 and fix passes 1–2 on card M1-03 (see that card's Test rep
 - 2026-09-27 created from M1-03 fuzz residuals.
 - 2026-11-07 added the load-sensitive timing budgets from the M1-12 fix pass.
 - 2026-12-20 the wall-clock budget item moved to card M2-20 (deterministic budgets); the residual redaction forms stay here.
+- 2026-12-21 moved to research: Dakota (2026-12-21, launch questions file) chose to run the hardening cards now.
+- 2026-12-21 research handed back; moved to design (designer agent). Orchestrator decisions: no new dependency, the fuzz test uses the existing seeded LCG and a grammar; the harness assertion is scoped to lines where no key was dropped; the designer traces whether `identifier + title` is ever logged as one string before tuning the prefix guard.
+- 2026-12-21 design handed back and approved under the blanket; worktree `.claude/worktrees/M1-11-redaction-hardening`, test db `justus_m1_11_test`; implementer started.
+- 2026-12-21 implementation handed back; trailers normalised; moved to testing (tester agent).

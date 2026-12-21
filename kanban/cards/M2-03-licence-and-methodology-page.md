@@ -2,7 +2,7 @@
 id: M2-03
 title: Licence and methodology page
 milestone: M2
-status: final-approval
+status: done
 depends_on: []
 branch: null
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-08
     note: "'license: take recommendation': AGPL-3.0 with a CLA and a trademark/fork policy."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-21
+    note: "'consider everything approved' (2026-12-19) blanket approval; nine facts supplied 2026-12-21; reviewer findings on the fill all fixed; web-check and a11y-browser green. Wording about ties/employer and the CLA transfer clause to be confirmed by Dakota before the site is released on staging."
 created: 2026-11-07
 updated: 2026-12-20
 ---
@@ -57,3 +60,6 @@ licence (e.g. CC BY) is an open decision; "just_us" read aloud by screen readers
 - 2026-12-20 fix pass done (23b5785 privacy copy built from `LOOKUP_LOG_DISCLOSURE`, one phrase per log key typed against `LookupLogKey`; false sentence removed; CLA sentence split; 2a72569 guard decodes entities and strips tags). web-check red only at `check-placeholders`; web 2,550 passed. Reviewer next; then the branch waits for Dakota's nine facts.
 - 2026-12-20 reviewer: request changes (one sentence). Major: "erased within ten minutes" is false: the rate limiter clears expired entries only when the next lookup arrives → reword (expires after ten minutes; removed at the next lookup or restart); design V10 corrected likewise. Minor: the log list omits the timestamp and the HTTP client's retry lines → add "when it happened" and a retry sentence; "licence" → "license" in public copy (US readers; the linked title says License); nits: page-types comment, AGPL §13 wording ("offer the full source code of their version"). All other claims verified true; `a11y-browser` passes on 11 samples. Fix pass sent; then the branch holds at final-approval for Dakota's nine facts (merging with placeholders would break main's check by design). Follow-ups: timed sweep in the rate limiter; drift guard over every web log line; content licence (CC BY?) still open.
 - 2026-12-20 last fix pass done (2388024): rate-limit wording truthful ("ten minutes after your last lookup, the count no longer applies; removed at the next lookup by anyone or on restart"), design V10 corrected, log envelope disclosure (time, server) + retry sentence with tests, American spelling enforced by test, AGPL sentence. web 2,552 passed; web-check red only at `check-placeholders`; a11y-browser 11/11. Branch `card/M2-03-methodology` is complete and holds at final-approval: it merges the moment Dakota supplies the nine facts (fill the placeholder registry in `methodology-placeholders.ts`/copy), since the guard would otherwise make main's check red by design.
+- 2026-12-21 Dakota supplied the nine facts (launch questions file). Fill pass done (df0191e, 57d962f, 310fcea, 1ca007f): placeholders retired, `check-placeholders` guard kept; corrections e-mail as a mailto link; reply aim "within two weeks" (orchestrator's choice); repository sentence truthful ("not published yet", `REPOSITORY_URL` constant + test for the follow-up); new `CLA.md` and `TRADEMARK-POLICY.md` at the repo root, published as `/methodology/contributor-license-agreement` and `/methodology/trademark-policy` (page type `policyDocument`, 60 KiB budget, sitemap `pages`, Markdown↔page parity test). `just check` exit 0: 6,413 pages pass html-validate/audit/sitemap/placeholders; a11y-browser pass. Reviewer next on the fill (wording, the two documents, the new page type); Dakota to confirm the "no ties / no employer part" wording and the CLA's successor clause before the site is released on staging.
+- 2026-12-21 reviewer on the fill: request changes, three majors all copy (present-tense "anyone may read it" vs "not published yet"; "stores resolved districts only" stricter than the privacy rule, digest stores e-mails; CLA rights-holder definition and relicensing grant unclear), minors (patent grant scope, branding vs provenance sentence, parity test code spans, browser check samples only one policy page), nit (name both spellings). Axe on all three pages: 0 violations. Fix pass sent. Follow-ups noted: lawyer review before launch; a generated-summary layer would need a new policy version; "How to agree" assumes a public repository.
+- 2026-12-21 fix pass done (6b9cdba, 640d471, 5aa76ef): conditional open-source paragraph while `REPOSITORY_URL` is null (https-only type); "From an address, it stores only the resolved districts"; CLA rights holder = Dakota Lewallen and any transferee, grant to license under any terms incl. the current license; Apache-style patent grant to all recipients; branding-vs-provenance sentence; parity reader keeps code spans and rejects emphasis; a11y-browser visits every `policyDocument` page; both spellings named. Merged into main as ea18d08 (`--no-ff`); branch and worktree removed, `justus_m2_03_test` dropped. Main check queued behind the running M1-15 check. Follow-ups: lawyer review of CLA/trademark policy before launch; set `REPOSITORY_URL` when the repo is public; "How to agree" assumes a public repository; a generated-summary layer would need a new policy version.

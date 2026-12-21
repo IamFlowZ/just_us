@@ -1,0 +1,31 @@
+---
+id: M2-21
+title: Use published term starts in vote resolution, QA and the legislator page
+milestone: M2
+status: backlog
+depends_on: [M2-17]
+branch: null
+approvals:
+  design: null
+  final: null
+created: 2026-12-21
+updated: 2026-12-21
+---
+## Goal
+Once M2-17 records `terms.start_source`, an earliest term whose start is `published` is a real seating date, not a
+sync lower bound. (a) The resolver's open-first-term allowance (M2-14 §3.2a) and the voter-chamber-mismatch QA SQL
+should stop applying to such terms, closing M2-14 review finding 1 fully. (b) The legislator page's "In this seat
+since … may have served longer" note should be dropped when the start is published.
+
+Process: Full pipeline (small).
+
+## Acceptance criteria
+- [ ] `heldSeatOnWithOpenFirstTerm` and the mismatch QA SQL apply the allowance only when the earliest term's `start_source` is `derived`.
+- [ ] The legislator read model exposes whether the current term start is published; the page omits the "may have served longer" note when it is, with the methodology copy kept truthful.
+- [ ] Tests cover both a published and a derived earliest term.
+
+## Research
+M2-17 design open question 3 (2026-12-21).
+
+## Log
+- 2026-12-21 filed from the M2-17 design.
