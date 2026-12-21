@@ -469,3 +469,11 @@ Schema changes: none. New dependencies: none.
 ## Amendment at fix pass (2026-12-21)
 
 For the lowercase comma rule (§3.1 row #1), a five-digit number followed by a measurement unit (ms, s, sec, seconds, min, minutes, rows, bytes, KiB, MiB, %) is not a ZIP. A typeless street confirmed only by that rule may not start with a log count noun (`LOG_COUNT_NOUNS`). `3 times, then gave up, in 30000 ms` is now kept. The remaining accepted cost is a count noun off the stoplist followed by a bare five-digit number (`took 7 tries, ok, in 20500`).
+
+### Final pass (2026-12-21)
+
+- **Count nouns:** `LOG_COUNT_NOUNS` adds tries, legislators, sponsorships, actions, districts, positions, summaries, versions, digests, roles, terms and people. It applies to the first noun after the number, even with one adjective between ("7 new pages").
+- **Units:** `MEASUREMENT_UNITS` adds milliseconds, KB, MB, GB and GiB.
+- **Spelled numbers:** a lowercase spelled house number needs a capitalised street name or a state and ZIP. "found one district in St. Joseph County" is kept, and so is the unconfirmed "sixteen hundred pennsylvania avenue" (now accepted). The capitalised forms are unchanged.
+- **Accepted costs:** "took 7 hops, ok, in 20500" and "One Hundred St. Louis fans".
+- **Performance (AC 3):** the ZIP and country breaks (`\s*,?\s*` → `\s*(?:,\s*)?`) no longer backtrack quadratically over a whitespace run after an address: 886 ms → 1.5 ms for 16 Ki spaces.
