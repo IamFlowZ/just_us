@@ -41,7 +41,10 @@ export interface HostPolicy {
   /** Per attempt; covers connect, headers and body. */
   readonly timeoutMs: number;
   readonly retry: RetryPolicy;
-  /** false ⇒ endpoints (and redirect locations) in logs, errors and meta are origin + pathname only. */
+  /**
+   * false ⇒ endpoints (and redirect locations) in logs, errors and meta are origin + pathname only, and, for
+   * transport errors, query values are stripped from the thrown error, its cause chain and stack (M1-15).
+   */
   readonly logQueryString: boolean;
   /**
    * false ⇒ error and miss body previews are withheld, and misses carry no body digest (the Census

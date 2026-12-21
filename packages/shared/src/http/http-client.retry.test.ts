@@ -681,10 +681,14 @@ describe('network error retry (AC)', () => {
   });
 
   it('scrubs a street address out of a network error message in the attempt history', async () => {
+    // Not the request's own address: that one is withheld as a query secret first (M1-15). This is a
+    // public building's address the request never sent, which only the street-address scrubber can catch.
     const { client } = createTestClient(
       [
         rejectWith(
-          new TypeError('fetch failed', { cause: new Error(`bad input ${STATEHOUSE_ADDRESS}`) }),
+          new TypeError('fetch failed', {
+            cause: new Error('bad input 100 N Senate Ave, Indianapolis, IN 46204'),
+          }),
         ),
       ],
       {
@@ -703,7 +707,7 @@ describe('network error retry (AC)', () => {
         { outcome: { kind: 'network', message: 'fetch failed: bad input [redacted-address]' } },
       ],
     });
-    expect(error instanceof Error ? error.message : '').not.toContain('Washington');
+    expect(error instanceof Error ? error.message : '').not.toContain('Senate');
   });
 
   it('rethrows anything that is not a transport failure, without retrying', async () => {
