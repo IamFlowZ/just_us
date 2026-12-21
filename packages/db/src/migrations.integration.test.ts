@@ -39,6 +39,7 @@ const EXPECTED_ENUMS = [
   'source_system',
   'subscriber_status',
   'summary_generator',
+  'term_date_source',
   'token_purpose',
   'vote_option',
 ];
@@ -211,7 +212,8 @@ describe('migrations', () => {
 
       const constraints = await handle.pool.query<DefinitionRow>(
         `select conname as name, pg_get_constraintdef(oid) as definition from pg_constraint
-         where conrelid in ('districts'::regclass, 'summaries'::regclass, 'sends'::regclass)`,
+         where conrelid in ('districts'::regclass, 'summaries'::regclass, 'sends'::regclass,
+                           'terms'::regclass)`,
       );
       const constraintDefinitions = new Map(
         constraints.rows.map((row) => [row.name, row.definition]),
@@ -226,10 +228,13 @@ describe('migrations', () => {
       expect(constraintDefinitions.get('sends_issue_id_subscriber_id_unique')).toBe(
         'UNIQUE (issue_id, subscriber_id)',
       );
+      expect(constraintDefinitions.get('terms_open_end_derived')).toBe(
+        "CHECK (((end_on IS NOT NULL) OR (end_source = 'derived'::term_date_source)))",
+      );
 
-      // 0000_initial_schema, 0001_soft_deletes, 0002_ingest_runs_source_modified_at and
-      // 0003_summary_generator_lsa, 0004_web_reader_role.
-      expect(COMMITTED_MIGRATIONS).toHaveLength(5);
+      // 0000_initial_schema, 0001_soft_deletes, 0002_ingest_runs_source_modified_at,
+      // 0003_summary_generator_lsa, 0004_web_reader_role and 0005_term_date_sources.
+      expect(COMMITTED_MIGRATIONS).toHaveLength(6);
       const appliedBefore = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );
@@ -388,5 +393,87 @@ describe('migrations', () => {
         expect(labels.rows.map((row) => row.label)).toEqual(['llm', 'crs', 'lsa', 'human']);
       });
     }, 30_000);
+  });
+  describe('0005_term_date_sources (M2-17)', () => {
+    /** The tag of the migration under test; every journal entry before it is "already applied". */
+    const TERM_DATE_SOURCES_TAG = '0005_term_date_sources';
+
+    it('upgrades a database at 0004: existing terms read derived/derived, and an open published end is refused', async () => {
+      const beforeFolder = await mkdtemp(join(tmpdir(), 'just-us-migrations-0004-'));
+      try {
+        const journal: unknown = JSON.parse(
+          await readFile(join(MIGRATIONS_FOLDER, 'meta', '_journal.json'), 'utf8'),
+        );
+        if (typeof journal !== 'object' || journal === null || !('entries' in journal)) {
+          throw new Error('meta/_journal.json has no entries');
+        }
+        const entries: readonly unknown[] = Array.isArray(journal.entries) ? journal.entries : [];
+        const tagOf = (entry: unknown): string =>
+          typeof entry === 'object' &&
+          entry !== null &&
+          'tag' in entry &&
+          typeof entry.tag === 'string'
+            ? entry.tag
+            : '';
+        const cut = entries.findIndex((entry) => tagOf(entry) === TERM_DATE_SOURCES_TAG);
+        expect(cut).toBeGreaterThan(0);
+        const earlierEntries = entries.slice(0, cut);
+        await mkdir(join(beforeFolder, 'meta'));
+        for (const entry of earlierEntries) {
+          await copyFile(
+            join(MIGRATIONS_FOLDER, `${tagOf(entry)}.sql`),
+            join(beforeFolder, `${tagOf(entry)}.sql`),
+          );
+        }
+        await writeFile(
+          join(beforeFolder, 'meta', '_journal.json'),
+          JSON.stringify({ ...journal, entries: earlierEntries }),
+        );
+
+        await withFreshDatabase(async ({ handle }) => {
+          await migrate(handle.db, { migrationsFolder: beforeFolder });
+          // Raw SQL: the Drizzle schema already names the new columns.
+          await handle.pool.query(
+            `with legislator as (
+               insert into legislators (level, source, source_id, slug, display_name)
+               values ('state', 'openstates', 'ocd-person/test', 'test-person', 'Test Person')
+               returning id
+             ), district as (
+               insert into districts (level, chamber, state, number, code, name)
+               values ('state', 'house', 'IN', 41, 'IN-HD-41', 'House District 41') returning id
+             )
+             insert into terms (legislator_id, district_id, chamber, start_on, end_on, source_ref)
+             select legislator.id, district.id, 'house', d.start_on::date, d.end_on::date,
+                    'openstates:current_role'
+               from legislator, district,
+                    (values ('2025-11-18', '2026-11-03'), ('2026-11-04', null)) as d(start_on, end_on)`,
+          );
+
+          await applyMigrations(handle);
+
+          const stored = await handle.pool.query<{
+            start_on: string;
+            start_source: string;
+            end_source: string;
+          }>(
+            `select start_on::text, start_source::text, end_source::text from terms order by start_on`,
+          );
+          expect(stored.rows).toEqual([
+            { start_on: '2025-11-18', start_source: 'derived', end_source: 'derived' },
+            { start_on: '2026-11-04', start_source: 'derived', end_source: 'derived' },
+          ]);
+          // A closed term may carry a published end; an open one may not.
+          await handle.pool.query(
+            `update terms set end_source = 'published', start_source = 'published'
+              where end_on is not null`,
+          );
+          await expect(
+            handle.pool.query(`update terms set end_source = 'published' where end_on is null`),
+          ).rejects.toMatchObject({ code: '23514', constraint: 'terms_open_end_derived' });
+        });
+      } finally {
+        await rm(beforeFolder, { recursive: true, force: true });
+      }
+    }, 60_000);
   });
 });
