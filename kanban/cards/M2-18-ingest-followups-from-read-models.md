@@ -2,7 +2,7 @@
 id: M2-18
 title: Ingest follow-ups from the read-model review
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -39,3 +39,4 @@ M2-05 review 2026-12-19 (findings 1, 3 and follow-ups).
 - 2026-12-20 moved to research (researcher agent) under the blanket approval: the data-quality items (latest-action drift, unfetched federal bills, URL schemes at ingest) affect what launch pages show.
 - 2026-12-20 research handed back. Latest-action drift has two causes: Indiana `map-bill.ts:385-386` takes `actions.at(-1)` by upstream order (137 bills not date-ordered, 62 end on an older date); federal copies the API's `latestAction` and sequence is newest-first, so the recompute rule must be per source ("date desc, sequence asc" matches all 2,993 federal rows; "newest then highest sequence" would rewrite 2,439). 0 removed actions and 0 unfetched federal bills on dev (`federal-partial-bills` warn check already exists; hydration budget 250 in `hydration-queue.ts`). All stored URLs are https, but zod 4 `z.url()` accepts `javascript:`/`data:`; Indiana link fields are bare strings. Drizzle masking confirmed live (`Failed query: rollback`); 18 `.transaction(` sites, nested savepoints. Web: truncators already one; two error-code wrappers; no Name `min-width`; Chromium lazy; no CRS body breaches 80 KiB. Moved to design (designer agent).
 - 2026-12-20 design handed back and approved with all recommendations; worktree `.claude/worktrees/M2-18-ingest-followups`, test db `justus_m2_18_test`; moved to implementation.
+- 2026-12-20 implementation handed back (3c768a9 U4 `withTransaction` + pooled-client error listener, 17 call sites, killed-backend tests; 2ea6292 U1 per-source rule in mappers + SQL re-check in loaders, `ingest repair-latest-actions`, QA `latest-action-drift`, 13 recorded federal pairs match; 459b4e4 U3 `federal-detail-pending` 12/24 + bare `--hydrate` on the hourly service; 3f999f1 U2 `httpUrlSchema`/`parseHttpUrl` in six mappers with `rejectedUrls`; 9f0fe7b U5 one error-code module, Name column, Playwright install in the justfile). Check green: 7,429 + 2,442 + 71, web-check and a11y-browser pass. Dev dry run: 62 Indiana drifted, 0 federal. Deviations: narrower small-screen cell padding; nested isolation config now throws; one recorded legislator link (two URLs glued) will count as `rejectedUrls: 1`; empty Indiana `source_url` stored as null. Moved to testing (tester agent).
