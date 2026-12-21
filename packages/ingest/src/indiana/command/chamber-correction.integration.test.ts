@@ -214,17 +214,19 @@ describe('ingest indiana: the chamber rule end to end (M2-14)', () => {
         live: false,
       },
     ]);
+    // M2-17: one line per (printed name, from, to) group per run, with a count and one vote key.
     expect(repair.corrections).toHaveLength(1);
     const [line] = repair.corrections;
     expect(line).toMatchObject({
       level: 40,
-      voteKey: STORED_SENATE_VOTE_KEY,
-      chamber: 'senate',
-      votedOn: '2025-11-18',
       voterName: 'Johnson',
       fromLegislator: 'blake-johnson',
       toLegislator: 'tyler-johnson',
+      count: 1,
+      exampleVoteKey: STORED_SENATE_VOTE_KEY,
     });
+    expect(line).not.toHaveProperty('voteKey');
+    expect(line).not.toHaveProperty('votedOn');
     expect(JSON.stringify(line)).not.toMatch(UUID_PATTERN);
 
     const after = await qa();
@@ -249,9 +251,10 @@ describe('ingest indiana: the chamber rule end to end (M2-14)', () => {
     expect(await positionDigest()).toBe(digestBefore);
 
     // A dry run reports the correction and writes nothing.
-    const dry = await run({ full: true, 'dry-run': true });
+    const dry = await run({ full: true, dryRun: true });
     expect(dry.counts).toMatchObject({ positionsChamberCorrected: 1 });
     expect(dry.corrections).toHaveLength(1);
+    expect(dry.corrections[0]).toMatchObject({ voterName: 'Johnson', count: 1 });
     expect(await positionDigest()).toBe(digestBefore);
   });
 
@@ -319,5 +322,185 @@ describe('ingest indiana: the chamber rule end to end (M2-14)', () => {
     const again = await run({ full: true }, withTylerAlsoPrinted);
     expect(again.counts).toMatchObject({ removed: 0, restored: 0 });
     expect(await positionDigest()).toBe(digest);
+  });
+});
+
+describe('ingest indiana: chamber corrections are logged once per group per run (M2-17)', () => {
+  const database = useTestDatabase();
+  let runNumber = 0;
+
+  beforeEach(async () => {
+    await seedAll(database.db);
+  });
+
+  /** SCR 1's bill under another id, identifier and roll call (so another vote key). */
+  function copyOfScr1(input: {
+    readonly idSuffix: string;
+    readonly identifier: string;
+    readonly rollCallPdf: string;
+    readonly editPositions?: (
+      positions: OpenStatesBillDto['votes'][number]['votes'],
+    ) => OpenStatesBillDto['votes'][number]['votes'];
+  }): OpenStatesBillDto {
+    const { bill } = recordedStoredSenateVoteBill();
+    const edit = input.editPositions ?? ((positions) => positions);
+    return {
+      ...bill,
+      id: `${bill.id.slice(0, -input.idSuffix.length)}${input.idSuffix}`,
+      identifier: input.identifier,
+      votes: bill.votes.map((vote) => ({
+        ...vote,
+        id: `${vote.id.slice(0, -input.idSuffix.length)}${input.idSuffix}`,
+        sources: [{ url: input.rollCallPdf, note: '' }],
+        votes: edit(vote.votes),
+      })),
+    };
+  }
+
+  /** Synthetic: upstream also puts Blake Johnson's House id on the Senate "Bassler". */
+  const withBasslerMisattributed = (
+    positions: OpenStatesBillDto['votes'][number]['votes'],
+  ): OpenStatesBillDto['votes'][number]['votes'] => {
+    const johnson = positions.find((position) => position.voter_name === 'Johnson');
+    return positions.map((position) =>
+      position.voter_name === 'Bassler' && johnson !== undefined
+        ? { ...position, voter: johnson.voter }
+        : position,
+    );
+  };
+
+  const SCR_2 = copyOfScr1({
+    idSuffix: 'b2',
+    identifier: 'SCR 2',
+    rollCallPdf:
+      'https://iga.in.gov/pdf-documents/124/2026/senate/resolutions/SC0002/rollcalls/SC0002.3_S.pdf',
+    editPositions: withBasslerMisattributed,
+  });
+  /** Repeats SCR 1's roll call key: a load conflict once SCR 1 is loaded, so it is not loaded. */
+  const SCR_3_CONFLICTING = copyOfScr1({
+    idSuffix: 'c3',
+    identifier: 'SCR 3',
+    rollCallPdf:
+      'https://iga.in.gov/pdf-documents/124/2026/senate/resolutions/SC0001/rollcalls/SC0001.2_S.pdf',
+  });
+
+  async function run(input: {
+    readonly flags: Readonly<Record<string, unknown>>;
+    readonly pages: readonly (readonly OpenStatesBillDto[])[];
+    /** Throws after serving this many bill pages. */
+    readonly failAfterPages?: number;
+  }) {
+    runNumber += 1;
+    const capturing = createCapturingLogger();
+    const outcome = await runHarnessedIngest(database.db, {
+      now: new Date(START + runNumber * 60_000).toISOString(),
+      flags: input.flags,
+      logger: capturing.logger,
+      openStates: (meter) => {
+        const fake = createFakeOpenStates(meter, {
+          bills: (query) => (query.kind === 'session' ? input.pages : [[]]),
+        }).client;
+        const failAfterPages = input.failAfterPages;
+        if (failAfterPages === undefined) {
+          return fake;
+        }
+        return {
+          ...fake,
+          listBills: async function* (query) {
+            let served = 0;
+            for await (const page of fake.listBills(query)) {
+              if (served === failAfterPages) {
+                throw new Error('synthetic network failure after some bills loaded');
+              }
+              served += 1;
+              yield page;
+            }
+          },
+        };
+      },
+    }).then(
+      (harnessed) => ({ ok: true as const, counts: harnessed.report.bills.counts }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    return {
+      outcome,
+      corrections: capturing
+        .records()
+        .filter((record) => record.msg === VOTER_CHAMBER_CORRECTED_LOG_MESSAGE),
+    };
+  }
+
+  it('one line per (name, from, to) across bills, with the count; a failing bill contributes nothing', async () => {
+    const result = await run({
+      flags: { full: true },
+      pages: [[recordedStoredSenateVoteBill().bill, SCR_2, SCR_3_CONFLICTING]],
+    });
+    expect(result.outcome.ok).toBe(true);
+    if (!result.outcome.ok) {
+      return;
+    }
+    // Johnson twice (SCR 1 and 2, not the conflicting SCR 3), Bassler once.
+    expect(result.outcome.counts).toMatchObject({
+      positionsChamberCorrected: 3,
+      positionsChamberUnattributed: 0,
+      failed: 1,
+    });
+    expect(result.corrections).toEqual([
+      expect.objectContaining({
+        level: 40,
+        voterName: 'Bassler',
+        fromLegislator: 'blake-johnson',
+        toLegislator: 'eric-bassler',
+        count: 1,
+        exampleVoteKey: 'in:2026:senate:rc:3',
+      }),
+      expect.objectContaining({
+        level: 40,
+        voterName: 'Johnson',
+        fromLegislator: 'blake-johnson',
+        toLegislator: 'tyler-johnson',
+        count: 2,
+        exampleVoteKey: STORED_SENATE_VOTE_KEY,
+      }),
+    ]);
+    for (const line of result.corrections) {
+      expect(Object.keys(line)).not.toContain('voteKey');
+      expect(JSON.stringify(line)).not.toMatch(UUID_PATTERN);
+    }
+  });
+
+  it('a dry run logs the same grouped lines and writes nothing', async () => {
+    const storedVoteIds = async () =>
+      (await database.db.select({ id: votes.id }).from(votes).orderBy(asc(votes.id))).map(
+        (row) => row.id,
+      );
+    const before = await storedVoteIds();
+    const result = await run({
+      flags: { full: true, dryRun: true },
+      pages: [[recordedStoredSenateVoteBill().bill, SCR_2]],
+    });
+    expect(result.outcome.ok).toBe(true);
+    expect(result.corrections.map((line) => [line['voterName'], line['count']])).toEqual([
+      ['Bassler', 1],
+      ['Johnson', 2],
+    ]);
+    expect(await storedVoteIds()).toEqual(before);
+  });
+
+  it('an error after some bills loaded still flushes the groups once, then propagates', async () => {
+    const result = await run({
+      flags: { full: true },
+      pages: [[recordedStoredSenateVoteBill().bill], [SCR_2]],
+      failAfterPages: 1,
+    });
+    expect(result.outcome.ok).toBe(false);
+    // Only SCR 1 (page 1) was loaded: one Johnson line, counted once, and no Bassler line.
+    expect(result.corrections).toHaveLength(1);
+    expect(result.corrections[0]).toMatchObject({
+      voterName: 'Johnson',
+      fromLegislator: 'blake-johnson',
+      toLegislator: 'tyler-johnson',
+      count: 1,
+    });
   });
 });

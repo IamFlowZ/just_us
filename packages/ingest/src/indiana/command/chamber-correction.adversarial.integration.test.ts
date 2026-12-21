@@ -200,6 +200,15 @@ describe('M2-14 adversarial (integration)', () => {
     expect(serialized).not.toContain('Blake');
     expect(serialized).not.toContain('Tyler');
     expect(serialized).toContain('tyler-johnson');
+    // M2-17: the grouped line carries exactly these fields beside pino's own.
+    expect(result.corrections[0]).toMatchObject({
+      voterName: 'Johnson',
+      fromLegislator: 'blake-johnson',
+      toLegislator: 'tyler-johnson',
+      count: 1,
+      exampleVoteKey: STORED_SENATE_VOTE_KEY,
+    });
+    expect(Object.keys(result.corrections[0] ?? {})).not.toContain('chamber');
     const everything = JSON.stringify(result.records);
     expect(everything).not.toContain(RECORDED_BLAKE_JOHNSON_ID);
     expect(everything).not.toContain(RECORDED_TYLER_JOHNSON_ID);

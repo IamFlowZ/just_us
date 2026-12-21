@@ -125,8 +125,9 @@ export const PRESIDING_OFFICER_NAME_KEYS = {
 } as const satisfies Readonly<Record<Chamber, readonly string[]>>;
 
 /**
- * The warn line written once per position whose upstream person id the chamber rule overrode (M2-14):
- * re-attributed to the printed name's seated member, or left unresolved.
+ * The warn line of positions whose upstream person id the chamber rule overrode (M2-14): re-attributed
+ * to the printed name's seated member, or left unresolved. Written once per (printed name, from, to)
+ * group per run, with a count and one example vote key (M2-17).
  */
 export const VOTER_CHAMBER_CORRECTED_LOG_MESSAGE =
   'Indiana voter re-attributed: the upstream person was not seated in the vote chamber that day';

@@ -18,7 +18,6 @@ import {
   indianaBillsScope,
   OPENSTATES_MAX_IDENTIFIERS_PER_REQUEST,
   OPENSTATES_MAX_PERSON_IDS_PER_REQUEST,
-  VOTER_CHAMBER_CORRECTED_LOG_MESSAGE,
 } from '../constants.js';
 import { OpenStatesVoteKeyConflictError } from '../errors.js';
 import { isUniqueViolation, loadBillBundle } from '../load/load-bill-bundle.js';
@@ -40,6 +39,12 @@ import {
   type VoterDirectoryEntry,
 } from '../resolve/voter-directory.js';
 import type { LoadedBulkArchive } from './bulk-archive-source.js';
+import {
+  addChamberCorrections,
+  type ChamberCorrectionGroups,
+  flushChamberCorrectionLog,
+  NO_CHAMBER_CORRECTION_GROUPS,
+} from './chamber-correction-log.js';
 import { classifyIngestStop, type IngestStop, remainingRequestsToday } from './daily-budget.js';
 import { digestCountsOf, digestWarnings, dryRunDigestCounts } from './digest-tally.js';
 import {
@@ -122,6 +127,8 @@ interface BillsTally {
   rejectedUrls: number;
   /** M1-12 §12. Bills this run loaded (stored or unchanged): the keys a held bill is retried by. */
   readonly loadedBillIds: string[];
+  /** M2-17. The run's chamber-rule corrections by (printed name, from, to); reassigned, never mutated. */
+  chamberCorrectionGroups: ChamberCorrectionGroups;
 }
 
 function createTally(): BillsTally {
@@ -140,6 +147,7 @@ function createTally(): BillsTally {
     latestActionsCorrected: 0,
     rejectedUrls: 0,
     loadedBillIds: [],
+    chamberCorrectionGroups: NO_CHAMBER_CORRECTION_GROUPS,
   };
 }
 
@@ -240,11 +248,11 @@ function isStoredDetailNewer(
 }
 
 /**
- * M2-14: counts the bill's chamber-rule corrections and logs each once at warn, with slugs, display
- * names and keys only (never internal ids). Called after a successful load, or after mapping in a
- * dry run, so a bill that fails contributes nothing.
+ * M2-14: counts the bill's chamber-rule corrections; M2-17: folds them into the run's groups, which
+ * `runBillsStep` logs once per (printed name, from, to) at the end of the run. Called after a
+ * successful load, or after mapping in a dry run, so a bill that fails contributes nothing.
  */
-function noteChamberCorrections(context: StepContext, tally: BillsTally, bundle: BillBundle): void {
+function noteChamberCorrections(tally: BillsTally, bundle: BillBundle): void {
   const corrected = bundle.chamberCorrections.filter(
     (correction) => correction.toLegislator !== null,
   ).length;
@@ -252,19 +260,10 @@ function noteChamberCorrections(context: StepContext, tally: BillsTally, bundle:
     positionsChamberCorrected: corrected,
     positionsChamberUnattributed: bundle.chamberCorrections.length - corrected,
   });
-  for (const correction of bundle.chamberCorrections) {
-    context.dependencies.logger.warn(
-      {
-        voteKey: correction.voteSourceId,
-        chamber: correction.chamber,
-        votedOn: correction.votedOn,
-        voterName: correction.voterName,
-        fromLegislator: correction.fromLegislator,
-        toLegislator: correction.toLegislator,
-      },
-      VOTER_CHAMBER_CORRECTED_LOG_MESSAGE,
-    );
-  }
+  tally.chamberCorrectionGroups = addChamberCorrections(
+    tally.chamberCorrectionGroups,
+    bundle.chamberCorrections,
+  );
 }
 
 /** Maps and (unless dry run) loads one bill, updating the tallies. */
@@ -366,7 +365,7 @@ async function processBillRecord(
       sponsorshipsUnresolved: bundle.unresolvedSponsorships,
       ...dryRunDigestCounts(bundle.digest, bundle.issues),
     });
-    noteChamberCorrections(context, tally, bundle);
+    noteChamberCorrections(tally, bundle);
     return;
   }
   let outcome: Awaited<ReturnType<typeof loadBillBundle>>;
@@ -429,7 +428,7 @@ async function processBillRecord(
     votesRemoved: outcome.votesRemoved,
     ...digestCountsOf(outcome.digest, bundle.issues),
   });
-  noteChamberCorrections(context, tally, bundle);
+  noteChamberCorrections(tally, bundle);
 }
 
 /** The API queries of a mode, in order (incremental: stream U, then stream A). */
@@ -898,5 +897,9 @@ export async function runBillsStep(
       error: describeErrorForRun(error),
     });
     throw error;
+  } finally {
+    // M2-17 §4.7: once per run, after the run row is finished (success or quota stop), or on the
+    // error path before the error propagates, so bills loaded before a failure are still logged.
+    flushChamberCorrectionLog(logger, tally.chamberCorrectionGroups);
   }
 }
