@@ -85,7 +85,8 @@ describe('M1-11: known false positives (pinned so the set cannot grow silently)'
   // ("3 times, then gave up, in 30000 ms", "fetched 7 pages, ok, in 20500 ms", "gave up after 3
   // times, then, in 30000 ms") are now kept: see the next describe. What remains lost:
   const knownLost: ReadonlyArray<readonly [string, string]> = [
-    ['took 7 tries, ok, in 20500', `took ${PLACEHOLDER}`],
+    // Final pass: "tries" joined the count-noun stoplist; a noun off it still reads as a street.
+    ['took 7 hops, ok, in 20500', `took ${PLACEHOLDER}`],
     ['One Hundred St. Louis fans', `${PLACEHOLDER} fans`],
   ];
   for (const [input, expected] of knownLost) {

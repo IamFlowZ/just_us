@@ -64,6 +64,13 @@ describe('residual #1: all-lowercase typeless street', () => {
     'took 7 tries, ok, in 20500 ms',
     'took 7 tries, ok, in 20500 KiB',
     'took 7 tries, ok, in 20500%',
+    'took 7 tries, ok, in 20500',
+    'fetched 7 new pages, ok, in 20500',
+    'fetched 7 legislators, ok, in 20500',
+    'loaded 12 sponsorships, done, in 20500',
+    'resolved 5 districts, upper, in 18001',
+    'fetched 7 pages, ok, in 20500 milliseconds',
+    'took 7 hops, ok, in 20500 KB',
   ])(
     'keeps the timing or progress line %j (fix pass: a log count noun leads, or a unit follows the "ZIP")',
     (text) => {
@@ -72,7 +79,7 @@ describe('residual #1: all-lowercase typeless street', () => {
   );
 
   it('documents (accepted known cost): a count noun off the stoplist and a bare five-digit number still read as a confirmed typeless street', () => {
-    expect(scrubStreetAddresses('took 7 tries, ok, in 20500')).toBe(`took ${PLACEHOLDER}`);
+    expect(scrubStreetAddresses('took 7 hops, ok, in 20500')).toBe(`took ${PLACEHOLDER}`);
   });
 
   it('still catches a lowercase typeless address followed by ordinary text', () => {
@@ -107,10 +114,26 @@ describe('residual #3: spelled-out house number', () => {
   it.each([
     'One Hundred Main Street',
     'Twelve Oak St, Carmel, IN 46032',
+    'one Main St',
+    'sixteen hundred pennsylvania avenue, washington, dc 20500',
+  ])(
+    'caught with a distinctive street type (lowercase number: capitalised name or state + ZIP): %j',
+    (text) => {
+      expect(scrubStreetAddresses(text)).toBe(PLACEHOLDER);
+    },
+  );
+
+  it.each([
+    'found one district in St. Joseph County',
+    'expected one current holder for Dr. Smith',
+    'one of the cosponsors is Dr. Jane Doe',
     'sixteen hundred pennsylvania avenue',
-  ])('caught with a distinctive street type: %j', (text) => {
-    expect(scrubStreetAddresses(text)).toBe(PLACEHOLDER);
-  });
+  ])(
+    'documents (accepted, final pass: a lowercase number word before a lowercase street needs a state and ZIP, because it reads as prose): %j stays',
+    (text) => {
+      expect(scrubStreetAddresses(text)).toBe(text);
+    },
+  );
 
   it('keeps the text around a caught spelled-number address', () => {
     expect(scrubStreetAddresses('lookup failed for Twenty-One W Ohio St (retrying)')).toBe(

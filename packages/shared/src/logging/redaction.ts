@@ -336,6 +336,7 @@ const CAPITALISED_STATE_AND_ZIP_AHEAD =
  */
 const MEASUREMENT_UNITS = [
   'ms',
+  'milliseconds',
   's',
   'sec',
   'seconds',
@@ -345,6 +346,10 @@ const MEASUREMENT_UNITS = [
   'bytes',
   'KiB',
   'MiB',
+  'GiB',
+  'KB',
+  'MB',
+  'GB',
   '%',
 ] as const;
 /** Optional spaces and tabs, then a measurement unit as a whole token, in any case. */
@@ -464,7 +469,10 @@ const NAMED_STREET =
  * confirmed only by the lowercase rule never starts with one (M1-11 fix pass): with nothing but
  * commas, a lowercase "in" and five digits as evidence, "fetched 7 pages, ok, in 20500 ms",
  * "checked 100 items, in progress, in 12345" and "loaded 3 rows, de, in 19901" are progress lines,
- * not addresses. Kept short and to log vocabulary; no street is named "Pages" or "Retries".
+ * not addresses. The check reads the first word after the number, or the second when an adjective
+ * sits between ("fetched 7 new pages, ok, in 20500"). Kept short and to log vocabulary, this
+ * repository's domain nouns included (legislators, sponsorships, districts, …); no street is named
+ * "Pages" or "Retries".
  */
 const LOG_COUNT_NOUNS = [
   'times',
@@ -490,8 +498,21 @@ const LOG_COUNT_NOUNS = [
   'minutes',
   'seconds',
   'ms',
+  'tries',
+  'legislators',
+  'sponsorships',
+  'actions',
+  'districts',
+  'positions',
+  'summaries',
+  'versions',
+  'digests',
+  'roles',
+  'terms',
+  'people',
 ] as const;
-const LOG_COUNT_NOUN = `${anyCase(oneOf(LOG_COUNT_NOUNS))}${TOKEN_END}`;
+/** A log count noun, optionally after one adjective ("pages", "new pages"). */
+const LOG_COUNT_NOUN = `(?:${STREET_NAME_WORD}${SPACE})?${anyCase(oneOf(LOG_COUNT_NOUNS))}${TOKEN_END}`;
 /** One to five words of a typeless street name. */
 const UNTYPED_STREET_NAME = `${STREET_NAME_WORD}(?:${SPACE}${STREET_NAME_WORD}){0,4}?`;
 /**
@@ -596,18 +617,33 @@ const HOUSE_NUMBER_WORDS = [
 /** Words that make up a spelled-out house number (up to four of them). */
 const MAX_HOUSE_NUMBER_WORDS = 4;
 const HOUSE_NUMBER_WORD = `${anyCase(oneOf(HOUSE_NUMBER_WORDS))}${TOKEN_END}`;
+/** One to four spelled-out number words, then the gap before the street. */
+const SPELLED_HOUSE_NUMBER =
+  `${HOUSE_NUMBER_WORD}(?:(?:-|${SPACE})${HOUSE_NUMBER_WORD}){0,${MAX_HOUSE_NUMBER_WORDS - 1}}` +
+  SPACE;
 /**
- * "One Hundred Main Street", "Twelve Oak St, Carmel, IN 46032", "sixteen hundred pennsylvania
- * avenue": one to four number words, then a named street with a distinctive type (abbreviated in
- * any case, or `Street`, `Avenue`, `Boulevard`, `Parkway`, `Highway`, `Terrace` in any case), and
- * the same post-direction, units and locality as a numeric address. A distinctive type keeps titles
- * such as "One Big Beautiful Bill" whole. Accepted residuals (M1-11): an everyday-word type or no
- * type ("One Microsoft Way") is not enough, because spelled numbers and those words are ordinary
- * prose.
+ * "One Hundred Main Street", "Twelve Oak St, Carmel, IN 46032", "one Main St": one to four number
+ * words, then a named street with a distinctive type (abbreviated in any case, or `Street`,
+ * `Avenue`, `Boulevard`, `Parkway`, `Highway`, `Terrace` in any case), and the same post-direction,
+ * units and locality as a numeric address. When the number starts in capitals, any such street
+ * counts. When it starts in lowercase, the street name must be capitalised, or a state and ZIP must
+ * confirm it ("sixteen hundred pennsylvania avenue, washington, dc 20500"), because a lowercase
+ * "one" is prose: "found one district in St. Joseph County", "one of the cosponsors is Dr. Jane
+ * Doe" (M1-11 final pass). A distinctive type keeps titles such as "One Big Beautiful Bill" whole.
+ * Accepted residuals (M1-11): an everyday-word type or no type ("One Microsoft Way"), and an
+ * unconfirmed all-lowercase form ("sixteen hundred pennsylvania avenue"), are not enough;
+ * "One Hundred St. Louis fans" is a known false positive.
  */
 const SPELLED_HOUSE_NUMBER_ADDRESS =
-  `\\b${HOUSE_NUMBER_WORD}(?:(?:-|${SPACE})${HOUSE_NUMBER_WORD}){0,${MAX_HOUSE_NUMBER_WORDS - 1}}` +
-  `${SPACE}(?:${DIRECTIONAL}${SPACE})?${STREET_NAME}${DISTINCTIVE_SUFFIX}` +
+  String.raw`\b` +
+  oneOf([
+    `(?=[A-Z])${SPELLED_HOUSE_NUMBER}(?:${DIRECTIONAL}${SPACE})?${STREET_NAME}${DISTINCTIVE_SUFFIX}`,
+    `(?=[a-z])${SPELLED_HOUSE_NUMBER}(?:${DIRECTIONAL}${SPACE})?` +
+      oneOf([
+        `${CAPITALISED_STREET_NAME}${DISTINCTIVE_SUFFIX}`,
+        `${STREET_NAME}${DISTINCTIVE_SUFFIX}${STATE_AND_ZIP_AHEAD}`,
+      ]),
+  ]) +
   `${POST_DIRECTIONAL}${UNITS}${LOCALITY}`;
 
 /** A military post office and its "state": `APO`/`FPO`/`DPO`, then `AA`/`AE`/`AP`. */

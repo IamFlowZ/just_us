@@ -10,7 +10,7 @@ import { type BillTitleSample, billDisplayForm } from './bill-title-samples.js';
  *   case        := prefix address suffix                        (then one encoding)
  *   address     := numeric | spelled | military
  *   numeric     := house street [unit] [locality]
- *   spelled     := numword{1,3} named-distinctive [unit] [locality]
+ *   spelled     := numword{1,3} named-distinctive [unit] [locality | locality-confirmed]
  *   street      := [dir] name{1,3} distinctive-type             (any letter case)
  *                | [dir] Name{1,2} Everyday-type + locality-confirmed
  *                | Name{1,2} (typeless)          + locality-confirmed
@@ -390,13 +390,21 @@ function spelledHouseNumber(random: SeededRandom): AddressPart {
   return { text, sensitiveTokens: text.split(/[ -]/), allowsLowercase: true };
 }
 
+/**
+ * A spelled number in lowercase needs a capitalised street name or a confirmed locality, so the
+ * all-lowercase form is generated only with `", " city{1,3} ", " state " " zip`; any other locality
+ * forbids lowercase.
+ */
 function spelledAddress(random: SeededRandom, encoding: FuzzEncoding): AddressPart {
+  const locality = random.chance(1, 2)
+    ? confirmedLocality(random)
+    : { ...optionalLocality(random, encoding), allowsLowercase: false };
   return joinParts([
     spelledHouseNumber(random),
     { ...EMPTY_PART, text: ' ' },
     distinctiveStreet(random),
     optionalUnit(random),
-    optionalLocality(random, encoding),
+    locality,
   ]);
 }
 
@@ -518,17 +526,19 @@ function innocentFragment(random: SeededRandom, displayTitles: readonly string[]
 }
 
 /**
- * Display forms (`"<identifier> <title>"`) of recorded bills that the scrubber leaves whole,
- * short enough for an innocent line. Computed by the caller with the real scrubber, so the grammar
- * itself stays independent of it.
+ * Display forms (`"<identifier> <title>"`) of recorded bills that the bill-title test classifies as
+ * untouched (every identifier outside `alteredIdentifiers`, the pinned 6 and 12), short enough for
+ * an innocent line. Taken from that classification rather than from the scrubber itself, so a
+ * regression that alters one of them fails here as well as there.
  */
 export function innocentDisplayTitles(
   samples: readonly BillTitleSample[],
-  isKeptWhole: (text: string) => boolean,
+  alteredIdentifiers: ReadonlySet<string>,
 ): readonly string[] {
   return samples
+    .filter((sample) => !alteredIdentifiers.has(sample.identifier))
     .map(billDisplayForm)
-    .filter((display) => display.length <= MAX_INNOCENT_TITLE_LENGTH && isKeptWhole(display));
+    .filter((display) => display.length <= MAX_INNOCENT_TITLE_LENGTH);
 }
 
 /** One to three innocent fragments joined by "; " (a separator no address crosses). */
