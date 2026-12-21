@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_RECENT_ACTIVITY_LIMIT } from '../lookup/recent-activity.js';
 import {
   DEFAULT_RECENT_ACTIVITY_LIMIT,
   LOOKUP_USAGE,
@@ -130,5 +131,11 @@ describe('parseLookupArguments', () => {
     const again = parsed([STATEHOUSE]);
     expect(again.json).toBe(false);
     expect(again.limit).toBe(DEFAULT_RECENT_ACTIVITY_LIMIT);
+  });
+});
+
+describe('LOOKUP_USAGE', () => {
+  it('names the --limit range from MAX_RECENT_ACTIVITY_LIMIT', () => {
+    expect(LOOKUP_USAGE).toContain(`[--limit <0-${MAX_RECENT_ACTIVITY_LIMIT}>]`);
   });
 });

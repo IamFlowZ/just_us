@@ -57,7 +57,7 @@ function assertActivityLimit(limit: number): void {
 /**
  * Newest first by coalesce(sponsored_on, introduced_on), undated last; withdrawn and removed
  * sponsorships excluded. Ties break on the bill's latest action, then identifier, slug and source
- * key, so the order is total. limit ∈ 1..50, else RangeError.
+ * key, so the order is total. limit ∈ 1..MAX_RECENT_ACTIVITY_LIMIT, else RangeError.
  */
 export async function listRecentSponsorships(
   db: DatabaseExecutor,
@@ -100,7 +100,8 @@ export async function listRecentSponsorships(
 /**
  * Newest first by voted_on, then voted_at and roll-call number (nulls last), then the vote's
  * source id. Positions with legislator_id null never match. Removed positions, and positions on
- * removed votes, are excluded. Votes without a bill are kept (left join). limit ∈ 1..50.
+ * removed votes, are excluded. Votes without a bill are kept (left join). limit ∈
+ * 1..MAX_RECENT_ACTIVITY_LIMIT.
  */
 export async function listRecentVotePositions(
   db: DatabaseExecutor,
