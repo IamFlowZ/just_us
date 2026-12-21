@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-21T14:56:22.685Z",
+  "request": {
+    "method": "GET",
+    "url": "https://raw.githubusercontent.com/openstates/people/d69af5a338378c3c585347b4cb23568a51b30bc8/data/in/legislature/Mark-Genda-38ca634d-bbf0-42f3-bf01-4d6cdcb84bbd.yml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "content-length": "628",
+      "date": "Mon, 21 Dec 2026 14:56:22 GMT",
+      "etag": "W/\"a706cf07ba438ce85ce568c77df4bac1d75a04477764b55b4b429f3ce3cd85fc\"",
+      "cache-control": "max-age=300",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "id: ocd-person/38ca634d-bbf0-42f3-bf01-4d6cdcb84bbd\nname: Mark Genda\ngiven_name: Mark\nfamily_name: Genda\nparty:\n- name: Republican\nroles:\n- start_date: 2022-11-09\n  type: lower\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '41'\n"
+  }
+}

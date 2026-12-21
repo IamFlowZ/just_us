@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-21T14:56:05.174Z",
+  "request": {
+    "method": "GET",
+    "url": "https://raw.githubusercontent.com/openstates/people/d69af5a338378c3c585347b4cb23568a51b30bc8/data/in/legislature/Jeff-Ellington-613fe860-b0c3-4d2e-8af8-47a76ed5ebe9.yml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "content-length": "660",
+      "date": "Mon, 21 Dec 2026 14:56:05 GMT",
+      "etag": "W/\"2c9659a9ef43d26baf76d9ef045d70df5cc7ece86b12e9cfef9b4cc3f67dcd41\"",
+      "cache-control": "max-age=300",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "id: ocd-person/613fe860-b0c3-4d2e-8af8-47a76ed5ebe9\nname: Jeff Ellington\ngiven_name: Jeff\nfamily_name: Ellington\nparty:\n- name: Republican\nroles:\n- start_date: 2026-11-04\n  type: upper\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '39'\n- end_date: 2022-11-09\n  type: lower\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '62'\n"
+  }
+}

@@ -34,6 +34,10 @@ export const OPENSTATES_ERROR_CODES = {
   QUOTA_STOP: 'OPENSTATES_QUOTA_STOP',
   /** Open States still answered 429 after a minute-window wait: the daily quota is presumed spent. */
   RATE_LIMIT_PERSISTED: 'OPENSTATES_RATE_LIMIT_PERSISTED',
+  /** M2-17. A GitHub listing or raw file of openstates/people could not be fetched. */
+  PEOPLE_REPO_UNAVAILABLE: 'OPENSTATES_PEOPLE_REPO_UNAVAILABLE',
+  /** M2-17. A directory listing failed its schema, was truncated, or named a path outside the directory. */
+  PEOPLE_REPO_LISTING_INVALID: 'OPENSTATES_PEOPLE_REPO_LISTING_INVALID',
 } as const;
 /** One of the values of {@link OPENSTATES_ERROR_CODES}. */
 export type OpenStatesErrorCode =
@@ -273,5 +277,79 @@ export class OpenStatesRateLimitPersistedError extends JustUsError<
     });
     this.endpoint = input.endpoint;
     this.waitedMs = input.waitedMs;
+  }
+}
+
+/**
+ * M2-17. A request to GitHub for openstates/people failed: a miss (404, redirect, wrong content), a
+ * non-2xx after retries (GitHub's 403 rate limit included), a timeout or a network error. The run
+ * fails with nothing written, because every fetch precedes every write.
+ */
+export class OpenStatesPeopleRepoUnavailableError extends JustUsError<
+  typeof OPENSTATES_ERROR_CODES.PEOPLE_REPO_UNAVAILABLE
+> {
+  /** The public repository URL (listings carry `?ref=<sha>`, which is not a secret). */
+  readonly url: string;
+
+  constructor(input: {
+    readonly url: string;
+    /** The final HTTP status, when the exchange completed. */
+    readonly status?: number | undefined;
+    /** The HttpMiss kind, for a completed exchange without a usable body. */
+    readonly missKind?: string | undefined;
+    readonly cause?: unknown;
+  }) {
+    const outcome =
+      input.missKind !== undefined
+        ? `${input.missKind}${input.status === undefined ? '' : ` (HTTP ${input.status})`}`
+        : input.status !== undefined
+          ? `HTTP ${input.status}`
+          : 'the request failed';
+    super({
+      code: OPENSTATES_ERROR_CODES.PEOPLE_REPO_UNAVAILABLE,
+      message: `openstates/people is unavailable at ${input.url}: ${outcome}. GitHub allows 60 anonymous API requests per hour; re-run later.`,
+      cause: input.cause,
+      context: {
+        url: input.url,
+        ...(input.status === undefined ? {} : { status: input.status }),
+        ...(input.missKind === undefined ? {} : { missKind: input.missKind }),
+      },
+    });
+    this.url = input.url;
+  }
+}
+
+/** M2-17. Why a directory listing of openstates/people was refused. */
+export const PEOPLE_REPO_LISTING_PROBLEMS = [
+  'schema-mismatch',
+  'truncated',
+  'path-outside-directory',
+] as const;
+/** One of {@link PEOPLE_REPO_LISTING_PROBLEMS}. */
+export type PeopleRepoListingProblem = (typeof PEOPLE_REPO_LISTING_PROBLEMS)[number];
+
+/** M2-17. A directory listing we cannot trust to be the whole directory at the commit. */
+export class OpenStatesPeopleRepoListingError extends JustUsError<
+  typeof OPENSTATES_ERROR_CODES.PEOPLE_REPO_LISTING_INVALID
+> {
+  readonly directory: string;
+  readonly commit: string;
+  readonly problem: PeopleRepoListingProblem;
+
+  constructor(input: {
+    readonly directory: string;
+    readonly commit: string;
+    readonly problem: PeopleRepoListingProblem;
+    /** A schema summary or the offending entry name; never a file body. */
+    readonly detail: string;
+  }) {
+    super({
+      code: OPENSTATES_ERROR_CODES.PEOPLE_REPO_LISTING_INVALID,
+      message: `The openstates/people listing of ${input.directory} at ${input.commit} is unusable (${input.problem}): ${input.detail}`,
+      context: { ...input },
+    });
+    this.directory = input.directory;
+    this.commit = input.commit;
+    this.problem = input.problem;
   }
 }

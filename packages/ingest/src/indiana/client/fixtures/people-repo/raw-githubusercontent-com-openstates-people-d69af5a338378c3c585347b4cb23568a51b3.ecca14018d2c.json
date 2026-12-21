@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-21T14:55:59.197Z",
+  "request": {
+    "method": "GET",
+    "url": "https://raw.githubusercontent.com/openstates/people/d69af5a338378c3c585347b4cb23568a51b30bc8/data/in/retired/Greg-Walker-0bee6f8c-db8b-4e92-8bd4-799c71c55c2c.yml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "content-length": "747",
+      "date": "Mon, 21 Dec 2026 14:55:59 GMT",
+      "etag": "W/\"805bb814860569214a039722c8a3b05a09360ac2a05ce3efbe1514e585ffd7cd\"",
+      "cache-control": "max-age=300",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "id: ocd-person/0bee6f8c-db8b-4e92-8bd4-799c71c55c2c\nname: Greg Walker\ngiven_name: Greg\nfamily_name: Walker\nparty:\n- name: Republican\nroles:\n- type: upper\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '41'\n  end_date: 2026-12-16\n"
+  }
+}

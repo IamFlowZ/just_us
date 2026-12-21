@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-21T14:56:27.185Z",
+  "request": {
+    "method": "GET",
+    "url": "https://raw.githubusercontent.com/openstates/people/d69af5a338378c3c585347b4cb23568a51b30bc8/data/in/legislature/Michelle-Davis-7580d002-efd7-461a-80ee-06c82ab0db71.yml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "content-length": "737",
+      "date": "Mon, 21 Dec 2026 14:56:27 GMT",
+      "etag": "W/\"8848022f5cd043600e9c08d8cfcfba341359f3f9ad9fc58161c1d7ea9ea135b3\"",
+      "cache-control": "max-age=300",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "id: ocd-person/7580d002-efd7-461a-80ee-06c82ab0db71\nname: Michelle Davis\ngiven_name: Michelle\nfamily_name: Davis\nparty:\n- name: Republican\nroles:\n- start_date: 2026-11-04\n  type: upper\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '41'\n"
+  }
+}

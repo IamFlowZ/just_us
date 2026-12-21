@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-21T14:55:44.195Z",
+  "request": {
+    "method": "GET",
+    "url": "https://raw.githubusercontent.com/openstates/people/d69af5a338378c3c585347b4cb23568a51b30bc8/data/in/legislature/Craig-Snow-d9c1cb89-9943-4afd-9353-8c771dcac356.yml"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "text/plain; charset=utf-8",
+      "content-length": "717",
+      "date": "Mon, 21 Dec 2026 14:55:44 GMT",
+      "etag": "W/\"e0e8f9fabe495e0fe2c1975e757240e59bb83d41a42b8fa07b6cf4d8c38058b7\"",
+      "cache-control": "max-age=300",
+      "x-cache": "MISS"
+    },
+    "bodyEncoding": "utf8",
+    "body": "id: ocd-person/d9c1cb89-9943-4afd-9353-8c771dcac356\nname: Craig Snow\ngiven_name: Craig\nfamily_name: Snow\nparty:\n- name: Republican\nroles:\n- start_date: 2022-11-09\n  type: lower\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '22'\n- start_date: 2020-11-04\n  end_date: 2022-11-08\n  type: lower\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '22'\n- start_date: 2020-11-04\n  end_date: 2022-11-09\n  type: lower\n  jurisdiction: ocd-jurisdiction/country:us/state:in/government\n  district: '18'\n"
+  }
+}
