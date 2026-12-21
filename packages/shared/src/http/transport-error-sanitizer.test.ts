@@ -8,6 +8,7 @@ import {
   SanitizedTransportError,
   sanitizeThrownValue,
   stripQuerySecrets,
+  UNREADABLE_TRANSPORT_ERROR_MESSAGE,
 } from './transport-error-sanitizer.js';
 
 // Invented values only: a made-up street, and a point near (not at) any residence.
@@ -269,7 +270,32 @@ describe('sanitizeThrownValue', () => {
       },
     });
     const copy = sanitizeThrownValue(hostile, secrets) as SanitizedTransportError;
-    expect(copy.message).toBe('');
+    expect(copy.message).toBe(UNREADABLE_TRANSPORT_ERROR_MESSAGE);
+    expect(copy.stack).toBe(`Error: ${UNREADABLE_TRANSPORT_ERROR_MESSAGE}`);
+  });
+
+  it('never throws on a Proxy whose every trap throws, and never reads its text', () => {
+    const proxy = new Proxy(new TypeError('fetch failed'), {
+      get(): never {
+        throw new Error(`trap ${COORDINATES_URL.href}`);
+      },
+      getPrototypeOf(): never {
+        throw new Error(`trap ${COORDINATES_URL.href}`);
+      },
+    });
+    const copy = sanitizeThrownValue(proxy, secrets) as SanitizedTransportError;
+    expect(copy).toBeInstanceOf(SanitizedTransportError);
+    expect(copy.message).toBe('[object Unknown]');
+  });
+
+  it('strips name and string code like the message', () => {
+    const original = Object.assign(new Error('refused'), { code: `E_${COORDINATES_URL.search}` });
+    original.name = `ProxyError(${COORDINATES_URL.href})`;
+    const copy = sanitizeThrownValue(original, secrets) as SanitizedTransportError;
+    expect(copy.name).toBe(
+      `ProxyError(https://geocoding.geo.census.gov/geocoder/geographies/coordinates${QUERY_WITHHELD_MARKER})`,
+    );
+    expect(copy.code).toBe(`E_${QUERY_WITHHELD_MARKER}`);
   });
 
   it('returns every value by reference when there are no secrets', () => {
@@ -291,6 +317,36 @@ describe('sanitizeThrownValue', () => {
     expect((copy as SanitizedTransportError).message).toBe(
       `all attempts failed for ${QUERY_WITHHELD_MARKER}`,
     );
+  });
+});
+
+describe('sanitizeThrownValue on partly decoded echoes (fix-pass amendment 1)', () => {
+  const secrets = collectQuerySecrets(addressUrl());
+
+  it.each([
+    ['%20 and + mixed, one comma escaped', '200%20Example+Ave, Indianapolis%2C IN'],
+    ['spaces literal, commas escaped', '200 Example Ave%2C Indianapolis%2C IN'],
+    ['escaped twice', '200%2520Example%2520Ave%252C%2520Indianapolis%252C%2520IN'],
+    ['lower-case hex', '200%20example%20ave%2c%20indianapolis%2c%20in'],
+  ])('withholds an echo with %s', (_label, echo) => {
+    const copy = sanitizeThrownValue(new Error(`no route for ${echo}`), secrets) as Error;
+    expect(copy.message).toBe(`no route for ${QUERY_WITHHELD_MARKER}`);
+    expect(copy.stack).toContain(`no route for ${QUERY_WITHHELD_MARKER}`);
+    expect(copy.stack?.toLowerCase()).not.toContain('example');
+  });
+
+  it('keeps a message with escapes but no echo byte for byte', () => {
+    const text = 'proxy said 50%25 of a+b failed';
+    expect((sanitizeThrownValue(new Error(text), secrets) as Error).message).toBe(text);
+  });
+
+  it('decodes malformed escapes tolerantly, without throwing', () => {
+    const copy = sanitizeThrownValue(
+      new Error(`bad %E0%A4 then 200%20Example+Ave%2C+Indianapolis, IN`),
+      secrets,
+    ) as Error;
+    expect(copy.message).not.toContain('Example');
+    expect(copy.message).toContain(QUERY_WITHHELD_MARKER);
   });
 });
 

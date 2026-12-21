@@ -131,27 +131,105 @@ export function stripQuerySecrets(text: string, secrets: readonly string[]): str
   return text.replace(pattern, QUERY_WITHHELD_MARKER);
 }
 
-/** Reads `object[key]`, or undefined when a getter or proxy trap throws. */
-function readPropertySafely(object: object, key: PropertyKey): unknown {
+/**
+ * `message` of the copy when the original's own `message` cannot be read (a throwing getter or Proxy trap,
+ * whose own error text could echo the URL and is never looked at).
+ */
+export const UNREADABLE_TRANSPORT_ERROR_MESSAGE = 'transport error (unreadable)' as const;
+
+/** Description of a non-Error thrown value when neither `String(value)` nor the Object tag can be read. */
+const UNDESCRIBABLE_VALUE = '[object Unknown]' as const;
+
+/** A run of percent escapes, e.g. `%2C` or the UTF-8 bytes `%C3%A9`. */
+const PERCENT_ESCAPE_RUN = /(?:%[0-9A-Fa-f]{2})+/g;
+const PERCENT_ESCAPE = /%([0-9A-Fa-f]{2})/g;
+const HEXADECIMAL_RADIX = 16;
+
+/** Rounds of percent-decoding applied to a haystack: one for an echo, one for an echo of an echo. */
+const PERCENT_DECODING_ROUNDS = 2;
+
+/** One round of percent-decoding that never throws: malformed UTF-8 becomes U+FFFD (TextDecoder, non-fatal). */
+function decodePercentEscapesTolerantly(text: string): string {
+  const decoder = new TextDecoder();
+  return text.replace(PERCENT_ESCAPE_RUN, (run) => {
+    const bytes = Array.from(run.matchAll(PERCENT_ESCAPE), (match) =>
+      Number.parseInt(match[1] ?? '', HEXADECIMAL_RADIX),
+    );
+    return decoder.decode(Uint8Array.from(bytes));
+  });
+}
+
+/** `+` read as a space, then percent escapes decoded twice: the haystack form of a partly decoded echo. */
+function normalizeEscapes(text: string): string {
+  let normalized = text.replaceAll('+', ' ');
+  for (let round = 0; round < PERCENT_DECODING_ROUNDS; round += 1) {
+    normalized = decodePercentEscapesTolerantly(normalized);
+  }
+  return normalized;
+}
+
+/**
+ * Strips a transport error's text: first the raw forms, then, on the escape-normalised text, the decoded
+ * forms, so an echo a proxy only partly decoded (`200%20Example+Ave, Indianapolis%2C IN`) is caught too
+ * (fix-pass amendment 1). The normalised text is kept only when it revealed a secret, so a message without
+ * any echo comes back byte for byte.
+ */
+function stripTransportText(text: string, secrets: readonly string[]): string {
+  const rawStripped = stripQuerySecrets(text, secrets);
+  const normalized = normalizeEscapes(rawStripped);
+  if (normalized === rawStripped) {
+    return rawStripped;
+  }
+  const normalizedStripped = stripQuerySecrets(normalized, secrets);
+  return normalizedStripped === normalized ? rawStripped : normalizedStripped;
+}
+
+type PropertyRead =
+  | { readonly readable: true; readonly value: unknown }
+  | { readonly readable: false };
+
+/** Reads `object[key]`; a throwing getter or Proxy trap is reported, never rethrown or inspected. */
+function readPropertySafely(object: object, key: PropertyKey): PropertyRead {
   try {
-    return Reflect.get(object, key);
+    return { readable: true, value: Reflect.get(object, key) };
   } catch {
-    return undefined;
+    return { readable: false };
   }
 }
 
 function readStringProperty(object: object, key: PropertyKey): string | undefined {
-  const value = readPropertySafely(object, key);
-  return typeof value === 'string' ? value : undefined;
+  const read = readPropertySafely(object, key);
+  return read.readable && typeof read.value === 'string' ? read.value : undefined;
 }
 
-/** `String(value)`, falling back to the Object.prototype tag (as serializeError does) when that throws. */
+/** `instanceof Error`, false when a Proxy's getPrototypeOf trap throws. */
+function isErrorSafely(value: unknown): value is Error {
+  try {
+    return value instanceof Error;
+  } catch {
+    return false;
+  }
+}
+
+/** `String(value)`, then the Object.prototype tag (as serializeError does), then a fixed text; never throws. */
 function describeNonError(value: unknown): string {
   try {
     return String(value);
   } catch {
-    return Object.prototype.toString.call(value);
+    try {
+      return Object.prototype.toString.call(value);
+    } catch {
+      return UNDESCRIBABLE_VALUE;
+    }
   }
+}
+
+function readMessage(error: Error, secrets: readonly string[]): string {
+  const read = readPropertySafely(error, 'message');
+  if (!read.readable) {
+    return UNREADABLE_TRANSPORT_ERROR_MESSAGE;
+  }
+  return typeof read.value === 'string' ? stripTransportText(read.value, secrets) : '';
 }
 
 function copyErrorAtDepth(
@@ -160,10 +238,15 @@ function copyErrorAtDepth(
   depth: number,
   visited: ReadonlySet<object>,
 ): SanitizedTransportError {
-  const name = readStringProperty(error, 'name') ?? FALLBACK_ERROR_NAME;
-  const message = stripQuerySecrets(readStringProperty(error, 'message') ?? '', secrets);
+  const name = stripTransportText(
+    readStringProperty(error, 'name') ?? FALLBACK_ERROR_NAME,
+    secrets,
+  );
+  const message = readMessage(error, secrets);
   const originalStack = readStringProperty(error, 'stack');
-  const rawCause = readPropertySafely(error, 'cause');
+  const originalCode = readStringProperty(error, 'code');
+  const causeRead = readPropertySafely(error, 'cause');
+  const rawCause = causeRead.readable ? causeRead.value : undefined;
   const nextVisited = new Set([...visited, error]);
   const causeIsRevisit =
     typeof rawCause === 'object' && rawCause !== null && nextVisited.has(rawCause);
@@ -173,13 +256,14 @@ function copyErrorAtDepth(
       : sanitizeAtDepth(rawCause, secrets, depth + 1, nextVisited);
   return new SanitizedTransportError({
     name,
-    code: readStringProperty(error, 'code'),
+    code: originalCode === undefined ? undefined : stripTransportText(originalCode, secrets),
     message,
     cause,
+    // An unreadable message means the stack (which repeats it) is not trusted either.
     stack:
-      originalStack === undefined
+      originalStack === undefined || message === UNREADABLE_TRANSPORT_ERROR_MESSAGE
         ? `${name}: ${message}`
-        : stripQuerySecrets(originalStack, secrets),
+        : stripTransportText(originalStack, secrets),
   });
 }
 
@@ -189,14 +273,14 @@ function sanitizeAtDepth(
   depth: number,
   visited: ReadonlySet<object>,
 ): unknown {
-  if (thrown instanceof Error) {
+  if (isErrorSafely(thrown)) {
     return copyErrorAtDepth(thrown, secrets, depth, visited);
   }
   if (typeof thrown === 'string') {
-    return stripQuerySecrets(thrown, secrets);
+    return stripTransportText(thrown, secrets);
   }
   if ((typeof thrown === 'object' && thrown !== null) || typeof thrown === 'function') {
-    const message = stripQuerySecrets(describeNonError(thrown), secrets);
+    const message = stripTransportText(describeNonError(thrown), secrets);
     return new SanitizedTransportError({
       name: NON_ERROR_NAME,
       code: undefined,
@@ -210,8 +294,12 @@ function sanitizeAtDepth(
 }
 
 /**
- * Pure; never mutates `thrown` or any link of its chain.
- * - Error → SanitizedTransportError (name, string code, stripped message and stack, sanitised cause, recursively;
+ * Pure; never mutates `thrown` or any link of its chain, and never throws.
+ * Every text (name, string code, message, stack, strings) is stripped of the raw secrets, then, when its
+ * escape-normalised form (`+` as space, percent escapes decoded twice, tolerantly) reveals a secret, carried in
+ * that normalised form with the secret stripped.
+ * - Error → SanitizedTransportError (stripped name, string code, message and stack, sanitised cause, recursively;
+ *   a `message` that cannot be read becomes UNREADABLE_TRANSPORT_ERROR_MESSAGE with a frameless stack;
  *   the link at depth MAX_SANITIZED_CAUSE_DEPTH gets no cause, exactly where serializeError stops; a revisited
  *   link ends the chain);
  * - string → stripped string;
