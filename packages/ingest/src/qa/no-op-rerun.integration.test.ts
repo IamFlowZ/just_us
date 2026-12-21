@@ -41,6 +41,20 @@ async function runIds(): Promise<ReadonlySet<string>> {
   );
 }
 
+/**
+ * M2-18 U1: the loaders' SQL re-check never disagreed with the mappers in any run so far (the key
+ * is written only when non-zero).
+ */
+async function expectNoLatestActionCorrections(): Promise<void> {
+  const rows = await database.db
+    .select({ scope: ingestRuns.scope, counts: ingestRuns.counts })
+    .from(ingestRuns);
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) {
+    expect(row.counts ?? {}, row.scope).not.toHaveProperty('latestActionsCorrected');
+  }
+}
+
 /** The counts of every ingest_runs row not in `before`. */
 async function runCountsSince(before: ReadonlySet<string>) {
   const rows = await database.db
@@ -129,6 +143,7 @@ describe('a federal re-run is a no-op (members, House and Senate votes)', () => 
         run.scope,
       ).toEqual({ inserted: 0, updated: 0, removed: 0, restored: 0, failed: 0, failedByKind: {} });
     }
+    await expectNoLatestActionCorrections();
   });
 });
 
@@ -165,5 +180,6 @@ describe('an Indiana re-run of the same bulk archive is a no-op', () => {
         run.scope,
       ).toEqual({ inserted: 0, updated: 0, removed: 0, restored: 0 });
     }
+    await expectNoLatestActionCorrections();
   });
 });

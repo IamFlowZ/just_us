@@ -136,6 +136,12 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
       // Every failed person failed its schema (M1-08 S2: failedByKind sums to failed).
       ...optionalRunCounts({
         failureKinds: Array.from({ length: roster.failed }, () => PERSON_SCHEMA_FAILURE_KIND),
+        // M2-18 U2: refused source URLs (each already logged as a mapping issue).
+        rejectedUrls: roster.drafts.reduce(
+          (total, draft) =>
+            total + draft.issues.filter((issue) => issue.kind === 'rejected-url').length,
+          0,
+        ),
       }),
     };
     if (!context.dryRun) {

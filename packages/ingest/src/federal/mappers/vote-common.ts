@@ -1,5 +1,6 @@
 /** Pieces shared by the house-vote and Clerk vote mappers. Pure. */
 import type { VoteDocument, VoteOption } from '@just-us/db';
+import type { RejectedUrl } from '../../common/rejected-url.js';
 import type { BillKey } from '../bill-types.js';
 import type { CongressSession } from '../calendar.js';
 import type { VoteLinkedBillRow, VotePositionDraft, VoteRow } from './records.js';
@@ -13,6 +14,8 @@ export interface MappedVote {
   readonly positions: readonly VotePositionDraft[];
   readonly unresolvedCount: number;
   readonly via: 'congress-gov' | 'house-clerk';
+  /** M2-18 U2. Source URLs refused (the field was nulled). Built URLs are never checked. */
+  readonly rejectedUrls: readonly RejectedUrl[];
 }
 
 /** Context of the vote mappers. */

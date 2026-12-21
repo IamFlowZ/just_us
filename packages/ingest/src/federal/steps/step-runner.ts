@@ -127,6 +127,8 @@ export function loadedOutcome(
     readonly seenUpdate?: Date | null;
     /** M1-12 §12. false: the item was not fetched this run (it never counts as retried). */
     readonly fetched?: false;
+    /** M2-18 U2. Source URLs the mapper refused for this item. */
+    readonly rejectedUrls?: number;
   } = {},
 ): ItemOutcome {
   return {
@@ -139,6 +141,10 @@ export function loadedOutcome(
     removed: load.removed,
     restored: load.restored,
     ...(extra.fetched === false ? { fetched: false } : {}),
+    ...(load.latestActionCorrected === true ? { latestActionCorrected: true } : {}),
+    ...(extra.rejectedUrls !== undefined && extra.rejectedUrls > 0
+      ? { rejectedUrls: extra.rejectedUrls }
+      : {}),
   };
 }
 

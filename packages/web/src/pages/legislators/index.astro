@@ -10,11 +10,11 @@ import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { todayInIndiana } from '@/server/build-date';
 import { readDataFreshness } from '@/server/data-freshness';
+import { withErrorCodeAsync } from '@/server/error-code-in-message';
 import { toLegislatorIndexModel } from '@/server/legislator-index/legislator-index-model';
 import { getSitePages } from '@/server/site-pages';
-import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 
-const model = await withErrorCodeInMessage(async () => {
+const model = await withErrorCodeAsync(async () => {
   const { legislators } = await getSitePages();
   return toLegislatorIndexModel(legislators, todayInIndiana(new Date()));
 });

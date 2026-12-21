@@ -13,14 +13,17 @@ import {
   type LoadOutcomeCounts,
   markRowsRemoved,
   notRemoved,
+  recomputeLatestActions,
   replaceChildSet,
   sponsorships,
   type UpsertOutcome,
   upsertBySourceKey,
   votePositions,
   votes,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { LATEST_ACTION_TIE_BREAK_BY_SOURCE } from '../../common/latest-action-rule.js';
 import { OpenStatesVoteKeyConflictError, type VoteKeyConflict } from '../errors.js';
 import type { BillBundle } from '../map/map-bill.js';
 import type { ExistingBillState } from './read-existing-bill-state.js';
@@ -113,6 +116,11 @@ export interface BillLoadOutcome {
   readonly billOutcome: UpsertOutcome;
   readonly sponsorships: ChildSetCounts;
   readonly actions: ChildSetCounts;
+  /**
+   * The in-transaction recompute rewrote latest_action_* (M2-18 U1). False in steady state: true
+   * means the mapper's rule and the SQL rule disagreed, which is a bug to file.
+   */
+  readonly latestActionCorrected: boolean;
   readonly versions: ChildSetCounts;
   /** What happened to the bill's LSA digest (M2-11). */
   readonly digest: IndianaDigestOutcome;
@@ -212,7 +220,8 @@ async function findVotesMovingHere(
 /**
  * In one transaction (after the per-bill advisory lock):
  *  1. upsertBySourceKey(bills) → the bill id;
- *  2. replaceChildSet for sponsorships, actions and versions (keyed by `source_key`), then the
+ *  2. replaceChildSet for sponsorships, actions and versions (keyed by `source_key`), the bill's
+ *     latest action re-checked against its live actions (`recomputeLatestActions`, M2-18), then the
  *     bill's LSA digest onto its latest live version (`reconcileIndianaDigest`, M2-11);
  *  3. when the bundle carries votes: an incoming key that is live under another bill throws
  *     OpenStatesVoteKeyConflictError, rolling the whole bill back (the step counts a load-conflict)
@@ -229,7 +238,7 @@ export async function loadBillBundle(
   bundle: BillBundle,
   existing: ExistingBillState | null,
 ): Promise<BillLoadOutcome> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     await transaction.execute(
       sql`select pg_advisory_xact_lock(${INDIANA_BILL_ADVISORY_LOCK_NAMESPACE}, hashtext(${bundle.bill.sourceId}))`,
     );
@@ -260,6 +269,12 @@ export async function loadBillBundle(
         managedColumns: ACTION_MANAGED_COLUMNS,
       }),
     );
+    // The live action set is now exactly the incoming set, so the mapper's latest action should
+    // already match; a change here means the mapper and the SQL rule disagree (counted, M2-18 U1).
+    const latestActionRecompute = await recomputeLatestActions(transaction, {
+      tieBreak: LATEST_ACTION_TIE_BREAK_BY_SOURCE.openstates,
+      scope: { kind: 'bill', billId },
+    });
     const versionReplacement = await replaceChildSet(transaction, {
       table: billVersions,
       parentColumn: billVersions.billId,
@@ -280,6 +295,7 @@ export async function loadBillBundle(
       billOutcome: bill.outcome,
       sponsorships: sponsorshipCounts,
       actions: actionCounts,
+      latestActionCorrected: latestActionRecompute.changed > 0,
       versions: toCounts(versionReplacement),
       digest: digestOutcome,
     };

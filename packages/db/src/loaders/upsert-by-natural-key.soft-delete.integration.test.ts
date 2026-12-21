@@ -14,6 +14,7 @@ import { withDeletesForbidden } from '../testing/forbid-deletes.js';
 import { createRecordingDatabase } from '../testing/recording-database.js';
 import { singleRow } from '../testing/rows.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { markRowsRemoved } from './mark-rows-removed.js';
 import { upsertByNaturalKey } from './upsert-by-natural-key.js';
 
@@ -205,7 +206,7 @@ describe('upsertByNaturalKey: soft deletes (design rule 6)', () => {
     ] as const;
     const enterAddress = (resolvedDistrictIds: ReadonlyArray<string>) =>
       forbidDeletes(() =>
-        testDatabase.db.transaction(async (transaction) => {
+        withTransaction(testDatabase.db, async (transaction) => {
           const { removedKeys } = await markRowsRemoved(transaction, {
             table: subscriberDistricts,
             scope: [{ column: subscriberDistricts.subscriberId, value: subscriberId }],

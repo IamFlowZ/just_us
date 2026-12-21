@@ -10,6 +10,7 @@ import type {
   VotePositionInsert,
 } from '@just-us/db';
 import { err, ok, type Result } from '@just-us/shared';
+import { firstAcceptedUrl } from '../../common/rejected-url.js';
 import { hasExplicitOffset, parseOpenStatesInstant } from '../client/instants.js';
 import {
   OPENSTATES_CHAMBER_BY_ORG_CLASSIFICATION,
@@ -31,7 +32,7 @@ import {
 } from '../resolve/voter-directory.js';
 import { isIsoDate } from './calendar-dates.js';
 import { computeVoteContentSha256 } from './content-hash.js';
-import type { BillFailureKind, MappingIssue } from './mapping-issues.js';
+import { type BillFailureKind, type MappingIssue, rejectedUrlIssue } from './mapping-issues.js';
 import { classifyMotionKind, findRollCallAction, type MotionKindBasis } from './motion-kind.js';
 import { normalizeNameKey } from './names.js';
 import type { OwnedColumns } from './owned-columns.js';
@@ -415,6 +416,11 @@ export function mapVoteRecord(
     }
   }
 
+  const sourceUrl = firstAcceptedUrl('vote.source_url', [
+    key.rollCall?.pdfUrl,
+    vote.sources[0]?.url,
+  ]);
+  issues.push(...sourceUrl.rejected.map(rejectedUrlIssue));
   return ok({
     bundle: {
       vote: {
@@ -435,7 +441,7 @@ export function mapVoteRecord(
         noCount: counts.noCount,
         presentCount: counts.presentCount,
         notVotingCount: counts.notVotingCount,
-        sourceUrl: key.rollCall?.pdfUrl ?? vote.sources[0]?.url ?? null,
+        sourceUrl: sourceUrl.url,
         contentSha256: computeVoteContentSha256(vote, context.billSourceId),
         raw: vote.raw,
       },

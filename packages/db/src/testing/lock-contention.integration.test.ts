@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { Database, DatabaseExecutor } from '../client.js';
 import { legislativeSessions } from '../schema/legislation.js';
+import { withTransaction } from '../with-transaction.js';
 import { runWritersBehindLocks } from './lock-contention.js';
 import { singleRow } from './rows.js';
 import { resolveTestDatabaseConnectionString } from './test-database.js';
@@ -145,7 +146,7 @@ describe('runWritersBehindLocks', () => {
     expect(failure).toBe(stageFailure);
     expect(Date.now() - startedAt).toBeLessThan(STAGE_FAILURE_UPPER_BOUND_MILLIS);
     // Stage 1's holder committed: its row lock is gone, so NOWAIT gets it at once.
-    const locked = await testDatabase.db.transaction((transaction) =>
+    const locked = await withTransaction(testDatabase.db, (transaction) =>
       transaction
         .select({ name: legislativeSessions.name })
         .from(legislativeSessions)

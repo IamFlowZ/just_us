@@ -21,6 +21,7 @@ import {
 import { classifyItemError, SourceUnavailableError } from '../../common/errors.js';
 import { failureKindOf } from '../../common/failure-kinds.js';
 import type { ItemResult, ItemTag } from '../../common/item-results.js';
+import { logRejectedUrls } from '../../common/rejected-url.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { resolveSince } from '../../common/watermark.js';
 import { type CongressSession, sessionsToIngest, sessionYear } from '../calendar.js';
@@ -107,11 +108,13 @@ async function loadMapped(
   tags: readonly ItemTag[],
   seenUpdate: Date | null,
 ): Promise<ItemOutcome> {
+  logRejectedUrls(run.deps.logger, mapped.vote.sourceId, mapped.rejectedUrls);
   const loaded = await run.deps.writer.loadVote(mapped, known);
   return loadedOutcome(loaded, {
     tags: withBillCreated(tags, loaded.createdBill),
     unresolved: mapped.unresolvedCount,
     seenUpdate,
+    rejectedUrls: mapped.rejectedUrls.length,
   });
 }
 

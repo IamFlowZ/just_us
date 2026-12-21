@@ -10,14 +10,14 @@ import VotePageBody from '@/components/vote/vote-page-body.astro';
 import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
+import { withErrorCodeAsync } from '@/server/error-code-in-message';
 import { publishedLinkBuilders } from '@/server/published-link-builders';
 import { getSitePages } from '@/server/site-pages';
-import { withErrorCodeInMessage } from '@/server/static-paths-errors';
 import type { VotePageModel } from '@/server/vote-page/vote-page-model';
 import { toVoteStaticPaths } from '@/server/vote-page/vote-static-paths';
 
 export const getStaticPaths = (() =>
-  withErrorCodeInMessage(async () => {
+  withErrorCodeAsync(async () => {
     const { votes } = await getSitePages();
     return [...toVoteStaticPaths(votes, publishedLinkBuilders())];
   })) satisfies GetStaticPaths;

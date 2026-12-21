@@ -7,12 +7,15 @@ import {
   bills,
   billVersions,
   type DatabaseExecutor,
+  recomputeLatestActions,
   replaceChildSet,
   sponsorships,
   upsertBySourceKey,
+  withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { combineItemOutcome } from '../../common/item-results.js';
+import { LATEST_ACTION_TIE_BREAK_BY_SOURCE } from '../../common/latest-action-rule.js';
 import type { HydratedBillRecord } from '../mappers/bill-detail-mapper.js';
 import type { PartialBillRecord } from '../mappers/member-legislation-mapper.js';
 import { reconcileCrsSummaries } from './crs-summary-loader.js';
@@ -82,7 +85,7 @@ export async function loadPartialBill(
   if (stored !== undefined && isPartialBillUnchanged(stored, record)) {
     return UNCHANGED_LOAD;
   }
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const [bill] = await upsertBySourceKey(transaction, bills, [record.bill], {
       managedColumns: PARTIAL_BILL_MANAGED_COLUMNS,
     });
@@ -107,7 +110,7 @@ export async function loadPartialBill(
 
 /**
  * Hydration's write, in one transaction: the bill, then sponsorships, actions and versions as sets
- * (soft deletes), the M3 text columns reset only for versions whose `text_url` changed, then the CRS
+ * (soft deletes), the latest action re-checked against the live actions (M2-18), the M3 text columns reset only for versions whose `text_url` changed, then the CRS
  * summaries. A hydrated write always moves `detail_fetched_at`, so the outcome is `updated` (or
  * `inserted`).
  */
@@ -115,7 +118,7 @@ export async function loadHydratedBill(
   executor: DatabaseExecutor,
   record: HydratedBillRecord,
 ): Promise<LoadResult> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const [bill] = await upsertBySourceKey(transaction, bills, [record.bill], {
       managedColumns: HYDRATED_BILL_MANAGED_COLUMNS,
     });
@@ -142,6 +145,12 @@ export async function loadHydratedBill(
         billId,
       })),
       managedColumns: ACTION_MANAGED_COLUMNS,
+    });
+    // The live action set is now exactly the incoming set, so this agrees with the mapper unless the
+    // two rules drift apart (counted as latestActionsCorrected, M2-18 U1).
+    const latestActionRecompute = await recomputeLatestActions(transaction, {
+      tieBreak: LATEST_ACTION_TIE_BREAK_BY_SOURCE.congress_gov,
+      scope: { kind: 'bill', billId },
     });
     // Reads removed versions too (the loaders' job): a restored version with a new URL is reset as well.
     const storedVersions = await transaction
@@ -186,6 +195,7 @@ export async function loadHydratedBill(
       outcome: combineItemOutcome(bill.outcome, children),
       removed: children.reduce((total, child) => total + child.removedCount, 0),
       restored: children.reduce((total, child) => total + child.restoredCount, 0),
+      ...(latestActionRecompute.changed > 0 ? { latestActionCorrected: true as const } : {}),
     };
   });
 }

@@ -12,6 +12,7 @@ import { votes } from '../schema/votes.js';
 import { withDeletesForbidden } from '../testing/forbid-deletes.js';
 import { singleRow } from '../testing/rows.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { markRowsRemoved } from './mark-rows-removed.js';
 
 /** The tables these tests write; a DELETE on either fails the test. */
@@ -138,7 +139,7 @@ describe('markRowsRemoved', () => {
     await createVotes(sessionId, billId, 'openstates', ['V1', 'V2', 'V3']);
 
     const stamps = await forbidDeletes(() =>
-      testDatabase.db.transaction(async (transaction) => {
+      withTransaction(testDatabase.db, async (transaction) => {
         // Later than the transaction's start, so a statement or clock time would differ.
         await new Promise((resolve) => setTimeout(resolve, 5));
         await markStaleVotes(transaction, billId, ['V1']);

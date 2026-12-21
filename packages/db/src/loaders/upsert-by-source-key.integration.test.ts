@@ -6,6 +6,7 @@ import { ingestRuns } from '../schema/operations.js';
 import { type LegislatorInsert, legislators } from '../schema/people.js';
 import { singleRow } from '../testing/rows.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { type ManagedColumnKey, managedColumnsFromPayload } from './managed-columns.js';
 import { type SourceKeyFields, upsertBySourceKey } from './upsert-by-source-key.js';
 
@@ -204,7 +205,7 @@ describe('upsertBySourceKey', () => {
 
   it('participates in the caller transaction', async () => {
     await expect(
-      testDatabase.db.transaction(async (transaction) => {
+      withTransaction(testDatabase.db, async (transaction) => {
         await upsertBySourceKey(transaction, legislators, [legislatorRow('B001')], managed);
         transaction.rollback();
       }),
@@ -392,7 +393,7 @@ describe('upsertBySourceKey', () => {
     });
 
     it('reports outcomes correctly inside a caller transaction (a savepoint)', async () => {
-      const outcomes = await testDatabase.db.transaction(async (transaction) => {
+      const outcomes = await withTransaction(testDatabase.db, async (transaction) => {
         const first = await upsertBySourceKey(
           transaction,
           legislators,

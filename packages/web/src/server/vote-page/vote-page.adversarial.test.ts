@@ -9,12 +9,12 @@ import {
   NO_PAGE_TYPES_BUILT,
 } from '../../testing/published-links-for-tests.js';
 import { loadVoteFixture } from '../../testing/vote-fixtures.js';
+import { withErrorCodeAsync } from '../error-code-in-message.js';
 import { WebRouteKeyInvalidError } from '../errors.js';
 import { PAGE_TYPES } from '../page-types.js';
 import { publishedLinkBuilders } from '../published-link-builders.js';
 import type { VotePageView, VotePositionView } from '../read-models/vote-page-view.js';
 import { billPath, legislatorPath, votePath } from '../site-routes.js';
-import { withErrorCodeInMessage } from '../static-paths-errors.js';
 import { buildDocumentTitle, buildVoteHeading } from './vote-heading.js';
 import { MAJORITY_REQUIREMENT_LABELS, VOTE_OPTION_LABELS } from './vote-labels.js';
 import { toVotePageModel } from './vote-page-model.js';
@@ -735,12 +735,12 @@ describe('(8) static paths and error codes', () => {
     expect(toVoteStaticPaths([], NO_PAGE_TYPES_BUILT)).toEqual([]);
   });
 
-  it('withErrorCodeInMessage keeps the code visible for a collision and keeps the cause', async () => {
+  it('withErrorCodeAsync keeps the code visible for a collision and keeps the cause', async () => {
     const twin: VotePageView = {
       ...INDIANA_WITH_BILL,
       routeKey: { ...INDIANA_WITH_BILL.routeKey, sourceId: 'dup' },
     };
-    const thrown = await withErrorCodeInMessage(async () =>
+    const thrown = await withErrorCodeAsync(async () =>
       toVoteStaticPaths([INDIANA_WITH_BILL, twin], NO_PAGE_TYPES_BUILT),
     ).catch((error: unknown) => error);
     expect(thrown).toBeInstanceOf(Error);
@@ -748,10 +748,10 @@ describe('(8) static paths and error codes', () => {
     expect((thrown as Error).cause).toBeInstanceOf(WebRouteKeyInvalidError);
   });
 
-  it('withErrorCodeInMessage leaves a plain error alone', async () => {
+  it('withErrorCodeAsync leaves a plain error alone', async () => {
     const plain = new TypeError('boom');
     await expect(
-      withErrorCodeInMessage(async () => {
+      withErrorCodeAsync(async () => {
         throw plain;
       }),
     ).rejects.toBe(plain);

@@ -23,7 +23,11 @@ import {
   systemClock,
 } from '@just-us/shared';
 import type { Command } from 'commander';
-import { IngestAlreadyRunningError, MissingApiKeyError } from '../common/errors.js';
+import {
+  IngestAlreadyRunningError,
+  IngestRunLockLostError,
+  MissingApiKeyError,
+} from '../common/errors.js';
 import {
   congressGovHostOverrides,
   congressGovPacing,
@@ -131,6 +135,10 @@ export async function runFederalCommand(
   } catch (error) {
     if (error instanceof IngestAlreadyRunningError) {
       console.error(error.message);
+      return EXIT_CODES.stepFailed;
+    }
+    if (error instanceof IngestRunLockLostError) {
+      console.error(`${error.code}: ${error.message}`);
       return EXIT_CODES.stepFailed;
     }
     throw error;

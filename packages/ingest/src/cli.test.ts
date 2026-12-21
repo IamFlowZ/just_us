@@ -6,6 +6,6 @@ describe('ingest cli', () => {
     const names = buildProgram()
       .commands.map((command) => command.name())
       .sort();
-    expect(names).toEqual(['federal', 'indiana', 'qa']);
+    expect(names).toEqual(['federal', 'indiana', 'qa', 'repair-latest-actions']);
   });
 });

@@ -9,7 +9,9 @@ OnSuccess=just-us-site-release.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/just-us/host.env
-ExecStart=/srv/just-us/bin/just-us-job ingest federal --rate ${FEDERAL_RATE}
+# M2-18: bare --hydrate (budget 250) so newly discovered bills get their detail on the next run;
+# without it QA's federal-detail-pending warns after 12 runs and fails after 24.
+ExecStart=/srv/just-us/bin/just-us-job ingest federal --rate ${FEDERAL_RATE} --hydrate
 TimeoutStartSec=2h
 TimeoutStopSec=90
 # 3 = item failures; their holds retry on the next run (M1-13).

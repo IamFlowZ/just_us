@@ -1,30 +1,22 @@
 /**
  * WCAG 1.4.10 for data tables, in headless Chromium: at a 320 px viewport (1280 px at 400 % zoom)
- * neither the page nor any `.table-scroll` region may scroll sideways. The region's own scrolling is
+ * neither the page nor any `.table-scroll` region may scroll sideways, and no word of a row header
+ * (a member's name) may break across lines (M2-18). The region's own scrolling is
  * only a fallback for exotic content; real pages must fit (M2-08 tester D1). Serves a built
  * dist/client with node:http on the loopback interface.
  */
-import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { dirname, extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { extname, join, normalize } from 'node:path';
 import { type Browser, chromium } from 'playwright';
 import { z } from 'zod';
 
 export const REFLOW_VIEWPORT_WIDTH = 320;
 const LOOPBACK_HOST = '127.0.0.1';
-const execFileAsync = promisify(execFile);
-/** Playwright's CLI (its package `bin`), run with this Node so a fresh checkout needs nothing global. */
-const PLAYWRIGHT_CLI = join(
-  dirname(fileURLToPath(import.meta.resolve('playwright/package.json'))),
-  'cli.js',
-);
-/** Same browser `just a11y-browser` installs: the headless shell only (no full Chromium download). */
-const BROWSER_INSTALL_ARGUMENTS = ['install', '--only-shell', 'chromium'] as const;
-const INSTALL_TIMEOUT_MILLIS = 300_000;
+/** What `just test` runs before any suite (the justfile's `playwright_install`). */
+export const CHROMIUM_INSTALL_COMMAND =
+  'npx -w @just-us/web playwright install --only-shell chromium';
 /** Playwright's message when the browser binary for this version is not downloaded yet. */
 const MISSING_BROWSER = /Executable doesn't exist|browserType\.launch: .*(install|download)/i;
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
@@ -39,12 +31,46 @@ export interface TableReflowMeasurement {
   readonly documentScrollWidth: number;
   /** [scrollWidth, clientWidth] of each `.table-scroll` region, in document order. */
   readonly regions: readonly (readonly [number, number])[];
+  /** M2-18. Words of a table row header (`tbody th`) laid out across two or more line boxes. */
+  readonly splitRowHeaderWords: readonly string[];
 }
 
 const measurementSchema = z.object({
   documentScrollWidth: z.number(),
   regions: z.array(z.tuple([z.number(), z.number()])),
+  splitRowHeaderWords: z.array(z.string()),
 });
+
+/**
+ * Runs in the page. For every word piece (split at whitespace and after hyphens) of every `tbody th`
+ * text node, a Range over the piece returns one client rect per line box it occupies; more than one
+ * distinct top means the word was broken somewhere other than at a hyphen.
+ */
+// String.raw keeps the regex's backslash: a plain template literal would turn \S into S.
+export const MEASURE_IN_PAGE = String.raw`(() => {
+  const splitRowHeaderWords = [];
+  for (const cell of document.querySelectorAll('tbody th')) {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      // A hyphen is a break opportunity ('SD-46' may wrap after 'SD-'), so each hyphen-ended piece
+      // is measured on its own: only a break inside a piece is a mid-word break.
+      for (const match of node.data.matchAll(/[^\s-]+-*|-+/g)) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+        if (tops.size > 1) {
+          splitRowHeaderWords.push(match[0]);
+        }
+      }
+    }
+  }
+  return {
+    documentScrollWidth: document.documentElement.scrollWidth,
+    regions: [...document.querySelectorAll('.table-scroll')].map((region) => [region.scrollWidth, region.clientWidth]),
+    splitRowHeaderWords,
+  };
+})()`;
 
 function serveDirectory(root: string): Promise<Server> {
   const server = createServer((request, response) => {
@@ -74,28 +100,20 @@ function serveDirectory(root: string): Promise<Server> {
 }
 
 /**
- * Launches headless Chromium, installing Playwright's headless shell first when this checkout has
- * never downloaded it (a fresh clone's `just check` then works). A failed install throws with the
- * installer's output; any other launch failure propagates unchanged.
+ * Launches headless Chromium. Nothing is installed here: `just test` installs Playwright's headless
+ * shell before any suite (M2-18), so a missing browser is a setup error that says what to run. Any
+ * other launch failure propagates unchanged.
  */
-export async function launchChromiumInstallingIfMissing(): Promise<Browser> {
+export async function launchChromium(): Promise<Browser> {
   try {
     return await chromium.launch();
   } catch (error) {
-    if (!(error instanceof Error) || !MISSING_BROWSER.test(error.message)) {
-      throw error;
-    }
-    try {
-      await execFileAsync(process.execPath, [PLAYWRIGHT_CLI, ...BROWSER_INSTALL_ARGUMENTS], {
-        timeout: INSTALL_TIMEOUT_MILLIS,
+    if (error instanceof Error && MISSING_BROWSER.test(error.message)) {
+      throw new Error(`Chromium is not installed: run just test, or ${CHROMIUM_INSTALL_COMMAND}`, {
+        cause: error,
       });
-    } catch (installError) {
-      throw new Error(
-        `Chromium is missing and \`playwright ${BROWSER_INSTALL_ARGUMENTS.join(' ')}\` failed; run it by hand (it needs network access once).`,
-        { cause: installError },
-      );
     }
-    return chromium.launch();
+    throw error;
   }
 }
 
@@ -105,18 +123,14 @@ export async function measureTableReflow(
   urlPaths: readonly string[],
 ): Promise<readonly TableReflowMeasurement[]> {
   const server = await serveDirectory(clientDirectory);
-  const browser = await launchChromiumInstallingIfMissing();
+  const browser = await launchChromium();
   try {
     const { port } = server.address() as AddressInfo;
     const page = await browser.newPage({ viewport: { width: REFLOW_VIEWPORT_WIDTH, height: 800 } });
     const measurements: TableReflowMeasurement[] = [];
     for (const urlPath of urlPaths) {
       await page.goto(`http://${LOOPBACK_HOST}:${port}${urlPath}`);
-      const measured = measurementSchema.parse(
-        await page.evaluate(
-          "({ documentScrollWidth: document.documentElement.scrollWidth, regions: [...document.querySelectorAll('.table-scroll')].map((region) => [region.scrollWidth, region.clientWidth]) })",
-        ),
-      );
+      const measured = measurementSchema.parse(await page.evaluate(MEASURE_IN_PAGE));
       measurements.push({ urlPath, ...measured });
     }
     return measurements;
@@ -140,5 +154,8 @@ export function describeTableReflowFailures(
         ([scrollWidth, clientWidth]) =>
           `${measurement.urlPath}: table region scrolls (${scrollWidth}px in ${clientWidth}px)`,
       ),
+    ...measurement.splitRowHeaderWords.map(
+      (word) => `${measurement.urlPath}: row header word "${word}" breaks across lines`,
+    ),
   ]);
 }

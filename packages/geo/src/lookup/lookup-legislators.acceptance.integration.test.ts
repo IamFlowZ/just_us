@@ -13,6 +13,7 @@ import {
   seedAll,
   terms,
   upsertByNaturalKey,
+  withTransaction,
 } from '@just-us/db';
 import { useTestDatabase } from '@just-us/db/testing';
 import { createHttpClient, instantClock, replayFetch, unwrapOrThrow } from '@just-us/shared';
@@ -388,7 +389,7 @@ describe('legislator lookup (Postgres)', () => {
 
     it('lookupLegislatorsForAddress runs to completion inside a Postgres READ ONLY transaction', async () => {
       const http = httpOverStatehouseFixtures();
-      await testDatabase.db.transaction(async (tx) => {
+      await withTransaction(testDatabase.db, async (tx) => {
         await tx.execute(sql`set transaction read only`);
         // If the implementation issued any INSERT/UPDATE/DELETE, node-postgres would reject with
         // Postgres error 25006 ("cannot execute ... in a read-only transaction") right here, and
@@ -402,7 +403,7 @@ describe('legislator lookup (Postgres)', () => {
     });
 
     it('lookupLegislatorsForDistricts runs to completion inside a Postgres READ ONLY transaction', async () => {
-      await testDatabase.db.transaction(async (tx) => {
+      await withTransaction(testDatabase.db, async (tx) => {
         await tx.execute(sql`set transaction read only`);
         const lookup = await lookupLegislatorsForDistricts(tx, STATEHOUSE_CODES, {
           asOfDate: ASOF_DATE,

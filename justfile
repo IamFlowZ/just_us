@@ -46,8 +46,11 @@ fix:
 
 # The test runner; the recipe test swaps it (`--set vitest …`) for a stub that records its runs.
 vitest := "npx vitest"
+# Playwright's headless Chromium, which the browser tests (table reflow, a11y-browser) launch. A quick
+# no-op once downloaded. `test` runs it before any suite (M2-18); the recipe test swaps it for a stub.
+playwright_install := "npx -w @just-us/web playwright install --only-shell chromium"
 
-# Run tests (integration tests need `just up`). With arguments: one vitest run over every project.
+# Run tests (integration tests need `just up`); Chromium is installed first. With arguments: one vitest run over every project.
 # Without: `node` first, alone (its lock-timeout integration tests are wall-clock by nature; its cost
 # checks are counted or CPU-calibrated since M2-20), then `web` (parallel files) and `web-build` (the
 # real-build suites, one file at a time) as two concurrent runs. Vitest starts a single-worker project only after the parallel ones
@@ -56,6 +59,7 @@ vitest := "npx vitest"
 test *ARGS:
     #!/usr/bin/env bash
     set -o pipefail
+    {{playwright_install}} || { echo "just test: installing Chromium failed (it needs network access once)" >&2; exit 1; }
     if [ "$#" -gt 0 ]; then
       exec {{vitest}} run --passWithNoTests "$@"
     fi
@@ -258,7 +262,7 @@ web-check: web-build
 
 # Part of `check` (M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium, first and largest page per type
 a11y-browser: web-build
-    npx -w @just-us/web playwright install --only-shell chromium
+    {{playwright_install}}
     {{node_ts}} packages/web/scripts/a11y-browser.ts packages/web/dist/client
 
 # Lint the deploy files: compose config, caddy validate, shellcheck, cfn-lint (Docker images only; no host installs)

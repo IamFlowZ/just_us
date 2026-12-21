@@ -8,6 +8,7 @@ import { upsertByNaturalKey } from '../loaders/upsert-by-natural-key.js';
 import type { UpsertOutcomeCounts } from '../loaders/upsert-outcome.js';
 import { legislativeSessions } from '../schema/legislation.js';
 import { districts } from '../schema/people.js';
+import { withTransaction } from '../with-transaction.js';
 import { buildIndianaDistrictSeedRows } from './indiana-districts.js';
 import { SEEDED_LEGISLATIVE_SESSIONS } from './legislative-sessions.js';
 import {
@@ -43,7 +44,7 @@ export interface SeedReport {
  * dates in `raw`; federal ingest re-asserts the computed 20th-Amendment dates, which equal the seed.
  */
 export async function seedAll(executor: DatabaseExecutor): Promise<SeedReport> {
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const districtOutcome = await upsertByNaturalKey(
       transaction,
       districts,

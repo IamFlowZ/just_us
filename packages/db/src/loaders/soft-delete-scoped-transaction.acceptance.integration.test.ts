@@ -14,6 +14,7 @@ import { type VoteInsert, votes } from '../schema/votes.js';
 import { withDeletesForbidden } from '../testing/forbid-deletes.js';
 import { singleRow } from '../testing/rows.js';
 import { useTestDatabase } from '../testing/use-test-database.js';
+import { withTransaction } from '../with-transaction.js';
 import { markRowsRemoved } from './mark-rows-removed.js';
 import { upsertBySourceKey } from './upsert-by-source-key.js';
 
@@ -79,7 +80,7 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
       { managedColumns: ['question', 'result'] },
     );
     // V2 vanished from the source; V3 stays. Both steps run inside one transaction the caller opens.
-    const { removedKeys, upserted } = await testDatabase.db.transaction((transaction) =>
+    const { removedKeys, upserted } = await withTransaction(testDatabase.db, (transaction) =>
       replaceBillVotes(transaction, sessionId, ['V1', 'V3']),
     );
 
@@ -104,7 +105,7 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
       managedColumns: ['question', 'result'],
     });
     // First: V10 vanishes (an empty incoming set for this scope).
-    await testDatabase.db.transaction((transaction) =>
+    await withTransaction(testDatabase.db, (transaction) =>
       replaceBillVotes(transaction, sessionId, []),
     );
     const removedRow = singleRow(
@@ -114,7 +115,7 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
     expect(removedRow.removedAt).not.toBeNull();
 
     // Then: V10 reappears in the very next run, marked and restored in the same transaction.
-    const { removedKeys, upserted } = await testDatabase.db.transaction((transaction) =>
+    const { removedKeys, upserted } = await withTransaction(testDatabase.db, (transaction) =>
       replaceBillVotes(transaction, sessionId, ['V10']),
     );
 
@@ -148,13 +149,11 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
         .from(votes)
         .where(and(eq(votes.sessionId, sessionId)));
 
-      await testDatabase.db
-        .transaction(async (transaction) => {
-          // Restores V21 and removes V20, all inside a transaction the caller then rolls back.
-          await replaceBillVotes(transaction, sessionId, ['V21']);
-          transaction.rollback();
-        })
-        .catch(() => undefined);
+      await withTransaction(testDatabase.db, async (transaction) => {
+        // Restores V21 and removes V20, all inside a transaction the caller then rolls back.
+        await replaceBillVotes(transaction, sessionId, ['V21']);
+        transaction.rollback();
+      }).catch(() => undefined);
 
       const afterRollback = await testDatabase.db
         .select()
@@ -173,7 +172,7 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
       });
 
       await expect(
-        testDatabase.db.transaction(async (transaction) => {
+        withTransaction(testDatabase.db, async (transaction) => {
           // The mark step runs and would remove V30; the upsert step then fails, which must roll
           // the mark back too, since the two steps share one transaction (design §4.5).
           await markRowsRemoved(transaction, {
@@ -203,10 +202,10 @@ describe('the M1-06 recipe composed by the caller: mark, then upsert, in one tra
       await upsertBySourceKey(testDatabase.db, votes, [vote(sessionId, 'V40')], {
         managedColumns: ['question', 'result'],
       });
-      await testDatabase.db.transaction((transaction) =>
+      await withTransaction(testDatabase.db, (transaction) =>
         replaceBillVotes(transaction, sessionId, []),
       );
-      await testDatabase.db.transaction((transaction) =>
+      await withTransaction(testDatabase.db, (transaction) =>
         replaceBillVotes(transaction, sessionId, ['V40']),
       );
     });

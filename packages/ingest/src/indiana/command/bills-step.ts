@@ -6,6 +6,7 @@
 
 import { describeErrorForRun } from '../../common/errors.js';
 import { optionalRunCounts } from '../../common/failure-kinds.js';
+import { REJECTED_URL_LOG_MESSAGE } from '../../common/rejected-url.js';
 import {
   earliestHoldAt,
   foldWatermark,
@@ -67,6 +68,13 @@ import { readObservationWindow } from './people-step.js';
 /** The warn line of a vote restored under a different bill (P6). */
 export const VOTE_MOVED_LOG_MESSAGE = 'Vote moved between bills';
 
+/**
+ * The warn line of a bill whose latest action the loader's SQL re-check rewrote (M2-18 U1): the
+ * mapper's rule and the SQL rule disagree, which is a bug to file.
+ */
+export const LATEST_ACTION_CORRECTED_LOG_MESSAGE =
+  'Latest action corrected by the SQL re-check; mapper and SQL rules disagree';
+
 /** Bulk progress is recorded every this many bills. */
 export const BULK_PROGRESS_INTERVAL = 50;
 /** The report lists at most this many failures and 'other' motion texts (all are logged). */
@@ -108,6 +116,10 @@ interface BillsTally {
   readonly failureKinds: string[];
   /** Votes restored under this run's bills after being removed under another bill (P6). */
   votesMoved: number;
+  /** M2-18 U1. Bills whose latest action the in-transaction recompute corrected. */
+  latestActionsCorrected: number;
+  /** M2-18 U2. Source URLs the mapper refused. */
+  rejectedUrls: number;
   /** M1-12 §12. Bills this run loaded (stored or unchanged): the keys a held bill is retried by. */
   readonly loadedBillIds: string[];
 }
@@ -125,6 +137,8 @@ function createTally(): BillsTally {
     holds: [],
     failureKinds: [],
     votesMoved: 0,
+    latestActionsCorrected: 0,
+    rejectedUrls: 0,
     loadedBillIds: [],
   };
 }
@@ -133,6 +147,8 @@ function createTally(): BillsTally {
 type BillsCountKey = Exclude<
   keyof IndianaBillsRunCounts,
   | 'votesMoved'
+  | 'latestActionsCorrected'
+  | 'rejectedUrls'
   | 'failedByKind'
   | 'holdsExpired'
   | 'holdsExpiredOldestAt'
@@ -322,6 +338,14 @@ async function processBillRecord(
       .length,
     voteCountMismatches: issueCount(bundle.issues, 'vote-count-mismatch'),
   });
+  // M2-18 U2: refused source URLs, counted in dry runs too; the detail is field, reason, scheme and host.
+  for (const issue of bundle.issues.filter((candidate) => candidate.kind === 'rejected-url')) {
+    tally.rejectedUrls += 1;
+    logger.warn(
+      { openstatesBillId: record.openstatesBillId, detail: issue.detail },
+      REJECTED_URL_LOG_MESSAGE,
+    );
+  }
   for (const message of digestWarnings(bundle.issues)) {
     // Ids only: never the digest text.
     logger.warn(
@@ -382,6 +406,13 @@ async function processBillRecord(
     );
   }
   tally.votesMoved += outcome.movedVotes.length;
+  if (outcome.latestActionCorrected) {
+    tally.latestActionsCorrected += 1;
+    logger.warn(
+      { openstatesBillId: record.openstatesBillId, identifier: record.identifier },
+      LATEST_ACTION_CORRECTED_LOG_MESSAGE,
+    );
+  }
   tally.loadedBillIds.push(record.openstatesBillId);
   const unchanged = existing !== null && existing.storedSourceUpdatedAt === record.updatedAt;
   const children = [outcome.sponsorships, outcome.actions, outcome.versions, outcome.positions];
@@ -534,6 +565,7 @@ async function readBulkBills(
 async function hydrateReferencedPeople(
   context: StepContext,
   personIds: readonly string[],
+  tally: BillsTally,
 ): Promise<number> {
   const { db, openStates, logger } = context.dependencies;
   const drafts: LegislatorDraft[] = [];
@@ -550,6 +582,15 @@ async function hydrateReferencedPeople(
         }
         const mapped = mapPerson(item.value, 'referenced');
         if (mapped.kind === 'legislator') {
+          for (const issue of mapped.draft.issues.filter(
+            (entry) => entry.kind === 'rejected-url',
+          )) {
+            tally.rejectedUrls += 1;
+            logger.warn(
+              { openstatesId: item.value.id, detail: issue.detail },
+              REJECTED_URL_LOG_MESSAGE,
+            );
+          }
           drafts.push(mapped.draft);
         }
       }
@@ -705,6 +746,8 @@ function withOptionalCounts(
       expiredHolds: holds.expiredHolds,
       retriedKeys: fullPass ? undefined : tally.loadedBillIds,
       votesMoved: tally.votesMoved,
+      latestActionsCorrected: tally.latestActionsCorrected,
+      rejectedUrls: tally.rejectedUrls,
     }),
   };
 }
@@ -776,7 +819,7 @@ export async function runBillsStep(
       if (context.dryRun) {
         wouldHydratePersonIds = toHydrate.length;
       } else if (toHydrate.length > 0) {
-        add(tally, { peopleHydrated: await hydrateReferencedPeople(context, toHydrate) });
+        add(tally, { peopleHydrated: await hydrateReferencedPeople(context, toHydrate, tally) });
       }
     } catch (error) {
       stop = classifyIngestStop(error);

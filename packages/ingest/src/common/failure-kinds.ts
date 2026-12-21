@@ -73,11 +73,18 @@ export interface OptionalRunCounts {
    */
   readonly retriedKeys?: readonly string[];
   readonly votesMoved?: number;
+  /**
+   * M2-18 U1. Bills whose latest_action_* the in-transaction recompute rewrote. 0 in steady state:
+   * anything else means the mapper rule and the SQL rule disagree.
+   */
+  readonly latestActionsCorrected?: number;
+  /** M2-18 U2. Source URLs refused (not absolute http(s) with a domain host) and nulled or dropped. */
+  readonly rejectedUrls?: number;
 }
 
 /**
  * The S2 keys to spread into a run's counts: `failedByKind` from the kinds (absent when there are
- * none), `holdsExpired` and `votesMoved` only when positive, `holdsExpiredOldestAt` beside
+ * none), `holdsExpired`, `votesMoved`, `latestActionsCorrected` and `rejectedUrls` only when positive, `holdsExpiredOldestAt` beside
  * `holdsExpired` when known (M1-12, QA's record of expired holds).
  */
 export function optionalRunCounts(input: {
@@ -90,10 +97,16 @@ export function optionalRunCounts(input: {
   /** M1-12 §12. undefined on a full pass; otherwise written, even empty (a run that retried nothing). */
   readonly retriedKeys?: readonly string[] | undefined;
   readonly votesMoved?: number | undefined;
+  /** M2-18. Written only when positive. */
+  readonly latestActionsCorrected?: number | undefined;
+  /** M2-18. Written only when positive. */
+  readonly rejectedUrls?: number | undefined;
 }): OptionalRunCounts {
   const failedByKind = countFailureKinds(input.failureKinds ?? []);
   const holdsExpired = input.holdsExpired ?? 0;
   const votesMoved = input.votesMoved ?? 0;
+  const latestActionsCorrected = input.latestActionsCorrected ?? 0;
+  const rejectedUrls = input.rejectedUrls ?? 0;
   const oldestAt = input.holdsExpiredOldestAt ?? null;
   return {
     ...(failedByKind === undefined ? {} : { failedByKind }),
@@ -113,5 +126,7 @@ export function optionalRunCounts(input: {
       ? {}
       : { retriedKeys: [...new Set(input.retriedKeys)].toSorted() }),
     ...(votesMoved > 0 ? { votesMoved } : {}),
+    ...(latestActionsCorrected > 0 ? { latestActionsCorrected } : {}),
+    ...(rejectedUrls > 0 ? { rejectedUrls } : {}),
   };
 }

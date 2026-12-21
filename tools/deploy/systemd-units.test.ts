@@ -75,9 +75,11 @@ describe('systemd units (M2-10 §7.4)', () => {
     expect(calendar('just-us-dump.timer')).toBe(`*-*-* 03:15:00 ${INDIANAPOLIS}`);
   });
 
-  it('federal uses the shared-key rate from host.env', () => {
+  it('federal uses the shared-key rate from host.env and hydrates with the default budget (M2-18)', () => {
     expect(unitValues(unit('just-us-ingest-federal.service'), 'Service', 'ExecStart')).toEqual([
-      '/srv/just-us/bin/just-us-job ingest federal --rate ' + variableReference('FEDERAL_RATE'),
+      '/srv/just-us/bin/just-us-job ingest federal --rate ' +
+        variableReference('FEDERAL_RATE') +
+        ' --hydrate',
     ]);
     expect(readRepositoryFile('deploy/inputs.env')).toMatch(/^FEDERAL_RATE=2000$/m);
   });

@@ -14,6 +14,7 @@ import {
   type DatabaseExecutor,
   type DatabaseHandle,
 } from '../client.js';
+import { withTransaction } from '../with-transaction.js';
 
 /** How long `runWritersBehindLocks` waits, each time, for the writers to block. */
 export const DEFAULT_LOCK_WAIT_TIMEOUT_MILLIS = 5_000;
@@ -63,7 +64,7 @@ async function holdLocksUntilReleased(
 ): Promise<HeldLocks> {
   const locksTaken = createSignal();
   const releaseRequested = createSignal();
-  const holding = database.transaction(async (transaction) => {
+  const holding = withTransaction(database, async (transaction) => {
     await takeLocks(transaction);
     locksTaken.fire();
     await releaseRequested.fired;

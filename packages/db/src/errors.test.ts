@@ -1,6 +1,7 @@
 import { hasErrorCode, isJustUsError, JustUsError } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  AdvisoryLockLostError,
   AdvisoryLockTimeoutError,
   ChildParentMismatchError,
   DATABASE_RESET_REFUSAL_REASONS,
@@ -13,6 +14,7 @@ import {
   InvalidLoaderArgumentError,
   ScriptUsageError,
   TestDatabaseUnavailableError,
+  TransactionRollbackFailedError,
   UnsafeTestDatabaseError,
   UpsertRowMissingError,
 } from './errors.js';
@@ -84,6 +86,19 @@ describe('DbError on the shared JustUsError base (M1-09 A11)', () => {
       'ScriptUsageError',
       new ScriptUsageError('Unexpected argument', 'Usage: x'),
       'DB_SCRIPT_USAGE',
+    ],
+    [
+      'AdvisoryLockLostError',
+      new AdvisoryLockLostError(1, 'the migration lock', new Error('Connection terminated')),
+      'DB_ADVISORY_LOCK_LOST',
+    ],
+    [
+      'TransactionRollbackFailedError',
+      new TransactionRollbackFailedError({
+        original: new Error('terminating connection'),
+        rollbackError: new Error('Connection terminated unexpectedly'),
+      }),
+      'DB_TRANSACTION_ROLLBACK_FAILED',
     ],
   ];
 

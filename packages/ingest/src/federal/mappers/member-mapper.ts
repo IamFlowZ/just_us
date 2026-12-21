@@ -1,6 +1,8 @@
 /** Member detail → legislator row, bioguide identifier and one term per congress. Pure. */
+
 import type { Chamber } from '@just-us/db';
 import { SourceDataError } from '../../common/errors.js';
+import { checkOptionalUrl, type RejectedUrl } from '../../common/rejected-url.js';
 import { congressTermSourceRef, termEndDate, termStartDate } from '../calendar.js';
 import type {
   MemberDetail,
@@ -32,6 +34,8 @@ export interface MappedMember {
   readonly identifiers: readonly { readonly scheme: 'bioguide'; readonly value: string }[];
   /** Only the target congress's entries for the tracked state. */
   readonly terms: readonly TermDraft[];
+  /** M2-18 U2. Source URLs refused (the field was nulled). */
+  readonly rejectedUrls: readonly RejectedUrl[];
 }
 
 function isKnownChamber(value: string): value is keyof typeof MEMBER_TERM_CHAMBERS {
@@ -138,9 +142,12 @@ export function mapMember(
         (other) => other.districtCode === draft.districtCode && other.startOn === draft.startOn,
       ) === index,
   );
+  const imageUrl = checkOptionalUrl('legislator.image_url', detail.depiction?.imageUrl);
+  const websiteUrl = checkOptionalUrl('legislator.website_url', detail.officialWebsiteUrl);
   return {
     bioguideId,
     congress: context.congress,
+    rejectedUrls: [...imageUrl.rejected, ...websiteUrl.rejected],
     slugCandidate: slugifyPersonName(detail.directOrderName),
     identifiers: [{ scheme: 'bioguide', value: bioguideId }],
     terms,
@@ -152,8 +159,8 @@ export function mapMember(
       givenName: detail.firstName ?? null,
       familyName: detail.lastName ?? null,
       party: normalizePartyName(currentParty(detail.partyHistory)?.partyName),
-      imageUrl: detail.depiction?.imageUrl ?? null,
-      websiteUrl: detail.officialWebsiteUrl ?? null,
+      imageUrl: imageUrl.url,
+      websiteUrl: websiteUrl.url,
       isActive: detail.currentMember,
       sourceUrl: `${MEMBER_SOURCE_URL_BASE}${bioguideId}`,
       sourceUpdatedAt: new Date(detail.updateDate),

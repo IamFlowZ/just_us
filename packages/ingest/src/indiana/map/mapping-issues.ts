@@ -3,6 +3,7 @@
  * that are fatal for one bill only (nothing of that bill is written this run, its previous state
  * stays, and the run continues).
  */
+import type { RejectedUrl } from '../../common/rejected-url.js';
 
 /** Non-fatal oddities, counted by kind in the run report. */
 export const MAPPING_ISSUE_KINDS = [
@@ -25,6 +26,8 @@ export const MAPPING_ISSUE_KINDS = [
   'digest-ambiguous',
   /** An abstract whose note is not `Digest`: ignored (M2-11). */
   'abstract-not-digest',
+  /** M2-18 U2. A source URL that is not http(s) with a domain host: nulled, dropped or skipped. */
+  'rejected-url',
 ] as const;
 /** One of {@link MAPPING_ISSUE_KINDS}. */
 export type MappingIssueKind = (typeof MAPPING_ISSUE_KINDS)[number];
@@ -33,6 +36,17 @@ export type MappingIssueKind = (typeof MAPPING_ISSUE_KINDS)[number];
 export interface MappingIssue {
   readonly kind: MappingIssueKind;
   readonly detail: string;
+}
+
+/**
+ * M2-18 U2. The issue for one refused URL: `<field> <reason> <scheme>://<host>`, never the path,
+ * query or fragment.
+ */
+export function rejectedUrlIssue(rejected: RejectedUrl): MappingIssue {
+  return {
+    kind: 'rejected-url',
+    detail: `${rejected.field} ${rejected.reason} ${rejected.scheme ?? '-'}://${rejected.host ?? '-'}`,
+  };
 }
 
 /** Fatal for one bill: nothing of that bill is written this run. */

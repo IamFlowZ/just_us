@@ -12,6 +12,7 @@ import {
   type QaCheckId,
   type QaCheckStatus,
   type QaDigestCoverage,
+  type QaPendingFederalBill,
   type QaReport,
   type QaUnresolvedRate,
   type QaVoteGroup,
@@ -33,6 +34,12 @@ function count(value: number): string {
 
 function percent(ratio: number): string {
   return `${(ratio * 100).toFixed(PERCENT_DIGITS)}%`;
+}
+
+/** 'a', 'a and b', 'a, b and c'. */
+function listedWithAnd(items: readonly string[]): string {
+  const last = items.at(-1) ?? '';
+  return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} and ${last}`;
 }
 
 /** 'a, b, c' or 'a, b, c, d, e … and 3 more'. */
@@ -492,6 +499,35 @@ function federalPartialBills(report: QaReportSections): QaCheck {
   );
 }
 
+function federalDetailPending(report: QaReportSections, thresholds: QaThresholds): QaCheck {
+  const warnRuns = thresholds.federalDetailPendingRunsWarn;
+  const failRuns = 2 * warnRuns;
+  const entries = report.federalDetailPending;
+  const most = entries.reduce((max, entry) => Math.max(max, entry.maxRunsSinceCreated), 0);
+  const partial = entries.reduce((total, entry) => total + entry.partialBills, 0);
+  const overdue = entries.reduce((total, entry) => total + entry.overdueAtWarn, 0);
+  const oldest = entries
+    .flatMap((entry) => entry.overdue)
+    .reduce<QaPendingFederalBill | undefined>(
+      (best, bill) =>
+        best === undefined || bill.runsSinceCreated > best.runsSinceCreated ? bill : best,
+      undefined,
+    );
+  const status: QaCheckStatus = most >= failRuns ? 'fail' : most >= warnRuns ? 'warn' : 'pass';
+  const congresses = entries.map((entry) => entry.congress);
+  const congressHint = congresses.length === 0 ? '<congress>' : listedWithAnd(congresses);
+  return check(
+    'federal-detail-pending',
+    status,
+    partial === 0
+      ? 'no federal bill without detail'
+      : status === 'pass'
+        ? `${count(partial)} partial federal bills, none after ≥ ${warnRuns} bills runs (most: ${most})`
+        : `${count(overdue)} federal bills without detail after ≥ ${warnRuns} bills runs (oldest: ${oldest?.slug ?? '?'} after ${most} runs); ${count(partial)} partial in total`,
+    `no federal bill without detail after ${warnRuns} completed bills runs (warn) / ${failRuns} (fail); run: just ingest federal --congress ${congressHint} --only bills --hydrate`,
+  );
+}
+
 function clerkSourcedVotes(report: QaReportSections, thresholds: QaThresholds): QaCheck {
   const house = report.votes.filter(
     (group) => group.source === 'congress_gov' && group.chamber === 'house',
@@ -549,6 +585,23 @@ function identifierConflicts(report: QaReportSections): QaCheck {
   );
 }
 
+function latestActionDrift(report: QaReportSections): QaCheck {
+  const drifted = report.latestActionDrift.filter((entry) => entry.drifted > 0);
+  return check(
+    'latest-action-drift',
+    drifted.length > 0 ? 'fail' : 'pass',
+    report.latestActionDrift.length === 0
+      ? 'no bills'
+      : report.latestActionDrift
+          .map(
+            (entry) =>
+              `${entry.source} ${count(entry.drifted)} of ${count(entry.billsWithLiveActions)}${entry.exampleSlugs.length > 0 ? ` (${entry.exampleSlugs.join(', ')}${entry.drifted > entry.exampleSlugs.length ? ' …' : ''})` : ''}`,
+          )
+          .join('; '),
+    '0 bills whose latest_action_* differs from the newest live action (fix: just ingest repair-latest-actions)',
+  );
+}
+
 /** Pure: every check of `QA_CHECK_IDS`, in that order. */
 export function evaluateQaChecks(
   report: QaReportSections,
@@ -585,9 +638,11 @@ export function evaluateQaChecks(
     'federal-people-resolved': () => federalPeopleResolved(report),
     'federal-delegation-positions': () => federalDelegationPositions(report),
     'federal-partial-bills': () => federalPartialBills(report),
+    'federal-detail-pending': () => federalDetailPending(report, thresholds),
     'clerk-sourced-votes': () => clerkSourcedVotes(report, thresholds),
     'house-vote-tallies': () => houseVoteTallies(report, thresholds),
     'identifier-conflicts': () => identifierConflicts(report),
+    'latest-action-drift': () => latestActionDrift(report),
     'summaries-official-only': () => summariesOfficialOnly(report),
   };
   return QA_CHECK_IDS.map((id) => checks[id]());

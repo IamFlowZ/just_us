@@ -316,3 +316,79 @@ describe('action helpers', () => {
     expect(actionClassification('  ')).toEqual([]);
   });
 });
+
+describe('mapHydratedBill: the latest action by rule matches the API (M2-18 U1)', () => {
+  /** Every bill with both a recorded detail and a recorded /actions list. */
+  const RECORDED_PAIRS: readonly BillKey[] = [
+    { congress: 119, type: 'hjres', number: 210 },
+    { congress: 119, type: 'hr', number: 1 },
+    { congress: 119, type: 'hr', number: 10556 },
+    { congress: 119, type: 'hr', number: 1266 },
+    { congress: 119, type: 'hr', number: 3424 },
+    { congress: 119, type: 'hr', number: 361 },
+    { congress: 119, type: 'hr', number: 5103 },
+    { congress: 119, type: 'hr', number: 9535 },
+    { congress: 119, type: 'hr', number: 9663 },
+    { congress: 119, type: 's', number: 3359 },
+    { congress: 119, type: 's', number: 3525 },
+    { congress: 119, type: 's', number: 5451 },
+    { congress: 119, type: 's', number: 942 },
+  ];
+  /** Bills with two or more actions on their newest date (the same-day tie the rule decides). */
+  const SAME_DAY_TIES = ['hr-1', 'hr-10556', 'hr-361', 'hr-9535', 'hr-9663', 's-3359', 's-5451'];
+
+  it.each(RECORDED_PAIRS.map((key) => [`${key.type}-${key.number}`, key] as const))(
+    '%s: the rule over /actions equals the detail latestAction',
+    async (_label, key) => {
+      const bundle = await bundleFor(key);
+      expect(bundle.actions.length).toBeGreaterThan(0);
+      const record = mapHydratedBill(bundle, CONTEXT);
+      expect({ on: record.bill.latestActionOn, text: record.bill.latestActionText }).toEqual({
+        on: bundle.detail.value.latestAction?.actionDate,
+        text: bundle.detail.value.latestAction?.text,
+      });
+    },
+  );
+
+  it.each(SAME_DAY_TIES)(
+    '%s has a same-day tie on its newest date, won by the lowest sequence',
+    async (label) => {
+      const key = RECORDED_PAIRS.find(
+        (candidate) => `${candidate.type}-${candidate.number}` === label,
+      );
+      if (key === undefined) {
+        throw new Error(`no recorded pair ${label}`);
+      }
+      const { actions, bill } = mapHydratedBill(await bundleFor(key), CONTEXT);
+      const newestDay = actions.filter((action) => action.actedOn === bill.latestActionOn);
+      expect(newestDay.length).toBeGreaterThan(1);
+      const lowest = newestDay.reduce((best, action) =>
+        action.sequence < best.sequence ? action : best,
+      );
+      expect(bill.latestActionText).toBe(lowest.description);
+    },
+  );
+
+  it('with an empty action list, falls back to the detail latestAction', async () => {
+    const bundle = await bundleFor(HR1);
+    const record = mapHydratedBill({ ...bundle, actions: [] }, CONTEXT);
+    expect(record.bill.latestActionOn).toBe('2025-07-04');
+    expect(record.bill.latestActionText).toBe('Became Public Law No: 119-21.');
+  });
+
+  it('with the newest action removed from the list, the next newest by the rule is latest', async () => {
+    const bundle = await bundleFor(HR1);
+    const record = mapHydratedBill({ ...bundle, actions: bundle.actions.slice(1) }, CONTEXT);
+    const newestDate = record.actions
+      .map((action) => action.actedOn)
+      .toSorted()
+      .at(-1);
+    const expected = record.actions
+      .filter((action) => action.actedOn === newestDate)
+      .reduce((best, action) => (action.sequence < best.sequence ? action : best));
+    expect(record.bill.latestActionOn).toBe(expected.actedOn);
+    expect(record.bill.latestActionText).toBe(expected.description);
+    // The rule reads the list, not the detail's own latestAction.
+    expect(expected.sourceKey).not.toBe(mapHydratedBill(bundle, CONTEXT).actions[0]?.sourceKey);
+  });
+});

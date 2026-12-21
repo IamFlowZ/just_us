@@ -8,6 +8,7 @@ import type { AnyPgColumn, PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { DatabaseExecutor } from '../client.js';
 import { InvalidLoaderArgumentError } from '../errors.js';
 import { isRemovableTable, type RemovableTable } from '../removable-table.js';
+import { withTransaction } from '../with-transaction.js';
 import { chunkArray, computeMaxRowsPerStatement } from './batching.js';
 import { sortByConflictKey } from './conflict-key-order.js';
 import { buildConflictUpdate } from './conflict-update.js';
@@ -183,7 +184,7 @@ export async function upsertByNaturalKey<TTable extends PgTable>(
   // not in the caller's order (the result is counts, so order is not observable).
   const rowsInLockOrder = sortByConflictKey(keyedRows, ({ naturalKeyValues }) => naturalKeyValues);
 
-  return executor.transaction(async (transaction) => {
+  return withTransaction(executor, async (transaction) => {
     const outcomes: Array<{ readonly outcome: UpsertOutcome }> = [];
     for (const chunk of chunkArray(rowsInLockOrder, maxRowsPerStatement)) {
       // Before the chunk's write, which restores: its keys whose rows are removed right now.

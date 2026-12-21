@@ -24,6 +24,12 @@ export const QA_THRESHOLDS = {
   clerkSourcedVotesPerSessionMax: 25,
   /** yes + no + present + not voting of a House vote (435 seats minus vacancies). */
   houseVoteTallyMin: 400,
+  /**
+   * M2-18 U3. Warn at this many completed successful bills runs since a federal bill was created
+   * without its detail; fail at twice it. 12 = ⌈2,993 / 250⌉: one whole-Congress backfill at the bare
+   * `--hydrate` budget.
+   */
+  federalDetailPendingRunsWarn: 12,
   /** A `running` row older than this is stale (the longest run takes about 2.5 h). */
   staleRunningRunAgeMs: 6 * 3_600_000,
 } as const;

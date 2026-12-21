@@ -49,6 +49,10 @@ export type ItemResult =
        * Absent: fetched.
        */
       readonly fetched?: false | undefined;
+      /** M2-18 U1. The loader's SQL re-check rewrote the latest action. Absent: it agreed. */
+      readonly latestActionCorrected?: true | undefined;
+      /** M2-18 U2. Source URLs the mapper refused (field nulled or link dropped). Absent: none. */
+      readonly rejectedUrls?: number | undefined;
     }
   | { readonly kind: 'skipped'; readonly key: string; readonly reason: SkipReason }
   | {
@@ -93,6 +97,10 @@ export interface FederalRunCounts extends IngestRunCounts {
   readonly expiredHolds?: readonly { readonly key: string; readonly at: string }[];
   /** M1-12 §12. Keys of the items a non-full-pass run loaded (see OptionalRunCounts). */
   readonly retriedKeys?: readonly string[];
+  /** M2-18 U1. Bills whose latest action the loader's SQL re-check corrected; absent when 0. */
+  readonly latestActionsCorrected?: number;
+  /** M2-18 U2. Source URLs refused and nulled or dropped; absent when 0. */
+  readonly rejectedUrls?: number;
 }
 
 /** Every counter at zero. */
@@ -180,6 +188,9 @@ export function tallyCounts(
         extra.fullPass === false
           ? loaded.filter((result) => result.fetched !== false).map((result) => result.key)
           : undefined,
+      latestActionsCorrected: loaded.filter((result) => result.latestActionCorrected === true)
+        .length,
+      rejectedUrls: sumOf(loaded, (result) => result.rejectedUrls ?? 0),
     }),
   };
 }

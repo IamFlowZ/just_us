@@ -8,6 +8,11 @@ export interface LoadResult {
   readonly removed: number;
   /** Child rows (and terms) restored. */
   readonly restored: number;
+  /**
+   * M2-18 U1. The in-transaction recompute rewrote the bill's latest action: the mapper's rule and
+   * the SQL rule disagreed. Absent in steady state.
+   */
+  readonly latestActionCorrected?: true;
 }
 
 /** A load that wrote nothing. */

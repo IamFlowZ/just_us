@@ -5,6 +5,7 @@
 
 import { SourceDataError } from '../../common/errors.js';
 import type { ItemResult } from '../../common/item-results.js';
+import { logRejectedUrls } from '../../common/rejected-url.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { easternCalendarDate } from '../eastern-time.js';
 import { FEDERAL_SOURCE, type FederalIngestOptions, membersScope } from '../federal-options.js';
@@ -58,13 +59,16 @@ async function executeMembersStep(
           logger: deps.logger,
           run: async () => {
             const detail = await deps.congressGov.getMember(bioguideId);
-            const loaded = await deps.writer.loadMember(
-              mapMember(detail.value, {
-                congress: options.congress,
-                stateCode: TRACKED_STATE_CODE,
-              }),
-            );
-            return loadedOutcome(loaded, { seenUpdate: new Date(detail.value.updateDate) });
+            const mapped = mapMember(detail.value, {
+              congress: options.congress,
+              stateCode: TRACKED_STATE_CODE,
+            });
+            logRejectedUrls(deps.logger, bioguideId, mapped.rejectedUrls);
+            const loaded = await deps.writer.loadMember(mapped);
+            return loadedOutcome(loaded, {
+              seenUpdate: new Date(detail.value.updateDate),
+              rejectedUrls: mapped.rejectedUrls.length,
+            });
           },
         }),
       );

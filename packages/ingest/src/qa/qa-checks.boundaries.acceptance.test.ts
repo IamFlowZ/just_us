@@ -187,6 +187,8 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'identifier-conflicts',
     // M2-11 §7.1.
     'summaries-official-only',
+    // M2-18 U1.
+    'latest-action-drift',
   ];
   const warning: readonly QaCheckId[] = [
     'no-stale-running-runs',
@@ -202,12 +204,14 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
   /** Checks that can both fail and warn (M2-11 adds the digest coverage check, M2-14 the voter chamber check). */
   const failOrWarn: readonly QaCheckId[] = [
     'federal-delegation',
+    // M2-18 U3: warn at N runs, fail at 2N.
+    'federal-detail-pending',
     'indiana-digest-coverage',
     'indiana-voter-chamber-mismatch',
   ];
 
-  it('every check can fail or warn only as the design table says (22 checks, none unaccounted for)', () => {
-    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(22);
+  it('every check can fail or warn only as the design table says (24 checks, none unaccounted for)', () => {
+    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(24);
     expect(
       evaluateQaChecks(healthySections())
         .map((entry) => entry.id)
@@ -406,5 +410,35 @@ describe('partial federal bills and votes without bills', () => {
       ],
     };
     expect(check(withIndiana, 'votes-without-bills').status).toBe('fail');
+  });
+});
+
+describe('federal-detail-pending follows its threshold (M2-18 U3, N = 2)', () => {
+  const thresholds: QaThresholds = { ...QA_THRESHOLDS, federalDetailPendingRunsWarn: 2 };
+  const sections = (runs: number): QaReportSections => ({
+    ...healthySections(),
+    federalDetailPending: [
+      {
+        congress: '120',
+        scope: 'federal:bills:120',
+        partialBills: 1,
+        overdue: [{ slug: 'hr-5-120', runsSinceCreated: runs }],
+        overdueAtWarn: 1,
+        overdueAtFail: runs >= 4 ? 1 : 0,
+        maxRunsSinceCreated: runs,
+      },
+    ],
+  });
+
+  it.each([
+    [1, 'pass'],
+    [2, 'warn'],
+    [3, 'warn'],
+    [4, 'fail'],
+  ] as const)('%i runs → %s', (runs, status) => {
+    const result = check(sections(runs), 'federal-detail-pending', thresholds);
+    expect(result.status).toBe(status);
+    expect(result.expectation).toContain('after 2 completed bills runs (warn) / 4 (fail)');
+    expect(result.expectation).toContain('--congress 120 --only bills --hydrate');
   });
 });

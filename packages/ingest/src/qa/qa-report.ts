@@ -4,6 +4,7 @@
  * deterministically so two snapshots diff cleanly.
  */
 import type { Chamber, GovernmentLevel, RunStatus, SourceSystem } from '@just-us/db';
+import type { BillSource } from '../common/latest-action-rule.js';
 
 /** Bumped when the JSON shape changes incompatibly. */
 export const QA_REPORT_SCHEMA_VERSION = 1 as const;
@@ -33,9 +34,11 @@ export const QA_CHECK_IDS = [
   'federal-people-resolved',
   'federal-delegation-positions',
   'federal-partial-bills',
+  'federal-detail-pending',
   'clerk-sourced-votes',
   'house-vote-tallies',
   'identifier-conflicts',
+  'latest-action-drift',
   'summaries-official-only',
 ] as const;
 /** One of {@link QA_CHECK_IDS}. */
@@ -125,6 +128,41 @@ export interface QaBillGroup {
   readonly voteLinked: number;
   /** Partial bills with a live resolved sponsorship or a live vote: the hydration backlog that matters. */
   readonly partialLinked: number;
+}
+
+/** M2-18 U3. One federal bill still without its detail. */
+export interface QaPendingFederalBill {
+  readonly slug: string;
+  /** Succeeded, finished `federal:bills:<congress>` runs that started after the bill's created_at. */
+  readonly runsSinceCreated: number;
+}
+
+/** M2-18 U3. Per congress: partial bills and how long they have waited, oldest (most runs) first. */
+export interface QaFederalDetailPending {
+  readonly congress: string;
+  /** 'federal:bills:119'. */
+  readonly scope: string;
+  readonly partialBills: number;
+  /** Only bills with runsSinceCreated ≥ the warn threshold, at most 20, most runs first then slug. */
+  readonly overdue: readonly QaPendingFederalBill[];
+  /** Bills with runs ≥ N. */
+  readonly overdueAtWarn: number;
+  /** Bills with runs ≥ 2N. */
+  readonly overdueAtFail: number;
+  /** 0 when none. */
+  readonly maxRunsSinceCreated: number;
+}
+
+/**
+ * M2-18 U1. One bill source: bills whose latest_action_* differs from the newest live action under
+ * that source's rule (bills without live actions are not counted).
+ */
+export interface QaLatestActionDrift {
+  readonly source: BillSource;
+  readonly billsWithLiveActions: number;
+  readonly drifted: number;
+  /** Up to five drifted slugs, ordered by slug. */
+  readonly exampleSlugs: readonly string[];
 }
 
 /** The anomalies a vote group lists examples of. */
@@ -362,6 +400,10 @@ export interface QaReport {
   readonly sessions: readonly QaSession[];
   readonly roster: QaRoster;
   readonly bills: readonly QaBillGroup[];
+  /** M2-18 U3: one entry per congress with partial federal bills. Additive. */
+  readonly federalDetailPending: readonly QaFederalDetailPending[];
+  /** M2-18 U1: one entry per bill source. Additive, so the schema version stays 1. */
+  readonly latestActionDrift: readonly QaLatestActionDrift[];
   /** M2-11: one entry per Indiana session that has bills. */
   readonly digests: readonly QaDigestCoverage[];
   /** M2-11. */

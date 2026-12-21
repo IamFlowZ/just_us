@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateQaChecks } from './evaluate-qa-checks.js';
-import type { QaReport, QaUnresolvedName } from './qa-report.js';
+import { QA_CHECK_IDS, type QaReport, type QaUnresolvedName } from './qa-report.js';
 import {
   QA_TEXT_LIST_LIMIT,
   REMOVED_INCLUDES_REKEYS_NOTE,
@@ -278,10 +278,10 @@ describe('VOTER CHAMBER section (M2-14, adversarial)', () => {
     };
   }
 
-  it('pass: empty section, 22 checks', () => {
+  it('pass: empty section, every check', () => {
     const result = sectionAndCheck([]);
     expect(result.check?.status).toBe('pass');
-    expect(result.count).toBe(22);
+    expect(result.count).toBe(QA_CHECK_IDS.length);
     expect(result.section.join('\n')).not.toContain('Johnson');
   });
 
@@ -300,5 +300,32 @@ describe('VOTER CHAMBER section (M2-14, adversarial)', () => {
     expect(result.section).toHaveLength(2);
     expect(result.section[0]).toContain('not-seated 2026 senate');
     expect(result.section[0]).toContain('301 positions on 301 votes');
+  });
+});
+
+describe('BILLS section: latest-action drift lines (M2-18 U1)', () => {
+  it('prints one line per source after the bill table, with examples when drifted', () => {
+    const lines = renderQaReport(
+      report({
+        latestActionDrift: [
+          {
+            source: 'openstates',
+            billsWithLiveActions: 935,
+            drifted: 62,
+            exampleSlugs: ['hb-1001-2026', 'hb-1003-2026'],
+          },
+          { source: 'congress_gov', billsWithLiveActions: 2_993, drifted: 0, exampleSlugs: [] },
+        ],
+      }),
+    ).split('\n');
+    const start = lines.indexOf('BILLS');
+    const end = lines.indexOf('DIGESTS');
+    const section = lines.slice(start, end);
+    expect(section).toContain(
+      '  latest-action drift openstates: 62 of 935 bills with live actions (hb-1001-2026, hb-1003-2026)',
+    );
+    expect(section).toContain(
+      '  latest-action drift congress_gov: 0 of 2,993 bills with live actions',
+    );
   });
 });
