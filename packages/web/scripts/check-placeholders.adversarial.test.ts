@@ -48,12 +48,12 @@ describe('placeholder guard, adversarial', () => {
       ),
     ).toEqual([]);
   });
-  it.fails('KNOWN GAP: an entity-encoded colon slips past the guard', () => {
+  it('catches an entity-encoded colon (was KNOWN GAP, review D3)', () => {
     expect(
       findPlaceholders(builtSiteFromText({ 'index.html': page('<p>PLACEHOLDER&#58; x</p>') })),
     ).toHaveLength(1);
   });
-  it.fails('KNOWN GAP: a marker split by a tag slips past the guard', () => {
+  it('catches a marker split by a tag (was KNOWN GAP, review D3)', () => {
     expect(
       findPlaceholders(builtSiteFromText({ 'index.html': page('<p>PLACE<wbr>HOLDER: x</p>') })),
     ).toHaveLength(1);

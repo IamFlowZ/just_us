@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { builtSiteFromText } from './built-site.js';
 import {
+  countPlaceholderMarkers,
+  decodeCharacterReferences,
   findPlaceholders,
   formatPlaceholderFindings,
   MAX_PLACEHOLDER_REPORT_LINES,
@@ -55,6 +57,28 @@ describe('findPlaceholders', () => {
       'index.html': page('<p>Some Indiana bills are placeholders. Placeholder: no.</p>'),
     });
     expect(findPlaceholders(site)).toEqual([]);
+  });
+});
+
+describe('countPlaceholderMarkers and decodeCharacterReferences', () => {
+  it.each([
+    ['decimal colon', 'PLACEHOLDER&#58; x', 1],
+    ['hex colon', 'PLACEHOLDER&#x3A; x', 1],
+    ['named colon', 'PLACEHOLDER&colon; x', 1],
+    ['encoded letters', '&#80;LACEHOLDER: x', 1],
+    ['split by a tag', 'PLACE<wbr>HOLDER: x', 1],
+    ['split by an element', '<b>PLACE</b>HOLDER<i>:</i> x', 1],
+    ['in an attribute', '<a title="PLACEHOLDER: x">y</a>', 1],
+    ['a real mark', '<mark data-placeholder="funding">PLACEHOLDER: x</mark>', 1],
+    ['two marks', '<mark>PLACEHOLDER: a</mark> <mark>PLACEHOLDER: b</mark>', 2],
+    ['double-encoded stays encoded', 'PLACEHOLDER&amp;#58; x', 0],
+    ['lower case prose', 'placeholders: none', 0],
+  ] as const)('%s', (_label, html, expected) => {
+    expect(countPlaceholderMarkers(html)).toBe(expected);
+  });
+
+  it('leaves unknown and out-of-range references as written', () => {
+    expect(decodeCharacterReferences('&bogus; &#1114112; &amp;')).toBe('&bogus; &#1114112; &');
   });
 });
 
