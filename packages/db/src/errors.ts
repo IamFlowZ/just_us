@@ -18,6 +18,7 @@ export const DB_ERROR_CODES = {
   resetRefused: 'DB_RESET_REFUSED',
   scriptUsage: 'DB_SCRIPT_USAGE',
   transactionRollbackFailed: 'DB_TRANSACTION_ROLLBACK_FAILED',
+  advisoryLockLost: 'DB_ADVISORY_LOCK_LOST',
 } as const;
 /** Stable machine-readable codes carried by every `DbError`. */
 export type DbErrorCode = (typeof DB_ERROR_CODES)[keyof typeof DB_ERROR_CODES];
@@ -191,6 +192,24 @@ export class AdvisoryLockTimeoutError extends DbError {
     );
     this.lockKey = lockKey;
     this.timeoutMillis = wait.timeoutMillis;
+  }
+}
+
+/**
+ * The connection holding a session advisory lock (the migration lock) emitted `error` while the
+ * locked work ran: the session, and the lock with it, was gone, so the work was not serialised
+ * (M2-18 review). `cause` is the connection error.
+ */
+export class AdvisoryLockLostError extends DbError {
+  readonly lockKey: number;
+
+  constructor(lockKey: number, lockName: string, cause: unknown) {
+    super(
+      DB_ERROR_CODES.advisoryLockLost,
+      `Lost ${lockName} (advisory lock ${lockKey}) while holding it: its connection failed, so the work ran unprotected; re-run it`,
+      { cause, context: { lockKey } },
+    );
+    this.lockKey = lockKey;
   }
 }
 

@@ -230,16 +230,21 @@ export async function runLockedIndianaIngest(
   if (flags.dryRun) {
     return runIndianaIngest(dependencies, flags);
   }
-  return withTryAdvisoryLock(pool, INDIANA_INGEST_ADVISORY_LOCK_KEY, async () => {
-    const abandoned = await runStoreOf(dependencies).abandonStaleRuns(INDIANA_RUN_SOURCE, {
-      scopePrefix: INDIANA_SCOPE_FAMILY,
-    });
-    if (abandoned > 0) {
-      dependencies.logger.warn(
-        { abandoned },
-        'marked runs left running by a killed process as failed',
-      );
-    }
-    return runIndianaIngest(dependencies, flags);
-  });
+  return withTryAdvisoryLock(
+    pool,
+    INDIANA_INGEST_ADVISORY_LOCK_KEY,
+    async () => {
+      const abandoned = await runStoreOf(dependencies).abandonStaleRuns(INDIANA_RUN_SOURCE, {
+        scopePrefix: INDIANA_SCOPE_FAMILY,
+      });
+      if (abandoned > 0) {
+        dependencies.logger.warn(
+          { abandoned },
+          'marked runs left running by a killed process as failed',
+        );
+      }
+      return runIndianaIngest(dependencies, flags);
+    },
+    { logger: dependencies.logger },
+  );
 }

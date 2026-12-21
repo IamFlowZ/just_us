@@ -154,7 +154,10 @@ export function runFederalIngest(
   if (options.dryRun) {
     return runSteps(environment, options);
   }
-  return withTryAdvisoryLock(environment.pool, FEDERAL_INGEST_ADVISORY_LOCK_KEY, () =>
-    runSteps(environment, options),
+  return withTryAdvisoryLock(
+    environment.pool,
+    FEDERAL_INGEST_ADVISORY_LOCK_KEY,
+    () => runSteps(environment, options),
+    { logger: environment.dependencies.logger },
   );
 }

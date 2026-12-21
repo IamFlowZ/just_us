@@ -21,6 +21,13 @@ export const INGEST_ERROR_CODES = {
   INGEST_MISSING_API_KEY: 'INGEST_MISSING_API_KEY',
   /** Another ingest run of the same family holds the advisory lock. */
   INGEST_ALREADY_RUNNING: 'INGEST_ALREADY_RUNNING',
+  /**
+   * M2-18 review: the dedicated connection holding the run lock died mid-run, so Postgres released the
+   * lock and the rest of the run was not serialised against another run.
+   */
+  INGEST_RUN_LOCK_LOST: 'INGEST_RUN_LOCK_LOST',
+  /** M2-18 review: `pg_advisory_unlock` failed at the end of a run (logged; the session end releases it). */
+  INGEST_RUN_LOCK_RELEASE_FAILED: 'INGEST_RUN_LOCK_RELEASE_FAILED',
   /** A step needs tracked legislators and there are none yet. */
   INGEST_NO_TRACKED_MEMBERS: 'INGEST_NO_TRACKED_MEMBERS',
   /** A payload passed its schema but breaks an invariant we rely on. */
@@ -93,6 +100,36 @@ export class IngestAlreadyRunningError extends JustUsError<
       context: { lockKey },
     });
     this.lockKey = lockKey;
+  }
+}
+
+/**
+ * The connection holding the run's advisory lock emitted `error` (its backend was terminated or the
+ * network dropped) while the run was working: the session, and with it the lock, is gone, so another
+ * run could have started. The run is failed with this error once its work returns. `cause` is the
+ * connection error. Exit code 1.
+ */
+export class IngestRunLockLostError extends JustUsError<
+  typeof INGEST_ERROR_CODES.INGEST_RUN_LOCK_LOST
+> {
+  readonly lockKey: number;
+  /** The run's own error when it also failed after the loss; undefined when it completed. */
+  readonly runError: unknown;
+
+  constructor(lockKey: number, cause: unknown, runError?: unknown) {
+    super({
+      code: INGEST_ERROR_CODES.INGEST_RUN_LOCK_LOST,
+      message: `The connection holding ingest advisory lock ${lockKey} was lost mid-run; the lock was released, so this run was not protected from a concurrent one. Check the data it wrote and re-run.`,
+      cause,
+      context: { lockKey },
+    });
+    this.lockKey = lockKey;
+    this.runError = runError;
+  }
+
+  /** The same loss, also carrying the error the run itself threw afterwards. */
+  withRunError(runError: unknown): IngestRunLockLostError {
+    return new IngestRunLockLostError(this.lockKey, this.cause, runError);
   }
 }
 

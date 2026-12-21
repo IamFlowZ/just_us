@@ -11,7 +11,7 @@
  * Without that, a test hook that timed out while its `pg_advisory_lock` was still queued left a
  * session that took the lock later and never released it.
  */
-import { AdvisoryLockTimeoutError } from './errors.js';
+import { AdvisoryLockLostError, AdvisoryLockTimeoutError } from './errors.js';
 
 /** SQLSTATE lock_not_available: a lock wait ran past `lock_timeout`. */
 export const LOCK_NOT_AVAILABLE_SQLSTATE = '55P03';
@@ -54,6 +54,9 @@ export interface AdvisoryLockClient {
   query(text: string, values: unknown[]): Promise<unknown>;
   /** `true` destroys the connection instead of returning it to the pool. */
   release(destroy?: boolean): void;
+  /** pg's client events: `error` means the session (and its lock) is gone (M2-18 review). */
+  once?(event: 'error', listener: (error: Error) => void): unknown;
+  removeListener?(event: 'error', listener: (error: Error) => void): unknown;
 }
 
 type Settled<T> =
@@ -235,9 +238,27 @@ export async function withSessionAdvisoryLock<T>(
 ): Promise<T> {
   // acquireSessionAdvisoryLock destroys the client itself when it fails.
   await acquireSessionAdvisoryLock(client, lockKey, wait);
-  const result = await settle(work);
+  // M2-18 review: a lock connection that dies mid-work releases the lock; the work then ran
+  // unserialised, so the operation fails with AdvisoryLockLostError even when the work succeeded.
+  let lostWith: { readonly error: Error } | undefined;
+  const onConnectionError = (error: Error): void => {
+    lostWith = { error };
+  };
+  client.once?.('error', onConnectionError);
+  const worked = await settle(work);
+  client.removeListener?.('error', onConnectionError);
+  const result: Settled<T> =
+    lostWith === undefined
+      ? worked
+      : { ok: false, error: new AdvisoryLockLostError(lockKey, wait.lockName, lostWith.error) };
   const unlocked = await settle(() => client.query('select pg_advisory_unlock($1)', [lockKey]));
   client.release(!unlocked.ok);
+  if (lostWith !== undefined) {
+    // The unlock on the dead session fails by construction; the loss is the error that matters.
+    throw result.ok
+      ? new AdvisoryLockLostError(lockKey, wait.lockName, lostWith.error)
+      : result.error;
+  }
   if (!result.ok && !unlocked.ok) {
     throw new AggregateError(
       [result.error, unlocked.error],

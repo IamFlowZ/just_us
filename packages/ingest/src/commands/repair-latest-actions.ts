@@ -144,10 +144,11 @@ async function withRunLocks<Result>(
   handle: DatabaseHandle,
   sources: readonly BillSource[],
   work: () => Promise<Result>,
+  logger: Logger | undefined,
 ): Promise<Result> {
   return sources.reduceRight<() => Promise<Result>>(
     (inner, source) => () =>
-      withTryAdvisoryLock(handle.pool, RUN_LOCK_KEY_BY_SOURCE[source], inner),
+      withTryAdvisoryLock(handle.pool, RUN_LOCK_KEY_BY_SOURCE[source], inner, { logger }),
     work,
   )();
 }
@@ -155,16 +156,25 @@ async function withRunLocks<Result>(
 /** The repair itself, on an open database. Exported for tests. */
 export async function repairLatestActions(
   handle: DatabaseHandle,
-  options: { readonly sources: readonly BillSource[]; readonly dryRun: boolean },
+  options: {
+    readonly sources: readonly BillSource[];
+    readonly dryRun: boolean;
+    readonly logger?: Logger | undefined;
+  },
 ): Promise<RepairLatestActionsReport> {
   const sources = BILL_SOURCES.filter((source) => options.sources.includes(source));
-  return withRunLocks(handle, sources, async () => {
-    const reports: RepairLatestActionsSourceReport[] = [];
-    for (const source of sources) {
-      reports.push(await repairSource(handle, source, options.dryRun));
-    }
-    return { dryRun: options.dryRun, sources: reports };
-  });
+  return withRunLocks(
+    handle,
+    sources,
+    async () => {
+      const reports: RepairLatestActionsSourceReport[] = [];
+      for (const source of sources) {
+        reports.push(await repairSource(handle, source, options.dryRun));
+      }
+      return { dryRun: options.dryRun, sources: reports };
+    },
+    options.logger,
+  );
 }
 
 function logReport(logger: Logger, report: RepairLatestActionsReport): void {
@@ -220,6 +230,7 @@ export async function runRepairLatestActionsCommand(
     const report = await repairLatestActions(handle, {
       sources: parsed.data.source === undefined ? BILL_SOURCES : [parsed.data.source],
       dryRun,
+      logger,
     });
     for (const line of report.sources) {
       writeStderr(formatRepairLine(dryRun, line));
