@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { POLICY_DOCUMENTS } from './methodology/policy-documents.js';
 import {
   classifyBuiltPage,
   classifyBuiltPageAgainst,
@@ -41,6 +42,23 @@ describe('classifyBuiltPage', () => {
       pageType: 'methodology',
     });
     for (const path of ['methodology.html', 'methodology/x/index.html', 'Methodology/index.html']) {
+      expect(classifyBuiltPage(path).kind, path).toBe('unclassified');
+    }
+  });
+
+  it('classifies each policy document under /methodology as a policyDocument page (M2-03 fill), and nothing near it', () => {
+    for (const { path } of POLICY_DOCUMENTS) {
+      expect(classifyBuiltPage(`${path.slice(1)}/index.html`), path).toEqual({
+        kind: 'classified',
+        pageType: 'policyDocument',
+      });
+    }
+    for (const path of [
+      'methodology/contributor-license-agreement.html',
+      'methodology/trademark-policy/x/index.html',
+      'methodology/privacy-policy/index.html',
+      'contributor-license-agreement/index.html',
+    ]) {
       expect(classifyBuiltPage(path).kind, path).toBe('unclassified');
     }
   });
@@ -108,6 +126,7 @@ describe('PAGE_TYPES', () => {
       'lookup',
       'legislatorIndex',
       'methodology',
+      'policyDocument',
       'legislator',
       'bill',
       'vote',
@@ -117,6 +136,7 @@ describe('PAGE_TYPES', () => {
       'notFound',
       'legislatorIndex',
       'methodology',
+      'policyDocument',
       'legislator',
       'vote',
     ] as const) {

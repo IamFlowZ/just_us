@@ -1,0 +1,42 @@
+---
+/**
+ * /methodology/<slug> (M2-03 fill, 2026-12-21): one page per policy document the methodology page
+ * links, the contributor license agreement and the trademark policy. Copy is data
+ * (server/methodology/*-copy.ts, the same text as CLA.md and TRADEMARK-POLICY.md at the repository
+ * root); the page reads only the footer's freshness date. Headings go h1 → h2 only.
+ */
+import type { GetStaticPaths } from 'astro';
+import ContentBlocks from '@/components/methodology/content-blocks.astro';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { getBuildDatabase } from '@/server/build-database';
+import { readDataFreshness } from '@/server/data-freshness';
+import type { PolicyDocument } from '@/server/methodology/policy-document';
+import { POLICY_DOCUMENTS } from '@/server/methodology/policy-documents';
+
+export const getStaticPaths = (() =>
+  POLICY_DOCUMENTS.map((policyDocument) => ({
+    params: { slug: policyDocument.slug },
+    props: { policyDocument },
+  }))) satisfies GetStaticPaths;
+
+export interface Props {
+  readonly policyDocument: PolicyDocument;
+}
+
+const { policyDocument } = Astro.props;
+const freshness = await readDataFreshness(await getBuildDatabase());
+---
+
+<BaseLayout pageTitle={policyDocument.title} description={policyDocument.description} freshness={freshness}>
+  <ContentBlocks blocks={policyDocument.intro} />
+  {
+    policyDocument.sections.map((section) => (
+      <section aria-labelledby={section.id} class="mt-8">
+        <h2 id={section.id} class="text-2xl font-bold">
+          {section.heading}
+        </h2>
+        <ContentBlocks blocks={section.blocks} />
+      </section>
+    ))
+  }
+</BaseLayout>

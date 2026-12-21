@@ -24,9 +24,23 @@ const PAGES: SitePages = {
 describe('sitemapPathsByGroup over the recorded fixtures', () => {
   const byGroup = sitemapPathsByGroup(PAGES);
 
-  it('lists the static pages: home, the lookup form, the legislators index and the methodology page', () => {
-    expect(byGroup.pages).toEqual(['/', '/legislators', '/lookup', '/methodology']);
-    expect(STATIC_SITEMAP_PATHS).toEqual(['/', '/lookup', '/legislators', '/methodology']);
+  it('lists the static pages: home, the lookup form, the legislators index, the methodology page and its policy documents', () => {
+    expect(byGroup.pages).toEqual([
+      '/',
+      '/legislators',
+      '/lookup',
+      '/methodology',
+      '/methodology/contributor-license-agreement',
+      '/methodology/trademark-policy',
+    ]);
+    expect(STATIC_SITEMAP_PATHS).toEqual([
+      '/',
+      '/lookup',
+      '/legislators',
+      '/methodology',
+      '/methodology/contributor-license-agreement',
+      '/methodology/trademark-policy',
+    ]);
   });
 
   it('uses the routes’ own path functions for every view', () => {
@@ -64,7 +78,14 @@ describe('sitemapPathsByGroup over the recorded fixtures', () => {
 
   it('gives an empty snapshot the static pages only', () => {
     expect(sitemapPathsByGroup({ legislators: [], bills: [], votes: [] })).toEqual({
-      pages: ['/', '/legislators', '/lookup', '/methodology'],
+      pages: [
+        '/',
+        '/legislators',
+        '/lookup',
+        '/methodology',
+        '/methodology/contributor-license-agreement',
+        '/methodology/trademark-policy',
+      ],
       legislators: [],
       bills: [],
       votes: [],

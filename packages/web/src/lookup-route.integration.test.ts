@@ -521,6 +521,8 @@ describe('the lookup route on the built server (M2-09)', () => {
           '/',
           '/lookup',
           '/methodology',
+          '/methodology/contributor-license-agreement',
+          '/methodology/trademark-policy',
           '/legislators',
           '/robots.txt',
           '/sitemap.xml',

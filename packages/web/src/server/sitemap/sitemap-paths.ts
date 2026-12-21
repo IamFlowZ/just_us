@@ -7,9 +7,11 @@ import { LOOKUP_FORM_PATH } from '../lookup/lookup-paths.js';
 import type { SitePages } from '../read-models/read-site-pages.js';
 import {
   billPath,
+  CONTRIBUTOR_LICENSE_AGREEMENT_PATH,
   LEGISLATOR_INDEX_PATH,
   legislatorPath,
   METHODOLOGY_PATH,
+  TRADEMARK_POLICY_PATH,
   votePath,
 } from '../site-routes.js';
 import type { SitemapGroup } from './sitemap-groups.js';
@@ -17,12 +19,17 @@ import type { SitemapGroup } from './sitemap-groups.js';
 /** The home page's path. */
 export const HOME_PATH = '/' as const;
 
-/** The static pages, in this order: home, the lookup form, the legislators index, the methodology page. */
+/**
+ * The static pages, in this order: home, the lookup form, the legislators index, the methodology
+ * page, and its two policy documents (the contributor license agreement, the trademark policy).
+ */
 export const STATIC_SITEMAP_PATHS: readonly `/${string}`[] = [
   HOME_PATH,
   LOOKUP_FORM_PATH,
   LEGISLATOR_INDEX_PATH,
   METHODOLOGY_PATH,
+  CONTRIBUTOR_LICENSE_AGREEMENT_PATH,
+  TRADEMARK_POLICY_PATH,
 ];
 
 function compareCodeUnits(left: string, right: string): number {

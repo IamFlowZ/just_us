@@ -9,6 +9,7 @@ import {
   LEGISLATOR_BUILT_PATH_PATTERN,
   LEGISLATOR_INDEX_BUILT_PATH_PATTERN,
   METHODOLOGY_BUILT_PATH_PATTERN,
+  POLICY_DOCUMENT_BUILT_PATH_PATTERN,
   VOTE_BUILT_PATH_PATTERN,
 } from './route-patterns.js';
 
@@ -66,6 +67,13 @@ export const PAGE_TYPES = {
   /** /methodology (M2-03): prose only; about 10 KiB of 60. */
   methodology: {
     builtPathPattern: METHODOLOGY_BUILT_PATH_PATTERN,
+    javaScriptAllowed: false,
+    documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
+    fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
+  },
+  /** /methodology/<document> (M2-03 fill): the contributor license agreement and the trademark policy; prose only. */
+  policyDocument: {
+    builtPathPattern: POLICY_DOCUMENT_BUILT_PATH_PATTERN,
     javaScriptAllowed: false,
     documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,

@@ -1,5 +1,6 @@
 /**
- * The methodology page fits its 60 KiB document budget (M2-03 T10), without a build: the route
+ * The methodology page and its policy documents fit their 60 KiB document budget (M2-03 T10, and
+ * the fill of 2026-12-21), without a build: each route
  * rendered at gzip -9, plus the site stylesheet at gzip -9 (read from the last build when there is
  * one, else the measured size). `web-check` measures the real built page exactly.
  */
@@ -8,9 +9,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
+import { POLICY_DOCUMENTS } from '@/server/methodology/policy-documents';
 import { BYTES_PER_KIBIBYTE, PAGE_TYPES } from '@/server/page-types';
 import { renderAstroComponent } from '@/testing/render-astro';
 import { LOADED } from '@/testing/representative-data';
+import PolicyDocumentRoute from './pages/methodology/[slug].astro';
 import MethodologyRoute from './pages/methodology.astro';
 
 vi.mock('@/server/build-database', () => ({
@@ -56,4 +59,18 @@ describe('methodology page weight', () => {
     );
     expect(documentBytes).toBeLessThan(EXPECTED_MAXIMUM_DOCUMENT_KIBIBYTES * BYTES_PER_KIBIBYTE);
   });
+});
+
+describe('policy document page weight', () => {
+  it.each(POLICY_DOCUMENTS.map((policyDocument) => [policyDocument.slug, policyDocument] as const))(
+    `%s fits the ${PAGE_TYPES.policyDocument.documentBudgetKibibytes} KiB budget with a wide margin`,
+    async (_slug, policyDocument) => {
+      const html = await renderAstroComponent(PolicyDocumentRoute, { policyDocument });
+      const documentBytes = gzipSync(html, { level: GZIP_LEVEL }).length + stylesheetGzipBytes();
+      expect(documentBytes).toBeLessThan(
+        PAGE_TYPES.policyDocument.documentBudgetKibibytes * BYTES_PER_KIBIBYTE,
+      );
+      expect(documentBytes).toBeLessThan(EXPECTED_MAXIMUM_DOCUMENT_KIBIBYTES * BYTES_PER_KIBIBYTE);
+    },
+  );
 });
