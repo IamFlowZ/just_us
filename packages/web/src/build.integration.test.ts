@@ -37,6 +37,7 @@ import { publishedLinkBuilders } from './server/published-link-builders.js';
 import type { VoteRouteKey } from './server/read-models/route-keys.js';
 import { UNSET_SITE_ORIGIN } from './server/site-origin.js';
 import { SITEMAP_GROUP_OF_PAGE_TYPE } from './server/sitemap/sitemap-groups.js';
+import { STATIC_SITEMAP_PATHS } from './server/sitemap/sitemap-paths.js';
 import {
   insertReadModelScenario,
   SCENARIO_BILL_ROUTE_KEYS,
@@ -233,7 +234,9 @@ describe('the built site passes every web check (M2-04)', () => {
         'sitemap-pages.xml',
         'sitemap.xml',
       ]);
-      expect([...sitemap.urlCountByGroup]).toEqual([['pages', 4]]);
+      // home, lookup, legislators index, methodology and its two policy documents (M2-03 fill)
+      expect(STATIC_SITEMAP_PATHS).toHaveLength(6);
+      expect([...sitemap.urlCountByGroup]).toEqual([['pages', STATIC_SITEMAP_PATHS.length]]);
       expect(readText(site, 'sitemap.xml')).not.toContain('<lastmod>');
     },
     BUILD_TIMEOUT_MILLIS,
@@ -260,7 +263,7 @@ describe('the built site passes every web check (M2-04)', () => {
         readText(site, 'sitemap-pages.xml')?.match(
           /<lastmod>2026-11-15T14:30:00\.000Z<\/lastmod>/g,
         ),
-      ).toHaveLength(4);
+      ).toHaveLength(STATIC_SITEMAP_PATHS.length);
       const everyFile = await readBuiltSite(outDirectory);
       for (const path of everyFile.files.keys()) {
         const text = readText(everyFile, path) ?? '';
@@ -326,7 +329,7 @@ describe('the built site passes every web check (M2-04)', () => {
       // M2-15 AC 2: the sitemap groups match the database's counts.
       const liveVoteCount = await testDatabase.db.$count(votes, notRemoved(votes));
       expect([...sitemap.urlCountByGroup]).toEqual([
-        ['pages', 4],
+        ['pages', STATIC_SITEMAP_PATHS.length],
         ['legislators', legislatorCount],
         ['bills', await testDatabase.db.$count(bills)],
         ['votes', liveVoteCount],
