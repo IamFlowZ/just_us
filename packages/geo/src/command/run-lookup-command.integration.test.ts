@@ -1,4 +1,4 @@
-import { seedAll } from '@just-us/db';
+import { type DatabaseExecutor, seedAll, sponsorships, votePositions } from '@just-us/db';
 import { truncateAllTables, useTestDatabase } from '@just-us/db/testing';
 import { type FetchFunction, replayFetch, unwrapOrThrow } from '@just-us/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -18,6 +18,7 @@ import {
   createLookupCommandHarness,
   findForbiddenFragments,
   findLocationLogKeys,
+  findSafetyNetChanges,
   type LookupCommandHarness,
   logRecordsWithMessage,
   withoutNoMatchGuidance,
@@ -35,7 +36,11 @@ import {
 import type { LookupArguments } from './lookup-arguments.js';
 import { LOOKUP_EXIT_CODES } from './lookup-exit-codes.js';
 import { renderMissText } from './render-lookup-report.js';
-import { LOOKUP_FINISHED_MESSAGE, runLookupCommand } from './run-lookup-command.js';
+import {
+  LOOKUP_FAILED_MESSAGE,
+  LOOKUP_FINISHED_MESSAGE,
+  runLookupCommand,
+} from './run-lookup-command.js';
 
 const FIXED_NOW = Date.parse('2026-09-27T15:00:00Z');
 const MATCHED = STATEHOUSE_FIXTURE.expected.matchedAddress;
@@ -78,6 +83,42 @@ function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<st
     findForbiddenFragments(withoutNoMatchGuidance(harness.output.stderr()), forbidden),
   ).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
+  expect(findSafetyNetChanges(harness.output.logLines())).toEqual([]);
+}
+
+/**
+ * `db`, with `onSelectFrom(table)` told the table of each `select(…).from(table)` as the query is
+ * built, before it runs. The query itself is unchanged and runs to completion.
+ */
+function observingSelects(
+  db: DatabaseExecutor,
+  onSelectFrom: (table: unknown) => void,
+): DatabaseExecutor {
+  const observeFrom = (builder: object): object =>
+    new Proxy(builder, {
+      get(target, property, receiver): unknown {
+        const value: unknown = Reflect.get(target, property, receiver);
+        if (property !== 'from' || typeof value !== 'function') {
+          return value;
+        }
+        return (...fromArguments: unknown[]): unknown => {
+          onSelectFrom(fromArguments[0]);
+          return Reflect.apply(value, target, fromArguments);
+        };
+      },
+    });
+  return new Proxy(db, {
+    get(target, property, receiver): unknown {
+      const value: unknown = Reflect.get(target, property, receiver);
+      if (property !== 'select' || typeof value !== 'function') {
+        return value;
+      }
+      return (...selectArguments: unknown[]): unknown => {
+        const builder: unknown = Reflect.apply(value, target, selectArguments);
+        return typeof builder === 'object' && builder !== null ? observeFrom(builder) : builder;
+      };
+    },
+  });
 }
 
 describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
@@ -155,6 +196,58 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
       },
     ]);
   }
+
+  describe('the first Ctrl-C after the Census answered (M1-11)', () => {
+    it.each([
+      [
+        'on the first database query',
+        'after-legislator-lookup',
+        (_table: unknown): boolean => true,
+      ],
+      [
+        'on the first recent-activity query',
+        'after-recent-activity',
+        (table: unknown): boolean => table === sponsorships || table === votePositions,
+      ],
+    ] as const)(
+      'aborted %s: exits 130 with nothing on stdout (%s)',
+      async (_when, phase, abortsAt) => {
+        await insertActivity();
+        const interruption = new AbortController();
+        const run = harness();
+        const exitCode = await runLookupCommand(
+          {
+            ...run.dependencies,
+            db: observingSelects(testDatabase.db, (table) => {
+              if (abortsAt(table)) {
+                interruption.abort();
+              }
+            }),
+          },
+          argumentsFor(STATEHOUSE_FIXTURE.input),
+          interruption.signal,
+        );
+
+        expect(interruption.signal.aborted).toBe(true);
+        expect(exitCode).toBe(LOOKUP_EXIT_CODES.interrupted);
+        expect(run.output.stdout()).toBe('');
+        expect(run.output.stderr()).toBe(
+          `lookup failed (GEO_LOOKUP_INTERRUPTED): Lookup interrupted ${phase}.\n`,
+        );
+        expect(commandLogRecords(run.output)).toEqual([
+          expect.objectContaining({
+            outcome: 'failed',
+            msg: LOOKUP_FAILED_MESSAGE,
+            err: expect.objectContaining({
+              code: 'GEO_LOOKUP_INTERRUPTED',
+              context: { phase },
+            }),
+          }),
+        ]);
+        expectNoLeak(run, STATEHOUSE_FORBIDDEN);
+      },
+    );
+  });
 
   it('prints the confirmation once and five legislators, and logs one address-free line (text)', async () => {
     await insertActivity();
@@ -351,6 +444,7 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
       expect(findForbiddenFragments(run.output.rawLog(), FALLBACK_FORBIDDEN)).toEqual([]);
       expect(findForbiddenFragments(run.output.stderr(), FALLBACK_FORBIDDEN)).toEqual([]);
       expect(findLocationLogKeys(run.output.logRecords())).toEqual([]);
+      expect(findSafetyNetChanges(run.output.logLines())).toEqual([]);
       expect(commandLogRecords(run.output)).toEqual([
         {
           level: 30,

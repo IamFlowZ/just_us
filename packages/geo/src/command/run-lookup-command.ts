@@ -13,6 +13,7 @@ import {
   scrubStreetAddresses,
 } from '@just-us/shared';
 import type { ResolutionMiss } from '../districts/resolve-districts.js';
+import { LookupInterruptedError, type LookupInterruptionPhase } from '../errors.js';
 import {
   isRosterComplete,
   type LegislatorLookup,
@@ -101,6 +102,17 @@ async function loadRecentActivity(
   return new Map(entries);
 }
 
+/**
+ * Throws LookupInterruptedError when `signal` is aborted; otherwise returns. The abort reaches the
+ * Census call itself as HTTP_ABORTED; once the Census has answered, the database reads run to
+ * completion (a pg query is not cancelled), and these checks stop the run before any output.
+ */
+function throwIfInterrupted(signal: AbortSignal | undefined, phase: LookupInterruptionPhase): void {
+  if (signal?.aborted === true) {
+    throw new LookupInterruptedError(phase);
+  }
+}
+
 /** One short stderr line for a thrown error; address-free by construction, scrubbed as a net. */
 function renderFailureText(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
@@ -113,6 +125,8 @@ function renderFailureText(error: unknown): string {
  * Runs one lookup. A miss becomes its exit code (3–7) with its paragraph on stderr, or its JSON
  * on stdout under --json. A thrown error is logged once as `err`, gets one short stderr line, and
  * maps through exitCodeForError. Exactly one log line per run at info (or error), never an address.
+ * An abort of `signal` observed after the Census answered writes nothing to stdout and exits 130
+ * (GEO_LOOKUP_INTERRUPTED), like an abort during the Census call (HTTP_ABORTED).
  */
 export async function runLookupCommand(
   dependencies: LookupCommandDependencies,
@@ -128,6 +142,8 @@ export async function runLookupCommand(
       args.address,
       { signal },
     );
+    // Covers the miss and the resolved path: a no-match followed by Ctrl-C prints no guidance.
+    throwIfInterrupted(signal, 'after-legislator-lookup');
     if (!outcome.ok) {
       const miss = outcome.error;
       if (args.json) {
@@ -140,6 +156,7 @@ export async function runLookupCommand(
     }
     const lookup = outcome.value;
     const activityByLegislatorId = await loadRecentActivity(db, lookup.legislators, args.limit);
+    throwIfInterrupted(signal, 'after-recent-activity');
     const report = { lookup, activityByLegislatorId };
     writeStdout(args.json ? renderLookupReportJson(report) : renderLookupReportText(report));
     for (const warning of renderRosterWarnings(lookup.legislators)) {

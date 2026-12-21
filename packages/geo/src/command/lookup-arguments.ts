@@ -18,14 +18,14 @@ export const DEFAULT_RECENT_ACTIVITY_LIMIT = 5;
 
 /** Printed for --help (stdout) and after every usage problem (stderr). */
 export const LOOKUP_USAGE =
-  'Usage: just lookup [--json] [--limit <0-50>] <address...>\n' +
+  `Usage: just lookup [--json] [--limit <0-${MAX_RECENT_ACTIVITY_LIMIT}>] <address...>\n` +
   '  e.g. just lookup 200 W Washington St, Indianapolis, IN 46204';
 
 /** A valid `lookup` invocation. */
 export interface LookupArguments {
   readonly address: AddressInput;
   readonly json: boolean;
-  /** 0..50; 0 skips recent activity. */
+  /** 0..MAX_RECENT_ACTIVITY_LIMIT; 0 skips recent activity. */
   readonly limit: number;
 }
 

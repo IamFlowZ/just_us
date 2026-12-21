@@ -6,6 +6,8 @@ import {
   DISTRICT_REFERENCE_PROBLEMS,
   DistrictReferenceError,
   GEO_ERROR_CODES,
+  LOOKUP_INTERRUPTION_PHASES,
+  LookupInterruptedError,
 } from './errors.js';
 
 describe('CensusGeographyContractError', () => {
@@ -137,5 +139,17 @@ describe('DistrictReferenceError', () => {
         new DistrictReferenceError({ problem, codes: ['IN-HD-97'], cycle: '2022' }).message,
       ).toContain('IN-HD-97');
     }
+  });
+});
+
+describe('LookupInterruptedError', () => {
+  it.each(LOOKUP_INTERRUPTION_PHASES)('names the phase %s and nothing else', (phase) => {
+    const error = new LookupInterruptedError(phase);
+    expect(error.message).toBe(`Lookup interrupted ${phase}.`);
+    expect(error.name).toBe('LookupInterruptedError');
+    expect(error.code).toBe(GEO_ERROR_CODES.GEO_LOOKUP_INTERRUPTED);
+    expect(hasErrorCode(error, 'GEO_LOOKUP_INTERRUPTED')).toBe(true);
+    expect(error.phase).toBe(phase);
+    expect(error.context).toEqual({ phase });
   });
 });

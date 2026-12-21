@@ -1,4 +1,7 @@
 /**
+ * Integration tier (M1-11): these spawn a real `just` process, an external tool, so they run with
+ * the `*.integration.test.ts` files rather than with the I/O-free unit tests.
+ *
  * Acceptance tests for the attack list's "argument quoting through `just lookup` (spaces, commas,
  * #, unicode) using a subprocess". These spawn the REAL `just lookup` recipe (child_process.spawn,
  * array argv -- no shell of our own in between) to prove the resident's address survives `just`'s

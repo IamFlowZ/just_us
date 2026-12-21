@@ -22,7 +22,7 @@ export const LOOKUP_EXIT_CODES = {
   censusContractViolation: 8,
   /** DistrictReferenceError. */
   districtReferenceData: 9,
-  /** HTTP_ABORTED after Ctrl-C (128 + SIGINT). */
+  /** HTTP_ABORTED or GEO_LOOKUP_INTERRUPTED after Ctrl-C (128 + SIGINT). */
   interrupted: 130,
 } as const;
 
@@ -58,7 +58,10 @@ export function exitCodeForError(error: unknown): LookupExitCode {
   if (hasErrorCode(error, GEO_ERROR_CODES.GEO_DISTRICT_REFERENCE)) {
     return LOOKUP_EXIT_CODES.districtReferenceData;
   }
-  if (hasErrorCode(error, SHARED_ERROR_CODES.HTTP_ABORTED)) {
+  if (
+    hasErrorCode(error, SHARED_ERROR_CODES.HTTP_ABORTED) ||
+    hasErrorCode(error, GEO_ERROR_CODES.GEO_LOOKUP_INTERRUPTED)
+  ) {
     return LOOKUP_EXIT_CODES.interrupted;
   }
   return LOOKUP_EXIT_CODES.failure;

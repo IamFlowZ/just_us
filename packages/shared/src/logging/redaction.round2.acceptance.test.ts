@@ -50,14 +50,11 @@ function doubleSerializedLogLine(note: string): {
 }
 
 describe('round 2 §1 — JSON-escaped newlines in double-serialised strings', () => {
-  it('documents (not a new defect): a split exactly at the city boundary redacts the street and leaves only the bare city/state/ZIP tail — consistent with "Indianapolis, IN 46204" already being kept byte-identical on its own', () => {
-    const { line, innerJson } = doubleSerializedLogLine(
-      '200 W Washington St\nIndianapolis, IN 46204',
-    );
-    const expectedInnerJson = innerJson.replace('200 W Washington St', PLACEHOLDER);
+  it('a split exactly at the city boundary redacts the whole address when a capitalised state and ZIP confirm the city (M1-11 residual #7; was a "documents" test leaving the bare city/state/ZIP tail)', () => {
+    const { line } = doubleSerializedLogLine('200 W Washington St\nIndianapolis, IN 46204');
     expect(JSON.parse(redactSerializedLogLine(line))).toEqual({
       level: 30,
-      msg: expectedInnerJson,
+      msg: JSON.stringify({ note: PLACEHOLDER }),
     });
   });
 

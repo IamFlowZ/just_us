@@ -76,6 +76,7 @@ import {
   createLookupCommandHarness,
   findForbiddenFragments,
   findLocationLogKeys,
+  findSafetyNetChanges,
   logRecordsWithMessage,
   withoutGuidanceExamples,
   withoutNoMatchGuidance,
@@ -161,6 +162,7 @@ function expectNoLocationInAnyChannel(
     ),
   ).toEqual([]);
   expect(findLocationLogKeys(run.output.logRecords())).toEqual([]);
+  expect(findSafetyNetChanges(run.output.logLines())).toEqual([]);
 }
 
 const LOG_ENVELOPE_KEYS = ['component', 'durationMs', 'level', 'msg', 'time'];

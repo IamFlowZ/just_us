@@ -1,9 +1,10 @@
 /**
- * Errors `@just-us/geo` throws on purpose. Both mean "stop and alert an operator": an upstream
- * contract changed, or our reference data disagrees with the request. Expected outcomes (no match,
- * ambiguous input, a missing layer) are returned as data instead (`ResolutionMiss`). Neither class
- * has a slot that could hold an address: they are built only from layer keys, field names, GEOIDs,
- * BASENAMEs and district codes.
+ * Errors `@just-us/geo` throws on purpose. Two mean "stop and alert an operator": an upstream
+ * contract changed, or our reference data disagrees with the request. The third means the caller
+ * interrupted a lookup (Ctrl-C) after the Census had answered. Expected outcomes (no match,
+ * ambiguous input, a missing layer) are returned as data instead (`ResolutionMiss`). No class has a
+ * slot that could hold an address: they are built only from layer keys, field names, GEOIDs,
+ * BASENAMEs, district codes and fixed phase names.
  */
 import { assertNever, JustUsError } from '@just-us/shared';
 import type { CensusDistrictSeat } from './districts/district-seats.js';
@@ -12,6 +13,7 @@ import type { CensusDistrictSeat } from './districts/district-seats.js';
 export const GEO_ERROR_CODES = {
   GEO_CENSUS_CONTRACT_VIOLATION: 'GEO_CENSUS_CONTRACT_VIOLATION',
   GEO_DISTRICT_REFERENCE: 'GEO_DISTRICT_REFERENCE',
+  GEO_LOOKUP_INTERRUPTED: 'GEO_LOOKUP_INTERRUPTED',
 } as const;
 
 /** One of {@link GEO_ERROR_CODES}. */
@@ -195,5 +197,34 @@ export class DistrictReferenceError extends JustUsError<
     this.problem = input.problem;
     this.codes = codes;
     this.cycle = input.cycle;
+  }
+}
+
+/** Where a lookup stood when an abort was observed after the Census answered. */
+export const LOOKUP_INTERRUPTION_PHASES = [
+  'after-legislator-lookup',
+  'after-recent-activity',
+] as const;
+
+/** One of {@link LOOKUP_INTERRUPTION_PHASES}. */
+export type LookupInterruptionPhase = (typeof LOOKUP_INTERRUPTION_PHASES)[number];
+
+/**
+ * The caller aborted (the first Ctrl-C) after the Census answered, so no HTTP call was left to
+ * surface the abort. Message: 'Lookup interrupted after-recent-activity.'; context: { phase }. Exit
+ * 130, like HTTP_ABORTED.
+ */
+export class LookupInterruptedError extends JustUsError<
+  typeof GEO_ERROR_CODES.GEO_LOOKUP_INTERRUPTED
+> {
+  readonly phase: LookupInterruptionPhase;
+
+  constructor(phase: LookupInterruptionPhase) {
+    super({
+      code: GEO_ERROR_CODES.GEO_LOOKUP_INTERRUPTED,
+      message: `Lookup interrupted ${phase}.`,
+      context: { phase },
+    });
+    this.phase = phase;
   }
 }

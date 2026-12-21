@@ -18,6 +18,7 @@ import {
   createLookupCommandHarness,
   findForbiddenFragments,
   findLocationLogKeys,
+  findSafetyNetChanges,
   type LookupCommandHarness,
   logRecordsWithMessage,
 } from '../testing/lookup-command-harness.js';
@@ -64,6 +65,7 @@ function expectNoLeak(harness: LookupCommandHarness): void {
   expect(findForbiddenFragments(harness.output.rawLog(), STATEHOUSE_FORBIDDEN)).toEqual([]);
   expect(findForbiddenFragments(harness.output.stderr(), STATEHOUSE_FORBIDDEN)).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
+  expect(findSafetyNetChanges(harness.output.logLines())).toEqual([]);
 }
 
 describe('runLookupCommand (Postgres): success path (exit 0) and district-reference-data (exit 9)', () => {

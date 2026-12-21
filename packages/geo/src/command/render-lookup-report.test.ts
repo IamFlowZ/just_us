@@ -9,6 +9,7 @@ import {
   type DistrictsBySeat,
 } from '../lookup/assemble-legislator-lookup.js';
 import type { AddressLookup } from '../lookup/lookup-legislators.js';
+import { MAX_RECENT_ACTIVITY_LIMIT } from '../lookup/recent-activity.js';
 import { GEOCODER_FIXTURE_ADDRESSES } from '../testing/geocoder-fixture-addresses.js';
 import { withoutGuidanceExamples } from '../testing/lookup-command-harness.js';
 import { LOOKUP_USAGE } from './lookup-arguments.js';
@@ -411,7 +412,10 @@ describe('renderArgumentsProblemText', () => {
   it.each([
     [{ kind: 'usage', reason: 'missing-address' }, 'No address given.'],
     [{ kind: 'usage', reason: 'unknown-option' }, 'Put -- before the address'],
-    [{ kind: 'usage', reason: 'invalid-limit' }, '--limit takes a whole number from 0 to 50.'],
+    [
+      { kind: 'usage', reason: 'invalid-limit' },
+      `--limit takes a whole number from 0 to ${MAX_RECENT_ACTIVITY_LIMIT}.`,
+    ],
     [{ kind: 'invalid-address', reason: 'empty', maxLength: 100 }, 'The address is empty.'],
   ] as const)('explains %j and prints the usage', (problem, reason) => {
     const text = renderArgumentsProblemText(problem);

@@ -33,6 +33,7 @@ import {
   createLookupCommandHarness,
   findForbiddenFragments,
   findLocationLogKeys,
+  findSafetyNetChanges,
   type LookupCommandHarness,
   withoutNoMatchGuidance,
 } from '../testing/lookup-command-harness.js';
@@ -98,6 +99,7 @@ function expectNoLeak(
   ).toEqual([]);
   expect(findForbiddenFragments(harness.output.rawLog(), forbidden)).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
+  expect(findSafetyNetChanges(harness.output.logLines())).toEqual([]);
 }
 
 describe('runLookupCommand (exit codes 1, 3-8, 130; a miss never touches the database)', () => {

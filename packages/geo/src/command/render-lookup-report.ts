@@ -24,7 +24,11 @@ import {
 } from '../lookup/assemble-legislator-lookup.js';
 import type { AddressLookup } from '../lookup/lookup-legislators.js';
 import { describeNoMatchGuidance } from '../lookup/no-match-guidance.js';
-import type { RecentSponsorship, RecentVotePosition } from '../lookup/recent-activity.js';
+import {
+  MAX_RECENT_ACTIVITY_LIMIT,
+  type RecentSponsorship,
+  type RecentVotePosition,
+} from '../lookup/recent-activity.js';
 import { LOOKUP_USAGE, type LookupArgumentsProblem } from './lookup-arguments.js';
 
 export {
@@ -329,7 +333,7 @@ export function renderArgumentsProblemText(
     'missing-address': 'No address given.',
     'unknown-option':
       'Unknown option. Put -- before the address if a word of it starts with a dash.',
-    'invalid-limit': '--limit takes a whole number from 0 to 50.',
+    'invalid-limit': `--limit takes a whole number from 0 to ${MAX_RECENT_ACTIVITY_LIMIT}.`,
   } as const;
   return `${reasons[problem.reason]}\n${LOOKUP_USAGE}\n`;
 }

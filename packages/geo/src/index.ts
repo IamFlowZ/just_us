@@ -42,6 +42,9 @@ export {
   type DistrictReferenceProblem,
   GEO_ERROR_CODES,
   type GeoErrorCode,
+  LOOKUP_INTERRUPTION_PHASES,
+  LookupInterruptedError,
+  type LookupInterruptionPhase,
 } from './errors.js';
 export {
   type CurrentLegislator,
