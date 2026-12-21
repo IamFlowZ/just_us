@@ -2,7 +2,7 @@
 id: M2-18
 title: Ingest follow-ups from the read-model review
 milestone: M2
-status: implementation
+status: done
 depends_on: [M2-05]
 branch: null
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-20
     note: "'consider everything approved' (2026-12-19), all recommendations: keep the SQL re-check; add bare --hydrate to the hourly federal service; N 12/24 keeping federal-partial-bills; drift check fails (repair runs right after deploy); introduced_on out of scope; URL guards in mappers incl. image_url; exported withTransaction helper (commit-time gap accepted); merged error-code wrapper, Name min-width 6em, Chromium in test setup, no CRS policy."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-20
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer request-changes findings fixed; lost-lock rows accepted as a follow-up."
 created: 2026-12-19
 updated: 2026-12-19
 ---
@@ -20,9 +23,9 @@ Three ingest-side gaps the M2-05 review exposed: (1) federal bills discovered bu
 Process: Full pipeline (small).
 
 ## Acceptance criteria
-- [ ] QA gains `federal-detail-pending` with the warn/fail thresholds and a remediation hint (`--hydrate`).
-- [ ] After an action is marked removed, the bill's `latest_action_text`/date reflect the newest live action; an integration test proves it.
-- [ ] A simulated connection error inside a transaction surfaces the original error code and message; test covers it.
+- [x] QA gains `federal-detail-pending` with the warn/fail thresholds and a remediation hint (`--hydrate`).
+- [x] After an action is marked removed, the bill's `latest_action_text`/date reflect the newest live action; an integration test proves it.
+- [x] A simulated connection error inside a transaction surfaces the original error code and message; test covers it.
 
 ## Design
 `docs/design/M2-18-ingest-followups-from-read-models.md` (2026-12-20). Latest action per source: Indiana newest `acted_on` then highest `sequence`; federal newest `acted_on` then lowest `sequence`; ties lowest `source_key`; recomputed in the mapper and re-checked in SQL inside the transaction; `just ingest repair-latest-actions [--source] [--dry-run]` backfill under the run locks (dev: 62 Indiana, 0 federal); QA `latest-action-drift` (fail) and `federal-detail-pending` (warn 12 runs, fail 24); shared `httpUrlSchema`/`parseHttpUrl`, `rejectedUrls` count; `withTransaction` in `@just-us/db` with `DB_TRANSACTION_ROLLBACK_FAILED`, pool `connect` error listener, 17 call sites, convention test; web: `error-code-in-message.ts`, Name column min-width, Chromium in `test` setup. Counts keys `rejectedUrls`, `latestActionsCorrected` (schema.md at merge).
@@ -43,3 +46,4 @@ M2-05 review 2026-12-19 (findings 1, 3 and follow-ups).
 - 2026-12-20 tester: pass with one minor (14 test files). D1: TypeScript tie-break compares UTF-16 code units while SQL uses `collate "C"` byte order, so astral vs BMP `source_key` values disagree (unreachable with ASCII `order:N` keys; determinism guard) → compare by code points/UTF-8 bytes. L1 measured: a connection lost after the body returns surfaces Drizzle's rollback error with the connection error as cause; body result lost (accepted). Observations: reflow checker splits on `\S+` so a hyphen-wrapped name would be flagged (none today); `parseHttpUrl` rejects a URL with a second `://` in its query as glued; two pending congresses render "119 / 120". Check: 7,556 passed, only the 2 intended D1 tests. Fix pass sent; then review.
 - 2026-12-20 fix pass done (335546b code-point tie-break matching `collate "C"`; 5bf52de glued-URL check before `?`/`#` only; 2b9433f reflow checker breaks at hyphens; 1ebe39a congress hint wording). Check green: 7,566 + 2,449 + 71, web-check and a11y-browser pass. Moved to review (reviewer agent).
 - 2026-12-20 reviewer: request changes. Major: the new pooled-client error listener silences a lost run lock: if the dedicated `withTryAdvisoryLock` connection's backend dies mid-run, Postgres releases the session lock, the run continues unlocked, and the unlock failure is swallowed → `client.once('error')` in `withTryAdvisoryLock` records the loss and the run fails with `INGEST_RUN_LOCK_LOST`; test by killing the lock backend. Minor: refused URLs on referenced people in the bills step are logged but not counted; `://` anywhere in the path counts as glued (archive links refused; note in JSDoc); nits: userinfo URLs accepted, convention-test scan gaps. Budget: hourly `--hydrate` capped by `--rate 2000` + run lock; first runs after deploy ≈ 33 min draining the backlog. Fix pass sent; then merge, schema.md edits, dev repair, operator steps for production.
+- 2026-12-20 last fix pass (7814969 lost run lock → `INGEST_RUN_LOCK_LOST` via AbortSignal, unlock failures logged with `INGEST_RUN_LOCK_RELEASE_FAILED`, migrations `DB_ADVISORY_LOCK_LOST`, backend-kill tests; da28be1 bills-step rejected URLs counted; 16af236 userinfo refused, glued rule documented; 111a4d1 convention scan). Check green: 7,578 + 2,449 + 71. Accepted: after a lost lock the process fails with the code but already-finished `ingest_runs` rows may read succeeded (steps do not watch the abort signal) → follow-up on M1-16. Merged to main (--no-ff); schema.md notes applied. Dev repair: 62 Indiana changed, re-run 0; QA `latest-action-drift` and `federal-detail-pending` PASS. Production stand-in repaired likewise (numbers in the next line).

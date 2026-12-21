@@ -29,3 +29,4 @@ M1-13 card, tester gaps (2026-12-08): "no live `--rate 15000` timing; concurrent
 
 ## Log
 - 2026-12-11 filed at M1-13 merge.
+- 2026-12-20 added from the M2-18 review: thread the run's AbortSignal into each ingest step's item loop so a lost run lock marks the in-flight `ingest_runs` row failed (today only the process exit code and stderr carry `INGEST_RUN_LOCK_LOST`).
