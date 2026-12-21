@@ -117,20 +117,31 @@ describe('the contributor license agreement', () => {
     for (const term of ['perpetual', 'worldwide', 'non-exclusive', 'royalty-free', 'irrevocable']) {
       expect(text, term).toMatch(new RegExp(`^${term}: `, 'm'));
     }
-    for (const right of ['use, reproduce, and modify', 'distribute it', 'sublicense it']) {
+    for (const right of ['use, reproduce, and modify', 'distribute it', 'sublicense it,']) {
       expect(text, right).toContain(right);
     }
   });
 
-  it('includes the right to relicense, for a nonprofit or another license', () => {
-    expect(text).toContain("license it under terms other than the project's current license.");
+  it('defines the rights holder to include whoever the project is transferred to (review M3)', () => {
+    expect(text).toContain(
+      '"Dakota Lewallen" means Dakota Lewallen, and any person or organization Dakota Lewallen transfers the project to.',
+    );
+    expect(text).not.toContain('takes over the project');
+  });
+
+  it('includes the right to relicense under any terms, for a nonprofit or another license', () => {
+    expect(text).toContain(
+      "sublicense it, and license it under any terms, including the project's current license or a different one.",
+    );
     expect(text).toContain('The last point lets the project change its license later.');
   });
 
-  it('grants a matching patent license for claims the contribution necessarily infringes', () => {
-    expect(text).toContain('a patent license on the same terms as the copyright license');
+  it('grants a matching patent license to the rights holder and recipients, for claims infringed alone or in combination', () => {
     expect(text).toContain(
-      'It covers only patent claims that you can license and that your Contribution necessarily infringes.',
+      'You give Dakota Lewallen, and everyone who receives the project, a patent license on the same terms as the copyright license.',
+    );
+    expect(text).toContain(
+      'It covers only patent claims that you can license and that your Contribution necessarily infringes, alone or combined with the project.',
     );
   });
 
@@ -168,7 +179,7 @@ describe('the trademark and fork policy', () => {
 
   it('ties the name to the privacy rules and the neutrality rule', () => {
     for (const rule of [
-      'It stores resolved districts only.',
+      'From an address, it stores only the resolved districts.',
       'It never stores addresses, coordinates, ZIP codes, or IP addresses.',
       "It sends an address to one place only: the U.S. Census Bureau's Geocoder.",
       'It uses no third-party scripts or trackers.',
@@ -183,5 +194,8 @@ describe('the trademark and fork policy', () => {
     expect(text).toContain('A copy that does not keep these rules has to use a different name.');
     expect(text).toContain('It also may not suggest that just_us or Dakota Lewallen endorses it.');
     expect(text).toContain('"derived from code by just_us"');
+    expect(text).toContain(
+      'This covers branding a copy with the name, not a plain statement of where its code came from, which is always allowed.',
+    );
   });
 });

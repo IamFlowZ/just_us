@@ -13,7 +13,6 @@ import {
   type ContentBlock,
   link,
   list,
-  type MethodologyHref,
   type MethodologySection,
   paragraph,
 } from './methodology-content.js';
@@ -27,22 +26,37 @@ import {
 /** The AGPL's text, linked from this page and the trademark policy. */
 export const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.html' as const;
 
+/** A public repository's address: an https URL only (never a site path or mailto). */
+export type RepositoryUrl = `https://${string}`;
+
 /**
  * The public URL of the code repository, or null while it is not published (2026-12-21: the
  * repository is private and its address waits on the domain). Setting it is the whole follow-up:
- * the open-source section then links it instead of saying the code is not published yet.
+ * the open-source section then says anyone may read the code and links it, instead of saying the
+ * code is not published yet.
  */
-export const REPOSITORY_URL: MethodologyHref | null = null;
+export const REPOSITORY_URL: RepositoryUrl | null = null;
+
+/** What anyone may do with the code, as a present fact once it is published. */
+export const REPOSITORY_RIGHTS_SENTENCE = 'Anyone may read it, copy it, and run their own version.';
+
+/** The same rights while the code is unpublished: a condition, not a present fact (review M1). */
+export const REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE =
+  'Once it is published, anyone may read it, copy it, and run their own version.';
 
 /** The repository sentence while REPOSITORY_URL is null. */
 export const REPOSITORY_NOT_PUBLISHED_SENTENCE =
   'The code is not published yet. A link will appear here when it is.';
 
 /** The open-source section's repository paragraph for a repository URL, or for none yet. Pure. */
-export function repositoryParagraph(repositoryUrl: MethodologyHref | null): ContentBlock {
+export function repositoryParagraph(repositoryUrl: RepositoryUrl | null): ContentBlock {
   return repositoryUrl === null
-    ? paragraph(REPOSITORY_NOT_PUBLISHED_SENTENCE)
-    : paragraph('The code is at ', link(repositoryUrl, repositoryUrl), '.');
+    ? paragraph(`${REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE} ${REPOSITORY_NOT_PUBLISHED_SENTENCE}`)
+    : paragraph(
+        `${REPOSITORY_RIGHTS_SENTENCE} The code is at `,
+        link(repositoryUrl, repositoryUrl),
+        '.',
+      );
 }
 
 export const METHODOLOGY_PAGE_TITLE = 'How this site works';
@@ -247,7 +261,7 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
       paragraph(
         'The code that runs this site is open source under the ',
         link('GNU Affero General Public License, version 3', AGPL_URL),
-        '. Anyone may read it, copy it, and run their own version. Anyone who runs a changed version as a website has to offer its users the full source code of their version.',
+        '. Anyone who runs a changed version as a website has to offer its users the full source code of their version.',
       ),
       repositoryParagraph(REPOSITORY_URL),
       paragraph(
@@ -256,7 +270,7 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
         `. It lets ${OPERATOR_NAME} change the license later. For example, the project might move to a nonprofit.`,
       ),
       paragraph(
-        `The name "just us" belongs to ${OPERATOR_NAME}. A copy of this site that changes its rules on privacy or neutrality has to use a different name. Read the `,
+        `The names "just_us" and "just us" belong to ${OPERATOR_NAME}. A copy of this site that changes its rules on privacy or neutrality has to use a different name. Read the `,
         link('trademark and fork policy', TRADEMARK_POLICY_PATH),
         '.',
       ),

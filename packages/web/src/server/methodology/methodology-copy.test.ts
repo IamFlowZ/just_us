@@ -39,6 +39,8 @@ import {
   NO_ACCOUNTS_SENTENCE,
   NO_COOKIES_SENTENCE,
   REPOSITORY_NOT_PUBLISHED_SENTENCE,
+  REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE,
+  REPOSITORY_RIGHTS_SENTENCE,
   REPOSITORY_URL,
   repositoryParagraph,
 } from './methodology-copy.js';
@@ -294,7 +296,7 @@ describe('methodology copy: the facts filled on 2026-12-21', () => {
   it('names Dakota Lewallen as the holder of the license rights and the name', () => {
     const openSource = sectionText('open-source');
     expect(openSource).toContain('It lets Dakota Lewallen change the license later.');
-    expect(openSource).toContain('The name "just us" belongs to Dakota Lewallen.');
+    expect(openSource).toContain('The names "just_us" and "just us" belong to Dakota Lewallen.');
   });
 });
 
@@ -303,9 +305,14 @@ describe('methodology copy: the repository sentence', () => {
     const openSource = sectionText('open-source');
     if (REPOSITORY_URL === null) {
       expect(openSource).toContain(REPOSITORY_NOT_PUBLISHED_SENTENCE);
+      // The rights are a condition while the code is unpublished, never a present fact (review M1).
+      expect(openSource).toContain(REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE);
+      expect(sentencesOf(openSource)).not.toContain(REPOSITORY_RIGHTS_SENTENCE);
     } else {
       // Fails if REPOSITORY_URL is set but the "not published yet" sentence survived.
       expect(openSource).not.toContain('not published yet');
+      expect(openSource).not.toContain('Once it is published');
+      expect(sentencesOf(openSource)).toContain(REPOSITORY_RIGHTS_SENTENCE);
       expect(listLinks(METHODOLOGY_SECTIONS).map(({ href }) => href)).toContain(REPOSITORY_URL);
     }
   });
@@ -313,13 +320,15 @@ describe('methodology copy: the repository sentence', () => {
   it('builds both forms of the paragraph (repositoryParagraph)', () => {
     expect(repositoryParagraph(null)).toEqual({
       kind: 'paragraph',
-      parts: [REPOSITORY_NOT_PUBLISHED_SENTENCE],
+      parts: [
+        'Once it is published, anyone may read it, copy it, and run their own version. The code is not published yet. A link will appear here when it is.',
+      ],
     });
     const published = repositoryParagraph('https://example.org/just-us');
     expect(published).toEqual({
       kind: 'paragraph',
       parts: [
-        'The code is at ',
+        'Anyone may read it, copy it, and run their own version. The code is at ',
         { kind: 'link', text: 'https://example.org/just-us', href: 'https://example.org/just-us' },
         '.',
       ],

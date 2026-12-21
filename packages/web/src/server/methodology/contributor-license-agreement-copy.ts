@@ -43,7 +43,7 @@ export const CONTRIBUTOR_LICENSE_AGREEMENT: PolicyDocument = {
           ],
           ['"The project" means just_us: the software that runs this site, and its documents.'],
           [
-            `"${OPERATOR_NAME}" means the person who runs the project. It also means anyone who takes over the project later, such as a nonprofit.`,
+            `"${OPERATOR_NAME}" means ${OPERATOR_NAME}, and any person or organization ${OPERATOR_NAME} transfers the project to.`,
           ],
         ),
       ],
@@ -75,11 +75,12 @@ export const CONTRIBUTOR_LICENSE_AGREEMENT: PolicyDocument = {
         list(
           ['use, reproduce, and modify your Contribution;'],
           ['distribute it, alone or as part of the project;'],
-          ['sublicense it, which means letting others use it under these same rights;'],
-          ["license it under terms other than the project's current license."],
+          [
+            "sublicense it, and license it under any terms, including the project's current license or a different one.",
+          ],
         ),
         paragraph(
-          'The last point lets the project change its license later. For example, the project might move to a nonprofit or to another open source license.',
+          'To sublicense means to let others use your Contribution under these rights. The last point lets the project change its license later. For example, the project might move to a nonprofit or to another open source license.',
         ),
       ],
     },
@@ -91,13 +92,13 @@ export const CONTRIBUTOR_LICENSE_AGREEMENT: PolicyDocument = {
           'This section applies if you hold or can license a patent that your Contribution uses.',
         ),
         paragraph(
-          `You give ${OPERATOR_NAME} a patent license on the same terms as the copyright license. It is perpetual, worldwide, non-exclusive, royalty-free, and irrevocable.`,
+          `You give ${OPERATOR_NAME}, and everyone who receives the project, a patent license on the same terms as the copyright license. It is perpetual, worldwide, non-exclusive, royalty-free, and irrevocable.`,
         ),
         paragraph(
-          `It lets ${OPERATOR_NAME} make, use, sell, offer to sell, import, and distribute your Contribution, alone or as part of the project.`,
+          'It lets them make, use, sell, offer to sell, import, and distribute your Contribution, alone or as part of the project.',
         ),
         paragraph(
-          'It covers only patent claims that you can license and that your Contribution necessarily infringes.',
+          'It covers only patent claims that you can license and that your Contribution necessarily infringes, alone or combined with the project.',
         ),
       ],
     },

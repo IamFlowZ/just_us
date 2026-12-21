@@ -59,9 +59,12 @@ export const TRADEMARK_POLICY: PolicyDocument = {
         paragraph(
           'A copy may call itself just_us, or say it is "based on just_us", only if it keeps two rules.',
         ),
+        paragraph(
+          'This covers branding a copy with the name, not a plain statement of where its code came from, which is always allowed.',
+        ),
         paragraph('First, the privacy rules:'),
         list(
-          ['It stores resolved districts only.'],
+          ['From an address, it stores only the resolved districts.'],
           ['It never stores addresses, coordinates, ZIP codes, or IP addresses.'],
           ["It sends an address to one place only: the U.S. Census Bureau's Geocoder."],
           ['It uses no third-party scripts or trackers.'],

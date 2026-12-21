@@ -6,9 +6,18 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readMarkdownPlainText } from '../../testing/markdown-plain-text.js';
-import { linksOf, listBlockInlineParts, listInlineParts } from './methodology-content.js';
-import { type PolicyDocument, policyDocumentPlainLines } from './policy-document.js';
+import {
+  policyDocumentAsMarkdownReads,
+  readMarkdownPlainText,
+} from '../../testing/markdown-plain-text.js';
+import {
+  code,
+  linksOf,
+  listBlockInlineParts,
+  listInlineParts,
+  paragraph,
+} from './methodology-content.js';
+import type { PolicyDocument } from './policy-document.js';
 import { POLICY_DOCUMENTS } from './policy-documents.js';
 
 const REPOSITORY_ROOT = new URL('../../../../../', import.meta.url);
@@ -32,8 +41,8 @@ describe.each(POLICY_DOCUMENTS.map((document) => [document.slug, document] as co
   (_slug, document) => {
     const markdown = readMarkdownPlainText(readCanonicalMarkdown(document));
 
-    it('carry the same lines in the same order', () => {
-      expect(markdown.lines).toEqual(policyDocumentPlainLines(document));
+    it('carry the same lines in the same order, code spans and code parts alike', () => {
+      expect(markdown.lines).toEqual(policyDocumentAsMarkdownReads(document));
     });
 
     it('link the same targets in the same order', () => {
@@ -70,8 +79,8 @@ describe('readMarkdownPlainText', () => {
         'Title',
         'One line and the next, with a link.',
         'Section',
-        'first git commit -s',
-        'second Signed-off-by: A <a@example.org>',
+        'first `git commit -s`',
+        'second `Signed-off-by: A <a@example.org>`',
       ],
       hrefs: ['https://example.org/'],
     });
@@ -81,10 +90,35 @@ describe('readMarkdownPlainText', () => {
     ['a deeper heading', '### Deep'],
     ['a numbered list', '1. one'],
     ['a block quote', '> quoted'],
-    ['emphasis', 'Some **bold** text.'],
+    ['strong emphasis', 'Some **bold** text.'],
+    ['single star emphasis', 'Some *slanted* text.'],
+    ['single underscore emphasis', 'Some _slanted_ text.'],
     ['raw HTML', 'A <b>tag</b>.'],
     ['a mixed list block', '- item\nnot an item'],
   ])('throws on %s', (_label, markdown) => {
     expect(() => readMarkdownPlainText(markdown)).toThrow();
+  });
+
+  it('allows an intra-word underscore and keeps the name just_us as written', () => {
+    expect(readMarkdownPlainText('The names "just_us" and just_us.').lines).toEqual([
+      'The names "just_us" and just_us.',
+    ]);
+  });
+});
+
+describe('policyDocumentAsMarkdownReads', () => {
+  it('keeps a code part distinct from the same plain text', () => {
+    const asCode = policyDocumentAsMarkdownReads({
+      slug: 's',
+      path: '/methodology/trademark-policy',
+      title: 'T',
+      description: 'D',
+      intro: [],
+      sections: [
+        { id: 'a', heading: 'H', blocks: [paragraph('Run ', code('git commit -s'), '.')] },
+      ],
+    });
+    expect(asCode).toEqual(['T', 'H', 'Run `git commit -s`.']);
+    expect(readMarkdownPlainText('# T\n\n## H\n\nRun git commit -s.').lines).not.toEqual(asCode);
   });
 });

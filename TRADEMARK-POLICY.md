@@ -20,9 +20,11 @@ The code is licensed under the [GNU Affero General Public License, version 3](ht
 
 A copy may call itself just_us, or say it is "based on just_us", only if it keeps two rules.
 
+This covers branding a copy with the name, not a plain statement of where its code came from, which is always allowed.
+
 First, the privacy rules:
 
-- It stores resolved districts only.
+- From an address, it stores only the resolved districts.
 - It never stores addresses, coordinates, ZIP codes, or IP addresses.
 - It sends an address to one place only: the U.S. Census Bureau's Geocoder.
 - It uses no third-party scripts or trackers.
