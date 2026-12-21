@@ -23,7 +23,7 @@ read-only query against `justus` on 2026-12-20.
 | V7 | Summaries are official text only: `crs` and `lsa` generators; the bill page names the office and says "We show it word for word." The missing-summary wording exists for both levels (CRS "can take weeks or months"; LSA "usually publishes a digest when a bill is printed"). CRS text keeps its paragraphs and lists (Markdown rendered without raw HTML). | `server/bill-page/bill-page-copy.ts:31-37`; schema §Summaries; M2-07; `no-raw-html.test.ts` |
 | V8 | Indiana digests come from Open States `abstracts[]`, copied from IGA. 62 of 935 Indiana 2026 bills are titled "Vehicle Bill." and carry the literal digest "None" (placeholders with no content). | M2-11 §1.1 |
 | V9 | The lookup sends the address from **our server** to the Census Geocoder (server side only), in a POST body; nothing reads a query string; responses are `Cache-Control: no-store` and `noindex`; one closed-vocabulary log line per request; the address is never logged or stored. The form page already says "We send your address to the U.S. Census Bureau to find your districts. We do not save it." | M2-09 §1, §4.1; `server/lookup/lookup-copy.ts:35` |
-| V10 | Rate limiting keeps, in memory only, a token bucket keyed by HMAC-SHA256 (per-process random key) of the client's network (IPv4 /32, IPv6 /64); no IP or network string is stored; an entry is dropped within 10 minutes with the defaults; a restart forgets all. | M2-09 §3 (`createClientRateLimiter`) |
+| V10 | Rate limiting keeps, in memory only, a token bucket keyed by HMAC-SHA256 (per-process random key) of the client's network (IPv4 /32, IPv6 /64); no IP or network string is stored; an entry stops counting 10 minutes after the client's last lookup (defaults) and is removed lazily at the next lookup by anyone (or on eviction when the map is full); a restart forgets all. Corrected at review: entries are not erased on a timer (`client-rate-limiter.ts`). | M2-09 §3 (`createClientRateLimiter`) |
 | V11 | Caddy writes no access log; its server log deletes `remote_ip`, `client_ip`, `remote_port`, request headers and URI. | `deploy/caddy/Caddyfile:19-36` |
 | V12 | Fonts are self-hosted (`@fontsource-variable/atkinson-hyperlegible-next`); `audit-dist` fails any cross-origin `<link>`, CSS `@import`/`url()`, or script. Static pages carry no `<script>`; only `/lookup` has an island, and its form works without it. | `styles/global.css:8`; `scripts/audit-dist.ts`; `page-types.ts` |
 | V13 | **No test asserts the absence of `Set-Cookie`.** Nothing in `src/` sets a cookie (grep), but the copy may only say "no cookies" once a test pins it (§8, T9). | grep of `packages/web/src` |
@@ -456,3 +456,44 @@ No recorded fixtures are needed: the page has no stored data.
   campaign-money policy, the corrections email, the reply-time target, the repository URL, the rights holder's legal
   name, and links to the CLA and the trademark policy. The last two documents do not exist yet. **Recommend writing
   them before launch, with the rights holder named once in both.**
+
+## Amendments at fill (2026-12-21)
+
+Dakota supplied the nine facts of §3.2 (Q6). The fill changes the design as follows.
+
+- **Placeholders retired.** `METHODOLOGY_PLACEHOLDERS`, `PlaceholderPart`, `placeholder()`, `listPlaceholders` and the
+  `<mark>` branch of `methodology-inline.astro` are removed; the test-only "filled copy" variant is gone because the real
+  copy is now the filled page. `PLACEHOLDER_MARKER` and the `check-placeholders` web-check step stay, so a placeholder
+  typed into the copy or any template later still fails `web-check`.
+- **Operator facts** live once in `server/methodology/site-operator.ts` (name, corrections address, reply aim) and are
+  read by the methodology copy and both policy documents. `MethodologyHref` gains `mailto:${string}` so the corrections
+  address is a link; T5 allows exactly that one mailto href.
+- **Repository sentence.** The repository is not public and its address waits on the domain. `REPOSITORY_URL` in
+  `methodology-copy.ts` is `null`, and `repositoryParagraph(REPOSITORY_URL)` renders "The code is not published yet. A
+  link will appear here when it is." Setting the constant is the whole follow-up: the paragraph becomes "The code is at
+  {link}.", and a copy test fails if "not published yet" survives a non-null URL.
+- **Two documents written.** A Contributor License Agreement (individual; Apache ICLA structure, shorter: definitions,
+  contributor keeps copyright, perpetual worldwide non-exclusive royalty-free irrevocable copyright license with the
+  right to sublicense and relicense, matching patent license, three representations, no support and "as is", how to
+  agree by a pull-request line plus `Signed-off-by`) and a Trademark and fork policy ("just_us"/"just us" are Dakota
+  Lewallen's unregistered marks; anyone may fork under the AGPL; a fork may use the name only if it keeps the privacy
+  rules and the neutrality rule; otherwise another name and no suggested endorsement; plain attribution always allowed;
+  exceptions by email). The canonical text is `CLA.md` and `TRADEMARK-POLICY.md` at the repository root.
+- **Routes.** Because the repository is not public, the site also publishes each document as a static page:
+  `/methodology/contributor-license-agreement` and `/methodology/trademark-policy` (no trailing slash, like every other
+  route), built by `pages/methodology/[slug].astro` from copy as data (`*-copy.ts`, `policy-documents.ts`) with the same
+  layout and a shared `content-blocks.astro`. New page type `policyDocument` (pattern
+  `^methodology/(contributor-license-agreement|trademark-policy)/index.html$`, no JavaScript, 60 KiB document, 40 KiB
+  fonts), sitemap group `pages`, both paths in `STATIC_SITEMAP_PATHS`. `policy-documents-markdown.test.ts` reads the
+  two Markdown files and fails unless their headings, paragraphs, list items and link targets equal the page data.
+- **Inline code.** `InlinePart` gains `{ kind: 'code' }` (rendered `<code>`) for the agreement line, `git commit -s`
+  and the `Signed-off-by` example.
+- **Review fixes (same day).** While `REPOSITORY_URL` is null the open-source section states the reuse rights as a
+  condition ("Once it is published, anyone may read it, copy it, and run their own version."), and as a present fact
+  only once the URL is set; `REPOSITORY_URL` is typed `https://${string}`. The page names both "just_us" and "just us".
+  The trademark policy's privacy rule reads "From an address, it stores only the resolved districts." and separates
+  branding from plain attribution. The CLA defines the rights holder as Dakota Lewallen and any person or organization
+  the project is transferred to, grants the right to "sublicense it, and license it under any terms", and extends the
+  patent license to everyone who receives the project, for claims infringed alone or combined with the project. The
+  Markdown parity reader keeps code spans in backticks and rejects single emphasis. `a11y-browser` visits every
+  `policyDocument` page (`BROWSER_CHECK_EVERY_PAGE_TYPES`).

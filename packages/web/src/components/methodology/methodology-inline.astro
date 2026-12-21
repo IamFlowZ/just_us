@@ -1,0 +1,17 @@
+---
+/**
+ * One run of methodology or policy-document copy (M2-03 §3.3): plain text, links (same tab), and
+ * literal text a reader may type (<code>). Every part is text Astro escapes; nothing is inserted as
+ * raw HTML. The parts render on one line: whitespace between them would show as spaces before
+ * punctuation.
+ */
+import type { InlinePart } from '@/server/methodology/methodology-content';
+
+export interface Props {
+  readonly parts: readonly InlinePart[];
+}
+
+const { parts } = Astro.props;
+---
+
+{parts.map((part) => (typeof part === 'string' ? part : part.kind === 'link' ? <a href={part.href}>{part.text}</a> : <code>{part.text}</code>))}

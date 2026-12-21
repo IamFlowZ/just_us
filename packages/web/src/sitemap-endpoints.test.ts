@@ -120,6 +120,9 @@ describe('sitemap endpoints', () => {
       `${ORIGIN}/`,
       `${ORIGIN}/legislators`,
       `${ORIGIN}/lookup`,
+      `${ORIGIN}/methodology`,
+      `${ORIGIN}/methodology/contributor-license-agreement`,
+      `${ORIGIN}/methodology/trademark-policy`,
     ]);
   });
 

@@ -1,0 +1,340 @@
+/**
+ * The methodology copy (M2-03 §8): plain language (T2), neutral (T3), privacy claims pinned (T4),
+ * links to official sources only in allowed shapes (T5), and the facts filled on 2026-12-21 (no
+ * placeholder left, the repository sentence tied to REPOSITORY_URL).
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  BANNED_IDIOMS,
+  BRITISH_SPELLINGS,
+  JUDGEMENT_WORDS,
+  MAX_MEAN_WORDS_PER_SENTENCE,
+  MAX_WORDS_PER_SENTENCE,
+  meanWordsPerSentence,
+  sentencesOf,
+  sentencesOverLimit,
+  wordCount,
+} from '../../testing/plain-language.js';
+import { LOOKUP_LOG_KEYS } from '../lookup/lookup-log.js';
+import { LOOKUP_FORM_PATH, LOOKUP_RESULTS_PATH } from '../lookup/lookup-paths.js';
+import {
+  CONTRIBUTOR_LICENSE_AGREEMENT_PATH,
+  LEGISLATOR_INDEX_PATH,
+  METHODOLOGY_PATH,
+  TRADEMARK_POLICY_PATH,
+} from '../site-routes.js';
+import {
+  listLinks,
+  METHODOLOGY_SECTION_IDS,
+  type MethodologySection,
+  toPlainText,
+} from './methodology-content.js';
+import {
+  LOG_ENVELOPE_DISCLOSURE,
+  LOOKUP_LOG_DISCLOSURE,
+  METHODOLOGY_DESCRIPTION,
+  METHODOLOGY_INTRO,
+  METHODOLOGY_PAGE_TITLE,
+  METHODOLOGY_SECTIONS,
+  NO_ACCOUNTS_SENTENCE,
+  NO_COOKIES_SENTENCE,
+  REPOSITORY_NOT_PUBLISHED_SENTENCE,
+  REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE,
+  REPOSITORY_RIGHTS_SENTENCE,
+  REPOSITORY_URL,
+  repositoryParagraph,
+} from './methodology-copy.js';
+import { PLACEHOLDER_MARKER } from './methodology-placeholders.js';
+import {
+  CORRECTIONS_EMAIL_ADDRESS,
+  CORRECTIONS_EMAIL_HREF,
+  CORRECTIONS_REPLY_AIM,
+  OPERATOR_NAME,
+} from './site-operator.js';
+
+/** Site paths the copy may link (T5): the paths site-routes.ts and lookup-paths.ts export. */
+const KNOWN_SITE_PATHS: ReadonlySet<string> = new Set([
+  '/',
+  LEGISLATOR_INDEX_PATH,
+  METHODOLOGY_PATH,
+  CONTRIBUTOR_LICENSE_AGREEMENT_PATH,
+  TRADEMARK_POLICY_PATH,
+  LOOKUP_FORM_PATH,
+  LOOKUP_RESULTS_PATH,
+]);
+const OFFICIAL_SOURCE_HOSTS = [
+  'www.congress.gov',
+  'www.senate.gov',
+  'openstates.org',
+  'iga.in.gov',
+  'geocoding.geo.census.gov',
+] as const;
+
+function sectionText(id: MethodologySection['id']): string {
+  const section = METHODOLOGY_SECTIONS.find((candidate) => candidate.id === id);
+  if (section === undefined) {
+    throw new Error(`no section ${id}`);
+  }
+  return toPlainText([section]);
+}
+
+/** Every heading's text is a line too, but headings carry no full stop, so each is one "sentence". */
+const PAGE_TEXT = [
+  METHODOLOGY_PAGE_TITLE,
+  METHODOLOGY_DESCRIPTION,
+  METHODOLOGY_INTRO,
+  toPlainText(METHODOLOGY_SECTIONS),
+].join('\n');
+
+describe('methodology copy: structure', () => {
+  it('has one section per id, in METHODOLOGY_SECTION_IDS order', () => {
+    expect(METHODOLOGY_SECTIONS.map((section) => section.id)).toEqual([...METHODOLOGY_SECTION_IDS]);
+  });
+
+  it('gives every section a heading and at least one block', () => {
+    for (const section of METHODOLOGY_SECTIONS) {
+      expect(section.heading.trim(), section.id).not.toBe('');
+      expect(section.blocks.length, section.id).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('methodology copy: plain language (T2)', () => {
+  const sentences = sentencesOf(PAGE_TEXT);
+
+  it(`has no sentence over ${MAX_WORDS_PER_SENTENCE} words`, () => {
+    expect(sentencesOverLimit(PAGE_TEXT)).toEqual([]);
+  });
+
+  it(`averages ${MAX_MEAN_WORDS_PER_SENTENCE} words a sentence or fewer`, () => {
+    expect(sentences.length).toBeGreaterThan(0);
+    expect(meanWordsPerSentence(PAGE_TEXT)).toBeLessThanOrEqual(MAX_MEAN_WORDS_PER_SENTENCE);
+  });
+
+  it('keeps the sentences that carry the facts filled on 2026-12-21 at 20 words or fewer', () => {
+    const filled = sentencesOf(
+      [sectionText('who-runs-this'), sectionText('open-source'), sectionText('accuracy')].join(
+        '\n',
+      ),
+    ).filter(
+      (sentence) =>
+        sentence.includes(OPERATOR_NAME) ||
+        sentence.includes(CORRECTIONS_EMAIL_ADDRESS) ||
+        sentence.includes(CORRECTIONS_REPLY_AIM) ||
+        sentence.includes('not published yet') ||
+        /contributor license agreement|trademark and fork policy/.test(sentence),
+    );
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.filter((sentence) => wordCount(sentence) > 20)).toEqual([]);
+  });
+
+  it('uses no banned idiom', () => {
+    for (const idiom of BANNED_IDIOMS) {
+      expect(PAGE_TEXT.toLowerCase(), idiom).not.toContain(idiom);
+    }
+  });
+
+  it('splits sentences as a reader would (the splitter itself)', () => {
+    expect(sentencesOf('We check the U.S. Senate. It says "Done." Then it ends')).toEqual([
+      'We check the US Senate.',
+      'It says "Done."',
+      'Then it ends',
+    ]);
+    expect(wordCount('Yes, "Nay" as No — and 11 members.')).toBe(7);
+  });
+});
+
+describe('methodology copy: neutrality (T3)', () => {
+  it('uses no word that judges', () => {
+    const judging = sentencesOf(PAGE_TEXT).filter((sentence) => JUDGEMENT_WORDS.test(sentence));
+    expect(judging).toEqual([]);
+  });
+
+  it('the scan catches a judging word (the pattern itself)', () => {
+    expect(JUDGEMENT_WORDS.test('A landmark bill.')).toBe(true);
+    expect(JUDGEMENT_WORDS.test('Indiana only.')).toBe(false);
+  });
+});
+
+describe('methodology copy: privacy claims (T4)', () => {
+  const privacy = sectionText('privacy');
+  const privacySentences = sentencesOf(privacy);
+
+  it('says the address is not saved and names the Census Geocoder as the one recipient', () => {
+    expect(privacy).toContain('We never store your address or write it in a log.');
+    expect(privacy).toContain(
+      "Our server sends your address to one place: the U.S. Census Bureau's Geocoder.",
+    );
+  });
+
+  it('says there are no accounts and no sign-ups, and mentions email only there', () => {
+    expect(privacy).toContain(NO_ACCOUNTS_SENTENCE);
+    const emailSentences = privacySentences.filter((sentence) => /\be-?mail\b/i.test(sentence));
+    expect(emailSentences).toEqual(['We do not ask for your name or your email address.']);
+  });
+
+  it('never says an address, ZIP code, coordinate or IP address is kept', () => {
+    const keeping = /\b(keep|keeps|kept|save|saves|saved|store|stores|stored|record|records)\b/i;
+    const location = /\b(address|addresses|ZIP|coordinates?|IP)\b/i;
+    const negated = /\b(not|never|no)\b/i;
+    const claims = privacySentences.filter(
+      (sentence) => keeping.test(sentence) && location.test(sentence) && !negated.test(sentence),
+    );
+    expect(claims).toEqual([]);
+  });
+
+  it('names everything the lookup log line records, derived from LOOKUP_LOG_KEYS (review D1)', () => {
+    for (const key of LOOKUP_LOG_KEYS) {
+      expect(privacy, key).toContain(LOOKUP_LOG_DISCLOSURE[key]);
+    }
+    expect(privacy).toContain(
+      'It never records your address, your IP address, or anything else about you.',
+    );
+    for (const phrase of Object.values(LOG_ENVELOPE_DISCLOSURE)) {
+      expect(privacy, phrase).toContain(phrase);
+    }
+    expect(privacy).toContain('It records when it happened,');
+    expect(privacy).toContain('fails and is retried');
+    expect(privacy).toContain(
+      'That line names the Census service it called, without your address.',
+    );
+    // The withdrawn claim: district numbers are logged, so the copy must not say they are discarded.
+    expect(privacy).not.toMatch(/only while we build|then they are gone/i);
+  });
+
+  it('describes the rate-limit count truthfully: lazily removed, memory only (review MAJOR 1)', () => {
+    expect(privacy).not.toMatch(/erased within/i);
+    expect(privacy).toContain('Ten minutes after your last lookup, the count no longer applies.');
+    expect(privacy).toContain(
+      'It is removed at the next lookup by anyone, or when the server restarts.',
+    );
+    expect(privacy).toContain("It never leaves the server's memory.");
+  });
+
+  it('uses American spelling in public copy', () => {
+    expect(PAGE_TEXT).not.toMatch(BRITISH_SPELLINGS);
+  });
+
+  it('makes the cookie claim (pinned by the no-Set-Cookie tests, T9)', () => {
+    // NO_COOKIES_SENTENCE stays only while lookup-response.test.ts and
+    // lookup-route.integration.test.ts prove that nothing sets a cookie.
+    expect(privacy).toContain(NO_COOKIES_SENTENCE);
+  });
+});
+
+describe('methodology copy: links (T5)', () => {
+  const links = listLinks(METHODOLOGY_SECTIONS);
+
+  it('links only https URLs, known site paths, or the corrections mailto address', () => {
+    for (const { href } of links) {
+      const allowed = href.startsWith('https://')
+        ? URL.canParse(href)
+        : href.startsWith('mailto:')
+          ? href === CORRECTIONS_EMAIL_HREF
+          : KNOWN_SITE_PATHS.has(href);
+      expect(allowed, href).toBe(true);
+    }
+  });
+
+  it('links the contributor license agreement and the trademark policy pages', () => {
+    const hrefs = links.map(({ href }) => href);
+    expect(hrefs).toContain(CONTRIBUTOR_LICENSE_AGREEMENT_PATH);
+    expect(hrefs).toContain(TRADEMARK_POLICY_PATH);
+  });
+
+  it("links each official source's home page", () => {
+    const hosts = links.flatMap(({ href }) =>
+      href.startsWith('https://') ? [new URL(href).host] : [],
+    );
+    for (const host of OFFICIAL_SOURCE_HOSTS) {
+      expect(hosts, host).toContain(host);
+    }
+  });
+
+  it('does not link GovInfo, which the site does not contact today (V3)', () => {
+    expect(links.filter(({ href }) => /govinfo\.gov/i.test(href))).toEqual([]);
+    expect(PAGE_TEXT).not.toMatch(/govinfo/i);
+  });
+
+  it('gives every link visible text', () => {
+    for (const { text, href } of links) {
+      expect(text.trim(), href).not.toBe('');
+    }
+  });
+});
+
+describe('methodology copy: the facts filled on 2026-12-21', () => {
+  it('carries no placeholder marker anywhere', () => {
+    expect(PAGE_TEXT).not.toContain(PLACEHOLDER_MARKER);
+    expect(PAGE_TEXT).not.toMatch(/placeholder:/i);
+  });
+
+  it('names who runs the site, its status and its funding, and states no ties', () => {
+    const who = sectionText('who-runs-this');
+    expect(who).toContain(
+      'One person built this site and runs it: Dakota Lewallen, a software engineer.',
+    );
+    expect(who).toContain('It is a personal project.');
+    expect(who).toContain(
+      'The site is not connected to any political party, campaign, or lawmaker.',
+    );
+    expect(who).toContain('No employer has a part in it.');
+    expect(who).toContain('It is not a company or a nonprofit.');
+    expect(who).toContain('takes no money from anyone else');
+  });
+
+  it('gives the corrections address as a mailto link and the reply time as an aim', () => {
+    const corrections = listLinks(METHODOLOGY_SECTIONS).filter(({ href }) =>
+      href.startsWith('mailto:'),
+    );
+    expect(corrections).toEqual([
+      { kind: 'link', text: CORRECTIONS_EMAIL_ADDRESS, href: CORRECTIONS_EMAIL_HREF },
+    ]);
+    expect(sectionText('accuracy')).toContain('We aim to reply within two weeks.');
+  });
+
+  it('names Dakota Lewallen as the holder of the license rights and the name', () => {
+    const openSource = sectionText('open-source');
+    expect(openSource).toContain('It lets Dakota Lewallen change the license later.');
+    expect(openSource).toContain('The names "just_us" and "just us" belong to Dakota Lewallen.');
+  });
+});
+
+describe('methodology copy: the repository sentence', () => {
+  it('says the code is not published while REPOSITORY_URL is null, and links it once set', () => {
+    const openSource = sectionText('open-source');
+    if (REPOSITORY_URL === null) {
+      expect(openSource).toContain(REPOSITORY_NOT_PUBLISHED_SENTENCE);
+      // The rights are a condition while the code is unpublished, never a present fact (review M1).
+      expect(openSource).toContain(REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE);
+      expect(sentencesOf(openSource)).not.toContain(REPOSITORY_RIGHTS_SENTENCE);
+    } else {
+      // Fails if REPOSITORY_URL is set but the "not published yet" sentence survived.
+      expect(openSource).not.toContain('not published yet');
+      expect(openSource).not.toContain('Once it is published');
+      expect(sentencesOf(openSource)).toContain(REPOSITORY_RIGHTS_SENTENCE);
+      expect(listLinks(METHODOLOGY_SECTIONS).map(({ href }) => href)).toContain(REPOSITORY_URL);
+    }
+  });
+
+  it('builds both forms of the paragraph (repositoryParagraph)', () => {
+    expect(repositoryParagraph(null)).toEqual({
+      kind: 'paragraph',
+      parts: [
+        'Once it is published, anyone may read it, copy it, and run their own version. The code is not published yet. A link will appear here when it is.',
+      ],
+    });
+    const published = repositoryParagraph('https://example.org/just-us');
+    expect(published).toEqual({
+      kind: 'paragraph',
+      parts: [
+        'Anyone may read it, copy it, and run their own version. The code is at ',
+        { kind: 'link', text: 'https://example.org/just-us', href: 'https://example.org/just-us' },
+        '.',
+      ],
+    });
+    expect(toPlainText([{ id: 'open-source', heading: 'H', blocks: [published] }])).not.toContain(
+      'not published yet',
+    );
+  });
+});

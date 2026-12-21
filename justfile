@@ -259,6 +259,8 @@ web-check: web-build
     {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-sitemap.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
+    # M2-03: fails while any built page still shows a "PLACEHOLDER:" mark (facts only Dakota can supply).
+    {{node_ts}} packages/web/scripts/check-placeholders.ts packages/web/dist/client
 
 # Part of `check` (M2-06): axe with contrast, 320px reflow and reduced motion in headless Chromium, first and largest page per type
 a11y-browser: web-build

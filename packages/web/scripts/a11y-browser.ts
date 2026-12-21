@@ -24,7 +24,7 @@ import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from '@just-us/geo/testing';
 import { type Browser, chromium, type Page } from 'playwright';
 import { z } from 'zod';
 import { PAGE_TYPES } from '../src/server/page-types.js';
-import { selectBrowserCheckPages } from './browser-check-pages.js';
+import { BROWSER_CHECK_EVERY_PAGE_TYPES, selectBrowserCheckPages } from './browser-check-pages.js';
 import { readBuiltSite } from './built-site.js';
 import { runWebScript } from './run-web-script.js';
 
@@ -355,7 +355,7 @@ runWebScript(async () => {
   }
   const lookupOrigin = readLookupOrigin(process.argv.slice(3));
   const site = await readBuiltSite(directory);
-  const pagesToCheck = selectBrowserCheckPages(site, PAGE_TYPES);
+  const pagesToCheck = selectBrowserCheckPages(site, PAGE_TYPES, BROWSER_CHECK_EVERY_PAGE_TYPES);
   const server = await serveDirectory(directory);
   const { port } = server.address() as AddressInfo;
   const browser = await chromium.launch();

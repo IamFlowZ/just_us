@@ -31,6 +31,24 @@ describe('planLookupResponse', () => {
     expect(plan.headers['X-Robots-Tag']).toBe('noindex');
   });
 
+  it.each(EVERY_PAGE_OUTCOME)(
+    '%s: sets no cookie (the methodology page says so, M2-03 T9)',
+    (_label, outcome) => {
+      const headerNames = Object.keys(pagePlan(outcome).headers).map((name) => name.toLowerCase());
+      expect(headerNames).not.toContain('set-cookie');
+    },
+  );
+
+  it('redirects with no headers but Location: no cookie (M2-03 T9)', () => {
+    for (const kind of ['method-redirect', 'query-rejected'] as const) {
+      expect(Object.keys(planLookupResponse({ kind }, AS_OF)).toSorted()).toEqual([
+        'kind',
+        'location',
+        'status',
+      ]);
+    }
+  });
+
   it('maps each outcome to its status', () => {
     const statuses = Object.fromEntries(
       EVERY_PAGE_OUTCOME.map(([label, outcome]) => [label, pagePlan(outcome).status]),

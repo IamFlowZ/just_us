@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PageTypeDefinition } from '../src/server/page-types.js';
-import { selectBrowserCheckPages } from './browser-check-pages.js';
+import { BROWSER_CHECK_EVERY_PAGE_TYPES, selectBrowserCheckPages } from './browser-check-pages.js';
 import { builtSiteFromText } from './built-site.js';
 
 const BUDGETS = { javaScriptAllowed: false, documentBudgetKibibytes: 60, fontBudgetKibibytes: 40 };
@@ -64,5 +64,24 @@ describe('selectBrowserCheckPages', () => {
     expect(selectBrowserCheckPages(site, PAGE_TYPES_UNDER_TEST)).toEqual([
       { pageType: 'home', relativePath: 'index.html', reason: 'first-and-largest' },
     ]);
+  });
+
+  it('visits every page of a type named in everyPageTypes, in path order (M2-03 policy documents)', () => {
+    const site = builtSiteFromText({
+      'legislators/b-b/index.html': 'x'.repeat(10),
+      'legislators/a-a/index.html': 'x'.repeat(900),
+      'legislators/c-c/index.html': 'x'.repeat(100),
+      'index.html': 'home',
+    });
+    expect(selectBrowserCheckPages(site, PAGE_TYPES_UNDER_TEST, new Set(['legislator']))).toEqual([
+      { pageType: 'home', relativePath: 'index.html', reason: 'first-and-largest' },
+      { pageType: 'legislator', relativePath: 'legislators/a-a/index.html', reason: 'every' },
+      { pageType: 'legislator', relativePath: 'legislators/b-b/index.html', reason: 'every' },
+      { pageType: 'legislator', relativePath: 'legislators/c-c/index.html', reason: 'every' },
+    ]);
+  });
+
+  it('samples every policy document page in the real browser checks', () => {
+    expect([...BROWSER_CHECK_EVERY_PAGE_TYPES]).toEqual(['policyDocument']);
   });
 });
