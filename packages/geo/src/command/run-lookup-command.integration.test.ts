@@ -18,6 +18,7 @@ import {
   createLookupCommandHarness,
   findForbiddenFragments,
   findLocationLogKeys,
+  findSafetyNetChanges,
   type LookupCommandHarness,
   logRecordsWithMessage,
   withoutNoMatchGuidance,
@@ -78,6 +79,7 @@ function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<st
     findForbiddenFragments(withoutNoMatchGuidance(harness.output.stderr()), forbidden),
   ).toEqual([]);
   expect(findLocationLogKeys(harness.output.logRecords())).toEqual([]);
+  expect(findSafetyNetChanges(harness.output.logLines())).toEqual([]);
 }
 
 describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
@@ -351,6 +353,7 @@ describe('the lookup command end to end (Postgres + recorded geocoder)', () => {
       expect(findForbiddenFragments(run.output.rawLog(), FALLBACK_FORBIDDEN)).toEqual([]);
       expect(findForbiddenFragments(run.output.stderr(), FALLBACK_FORBIDDEN)).toEqual([]);
       expect(findLocationLogKeys(run.output.logRecords())).toEqual([]);
+      expect(findSafetyNetChanges(run.output.logLines())).toEqual([]);
       expect(commandLogRecords(run.output)).toEqual([
         {
           level: 30,

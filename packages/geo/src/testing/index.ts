@@ -37,8 +37,8 @@ export { fixtureAddressInput, GEOCODER_FIXTURE_DIRECTORY } from './geocoder-fixt
 export {
   findForbiddenFragments,
   findLocationLogKeys,
-  LOCATION_LOG_KEY_PATTERN,
-  LOG_KEYS_ALLOWED_DESPITE_PATTERN,
+  findSafetyNetChanges,
+  type SafetyNetChange,
 } from './lookup-command-harness.js';
 export {
   insertStatehouseRoster,

@@ -32,6 +32,7 @@ import {
   commandLogRecords,
   createLookupCommandHarness,
   findLocationLogKeys,
+  findSafetyNetChanges,
   logRecordsWithMessage,
 } from '../testing/lookup-command-harness.js';
 import {
@@ -134,6 +135,7 @@ describe('the 2020 fallback end to end (Postgres)', () => {
     ).toEqual([]);
     expect(findLeaks({ stdout: result.output.stdout() }, point)).toEqual([]);
     expect(findLocationLogKeys(result.output.logRecords())).toEqual([]);
+    expect(findSafetyNetChanges(result.output.logLines())).toEqual([]);
   }
 
   function finishedLine(result: Run): Readonly<Record<string, unknown>> {

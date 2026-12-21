@@ -45,8 +45,10 @@ import {
   createLookupCommandHarness,
   findForbiddenFragments,
   findLocationLogKeys,
+  findSafetyNetChanges,
   type LookupCommandHarness,
   logRecordsWithMessage,
+  type SafetyNetChange,
   withoutGuidanceExamples,
   withoutNoMatchGuidance,
 } from '../testing/lookup-command-harness.js';
@@ -105,6 +107,7 @@ interface RunLeaks {
   readonly log: ReadonlyArray<string>;
   readonly stderr: ReadonlyArray<string>;
   readonly logKeys: ReadonlyArray<string>;
+  readonly safetyNet: ReadonlyArray<SafetyNetChange>;
 }
 
 /**
@@ -116,11 +119,17 @@ function findRunLeaks(harness: LookupCommandHarness, forbidden: ReadonlyArray<st
     log: findForbiddenFragments(harness.output.rawLog(), forbidden),
     stderr: findForbiddenFragments(withoutNoMatchGuidance(harness.output.stderr()), forbidden),
     logKeys: findLocationLogKeys(harness.output.logRecords()),
+    safetyNet: findSafetyNetChanges(harness.output.logLines()),
   };
 }
 
 function expectNoLeak(harness: LookupCommandHarness, forbidden: ReadonlyArray<string>): void {
-  expect(findRunLeaks(harness, forbidden)).toEqual({ log: [], stderr: [], logKeys: [] });
+  expect(findRunLeaks(harness, forbidden)).toEqual({
+    log: [],
+    stderr: [],
+    logKeys: [],
+    safetyNet: [],
+  });
 }
 
 let statehouse: RawGeocoderBody;
@@ -619,6 +628,7 @@ describe('the stderr leak scan exempts the whole no-match guidance, never its ex
         log: [],
         stderr: [STATEHOUSE_FIXTURE.input, 'washington', '46204'],
         logKeys: [],
+        safetyNet: [],
       });
       // Removing the example strings wherever they stood, as the scan used to, erased the echo too.
       expect(

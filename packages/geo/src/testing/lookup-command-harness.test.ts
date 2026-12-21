@@ -5,7 +5,13 @@
  * exemption must be the whole no-match guidance, never the guidance's example strings alone, since
  * the Statehouse test input is one of them (finding 2).
  */
-import { createLogger, replayFetch, unwrapOrThrow } from '@just-us/shared';
+import {
+  createLogger,
+  isLocationKey,
+  REDACTED_ADDRESS_PLACEHOLDER,
+  replayFetch,
+  unwrapOrThrow,
+} from '@just-us/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseAddressInput } from '../address-input.js';
 import type { LookupArguments } from '../command/lookup-arguments.js';
@@ -14,7 +20,12 @@ import { NO_MATCH_GUIDANCE_EXAMPLES, renderMissText } from '../command/render-lo
 import { runLookupCommand } from '../command/run-lookup-command.js';
 import { NO_MATCH_FIXTURE, STATEHOUSE_FIXTURE } from './geocoder-fixture-addresses.js';
 import { GEOCODER_FIXTURE_DIRECTORY } from './geocoder-fixtures.js';
-import { createLookupCommandHarness, withoutNoMatchGuidance } from './lookup-command-harness.js';
+import {
+  createLookupCommandHarness,
+  findLocationLogKeys,
+  findSafetyNetChanges,
+  withoutNoMatchGuidance,
+} from './lookup-command-harness.js';
 import { untouchableDatabase } from './untouchable-database.js';
 
 /** The harness clock, frozen where the command tests freeze it. */
@@ -93,5 +104,106 @@ describe('withoutNoMatchGuidance', () => {
     const altered = printedGuidance.replace('PO boxes', `${echo}PO boxes`);
     expect(altered).not.toBe(printedGuidance);
     expect(withoutNoMatchGuidance(altered)).toBe(altered);
+  });
+});
+
+/** A public building, never a resident's address. */
+const STATEHOUSE_STREET = '200 W Washington St';
+
+function logLine(record: Readonly<Record<string, unknown>>): string {
+  return `${JSON.stringify({ level: 30, time: FROZEN_ISO_TIME, ...record })}\n`;
+}
+
+describe('findSafetyNetChanges', () => {
+  it('reports a location key with its path, at any depth', () => {
+    expect(findSafetyNetChanges([logLine({ msg: 'ok', zip5: '46204' })])).toEqual([
+      { lineIndex: 0, kind: 'location-key', keyPath: 'zip5' },
+    ]);
+    expect(findSafetyNetChanges([logLine({ err: { context: [{ userLat: 1 }] } })])).toEqual([
+      { lineIndex: 0, kind: 'location-key', keyPath: 'err.context[0].userLat' },
+    ]);
+  });
+
+  it('reports an address-shaped key', () => {
+    expect(findSafetyNetChanges([logLine({ msg: 'ok', [STATEHOUSE_STREET]: 1 })])).toEqual([
+      { lineIndex: 0, kind: 'address-shaped-key', keyPath: STATEHOUSE_STREET },
+    ]);
+  });
+
+  it('reports a value the net would scrub, without the value', () => {
+    const changes = findSafetyNetChanges([
+      logLine({ msg: 'clean' }),
+      logLine({ msg: `lookup for ${STATEHOUSE_STREET}` }),
+    ]);
+    expect(changes).toEqual([{ lineIndex: 1, kind: 'value-scrubbed' }]);
+    expect(JSON.stringify(changes)).not.toContain('Washington');
+  });
+
+  it('passes a clean line and a line already carrying the placeholder', () => {
+    expect(
+      findSafetyNetChanges([
+        logLine({ msg: 'address lookup finished', legislatorCount: 5, violation: 'none' }),
+        logLine({ msg: `GET ${REDACTED_ADDRESS_PLACEHOLDER} failed` }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('compares parsed values, so integer-like key order and duplicate keys are not changes', () => {
+    expect(findSafetyNetChanges(['{"level":30,"b":1,"2":2,"msg":"x","msg":"y"}\n'])).toEqual([]);
+  });
+
+  it('passes every line of a real no-match run (the controls, not the net, keep the log clean)', async () => {
+    const harness = createLookupCommandHarness({
+      fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
+      db: untouchableDatabase(),
+      now: FROZEN_NOW,
+    });
+    await runLookupCommand(harness.dependencies, argumentsFor(NO_MATCH_FIXTURE.input));
+    expect(harness.output.logLines().length).toBeGreaterThan(2);
+    expect(findSafetyNetChanges(harness.output.logLines())).toEqual([]);
+  });
+});
+
+describe('findLocationLogKeys', () => {
+  const DROPPED = [
+    'address',
+    'matchedAddress',
+    'zip',
+    'zipCode',
+    'zip5',
+    'zipPlus4',
+    'residentZip',
+    'postal',
+    'userLat',
+    'homeLng',
+    'matchedCoords',
+    'ipAddr',
+  ] as const;
+  const KEPT = [
+    'legislatorCount',
+    'violation',
+    'latency',
+    'zipper',
+    'plat',
+    'unzip',
+    'gzip',
+    'related',
+    'isLong',
+    'coordinator',
+  ] as const;
+
+  it('agrees with isLocationKey from @just-us/shared on every key', () => {
+    for (const key of [...DROPPED, ...KEPT]) {
+      expect(findLocationLogKeys({ [key]: 1 })).toEqual(isLocationKey(key) ? [key] : []);
+    }
+    expect(DROPPED.every((key) => isLocationKey(key))).toBe(true);
+    expect(KEPT.some((key) => isLocationKey(key))).toBe(false);
+  });
+
+  it('finds keys at any depth, inside arrays too', () => {
+    expect(findLocationLogKeys([{ outer: { postal: 1, list: [{ userLat: 2 }] } }])).toEqual([
+      'postal',
+      'userLat',
+    ]);
   });
 });
