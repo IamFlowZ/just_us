@@ -375,6 +375,17 @@ function voterChamberSection(report: QaReport): readonly string[] {
   );
 }
 
+function openFirstTermSection(report: QaReport): readonly string[] {
+  const starts = report.indianaOpenTermStarts;
+  return [
+    `  open Indiana terms: ${number(starts.published)} published starts, ${number(starts.derived)} derived`,
+    ...report.openFirstTermSeatings.map(
+      (seating) =>
+        `  ${seating.session} ${seating.chamber}: ${seating.legislatorSlug} (${seating.legislatorName}): ${number(seating.positions)} positions on ${number(seating.votes)} ${seating.votes === 1 ? 'vote' : 'votes'}, ${seating.earliestVotedOn}..${seating.latestVotedOn}; first term starts ${seating.termStartOn} (${seating.termStartSource})`,
+    ),
+  ];
+}
+
 function removalsSection(report: QaReport): readonly string[] {
   return renderTable(
     ['table', 'removed', 'superseded (re-keys)', 'vanished'],
@@ -420,6 +431,7 @@ export function renderQaReport(report: QaReport): string {
     ]),
     ...section('PRESIDING OFFICER', presidingOfficerSection(report)),
     ...section('VOTER CHAMBER', voterChamberSection(report)),
+    ...section('OPEN FIRST TERM', openFirstTermSection(report)),
     ...section('REMOVALS', removalsSection(report)),
     ...section('IDENTITY', identitySection(report)),
     '',

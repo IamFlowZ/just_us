@@ -1,7 +1,7 @@
 /**
  * REMOVALS: removed rows per removable table, split where it can be computed into rows superseded by
  * a live sibling (one-time re-keys: an `:undated` cosponsor dated later, a name-keyed voter later
- * keyed by person id, a hash-keyed vote later keyed by roll call) and rows that vanished upstream.
+ * keyed by person id, a hash-keyed vote later keyed by roll call, a term re-dated by the M2-17 backfill) and rows that vanished upstream.
  * `ingest_runs.removed` includes the re-keys, so this is how to read it. Reads removed rows on
  * purpose (M1-10 §4.6 rule 3).
  */
@@ -19,6 +19,10 @@ const SUPERSEDED_SIBLINGS: Readonly<Record<string, SQL>> = {
   vote_positions: sql`exists (select 1 from vote_positions live
                                where live.vote_id = r.vote_id and live.removed_at is null
                                  and live.voter_name = r.voter_name)`,
+  // M2-17: a re-dated term (start taken from openstates/people) is superseded by its live successor.
+  terms: sql`exists (select 1 from terms live
+                      where live.legislator_id = r.legislator_id and live.removed_at is null
+                        and live.district_id = r.district_id and live.chamber = r.chamber)`,
   votes: sql`exists (select 1 from votes live
                       where live.removed_at is null and live.source = r.source
                         and live.bill_id is not distinct from r.bill_id

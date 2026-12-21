@@ -7,6 +7,7 @@ import {
   type SourceUpdateIndex,
   summarizeScopeRuns,
 } from './ingest-runs.js';
+import { summarizeOpenFirstTermSeatings } from './open-first-term-seating.js';
 import { summarizeSpeakerCredits } from './presiding-officer.js';
 import { bulkCsvUrlOf, summarizeSeats } from './sessions-and-roster.js';
 import { planTableCounts } from './table-counts.js';
@@ -498,5 +499,59 @@ describe('summarizeVoterChamberMismatches (M2-14)', () => {
       },
     ]);
     expect(summarizeVoterChamberMismatches([])).toEqual([]);
+  });
+});
+
+describe('summarizeOpenFirstTermSeatings (M2-17)', () => {
+  const row = {
+    session: '2026',
+    chamber: 'senate' as const,
+    legislatorSlug: 'tyler-johnson',
+    legislatorName: 'Tyler Johnson',
+    termStartOn: '2026-11-04',
+    termStartSource: 'derived' as const,
+    positions: 50,
+    votes: 1,
+    earliestVotedOn: '2026-01-14',
+    latestVotedOn: '2026-01-14',
+  };
+
+  it('maps every field through unchanged', () => {
+    expect(summarizeOpenFirstTermSeatings([row])).toEqual([row]);
+  });
+
+  it('sorts by session, chamber, slug, then term start (code-unit order), without mutating the input', () => {
+    const rows = [
+      { ...row, legislatorSlug: 'b-person' },
+      { ...row, chamber: 'house' as const, legislatorSlug: 'z-person' },
+      { ...row, session: '2025', legislatorSlug: 'y-person' },
+      {
+        ...row,
+        legislatorSlug: 'a-person',
+        termStartOn: '2026-12-01',
+        termStartSource: 'published' as const,
+      },
+      { ...row, legislatorSlug: 'a-person' },
+    ];
+    const snapshot = structuredClone(rows);
+    expect(
+      summarizeOpenFirstTermSeatings(rows).map((entry) => [
+        entry.session,
+        entry.chamber,
+        entry.legislatorSlug,
+        entry.termStartOn,
+      ]),
+    ).toEqual([
+      ['2025', 'senate', 'y-person', '2026-11-04'],
+      ['2026', 'house', 'z-person', '2026-11-04'],
+      ['2026', 'senate', 'a-person', '2026-11-04'],
+      ['2026', 'senate', 'a-person', '2026-12-01'],
+      ['2026', 'senate', 'b-person', '2026-11-04'],
+    ]);
+    expect(rows).toEqual(snapshot);
+  });
+
+  it('an empty set summarises to empty', () => {
+    expect(summarizeOpenFirstTermSeatings([])).toEqual([]);
   });
 });

@@ -173,6 +173,8 @@ export function healthySections(): QaReportSections {
       },
     ],
     voterChamberMismatches: [],
+    openFirstTermSeatings: [],
+    indianaOpenTermStarts: { published: 150, derived: 0 },
     removals: [],
     identity: {
       indianaPersonIdConflicts: [],

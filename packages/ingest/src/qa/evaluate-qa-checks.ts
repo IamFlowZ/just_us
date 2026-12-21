@@ -1,5 +1,5 @@
 /**
- * The QA checks of M1-08 §1.6, M2-11 §7.1 and later cards (M2-14: indiana-voter-chamber-mismatch), evaluated over a collected report. Pure: the same report and
+ * The QA checks of M1-08 §1.6, M2-11 §7.1 and later cards (M2-14: indiana-voter-chamber-mismatch; M2-17: indiana-open-first-term-seating), evaluated over a collected report. Pure: the same report and
  * thresholds always give the same checks, in `QA_CHECK_IDS` order.
  */
 import { CHAMBERS, type Chamber } from '@just-us/db';
@@ -386,6 +386,24 @@ function indianaVoterChamberMismatch(report: QaReportSections): QaCheck {
   );
 }
 
+/**
+ * M2-17: live Indiana positions seated only through the open-first-term allowance (warn), with the
+ * split of live open Indiana terms by start source.
+ */
+function indianaOpenFirstTermSeating(report: QaReportSections): QaCheck {
+  const seatings = report.openFirstTermSeatings;
+  const positions = seatings.reduce((total, seating) => total + seating.positions, 0);
+  const votes = seatings.reduce((total, seating) => total + seating.votes, 0);
+  const legislators = new Set(seatings.map((seating) => seating.legislatorSlug)).size;
+  const starts = report.indianaOpenTermStarts;
+  return check(
+    'indiana-open-first-term-seating',
+    seatings.length > 0 ? 'warn' : 'pass',
+    `${count(positions)} positions on ${count(votes)} votes (${count(legislators)} legislators) seated only through the open-first-term allowance; open Indiana terms: ${count(starts.published)} published starts, ${count(starts.derived)} derived`,
+    "no live Indiana position is seated only because its legislator's earliest term counts as open backwards",
+  );
+}
+
 function presidingOfficer(report: QaReportSections, thresholds: QaThresholds): QaCheck {
   const crowded = report.presidingOfficer.filter(
     (group) => group.legislators.length > thresholds.presidingOfficerLegislatorsMax,
@@ -623,6 +641,7 @@ export function evaluateQaChecks(
       ),
     'indiana-voter-name-concentration': () => indianaVoterNameConcentration(report, thresholds),
     'indiana-voter-chamber-mismatch': () => indianaVoterChamberMismatch(report),
+    'indiana-open-first-term-seating': () => indianaOpenFirstTermSeating(report),
     'indiana-sponsors-resolved': () =>
       rateCheck(
         'indiana-sponsors-resolved',
