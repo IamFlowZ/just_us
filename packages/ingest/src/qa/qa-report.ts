@@ -289,6 +289,13 @@ export interface QaOpenFirstTermSeating {
   readonly latestVotedOn: string;
 }
 
+/** M2-17. Distinct totals over every allowance-seated position (a shared roll call is one vote). */
+export interface QaOpenFirstTermSeatingTotals {
+  readonly positions: number;
+  readonly votes: number;
+  readonly legislators: number;
+}
+
 /** M2-17. Live open Indiana terms by start source (AC1's flag, visible in `just qa`). */
 export type QaIndianaOpenTermStarts = Readonly<Record<TermDateSource, number>>;
 
@@ -443,6 +450,8 @@ export interface QaReport {
   readonly voterChamberMismatches: readonly QaVoterChamberMismatch[];
   /** M2-17. Sorted by session, chamber, slug, term start. Additive. */
   readonly openFirstTermSeatings: readonly QaOpenFirstTermSeating[];
+  /** M2-17. Additive. */
+  readonly openFirstTermSeatingTotals: QaOpenFirstTermSeatingTotals;
   /** M2-17. Additive. */
   readonly indianaOpenTermStarts: QaIndianaOpenTermStarts;
   readonly removals: readonly QaRemovals[];

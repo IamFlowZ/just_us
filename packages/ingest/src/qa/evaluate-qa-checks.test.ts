@@ -414,7 +414,7 @@ describe('Indiana', () => {
       });
     });
 
-    it('warns (never fails) on any group, summing positions and votes and counting distinct legislators', () => {
+    it('warns (never fails) on any group, stating the distinct SQL totals', () => {
       const sections: QaReportSections = {
         ...healthySections(),
         openFirstTermSeatings: [
@@ -428,16 +428,33 @@ describe('Indiana', () => {
             votes: 2,
           },
         ],
+        openFirstTermSeatingTotals: { positions: 2_053, votes: 41, legislators: 2 },
         indianaOpenTermStarts: { published: 1, derived: 149 },
       };
       expect(checkOf(sections, 'indiana-open-first-term-seating')).toEqual({
         id: 'indiana-open-first-term-seating',
         status: 'warn',
         observed:
-          '2,053 positions on 43 votes (2 legislators) seated only through the open-first-term allowance; open Indiana terms: 1 published starts, 149 derived',
+          '2,053 positions on 41 votes (2 legislators) seated only through the open-first-term allowance; open Indiana terms: 1 published starts, 149 derived',
         expectation: RULE,
       });
       expect(hasFailingCheck(evaluateQaChecks(sections))).toBe(false);
+    });
+
+    it('takes the vote count from the distinct totals, never the sum of the groups (three legislators, one roll call)', () => {
+      const shared = { ...tyler, positions: 1, votes: 1 };
+      const sections: QaReportSections = {
+        ...healthySections(),
+        openFirstTermSeatings: [
+          shared,
+          { ...shared, legislatorSlug: 'ann-vermilion' },
+          { ...shared, legislatorSlug: 'bea-bluff' },
+        ],
+        openFirstTermSeatingTotals: { positions: 3, votes: 1, legislators: 3 },
+      };
+      expect(checkOf(sections, 'indiana-open-first-term-seating').observed).toMatch(
+        /^3 positions on 1 vote \(3 legislators\) seated only/,
+      );
     });
   });
 

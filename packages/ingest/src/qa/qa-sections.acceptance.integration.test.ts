@@ -310,6 +310,34 @@ describe('REMOVALS splits one-time re-keys from rows that vanished upstream', ()
     });
   });
 
+  it('a removed federal term is vanished, never superseded, even beside a live term in the same seat', async () => {
+    const member = await legislator({
+      source: 'congress_gov',
+      sourceId: 'F000002',
+      name: 'Federal Two',
+    });
+    await termRow({
+      legislatorId: member,
+      district: 'IN-CD-05',
+      chamber: 'house',
+      sourceRef: 'congress:119',
+      removed: true,
+    });
+    await database.db.insert(terms).values({
+      legislatorId: member,
+      districtId: await districtId('IN-CD-05'),
+      chamber: 'house',
+      startOn: '2027-01-03',
+      sourceRef: 'congress:119',
+    });
+    expect(removal(await collect(), 'terms')).toEqual({
+      table: 'terms',
+      removed: 1,
+      superseded: 0,
+      vanished: 1,
+    });
+  });
+
   it('the other removable tables report their count and no split', async () => {
     const report = await collect();
     for (const table of ['bill_actions', 'bill_versions', 'subscriber_districts']) {
@@ -1064,9 +1092,60 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
         expect.objectContaining({
           status: 'warn',
           observed:
-            '5 positions on 5 votes (3 legislators) seated only through the open-first-term allowance; open Indiana terms: 2 published starts, 3 derived',
+            '5 positions on 2 votes (3 legislators) seated only through the open-first-term allowance; open Indiana terms: 2 published starts, 3 derived',
         }),
       );
+    });
+
+    it('three allowance-seated legislators on one roll call: 3 positions on 1 vote (distinct totals)', async () => {
+      const shared = await senateVote({ key: 'in:2026:senate:rc:7', votedOn: '2026-01-14' });
+      for (const [name, district] of [
+        ['Ada One', 'IN-SD-21'],
+        ['Bo Two', 'IN-SD-22'],
+        ['Cy Three', 'IN-SD-23'],
+      ] as const) {
+        const legislatorId = await seated({
+          name,
+          district,
+          chamber: 'senate',
+          startOn: '2026-11-04',
+        });
+        await position({ voteId: shared, voterName: name, legislatorId });
+      }
+      const report = await collect();
+      expect(report.openFirstTermSeatings.map((entry) => entry.votes)).toEqual([1, 1, 1]);
+      expect(report.openFirstTermSeatingTotals).toEqual({ positions: 3, votes: 1, legislators: 3 });
+      expect(
+        report.checks.find((check) => check.id === 'indiana-open-first-term-seating')?.observed,
+      ).toMatch(/^3 positions on 1 vote \(3 legislators\)/);
+    });
+
+    it('two earliest terms in the vote chamber starting the same day count the position once, under the published one', async () => {
+      const twin = await seated({
+        name: 'Tess Twin',
+        district: 'IN-SD-24',
+        chamber: 'senate',
+        startOn: '2026-11-04',
+      });
+      await seated({
+        name: 'Tess Twin',
+        legislatorId: twin,
+        district: 'IN-SD-25',
+        chamber: 'senate',
+        startOn: '2026-11-04',
+        startSource: 'published',
+      });
+      const voteId = await senateVote({ key: 'in:2026:senate:rc:8', votedOn: '2026-01-14' });
+      await position({ voteId, voterName: 'Twin', legislatorId: twin });
+      const report = await collect();
+      expect(
+        report.openFirstTermSeatings.map((entry) => [
+          entry.legislatorSlug,
+          entry.termStartSource,
+          entry.positions,
+        ]),
+      ).toEqual([['tess-twin', 'published', 1]]);
+      expect(report.openFirstTermSeatingTotals).toEqual({ positions: 1, votes: 1, legislators: 1 });
     });
 
     it("a mover's later term never grants the allowance; closed and federal terms stay out of the open-term split", async () => {

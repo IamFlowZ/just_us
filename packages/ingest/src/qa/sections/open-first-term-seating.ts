@@ -15,7 +15,11 @@ import {
 } from '@just-us/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { QaIndianaOpenTermStarts, QaOpenFirstTermSeating } from '../qa-report.js';
+import type {
+  QaIndianaOpenTermStarts,
+  QaOpenFirstTermSeating,
+  QaOpenFirstTermSeatingTotals,
+} from '../qa-report.js';
 import { countSchema, selectRows } from './sql-rows.js';
 
 const seatingRowSchema = z.object({
@@ -85,35 +89,58 @@ export function summarizeOpenFirstTermSeatings(
     );
 }
 
+/**
+ * One row per allowance-seated live position: the position, its vote, and the allowance term that
+ * seats it. Two earliest terms in the vote's chamber can start the same day (different districts);
+ * the lateral pick keeps one per position, preferring a published start, so no position counts twice.
+ */
+const ALLOWANCE_SEATED_POSITIONS = sql`
+  select p.id as position_id, v.id as vote_id, v.voted_on, v.chamber,
+         s.identifier as session, l.id as legislator_id, l.slug, l.display_name,
+         a.start_on, a.start_source
+    from vote_positions p
+    join votes v on v.id = p.vote_id and v.removed_at is null and v.source = 'openstates'
+    join legislative_sessions s on s.id = v.session_id
+    join legislators l on l.id = p.legislator_id
+    -- the allowance term: earliest live term overall, in the vote's chamber, starting after the
+    -- vote, with the end bound holding (heldSeatOnWithOpenFirstTerm)
+    cross join lateral (
+      select candidate.start_on, candidate.start_source
+        from terms candidate
+       where candidate.legislator_id = p.legislator_id and candidate.removed_at is null
+         and candidate.chamber = v.chamber and candidate.start_on > v.voted_on
+         and candidate.start_on = (select min(e.start_on) from terms e
+                                    where e.legislator_id = candidate.legislator_id
+                                      and e.removed_at is null)
+         and (candidate.end_on is null or v.voted_on <= candidate.end_on)
+       order by (candidate.start_source = 'published') desc
+       limit 1
+    ) a
+   where p.removed_at is null
+     -- and the strict test (heldSeatOn) fails
+     and not exists (select 1 from terms t
+                      where t.legislator_id = p.legislator_id and t.removed_at is null
+                        and t.chamber = v.chamber and t.start_on <= v.voted_on
+                        and (t.end_on is null or v.voted_on <= t.end_on))`;
+
+const totalsRowSchema = z.object({
+  positions: countSchema,
+  votes: countSchema,
+  legislators: countSchema,
+});
+
 /** Live positions under live Open States votes seated only through the open-first-term allowance. */
 export async function readOpenFirstTermSeatings(
   executor: DatabaseExecutor,
 ): Promise<readonly QaOpenFirstTermSeating[]> {
   const rows = await selectRows(
     executor,
-    sql`select s.identifier as session, v.chamber::text as chamber,
-               l.slug as legislator_slug, l.display_name as legislator_name,
-               a.start_on::text as term_start_on, a.start_source::text as term_start_source,
-               count(distinct p.id)::int as positions, count(distinct v.id)::int as votes,
-               min(v.voted_on)::text as earliest_voted_on, max(v.voted_on)::text as latest_voted_on
-          from vote_positions p
-          join votes v on v.id = p.vote_id and v.removed_at is null and v.source = 'openstates'
-          join legislative_sessions s on s.id = v.session_id
-          join legislators l on l.id = p.legislator_id
-          -- the allowance term: earliest live term overall, in the vote's chamber, starting after
-          -- the vote, with the end bound holding (heldSeatOnWithOpenFirstTerm)
-          join terms a on a.legislator_id = p.legislator_id and a.removed_at is null
-                      and a.chamber = v.chamber and a.start_on > v.voted_on
-                      and a.start_on = (select min(e.start_on) from terms e
-                                         where e.legislator_id = a.legislator_id
-                                           and e.removed_at is null)
-                      and (a.end_on is null or v.voted_on <= a.end_on)
-         where p.removed_at is null
-           -- and the strict test (heldSeatOn) fails
-           and not exists (select 1 from terms t
-                            where t.legislator_id = p.legislator_id and t.removed_at is null
-                              and t.chamber = v.chamber and t.start_on <= v.voted_on
-                              and (t.end_on is null or v.voted_on <= t.end_on))
+    sql`select session, chamber::text as chamber,
+               slug as legislator_slug, display_name as legislator_name,
+               start_on::text as term_start_on, start_source::text as term_start_source,
+               count(*)::int as positions, count(distinct vote_id)::int as votes,
+               min(voted_on)::text as earliest_voted_on, max(voted_on)::text as latest_voted_on
+          from (${ALLOWANCE_SEATED_POSITIONS}) seated
          group by 1, 2, 3, 4, 5, 6`,
     seatingRowSchema,
   );
@@ -131,6 +158,26 @@ export async function readOpenFirstTermSeatings(
       latestVotedOn: row.latest_voted_on,
     })),
   );
+}
+
+/**
+ * Distinct totals over every group: a roll call several allowance-seated legislators share is one
+ * vote, so the groups' vote counts cannot be summed.
+ */
+export async function readOpenFirstTermSeatingTotals(
+  executor: DatabaseExecutor,
+): Promise<QaOpenFirstTermSeatingTotals> {
+  const [row] = await selectRows(
+    executor,
+    sql`select count(*)::int as positions, count(distinct vote_id)::int as votes,
+               count(distinct legislator_id)::int as legislators
+          from (${ALLOWANCE_SEATED_POSITIONS}) seated`,
+    totalsRowSchema,
+  );
+  if (row === undefined) {
+    throw new Error('QA open first term: the totals query returned no row');
+  }
+  return row;
 }
 
 /** Live open terms of Open States legislators by start source; zero for a source with none. */

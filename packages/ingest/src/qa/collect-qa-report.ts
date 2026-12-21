@@ -18,6 +18,7 @@ import { readLatestActionDriftSection } from './sections/latest-action-drift.js'
 import {
   readIndianaOpenTermStarts,
   readOpenFirstTermSeatings,
+  readOpenFirstTermSeatingTotals,
 } from './sections/open-first-term-seating.js';
 import { readPresidingOfficerCredits } from './sections/presiding-officer.js';
 import { readRemovals } from './sections/removals.js';
@@ -62,6 +63,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
       const presidingOfficer = await readPresidingOfficerCredits(transaction);
       const voterChamberMismatches = await readVoterChamberMismatches(transaction);
       const openFirstTermSeatings = await readOpenFirstTermSeatings(transaction);
+      const openFirstTermSeatingTotals = await readOpenFirstTermSeatingTotals(transaction);
       const indianaOpenTermStarts = await readIndianaOpenTermStarts(transaction);
       const removals = await readRemovals(transaction);
       const identity = await readIdentity(transaction, members);
@@ -80,6 +82,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
         presidingOfficer,
         voterChamberMismatches,
         openFirstTermSeatings,
+        openFirstTermSeatingTotals,
         indianaOpenTermStarts,
         removals,
         identity,

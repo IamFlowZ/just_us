@@ -20,8 +20,11 @@ const SUPERSEDED_SIBLINGS: Readonly<Record<string, SQL>> = {
                                where live.vote_id = r.vote_id and live.removed_at is null
                                  and live.voter_name = r.voter_name)`,
   // M2-17: a re-dated term (start taken from openstates/people) is superseded by its live successor.
-  terms: sql`exists (select 1 from terms live
+  // Only Indiana current-role terms are re-dated; a removed federal term has no successor and vanished.
+  terms: sql`r.source_ref = 'openstates:current_role'
+             and exists (select 1 from terms live
                       where live.legislator_id = r.legislator_id and live.removed_at is null
+                        and live.source_ref = r.source_ref
                         and live.district_id = r.district_id and live.chamber = r.chamber)`,
   votes: sql`exists (select 1 from votes live
                       where live.removed_at is null and live.source = r.source

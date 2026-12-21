@@ -391,15 +391,15 @@ function indianaVoterChamberMismatch(report: QaReportSections): QaCheck {
  * split of live open Indiana terms by start source.
  */
 function indianaOpenFirstTermSeating(report: QaReportSections): QaCheck {
-  const seatings = report.openFirstTermSeatings;
-  const positions = seatings.reduce((total, seating) => total + seating.positions, 0);
-  const votes = seatings.reduce((total, seating) => total + seating.votes, 0);
-  const legislators = new Set(seatings.map((seating) => seating.legislatorSlug)).size;
+  // Distinct totals from SQL: groups share roll calls, so their vote counts cannot be summed.
+  const totals = report.openFirstTermSeatingTotals;
   const starts = report.indianaOpenTermStarts;
+  const counted = (value: number, singular: string, plural: string): string =>
+    `${count(value)} ${value === 1 ? singular : plural}`;
   return check(
     'indiana-open-first-term-seating',
-    seatings.length > 0 ? 'warn' : 'pass',
-    `${count(positions)} positions on ${count(votes)} votes (${count(legislators)} legislators) seated only through the open-first-term allowance; open Indiana terms: ${count(starts.published)} published starts, ${count(starts.derived)} derived`,
+    report.openFirstTermSeatings.length > 0 || totals.positions > 0 ? 'warn' : 'pass',
+    `${counted(totals.positions, 'position', 'positions')} on ${counted(totals.votes, 'vote', 'votes')} (${counted(totals.legislators, 'legislator', 'legislators')}) seated only through the open-first-term allowance; open Indiana terms: ${count(starts.published)} published starts, ${count(starts.derived)} derived`,
     "no live Indiana position is seated only because its legislator's earliest term counts as open backwards",
   );
 }
