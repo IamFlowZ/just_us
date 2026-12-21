@@ -7,6 +7,7 @@
  * Clerk-sourced House votes (a null `source_updated_at`) are counted per session.
  */
 import {
+  billActions,
   bills,
   districts,
   legislativeSessions,
@@ -867,5 +868,109 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
     }
     const report = await collect();
     expect(report.voterChamberMismatches).toMatchObject([{ positions: 3, votes: 3 }]);
+  });
+});
+
+describe('LATEST-ACTION DRIFT (M2-18 U1)', () => {
+  beforeEach(async () => {
+    await seedAll(database.db);
+  });
+
+  async function bill(input: {
+    readonly source: 'openstates' | 'congress_gov';
+    readonly slug: string;
+    readonly number: number;
+    readonly stored: { readonly on: string; readonly text: string };
+    readonly partial?: boolean;
+  }): Promise<string> {
+    const federal = input.source === 'congress_gov';
+    const [row] = await database.db
+      .insert(bills)
+      .values({
+        level: federal ? 'federal' : 'state',
+        source: input.source,
+        sourceId: `test-${input.slug}`,
+        sessionId: await sessionId(federal ? 'federal' : 'state', federal ? '119' : '2026'),
+        chamber: 'house',
+        billType: federal ? 'hr' : 'hb',
+        number: input.number,
+        identifier: `${federal ? 'H.R.' : 'HB'} ${input.number}`,
+        slug: input.slug,
+        title: input.slug,
+        latestActionOn: input.stored.on,
+        latestActionText: input.stored.text,
+        detailFetchedAt: input.partial === true ? null : new Date('2026-10-01T00:00:00Z'),
+      })
+      .returning({ id: bills.id });
+    if (row === undefined) {
+      throw new Error('bill insert returned no row');
+    }
+    return row.id;
+  }
+
+  it('fails on a drifted Indiana bill and names it; a partial federal bill without actions is not counted', async () => {
+    const drifted = await bill({
+      source: 'openstates',
+      slug: 'hb-1001-2026',
+      number: 1001,
+      stored: { on: '2026-02-27', text: 'Signed by the President Pro Tempore' },
+    });
+    await database.db.insert(billActions).values([
+      {
+        billId: drifted,
+        sequence: 24,
+        actedOn: '2026-03-04',
+        description: 'Signed by the Governor',
+        sourceKey: 'order:24',
+      },
+      {
+        billId: drifted,
+        sequence: 25,
+        actedOn: '2026-02-27',
+        description: 'Signed by the President Pro Tempore',
+        sourceKey: 'order:25',
+      },
+    ]);
+    // A removed newer action does not count: the bill's stored action is its newest LIVE action.
+    const current = await bill({
+      source: 'openstates',
+      slug: 'hb-1002-2026',
+      number: 1002,
+      stored: { on: '2026-01-10', text: 'First reading' },
+    });
+    await database.db.insert(billActions).values([
+      {
+        billId: current,
+        sequence: 1,
+        actedOn: '2026-01-10',
+        description: 'First reading',
+        sourceKey: 'order:1',
+      },
+      {
+        billId: current,
+        sequence: 2,
+        actedOn: '2026-01-20',
+        description: 'Withdrawn upstream',
+        sourceKey: 'order:2',
+        removedAt: REMOVED_AT,
+      },
+    ]);
+    await bill({
+      source: 'congress_gov',
+      slug: 'hr-77-119',
+      number: 77,
+      stored: { on: '2026-05-01', text: 'From the member listing' },
+      partial: true,
+    });
+
+    const report = await collect();
+    expect(report.latestActionDrift).toEqual([
+      { source: 'openstates', billsWithLiveActions: 2, drifted: 1, exampleSlugs: ['hb-1001-2026'] },
+      { source: 'congress_gov', billsWithLiveActions: 0, drifted: 0, exampleSlugs: [] },
+    ]);
+    expect(report.checks.find((entry) => entry.id === 'latest-action-drift')).toMatchObject({
+      status: 'fail',
+      observed: 'openstates 1 of 2 (hb-1001-2026); congress_gov 0 of 0',
+    });
   });
 });

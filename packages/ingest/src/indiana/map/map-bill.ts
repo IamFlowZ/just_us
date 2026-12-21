@@ -12,7 +12,9 @@ import type {
   SourceKeyFields,
   SponsorshipInsert,
 } from '@just-us/db';
+import { selectLatestAction } from '@just-us/db';
 import { err, ok, type Result } from '@just-us/shared';
+import { LATEST_ACTION_TIE_BREAK_BY_SOURCE } from '../../common/latest-action-rule.js';
 import { SPONSORSHIP_ROLES, type SponsorshipRole } from '../constants.js';
 import type {
   OpenStatesActionRecord,
@@ -383,7 +385,11 @@ export function mapBillRecord(
   }
 
   const firstAction = actions.value[0];
-  const latestAction = actions.value.at(-1);
+  // Newest by date, not last by upstream order: Indiana's `order` is not date-ordered (HB 1001 2026).
+  const latestAction = selectLatestAction(
+    actions.value,
+    LATEST_ACTION_TIE_BREAK_BY_SOURCE.openstates,
+  );
   const igaPage = record.sources.find((source) => source.url.startsWith(IGA_BILL_PAGE_PREFIX));
   return ok({
     bill: {

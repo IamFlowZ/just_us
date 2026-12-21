@@ -612,3 +612,37 @@ describe('mapBillRecord: the LSA digest (M2-11)', () => {
     expect(bundleOf({ ...hb1065, abstracts: null }).digest).toEqual({ kind: 'not-provided' });
   });
 });
+
+describe('mapBillRecord: the latest action is the newest live action (M2-18 U1, recorded HB 1001)', () => {
+  // Recorded HB 1001 (2026): actions by `order` end with "Signed by the President Pro Tempore"
+  // (2026-02-27, order 25), but orders 22 and 24 are dated 2026-03-04.
+  const record = toBillRecordFromApi(recordedDigestEdgeBill('HB 1001'), RECORDED_AT);
+  const bundle = bundleOf(record);
+
+  it('the newest date wins over the last order; a same-day tie takes the higher order', () => {
+    const lastByOrder = bundle.actions.at(-1);
+    expect(lastByOrder).toMatchObject({ sequence: 25, actedOn: '2026-02-27' });
+    expect(bundle.bill.latestActionOn).toBe('2026-03-04');
+    expect(bundle.bill.latestActionText).toBe('Signed by the Governor');
+  });
+
+  it('introducedOn keeps the first action by order', () => {
+    expect(bundle.bill.introducedOn).toBe(bundle.actions[0]?.actedOn);
+  });
+
+  it('with the newest action dropped upstream, the next newest is latest', () => {
+    const withoutGovernor = {
+      ...record,
+      actions: record.actions.filter((action) => action.order !== 24),
+    };
+    const reduced = bundleOf(withoutGovernor);
+    expect(reduced.bill.latestActionOn).toBe('2026-03-04');
+    expect(reduced.bill.latestActionText).toBe('Public Law 73');
+  });
+
+  it('a bill without actions has no latest action', () => {
+    const bare = bundleOf({ ...record, actions: [] });
+    expect(bare.bill.latestActionOn).toBeNull();
+    expect(bare.bill.latestActionText).toBeNull();
+  });
+});

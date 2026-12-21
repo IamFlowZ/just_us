@@ -5,6 +5,19 @@ export {
   POSTGRES_MAX_BIND_PARAMETERS,
 } from './batching.js';
 export { assertNoDuplicateKeys, findDuplicateKeys } from './duplicate-keys.js';
+export type {
+  LatestActionCandidate,
+  LatestActionDrift,
+  LatestActionRecompute,
+  LatestActionScope,
+  LatestActionTieBreak,
+} from './latest-action.js';
+export {
+  LATEST_ACTION_TIE_BREAKS,
+  readLatestActionDrift,
+  recomputeLatestActions,
+  selectLatestAction,
+} from './latest-action.js';
 export type { LoaderOwnedColumnKey, ManagedColumnKey, TableColumnKey } from './managed-columns.js';
 export { LOADER_OWNED_COLUMN_KEYS, managedColumnsFromPayload } from './managed-columns.js';
 export type {

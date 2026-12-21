@@ -44,12 +44,12 @@ function withRate(
 }
 
 describe('evaluateQaChecks', () => {
-  it('returns the 22 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
+  it('returns the 23 checks in QA_CHECK_IDS order, all passing for a healthy report', () => {
     const checks = evaluateQaChecks(healthySections());
     expect(checks.map((qaCheck) => qaCheck.id)).toEqual([...QA_CHECK_IDS]);
     // M1-08's 19, plus indiana-digest-coverage and summaries-official-only (M2-11), plus
-    // indiana-voter-chamber-mismatch (M2-14).
-    expect(QA_CHECK_IDS).toHaveLength(22);
+    // indiana-voter-chamber-mismatch (M2-14), plus latest-action-drift (M2-18).
+    expect(QA_CHECK_IDS).toHaveLength(23);
     expect(checks.filter((qaCheck) => qaCheck.status !== 'pass')).toEqual([]);
     expect(hasFailingCheck(checks)).toBe(false);
   });
@@ -893,5 +893,48 @@ describe('LSA digests (M2-11 §7.1)', () => {
     expect(result.observed).toBe(
       '2 of 16 summaries are not official text (crs 10, llm 1, lsa 5); find the writer; generated summaries need their own card',
     );
+  });
+});
+
+describe('latest-action-drift (M2-18 U1)', () => {
+  const driftCheck = (sections: ReturnType<typeof healthySections>) =>
+    evaluateQaChecks(sections).find((entry) => entry.id === 'latest-action-drift');
+
+  it('passes at 0 drifted bills in every source', () => {
+    expect(driftCheck(healthySections())).toEqual({
+      id: 'latest-action-drift',
+      status: 'pass',
+      observed: 'openstates 0 of 935; congress_gov 0 of 2,993',
+      expectation:
+        '0 bills whose latest_action_* differs from the newest live action (fix: just ingest repair-latest-actions)',
+    });
+  });
+
+  it('fails on one drifted bill and names the examples and the repair command', () => {
+    const sections = {
+      ...healthySections(),
+      latestActionDrift: [
+        {
+          source: 'openstates',
+          billsWithLiveActions: 935,
+          drifted: 62,
+          exampleSlugs: ['hb-1001-2026', 'hb-1003-2026'],
+        },
+        { source: 'congress_gov', billsWithLiveActions: 2_993, drifted: 0, exampleSlugs: [] },
+      ],
+    } as const;
+    const result = driftCheck(sections);
+    expect(result?.status).toBe('fail');
+    expect(result?.observed).toBe(
+      'openstates 62 of 935 (hb-1001-2026, hb-1003-2026 …); congress_gov 0 of 2,993',
+    );
+    expect(result?.expectation).toContain('just ingest repair-latest-actions');
+  });
+
+  it('a report with no bill sources passes with "no bills"', () => {
+    expect(driftCheck({ ...healthySections(), latestActionDrift: [] })).toMatchObject({
+      status: 'pass',
+      observed: 'no bills',
+    });
   });
 });

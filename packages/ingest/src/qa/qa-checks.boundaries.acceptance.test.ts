@@ -187,6 +187,8 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'identifier-conflicts',
     // M2-11 §7.1.
     'summaries-official-only',
+    // M2-18 U1.
+    'latest-action-drift',
   ];
   const warning: readonly QaCheckId[] = [
     'no-stale-running-runs',
@@ -206,8 +208,8 @@ describe('severity: what blocks the sign-off and what only needs explaining', ()
     'indiana-voter-chamber-mismatch',
   ];
 
-  it('every check can fail or warn only as the design table says (22 checks, none unaccounted for)', () => {
-    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(22);
+  it('every check can fail or warn only as the design table says (23 checks, none unaccounted for)', () => {
+    expect(new Set([...failing, ...warning, ...failOrWarn]).size).toBe(23);
     expect(
       evaluateQaChecks(healthySections())
         .map((entry) => entry.id)

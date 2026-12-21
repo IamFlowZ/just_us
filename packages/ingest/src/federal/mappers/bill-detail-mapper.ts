@@ -2,9 +2,10 @@
  * Hydration: a bill detail and its sub-resources → the full bill row, tracked-state sponsorships,
  * actions, versions (with GovInfo text URLs) and CRS summary drafts. Pure.
  */
-import type { Chamber } from '@just-us/db';
+import { type Chamber, selectLatestAction } from '@just-us/db';
 import { type HttpSuccess, sha256Hex } from '@just-us/shared';
 import { SourceDataError } from '../../common/errors.js';
+import { LATEST_ACTION_TIE_BREAK_BY_SOURCE } from '../../common/latest-action-rule.js';
 import {
   type BillKey,
   billKeyFromParts,
@@ -266,21 +267,25 @@ export function mapHydratedBill(
   const sponsorships = mapSponsorships(detail, bundle.cosponsors, context);
   const versions = mapVersions(bundle.textVersions, key);
   const summaries = mapCrsSummaries(bundle.summaries, versions);
+  const actions = mapActions(bundle.actions, key);
+  // The rule over the /actions list reproduces the detail's own latestAction (M2-18 U1); the
+  // detail's value is kept only for a bill whose action list is empty.
+  const latestAction = selectLatestAction(actions, LATEST_ACTION_TIE_BREAK_BY_SOURCE.congress_gov);
   return {
     bill: {
       ...billIdentityRow(key, context.sessionId),
       title: detail.title,
       policyArea: detail.policyArea?.name ?? null,
       introducedOn: detail.introducedDate,
-      latestActionOn: detail.latestAction?.actionDate ?? null,
-      latestActionText: detail.latestAction?.text ?? null,
+      latestActionOn: latestAction?.actedOn ?? detail.latestAction?.actionDate ?? null,
+      latestActionText: latestAction?.description ?? detail.latestAction?.text ?? null,
       sourceUrl: detail.legislationUrl ?? billWebUrl(key),
       raw: detail,
       detailFetchedAt: new Date(bundle.detail.meta.fetchedAt),
       sourceUpdatedAt: new Date(detail.updateDateIncludingText),
     },
     sponsorships: sponsorships.drafts,
-    actions: mapActions(bundle.actions, key),
+    actions,
     versions,
     crsSummaries: summaries.drafts,
     deferredSummaryCount: summaries.deferredCount,

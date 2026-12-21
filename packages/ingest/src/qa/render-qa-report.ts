@@ -160,6 +160,18 @@ function rosterSection(report: QaReport): readonly string[] {
 }
 
 function billsSection(report: QaReport): readonly string[] {
+  return [...billGroupsTable(report), ...latestActionDriftLines(report)];
+}
+
+/** M2-18 U1: one line per bill source. */
+function latestActionDriftLines(report: QaReport): readonly string[] {
+  return report.latestActionDrift.map(
+    (entry) =>
+      `  latest-action drift ${entry.source}: ${number(entry.drifted)} of ${number(entry.billsWithLiveActions)} bills with live actions${entry.exampleSlugs.length > 0 ? ` (${entry.exampleSlugs.join(', ')})` : ''}`,
+  );
+}
+
+function billGroupsTable(report: QaReport): readonly string[] {
   return renderTable(
     [
       'level',

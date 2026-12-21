@@ -165,3 +165,22 @@ describe('tallyCounts: listed-only items are never retried (M1-12 review)', () =
     expect(counts.unchanged).toBe(2);
   });
 });
+
+describe('tallyCounts: M2-18 optional keys', () => {
+  it('writes latestActionsCorrected and rejectedUrls only when non-zero', () => {
+    const clean = tallyCounts([loaded(), loaded({ rejectedUrls: 0 })], { fetched: 2 });
+    expect(clean).not.toHaveProperty('latestActionsCorrected');
+    expect(clean).not.toHaveProperty('rejectedUrls');
+
+    const counted = tallyCounts(
+      [
+        loaded({ latestActionCorrected: true, rejectedUrls: 2 }),
+        loaded({ latestActionCorrected: true }),
+        loaded({ rejectedUrls: 1 }),
+      ],
+      { fetched: 3 },
+    );
+    expect(counted.latestActionsCorrected).toBe(2);
+    expect(counted.rejectedUrls).toBe(3);
+  });
+});

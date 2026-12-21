@@ -13,6 +13,7 @@ import { readBillGroups } from './sections/bills.js';
 import { readIndianaDigestCoverage, readSummaryProvenance } from './sections/digests.js';
 import { readIdentity } from './sections/identity.js';
 import { readScopeRuns } from './sections/ingest-runs.js';
+import { readLatestActionDriftSection } from './sections/latest-action-drift.js';
 import { readPresidingOfficerCredits } from './sections/presiding-officer.js';
 import { readRemovals } from './sections/removals.js';
 import {
@@ -47,6 +48,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
       const indiana = await readIndianaSeats(transaction, indianaDate);
       const members = await readFederalDelegation(transaction, congress);
       const bills = await readBillGroups(transaction);
+      const latestActionDrift = await readLatestActionDriftSection(transaction);
       const digests = await readIndianaDigestCoverage(transaction);
       const summaryProvenance = await readSummaryProvenance(transaction);
       const votes = await readVoteGroups(transaction);
@@ -61,6 +63,7 @@ export async function collectQaReport(deps: QaDependencies): Promise<QaReport> {
         sessions,
         roster: { indianaDate, indiana, federal: { congress, members } },
         bills,
+        latestActionDrift,
         digests,
         summaryProvenance,
         votes,

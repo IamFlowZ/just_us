@@ -549,6 +549,23 @@ function identifierConflicts(report: QaReportSections): QaCheck {
   );
 }
 
+function latestActionDrift(report: QaReportSections): QaCheck {
+  const drifted = report.latestActionDrift.filter((entry) => entry.drifted > 0);
+  return check(
+    'latest-action-drift',
+    drifted.length > 0 ? 'fail' : 'pass',
+    report.latestActionDrift.length === 0
+      ? 'no bills'
+      : report.latestActionDrift
+          .map(
+            (entry) =>
+              `${entry.source} ${count(entry.drifted)} of ${count(entry.billsWithLiveActions)}${entry.exampleSlugs.length > 0 ? ` (${entry.exampleSlugs.join(', ')}${entry.drifted > entry.exampleSlugs.length ? ' …' : ''})` : ''}`,
+          )
+          .join('; '),
+    '0 bills whose latest_action_* differs from the newest live action (fix: just ingest repair-latest-actions)',
+  );
+}
+
 /** Pure: every check of `QA_CHECK_IDS`, in that order. */
 export function evaluateQaChecks(
   report: QaReportSections,
@@ -588,6 +605,7 @@ export function evaluateQaChecks(
     'clerk-sourced-votes': () => clerkSourcedVotes(report, thresholds),
     'house-vote-tallies': () => houseVoteTallies(report, thresholds),
     'identifier-conflicts': () => identifierConflicts(report),
+    'latest-action-drift': () => latestActionDrift(report),
     'summaries-official-only': () => summariesOfficialOnly(report),
   };
   return QA_CHECK_IDS.map((id) => checks[id]());
