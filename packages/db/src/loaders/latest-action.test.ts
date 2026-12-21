@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { type LatestActionCandidate, selectLatestAction } from './latest-action.js';
+import {
+  compareCodePoints,
+  type LatestActionCandidate,
+  selectLatestAction,
+} from './latest-action.js';
 
 function action(
   sequence: number,
@@ -44,5 +48,31 @@ describe('selectLatestAction (M2-18 U1)', () => {
   it('returns the element itself (identity), so callers keep their own fields', () => {
     const only = action(1, '2026-01-01');
     expect(selectLatestAction([only], 'lowest-sequence')).toBe(only);
+  });
+});
+
+describe('compareCodePoints (= collate "C" on UTF-8, M2-18 D1)', () => {
+  it('orders an astral character after a high BMP one, as UTF-8 bytes do (UTF-16 would not)', () => {
+    const astral = '\u{1F600}';
+    const highBmp = '\uFF5E';
+    expect(astral < highBmp).toBe(true); // UTF-16 code units: surrogate 0xD83D < 0xFF5E
+    expect(compareCodePoints(astral, highBmp)).toBe(1);
+    expect(Buffer.compare(Buffer.from(astral), Buffer.from(highBmp))).toBe(1);
+  });
+
+  it('agrees with UTF-8 byte order on a mixed set and treats a prefix as smaller', () => {
+    const keys = ['b', 'a', '\u{10000}', '\uE000', 'ab', '\u00E9', ''];
+    const byCodePoint = keys.toSorted(compareCodePoints);
+    const byBytes = keys.toSorted((left, right) =>
+      Buffer.compare(Buffer.from(left), Buffer.from(right)),
+    );
+    expect(byCodePoint).toEqual(byBytes);
+    expect(compareCodePoints('a', 'a')).toBe(0);
+  });
+
+  it('selectLatestAction breaks a full tie by code point', () => {
+    const astral = action(5, '2026-02-02', '\u{1F600}');
+    const highBmp = action(5, '2026-02-02', '\uFF5E');
+    expect(selectLatestAction([astral, highBmp], 'highest-sequence')).toBe(highBmp);
   });
 });

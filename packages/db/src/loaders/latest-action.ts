@@ -30,6 +30,28 @@ function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : 1;
 }
 
+/**
+ * Code-point order, which is exactly Postgres `collate "C"` on a UTF-8 database: "C" compares bytes
+ * (memcmp), and UTF-8 byte order equals code-point order. JavaScript's `<` compares UTF-16 code
+ * units instead, which differs once an astral character (a surrogate pair, 0xD800-0xDFFF) meets a
+ * BMP character above U+DFFF (e.g. U+FF5E): UTF-16 sorts the astral one first, UTF-8 last.
+ */
+export function compareCodePoints(left: string, right: string): number {
+  if (left === right) {
+    return 0;
+  }
+  const leftPoints = Array.from(left, (character) => character.codePointAt(0) ?? 0);
+  const rightPoints = Array.from(right, (character) => character.codePointAt(0) ?? 0);
+  const shared = Math.min(leftPoints.length, rightPoints.length);
+  for (let index = 0; index < shared; index += 1) {
+    const difference = (leftPoints[index] ?? 0) - (rightPoints[index] ?? 0);
+    if (difference !== 0) {
+      return difference < 0 ? -1 : 1;
+    }
+  }
+  return leftPoints.length - rightPoints.length < 0 ? -1 : 1;
+}
+
 /** Negative when `left` is newer than `right` under `tieBreak`. */
 function compareNewestFirst(
   left: LatestActionCandidate,
@@ -45,12 +67,13 @@ function compareNewestFirst(
       ? right.sequence - left.sequence
       : left.sequence - right.sequence;
   }
-  return compareCodeUnits(left.sourceKey, right.sourceKey);
+  // Must match the SQL's `source_key collate "C"`: code-point order, not UTF-16 code units.
+  return compareCodePoints(left.sourceKey, right.sourceKey);
 }
 
 /**
  * The rule, in TypeScript. Newest `actedOn`; then the tie-break on `sequence`; then the lowest `sourceKey`
- * in code-unit order (a determinism guard only: both mappers give every action of a bill a unique
+ * in code-point order (= the SQL's `collate "C"` on UTF-8) (a determinism guard only: both mappers give every action of a bill a unique
  * sequence). `actedAt` is ignored: Indiana never has it, and the federal rule matches the API without it.
  * Returns undefined for an empty set. Pure.
  */
