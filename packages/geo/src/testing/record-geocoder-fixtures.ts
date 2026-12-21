@@ -1,8 +1,10 @@
 /**
- * Dev-only: re-records `census/fixtures/` from the constant lists, then checks each outcome against
- * the list's expectation and that every geographies answer carried exactly the three district
- * layers. Takes no argv, so it cannot write a resident's address to disk. Never run by tests or by
- * the CLI.
+ * Dev-only: re-records the geocoder fixtures from the constant lists into a temporary directory,
+ * checks each outcome against the list's expectation and that every geographies answer carried
+ * exactly the three district layers, and only then copies the recordings over `census/fixtures/`
+ * (M1-11). A failed check leaves `census/fixtures/` untouched and keeps the temporary directory for
+ * inspection (the decision is `planFixtureCommit`). Takes no argv, so it cannot write a resident's
+ * address to disk. Never run by tests or by the CLI.
  *
  *   node --conditions=development --import tsx packages/geo/src/testing/record-geocoder-fixtures.ts
  *
@@ -13,7 +15,11 @@
  *    Current districts at its point (two requests each).
  * Eight requests in all, under the Census host policy (2 req/s).
  */
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
+  assertNever,
   createHttpClient,
   type HttpClient,
   type Result,
@@ -35,6 +41,7 @@ import {
   resolveDistrictsAtPoint,
 } from '../districts/resolve-districts.js';
 import { resolveDistrictsForAddress } from '../lookup/resolve-districts-for-address.js';
+import { planFixtureCommit } from './fixture-commit-plan.js';
 import {
   FALLBACK_PATH_FIXTURES,
   type FallbackPathFixture,
@@ -42,6 +49,9 @@ import {
   type GeocoderFixtureAddress,
 } from './geocoder-fixture-addresses.js';
 import { fixtureAddressInput, GEOCODER_FIXTURE_DIRECTORY } from './geocoder-fixtures.js';
+
+/** The prefix of the temporary directory the fixtures are recorded and checked in. */
+const TEMPORARY_DIRECTORY_PREFIX = 'just-us-geocoder-fixtures-';
 
 const EXPECTED_DISTRICT_LAYER_COUNT = CENSUS_DISTRICT_SEATS.length;
 
@@ -160,29 +170,40 @@ async function recordGeocoderFixtures(): Promise<number> {
     process.stderr.write('record-geocoder-fixtures takes no arguments; edit the constant lists.\n');
     return 2;
   }
-  const http = createHttpClient({
-    fetch: recordingFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
-  });
-  const replay = createHttpClient({
-    fetch: replayFetch({ directory: GEOCODER_FIXTURE_DIRECTORY }),
-  });
-  const problems: string[] = [];
-  for (const fixture of GEOCODER_FIXTURE_ADDRESSES) {
-    problems.push(...(await recordAddressFixture(http, replay, fixture)));
+  const temporaryDirectory = await mkdtemp(join(tmpdir(), TEMPORARY_DIRECTORY_PREFIX));
+  let committed = false;
+  try {
+    const http = createHttpClient({ fetch: recordingFetch({ directory: temporaryDirectory }) });
+    const replay = createHttpClient({ fetch: replayFetch({ directory: temporaryDirectory }) });
+    const problems: string[] = [];
+    for (const fixture of GEOCODER_FIXTURE_ADDRESSES) {
+      problems.push(...(await recordAddressFixture(http, replay, fixture)));
+    }
+    for (const fixture of FALLBACK_PATH_FIXTURES) {
+      problems.push(...(await recordFallbackPathFixture(http, fixture)));
+    }
+    const plan = planFixtureCommit(problems, temporaryDirectory);
+    switch (plan.action) {
+      case 'keep-temp':
+        process.stderr.write(plan.message);
+        return 1;
+      case 'copy':
+        // Same file names as recording in place did: each recording overwrites its namesake.
+        await cp(temporaryDirectory, GEOCODER_FIXTURE_DIRECTORY, { recursive: true });
+        committed = true;
+        process.stderr.write(
+          `Recorded ${GEOCODER_FIXTURE_ADDRESSES.length} addresses and ${FALLBACK_PATH_FIXTURES.length} fallback path into ${GEOCODER_FIXTURE_DIRECTORY}.\n`,
+        );
+        return 0;
+      default:
+        return assertNever(plan, 'Unhandled fixture commit plan');
+    }
+  } finally {
+    // Only after a successful copy: a failed or interrupted run keeps its recordings to inspect.
+    if (committed) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
   }
-  for (const fixture of FALLBACK_PATH_FIXTURES) {
-    problems.push(...(await recordFallbackPathFixture(http, fixture)));
-  }
-  if (problems.length > 0) {
-    process.stderr.write(
-      `${problems.join('\n')}\nThe recordings differ from the fixture lists. Do not commit ${GEOCODER_FIXTURE_DIRECTORY} until the differences are understood.\n`,
-    );
-    return 1;
-  }
-  process.stderr.write(
-    `Recorded ${GEOCODER_FIXTURE_ADDRESSES.length} addresses and ${FALLBACK_PATH_FIXTURES.length} fallback path.\n`,
-  );
-  return 0;
 }
 
 recordGeocoderFixtures().then(
