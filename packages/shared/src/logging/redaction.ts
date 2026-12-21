@@ -15,17 +15,6 @@ export const REDACTED_DEPTH_PLACEHOLDER = '[redacted-depth-limit]' as const;
 /** Nesting depth past which log records are truncated instead of scanned. */
 export const MAX_REDACTION_DEPTH = 16;
 
-/**
- * Keys removed wholesale (case-insensitive). Anywhere in the key: `address`, `street`, and the
- * unambiguous location words `coordinates`, `geometry`, `latitude`, `longitude`, `latLng` /
- * `latLon` / `latLong`, `zipCode`, `postcode` and `postalCode` (each also with `_` or `-` between
- * its parts), so compound keys such as `matchedCoordinates` or `homeZipCode` go too. Only as the
- * whole key: `lat`, `lng`, `lon`, `coords` and `zip`, which inside other words would take
- * `latency` or `zipper`. Not global, so `test()` is stateless.
- */
-export const LOCATION_KEY_PATTERN: RegExp =
-  /address|street|coordinates|geometry|latitude|longitude|lat[_-]?(?:lng|lon)|zip[_-]?code|post(?:al)?[_-]?code|^(?:lat|lng|lon|coords|zip)$/i;
-
 /** The first suffix a key gets when scrubbing makes it collide with an earlier one: `key (2)`. */
 const FIRST_DUPLICATE_KEY_NUMBER = 2;
 
@@ -48,6 +37,54 @@ function anyCase(fragment: string): string {
     token.length === 1 ? `[${token.toUpperCase()}${token.toLowerCase()}]` : token,
   );
 }
+
+/** Location words that may appear anywhere in a key, in any case. */
+const LOCATION_KEY_WORDS_ANYWHERE = anyCase(
+  oneOf([
+    'addr', // address, ipAddr, homeAddr (IP addresses are never stored either)
+    'street',
+    'coordinate', // coordinates, matchedCoordinate; not "coordinator"
+    'geometry',
+    'latitude',
+    'longitude',
+    'lat[_-]?(?:lng|lon)',
+    'zip[_-]?code',
+    String.raw`zip[_-]?(?:plus|\d)`, // zip5, zip4, zip_5, zipPlus4, zip_plus_4
+    'postal', // postal, postalCode, userPostal
+    'post[_-]?code',
+  ]),
+);
+
+/** Short location words that are a location key only as the whole key, in any case. */
+const LOCATION_KEY_WHOLE_WORDS = `^${anyCase(oneOf(['lat', 'lng', 'lon', 'coords', 'zip']))}$`;
+
+/**
+ * The last word of a compound key: camelCase after a lowercase letter or digit (`userLat`,
+ * `homeLng`, `residentZip`, `homeZIP`), or after `_`/`-` in any case (`user_lat`, `home-zip`).
+ * Never a lowercase run inside a word: `plat`, `unzip`, `gzip`, `salon` stay. `Long` is left out on
+ * purpose (`isLong`, `tooLong`).
+ */
+const LOCATION_KEY_FINAL_WORD = `${oneOf([
+  `(?<=[a-z0-9])${oneOf(['Lat', 'LAT', 'Lng', 'LNG', 'Lon', 'LON', 'Zip', 'ZIP', 'Coords'])}`,
+  `[_-]${anyCase(oneOf(['lat', 'lng', 'lon', 'zip', 'coords']))}`,
+])}$`;
+
+/**
+ * Keys removed wholesale. Anywhere in the key, any case: `addr` (so `address`, `ipAddr`), `street`,
+ * and the unambiguous location words `coordinate`, `geometry`, `latitude`, `longitude`, `latLng` /
+ * `latLon`, `zipCode`, `zip5` / `zip4` / `zipPlus4`, `postal` and `postcode` (each also with `_`
+ * or `-` between its parts), so compound keys such as `matchedCoordinates` or `homeZipCode` go too.
+ * Only as the whole key, any case: `lat`, `lng`, `lon`, `coords` and `zip`, which inside other words
+ * would take `latency` or `zipper`. As the last word of a camelCase or `_`/`-` compound:
+ * `userLat`, `homeLng`, `residentZip`, `user_zip`, `matchedCoords`.
+ *
+ * Compiled case-sensitively, with the case-insensitive parts spelled through `anyCase`, so that a
+ * camelCase boundary can be told from a lowercase run (`userLat` goes, `plat` stays). Not global,
+ * so `test()` is stateless.
+ */
+export const LOCATION_KEY_PATTERN: RegExp = new RegExp(
+  oneOf([LOCATION_KEY_WORDS_ANYWHERE, LOCATION_KEY_WHOLE_WORDS, LOCATION_KEY_FINAL_WORD]),
+);
 
 /** Each word as written (Title case) and in capitals, the two ways a capitalised address appears. */
 function titleAndUpperCase(words: readonly string[]): readonly string[] {
@@ -156,6 +193,13 @@ const SPELLED_STATE_NAMES = ['Indiana', 'Illinois', 'Ohio', 'Kentucky', 'Michiga
  * What comes right before a bill, resolution, roll-call or amendment number, in any case. A number
  * after one of these ("HB 1001 Do Pass", "SB 5 State highway matters", "Roll Call 123") is an
  * identifier, not a house number, unless a strong street follows it (see {@link HOUSE_NUMBER_START}).
+ *
+ * Accepted, not tuned (M1-11, measured 2026-12-21 on 3,928 bills of the 119th Congress and Indiana's
+ * 2026 session): the display form `"<identifier> <title>"` loses "Main Street … Act" titles and
+ * "Dr." honorifics ("HR 4 Commemorating Dr. Martin Luther King Jr. Day."), 12 strings or 0.31%,
+ * because a strong street beats the prefix. No code logs that form (titles reach only CLI stdout
+ * and page HTML), and tuning would reopen "Bill 200 W Washington St". `redaction.bill-titles.test.ts`
+ * pins the counts.
  */
 const LEGISLATIVE_NUMBER_PREFIXES = [
   'H(?:B|R|CR|JR|EA)', // Indiana: HB, HR, HCR, HJR, HEA
@@ -263,6 +307,12 @@ const CAPITALISED_CITY_WORD = `[A-Z${ACCENTED_CAPITALS}][A-Za-z${ACCENTED_LETTER
 /** One to three words on one line. */
 const CITY = `${CITY_WORD}(?:${INLINE_SPACE}${CITY_WORD}){0,2}`;
 const CAPITALISED_CITY = `${CAPITALISED_CITY_WORD}(?:${INLINE_SPACE}${CAPITALISED_CITY_WORD}){0,2}`;
+/**
+ * One to five words on one line ("Fort Wayne North Ridge Heights"): only where a capitalised state
+ * and a ZIP confirm the run is a city, since an unconfirmed run that long would swallow the
+ * capitalised prose after an address.
+ */
+const CITY_UP_TO_FIVE_WORDS = `${CITY_WORD}(?:${INLINE_SPACE}${CITY_WORD}){0,4}`;
 const STATE = anyCase(oneOf([...STATE_CODES, ...SPELLED_STATE_NAMES])) + TOKEN_END;
 const CAPITALISED_STATE =
   oneOf([...STATE_CODES, ...titleAndUpperCase(SPELLED_STATE_NAMES)]) + TOKEN_END;
@@ -276,12 +326,14 @@ const STATE_OR_ZIP_AHEAD = `(?=${PART_BREAK}${CAPITALISED_STATE}|(?:${PART_BREAK
  * street with no street type ("200 W Washington, Indianapolis, IN 46204", "1234 SR 37, …").
  */
 const CAPITALISED_STATE_AND_ZIP_AHEAD =
-  `(?=${POST_DIRECTIONAL}${UNITS}(?:${PART_BREAK}${CITY})?` +
+  `(?=${POST_DIRECTIONAL}${UNITS}(?:${PART_BREAK}${CITY_UP_TO_FIVE_WORDS})?` +
   `${PART_BREAK}${CAPITALISED_STATE}${ZIP_BREAK}${ZIP_CODE})`;
 /**
  * The same, or a lowercase state set off by commas after a city (", carmel, in 46032"). Used only
- * after an everyday-word street type, because "4 attempts, in 30000 ms" has no city between its
- * comma and its "in".
+ * after an everyday-word street type or a typeless street, because "4 attempts, in 30000 ms" has
+ * no city between its comma and its "in". Known cost, accepted (M1-11): "3 times, then gave up, in
+ * 30000 ms" reads as a typeless street with a city, state and ZIP, so a few words of that rare
+ * line are lost.
  */
 const STATE_AND_ZIP_AHEAD = oneOf([
   CAPITALISED_STATE_AND_ZIP_AHEAD,
@@ -289,13 +341,29 @@ const STATE_AND_ZIP_AHEAD = oneOf([
 ]);
 
 /**
- * A city in any case, on the same or the next line, when a state or ZIP confirms it (", fort
- * wayne, in 46808", "\nIndianapolis, IN"); otherwise only a capitalised city after a comma or a
- * space (", Fort Wayne", " INDIANAPOLIS", "&city=Carmel"). The confirmed form is tried first, so
- * ", Fort wayne, In 46808" goes whole instead of stopping after "Fort". Lowercase words after an
- * address with nothing to confirm them ("…St, which failed") stay.
+ * The break before a city that a capitalised state and a ZIP confirm: a {@link PART_BREAK}, or one
+ * that also crosses a JSON-escaped line break ("…St\nIndianapolis, IN 46204" logged after double
+ * serialisation). Only this strongly confirmed tail crosses an escaped break; see {@link WHITESPACE}.
+ */
+const CONFIRMED_CITY_BREAK = oneOf([
+  `${STREET_GAP_CHARACTER}*,${STREET_GAP_CHARACTER}*`,
+  QUERY_FIELD_BREAK,
+  SPACE,
+]);
+
+/**
+ * A city of up to five words in any case, on the same or the next line, when a capitalised state
+ * and a ZIP follow (", Fort Wayne North Ridge Heights, IN 46808", "\nIndianapolis, IN 46204"),
+ * across an escaped line break too; or a city of up to three words in any case when a state or
+ * ZIP confirms it (", fort wayne, in 46808"); otherwise only a capitalised city of up to three
+ * words after a comma or a space (", Fort Wayne", " INDIANAPOLIS", "&city=Carmel"). The confirmed
+ * forms are tried first, so ", Fort wayne, In 46808" goes whole instead of stopping after "Fort".
+ * Lowercase words after an address with nothing to confirm them ("…St, which failed") stay, and so
+ * do the words past the third of an unconfirmed city ("…St, Old Fort Wayne Heights" keeps
+ * "Heights"): accepted residuals (M1-11).
  */
 const CITY_PART = oneOf([
+  `${CONFIRMED_CITY_BREAK}${CITY_UP_TO_FIVE_WORDS}(?=${PART_BREAK}${CAPITALISED_STATE}${ZIP_BREAK}${ZIP_CODE})`,
   `${PART_BREAK}${CITY}${STATE_OR_ZIP_AHEAD}`,
   `${COMMA_BREAK}${CAPITALISED_CITY}`,
   `${INLINE_SPACE}${CAPITALISED_CITY}`,
@@ -365,10 +433,16 @@ const NAMED_STREET =
     `${CAPITALISED_STREET_NAME}${CAPITALISED_EVERYDAY_SUFFIX}`,
     `${STREET_NAME}${EVERYDAY_SUFFIX}${STATE_AND_ZIP_AHEAD}`,
   ]);
-/** A street with no street type, only when a capitalised state and a ZIP follow it. */
+/**
+ * A street with no street type, only when a capitalised state and a ZIP follow it ("200 W
+ * Washington, Indianapolis, IN 46204"), or a city set off by commas and a lowercase state and ZIP
+ * ("1600 pennsylvania, washington, dc 20500"). Without commas and a ZIP a typeless lowercase street
+ * reads the same as prose ("processed 1600 records 20500 ms"), so "1600 pennsylvania washington dc"
+ * and "1600 pennsylvania 20500" stay: accepted residuals (M1-11).
+ */
 const UNTYPED_STREET =
   `(?:${DIRECTIONAL}${SPACE})?` +
-  `${STREET_NAME_WORD}(?:${SPACE}${STREET_NAME_WORD}){0,4}?${CAPITALISED_STATE_AND_ZIP_AHEAD}`;
+  `${STREET_NAME_WORD}(?:${SPACE}${STREET_NAME_WORD}){0,4}?${STATE_AND_ZIP_AHEAD}`;
 /**
  * Street evidence strong enough to beat a legislative number prefix, read from the house number on:
  * a named street with an abbreviated type in any case ("5 main st", "200 W WASHINGTON ST") or a
@@ -420,10 +494,84 @@ const RURAL_ROUTE_ADDRESS =
   ]) + LOCALITY;
 
 /**
+ * House numbers spelled out, any case: units, teens, tens, `hundred` and `thousand` ("One Hundred",
+ * "sixteen hundred", "Twenty-One"). Longest first, so "seventeen" is not read as "seven".
+ */
+const HOUSE_NUMBER_WORDS = [
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+  'thousand',
+  'hundred',
+  'eleven',
+  'twelve',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+  'three',
+  'seven',
+  'eight',
+  'four',
+  'five',
+  'nine',
+  'one',
+  'two',
+  'six',
+  'ten',
+] as const;
+/** Words that make up a spelled-out house number (up to four of them). */
+const MAX_HOUSE_NUMBER_WORDS = 4;
+const HOUSE_NUMBER_WORD = `${anyCase(oneOf(HOUSE_NUMBER_WORDS))}${TOKEN_END}`;
+/**
+ * "One Hundred Main Street", "Twelve Oak St, Carmel, IN 46032", "sixteen hundred pennsylvania
+ * avenue": one to four number words, then a named street with a distinctive type (abbreviated in
+ * any case, or `Street`, `Avenue`, `Boulevard`, `Parkway`, `Highway`, `Terrace` in any case), and
+ * the same post-direction, units and locality as a numeric address. A distinctive type keeps titles
+ * such as "One Big Beautiful Bill" whole. Accepted residuals (M1-11): an everyday-word type or no
+ * type ("One Microsoft Way") is not enough, because spelled numbers and those words are ordinary
+ * prose.
+ */
+const SPELLED_HOUSE_NUMBER_ADDRESS =
+  `\\b${HOUSE_NUMBER_WORD}(?:(?:-|${SPACE})${HOUSE_NUMBER_WORD}){0,${MAX_HOUSE_NUMBER_WORDS - 1}}` +
+  `${SPACE}(?:${DIRECTIONAL}${SPACE})?${STREET_NAME}${DISTINCTIVE_SUFFIX}` +
+  `${POST_DIRECTIONAL}${UNITS}${LOCALITY}`;
+
+/** A military post office and its "state": `APO`/`FPO`/`DPO`, then `AA`/`AE`/`AP`. */
+const MILITARY_POST_OFFICE =
+  `${anyCase(oneOf(['APO', 'FPO', 'DPO']))}${TOKEN_END}` +
+  `${PART_BREAK}${anyCase(oneOf(['AA', 'AE', 'AP']))}${TOKEN_END}`;
+/** "PSC 1234", "CMR 420 Box 99", "Unit 1234, Box 5": the lead of a military address. */
+const MILITARY_UNIT_LEAD =
+  anyCase(oneOf(['PSC', 'CMR', 'Unit'])) +
+  String.raw`\s*#?\s*\d{1,6}\b` +
+  `(?:${PART_BREAK}${BOX_NUMBER})?`;
+/** "USS Fakeship", "USS Harry S Truman": a ship of one to three capitalised words. */
+const MILITARY_SHIP_LEAD = `USS(?:${INLINE_SPACE}${CAPITALISED_STREET_NAME_WORD}){1,3}`;
+/**
+ * "PSC 1234 Box 56, APO AE 09012", "USS Fakeship, FPO AA 34090", "APO AP 96202": anchored on the
+ * military post office, its `AA`/`AE`/`AP` and a ZIP, in any case, with an optional unit or ship
+ * lead. Without the anchor, "Unit 1234 Box 5" is not an address, because "Unit 5" is ordinary log
+ * text.
+ */
+const MILITARY_ADDRESS =
+  `\\b(?:${oneOf([MILITARY_UNIT_LEAD, MILITARY_SHIP_LEAD])}${PART_BREAK})?` +
+  `${MILITARY_POST_OFFICE}${ZIP_BREAK}${ZIP_CODE}`;
+
+/**
  * A US street address anywhere in a string, with its whole tail: house number, optional
  * pre-direction, street name and type (or a numbered route, or an Indiana grid address), optional
  * post-direction, up to two units, and optional city, state, ZIP+4 and country; or a PO Box or rural
- * route with the same tail. Deliberately greedy around a real street: a false positive costs a few
+ * route with the same tail; or a house number spelled out before a distinctive street type; or a
+ * military address (PSC, CMR, Unit or ship, then APO/FPO/DPO). Deliberately greedy around a real street: a false positive costs a few
  * words of a log line, a false negative leaks a resident's address. Deliberately strict about what
  * starts one, so identifiers (bills, roll calls, districts, dates, hashes) stay intact, except that
  * a strong street after a legislative number prefix wins ("Bill 200 W Washington St").
@@ -434,7 +582,13 @@ const RURAL_ROUTE_ADDRESS =
  * directly.
  */
 export const STREET_ADDRESS_PATTERN: RegExp = new RegExp(
-  oneOf([STREET_ADDRESS, PO_BOX_ADDRESS, RURAL_ROUTE_ADDRESS]),
+  oneOf([
+    STREET_ADDRESS,
+    SPELLED_HOUSE_NUMBER_ADDRESS,
+    PO_BOX_ADDRESS,
+    RURAL_ROUTE_ADDRESS,
+    MILITARY_ADDRESS,
+  ]),
   'g',
 );
 

@@ -144,6 +144,21 @@ function adversarialCases(): readonly BenchCase[] {
         'Bill 5 Main ',
       ]),
     ],
+    [
+      'M1-11 spelled-number, typeless and long-city near misses',
+      adversarialOf([
+        'one ',
+        'One Hundred ',
+        'twenty-one Main ',
+        '1 a, b, in 4620 ',
+        '1 Main St, A B C D E F ',
+        '1 Main St\\nA B C D E ',
+      ]),
+    ],
+    [
+      'M1-11 military near misses',
+      adversarialOf(['PSC 1 ', 'Unit 1 Box 1 ', 'APO AE ', 'USS A B ']),
+    ],
   ];
   return inputs.map(([name, text]) => ({
     name: `scrub: ${name}`,

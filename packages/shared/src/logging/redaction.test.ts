@@ -307,9 +307,14 @@ const ADDRESS_IN_CONTEXT_VECTORS: readonly (readonly [
     `{"note":"${PLACEHOLDER}"}`,
   ],
   [
-    'a city after an escaped line break stays (it begins another field)',
+    'a city after an escaped line break goes when a capitalised state and ZIP confirm it (M1-11)',
     '{"note":"200 W Washington St\\nIndianapolis, IN 46204"}',
-    `{"note":"${PLACEHOLDER}\\nIndianapolis, IN 46204"}`,
+    `{"note":"${PLACEHOLDER}"}`,
+  ],
+  [
+    'a bare city after an escaped line break stays (it begins another field)',
+    '{"note":"200 W Washington St\\nIndianapolis"}',
+    `{"note":"${PLACEHOLDER}\\nIndianapolis"}`,
   ],
   [
     'a unit after an escaped line break stays',
@@ -614,6 +619,13 @@ describe('scrubStreetAddresses — robustness', () => {
       '+',
       '%C3',
       '1 Main St Apt 1 ',
+      // M1-11: near misses of the spelled-number, typeless-lowercase and five-word-city rules.
+      'one ',
+      'One Hundred ',
+      'twenty-one Main ',
+      '1 a, b, in 4620 ',
+      '1 Main St, A B C D E F ',
+      '1 Main St\\nA B C D E ',
     ];
     const adversarial = shapes
       .map((shape) => shape.repeat(Math.ceil(ADVERSARIAL_SHAPE_LENGTH / shape.length)))
@@ -633,6 +645,11 @@ describe('scrubStreetAddresses — robustness', () => {
       'HB 1 ',
       'Sr 1 ',
       'Bill 5 Main ',
+      // M1-11: near misses of the military rule.
+      'PSC 1 ',
+      'Unit 1 Box 1 ',
+      'APO AE ',
+      'USS A B ',
     ];
     const adversarial = shapes
       .map((shape) => shape.repeat(Math.ceil(ADVERSARIAL_SHAPE_LENGTH / shape.length)))
@@ -774,6 +791,54 @@ describe('isLocationKey', () => {
     'longRunning',
   ])('keeps %j', (key) => {
     expect(isLocationKey(key)).toBe(false);
+  });
+
+  it.each([
+    'zip5',
+    'zip4',
+    'zip_5',
+    'zipPlus4',
+    'zip_plus_4',
+    'ZIP5',
+    'residentZip',
+    'userZip',
+    'homeZIP',
+    'user_zip',
+    'postal',
+    'userPostal',
+    'userLat',
+    'homeLng',
+    'user_lat',
+    'home-lng',
+    'centroidLon',
+    'matchedCoords',
+    'matchedCoordinate',
+    'addr',
+    'ipAddr',
+  ])('drops the compound or short location key %j (M1-11)', (key) => {
+    expect(isLocationKey(key)).toBe(true);
+  });
+
+  it.each([
+    'plat',
+    'unzip',
+    'gzip',
+    'salon',
+    'isLong',
+    'tooLong',
+    'related',
+    'legislatorCount',
+    'violation',
+  ])('keeps %j, a location word only as a lowercase run inside another word (M1-11)', (key) => {
+    expect(isLocationKey(key)).toBe(false);
+  });
+
+  it('drops compound location keys end to end through the log hook', () => {
+    expect(
+      JSON.parse(
+        redactSerializedLogLine('{"zip5":"46204","userLat":39.7,"homeLng":-86.1,"postal":"46204"}'),
+      ),
+    ).toEqual({});
   });
 });
 
