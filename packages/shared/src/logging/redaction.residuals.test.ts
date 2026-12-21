@@ -54,9 +54,31 @@ describe('residual #1: all-lowercase typeless street', () => {
     },
   );
 
-  it('documents (accepted known cost): "3 times, then gave up, in 30000 ms" reads as a confirmed typeless street', () => {
-    expect(scrubStreetAddresses('3 times, then gave up, in 30000 ms')).toBe(`${PLACEHOLDER} ms`);
-    expect(scrubStreetAddresses('4 attempts, in 30000 ms')).toBe('4 attempts, in 30000 ms');
+  it.each([
+    '3 times, then gave up, in 30000 ms',
+    'gave up after 3 times, then, in 30000 ms',
+    'fetched 7 pages, ok, in 20500 ms',
+    'checked 100 items, in progress, in 12345',
+    'loaded 3 rows, de, in 19901',
+    '4 attempts, in 30000 ms',
+    'took 7 tries, ok, in 20500 ms',
+    'took 7 tries, ok, in 20500 KiB',
+    'took 7 tries, ok, in 20500%',
+  ])(
+    'keeps the timing or progress line %j (fix pass: a log count noun leads, or a unit follows the "ZIP")',
+    (text) => {
+      expect(scrubStreetAddresses(text)).toBe(text);
+    },
+  );
+
+  it('documents (accepted known cost): a count noun off the stoplist and a bare five-digit number still read as a confirmed typeless street', () => {
+    expect(scrubStreetAddresses('took 7 tries, ok, in 20500')).toBe(`took ${PLACEHOLDER}`);
+  });
+
+  it('still catches a lowercase typeless address followed by ordinary text', () => {
+    expect(scrubStreetAddresses('1600 pennsylvania, washington, dc 20500 then retried')).toBe(
+      `${PLACEHOLDER} then retried`,
+    );
   });
 });
 

@@ -329,16 +329,42 @@ const CAPITALISED_STATE_AND_ZIP_AHEAD =
   `(?=${POST_DIRECTIONAL}${UNITS}(?:${PART_BREAK}${CITY_UP_TO_FIVE_WORDS})?` +
   `${PART_BREAK}${CAPITALISED_STATE}${ZIP_BREAK}${ZIP_CODE})`;
 /**
- * The same, or a lowercase state set off by commas after a city (", carmel, in 46032"). Used only
- * after an everyday-word street type or a typeless street, because "4 attempts, in 30000 ms" has
- * no city between its comma and its "in". Known cost, accepted (M1-11): "3 times, then gave up, in
- * 30000 ms" reads as a typeless street with a city, state and ZIP, so a few words of that rare
- * line are lost.
+ * Units a timing or progress line puts right after a number ("in 20500 ms", "in 12345 rows"). A
+ * five-digit number followed by one is a measurement, not a ZIP, for the lowercase rule below
+ * (M1-11 fix pass): "fetched 7 pages, ok, in 20500 ms" is the HTTP client's and ingest's own
+ * output, and a lowercase "in" reads as Indiana there.
  */
-const STATE_AND_ZIP_AHEAD = oneOf([
-  CAPITALISED_STATE_AND_ZIP_AHEAD,
-  `(?=${POST_DIRECTIONAL}${UNITS}${COMMA_BREAK}${CITY}${COMMA_BREAK}${STATE}${ZIP_BREAK}${ZIP_CODE})`,
-]);
+const MEASUREMENT_UNITS = [
+  'ms',
+  's',
+  'sec',
+  'seconds',
+  'min',
+  'minutes',
+  'rows',
+  'bytes',
+  'KiB',
+  'MiB',
+  '%',
+] as const;
+/** Optional spaces and tabs, then a measurement unit as a whole token, in any case. */
+const TRAILING_MEASUREMENT_UNIT =
+  String.raw`[^\S\r\n]*` + anyCase(oneOf(MEASUREMENT_UNITS)) + TOKEN_END;
+
+/**
+ * Ahead: a lowercase state set off by commas after a city (", carmel, in 46032"), whose ZIP is not
+ * a measurement ("…, in 20500 ms"). "4 attempts, in 30000 ms" has no city between its comma and
+ * its "in" in any case.
+ */
+const LOWERCASE_STATE_AND_ZIP_AHEAD =
+  `(?=${POST_DIRECTIONAL}${UNITS}${COMMA_BREAK}${CITY}${COMMA_BREAK}${STATE}${ZIP_BREAK}` +
+  `${ZIP_CODE}(?!${TRAILING_MEASUREMENT_UNIT}))`;
+
+/**
+ * {@link CAPITALISED_STATE_AND_ZIP_AHEAD} or {@link LOWERCASE_STATE_AND_ZIP_AHEAD}. Used only after
+ * an everyday-word street type, where the type itself is evidence.
+ */
+const STATE_AND_ZIP_AHEAD = oneOf([CAPITALISED_STATE_AND_ZIP_AHEAD, LOWERCASE_STATE_AND_ZIP_AHEAD]);
 
 /**
  * The break before a city that a capitalised state and a ZIP confirm: a {@link PART_BREAK}, or one
@@ -434,15 +460,54 @@ const NAMED_STREET =
     `${STREET_NAME}${EVERYDAY_SUFFIX}${STATE_AND_ZIP_AHEAD}`,
   ]);
 /**
+ * Words that follow a count in log lines ("7 pages", "3 times", "100 items"). A typeless street
+ * confirmed only by the lowercase rule never starts with one (M1-11 fix pass): with nothing but
+ * commas, a lowercase "in" and five digits as evidence, "fetched 7 pages, ok, in 20500 ms",
+ * "checked 100 items, in progress, in 12345" and "loaded 3 rows, de, in 19901" are progress lines,
+ * not addresses. Kept short and to log vocabulary; no street is named "Pages" or "Retries".
+ */
+const LOG_COUNT_NOUNS = [
+  'times',
+  'pages',
+  'items',
+  'rows',
+  'bills',
+  'votes',
+  'members',
+  'files',
+  'records',
+  'requests',
+  'attempts',
+  'retries',
+  'bytes',
+  'lines',
+  'entries',
+  'errors',
+  'warnings',
+  'runs',
+  'days',
+  'hours',
+  'minutes',
+  'seconds',
+  'ms',
+] as const;
+const LOG_COUNT_NOUN = `${anyCase(oneOf(LOG_COUNT_NOUNS))}${TOKEN_END}`;
+/** One to five words of a typeless street name. */
+const UNTYPED_STREET_NAME = `${STREET_NAME_WORD}(?:${SPACE}${STREET_NAME_WORD}){0,4}?`;
+/**
  * A street with no street type, only when a capitalised state and a ZIP follow it ("200 W
  * Washington, Indianapolis, IN 46204"), or a city set off by commas and a lowercase state and ZIP
- * ("1600 pennsylvania, washington, dc 20500"). Without commas and a ZIP a typeless lowercase street
- * reads the same as prose ("processed 1600 records 20500 ms"), so "1600 pennsylvania washington dc"
- * and "1600 pennsylvania 20500" stay: accepted residuals (M1-11).
+ * ("1600 pennsylvania, washington, dc 20500") when the street does not start with a log count noun
+ * and the ZIP is not a measurement. Without commas and a ZIP a typeless lowercase street reads the
+ * same as prose ("processed 1600 records 20500 ms"), so "1600 pennsylvania washington dc" and "1600
+ * pennsylvania 20500" stay: accepted residuals (M1-11).
  */
 const UNTYPED_STREET =
   `(?:${DIRECTIONAL}${SPACE})?` +
-  `${STREET_NAME_WORD}(?:${SPACE}${STREET_NAME_WORD}){0,4}?${STATE_AND_ZIP_AHEAD}`;
+  oneOf([
+    `${UNTYPED_STREET_NAME}${CAPITALISED_STATE_AND_ZIP_AHEAD}`,
+    `(?!${LOG_COUNT_NOUN})${UNTYPED_STREET_NAME}${LOWERCASE_STATE_AND_ZIP_AHEAD}`,
+  ]);
 /**
  * Street evidence strong enough to beat a legislative number prefix, read from the house number on:
  * a named street with an abbreviated type in any case ("5 main st", "200 W WASHINGTON ST") or a

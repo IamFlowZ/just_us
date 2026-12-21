@@ -80,17 +80,31 @@ describe('M1-11: realistic log prose is not altered', () => {
 });
 
 describe('M1-11: known false positives (pinned so the set cannot grow silently)', () => {
-  // The design accepts "3 times, then gave up, in 30000 ms". These siblings of the same shape
-  // (<n> <word>, <1-3 words>, in <5-digit number>) are also lost; pinned as current behaviour.
+  // Fix pass (2026-12-21): the timing and progress lines of shape
+  // <n> <word>, <1-3 words>, in <5-digit number> that this list used to pin as lost
+  // ("3 times, then gave up, in 30000 ms", "fetched 7 pages, ok, in 20500 ms", "gave up after 3
+  // times, then, in 30000 ms") are now kept: see the next describe. What remains lost:
   const knownLost: ReadonlyArray<readonly [string, string]> = [
-    ['3 times, then gave up, in 30000 ms', `${PLACEHOLDER} ms`],
-    ['fetched 7 pages, ok, in 20500 ms', `fetched ${PLACEHOLDER} ms`],
-    ['gave up after 3 times, then, in 30000 ms', `gave up after ${PLACEHOLDER} ms`],
+    ['took 7 tries, ok, in 20500', `took ${PLACEHOLDER}`],
     ['One Hundred St. Louis fans', `${PLACEHOLDER} fans`],
   ];
   for (const [input, expected] of knownLost) {
     it(`documents "${input}"`, () => {
       expect(scrubStreetAddresses(input)).toBe(expected);
+    });
+  }
+});
+
+describe('M1-11 fix pass: timing and progress lines are kept', () => {
+  for (const line of [
+    '3 times, then gave up, in 30000 ms',
+    'fetched 7 pages, ok, in 20500 ms',
+    'gave up after 3 times, then, in 30000 ms',
+    'checked 100 items, in progress, in 12345',
+    'loaded 3 rows, de, in 19901',
+  ]) {
+    it(`keeps "${line}"`, () => {
+      expect(scrubStreetAddresses(line)).toBe(line);
     });
   }
 });
