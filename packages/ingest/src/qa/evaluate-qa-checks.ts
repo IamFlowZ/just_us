@@ -36,6 +36,12 @@ function percent(ratio: number): string {
   return `${(ratio * 100).toFixed(PERCENT_DIGITS)}%`;
 }
 
+/** 'a', 'a and b', 'a, b and c'. */
+function listedWithAnd(items: readonly string[]): string {
+  const last = items.at(-1) ?? '';
+  return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} and ${last}`;
+}
+
 /** 'a, b, c' or 'a, b, c, d, e … and 3 more'. */
 function listed(items: readonly string[]): string {
   const shown = items.slice(0, LISTED_IN_OBSERVATION).join(', ');
@@ -509,7 +515,7 @@ function federalDetailPending(report: QaReportSections, thresholds: QaThresholds
     );
   const status: QaCheckStatus = most >= failRuns ? 'fail' : most >= warnRuns ? 'warn' : 'pass';
   const congresses = entries.map((entry) => entry.congress);
-  const congressHint = congresses.length === 0 ? '<congress>' : congresses.join(' / ');
+  const congressHint = congresses.length === 0 ? '<congress>' : listedWithAnd(congresses);
   return check(
     'federal-detail-pending',
     status,

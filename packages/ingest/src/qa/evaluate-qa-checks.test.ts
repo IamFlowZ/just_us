@@ -1001,3 +1001,26 @@ describe('federal-detail-pending (M2-18 U3)', () => {
     expect(hasFailingCheck(evaluateQaChecks(pendingAfter(2 * N - 1)))).toBe(false);
   });
 });
+
+describe('federal-detail-pending hint with several congresses (M2-18)', () => {
+  const entry = (congress: string) => ({
+    congress,
+    scope: `federal:bills:${congress}`,
+    partialBills: 1,
+    overdue: [],
+    overdueAtWarn: 0,
+    overdueAtFail: 0,
+    maxRunsSinceCreated: 0,
+  });
+  const expectationFor = (congresses: readonly string[]) =>
+    evaluateQaChecks({ ...healthySections(), federalDetailPending: congresses.map(entry) }).find(
+      (item) => item.id === 'federal-detail-pending',
+    )?.expectation;
+
+  it.each([
+    [['119', '120'], '--congress 119 and 120 --only bills'],
+    [['118', '119', '120'], '--congress 118, 119 and 120 --only bills'],
+  ] as const)('%j → %s', (congresses, hint) => {
+    expect(expectationFor(congresses)).toContain(hint);
+  });
+});
