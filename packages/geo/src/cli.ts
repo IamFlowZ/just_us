@@ -57,7 +57,9 @@ export async function runLookupCli(argv: ReadonlyArray<string>): Promise<LookupE
   // The pool connects lazily: a miss never opens a connection.
   const database = createDatabase({ connectionString: env.DATABASE_URL.reveal() });
   const interruption = new AbortController();
-  // The first Ctrl-C aborts the request (exit 130); a second one gets Node's default exit.
+  // The first Ctrl-C aborts the run (exit 130): during the Census call it aborts the request; after
+  // the Census answered, the current database query finishes and the run stops before any output
+  // (GEO_LOOKUP_INTERRUPTED). A second Ctrl-C gets Node's default exit.
   const onInterrupt = (): void => interruption.abort();
   process.once('SIGINT', onInterrupt);
   try {

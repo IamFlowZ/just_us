@@ -1,6 +1,7 @@
 import {
   EnvValidationError,
   HttpAbortedError,
+  type HttpClient,
   HttpRetryExhaustedError,
   HttpSchemaMismatchError,
   HttpStatusError,
@@ -12,7 +13,11 @@ import { z } from 'zod';
 import { parseAddressInput } from '../address-input.js';
 import type { ResolutionMiss } from '../districts/resolve-districts.js';
 import { RESOLUTION_MISS_KINDS } from '../districts/resolve-districts.js';
-import { CensusGeographyContractError, DistrictReferenceError } from '../errors.js';
+import {
+  CensusGeographyContractError,
+  DistrictReferenceError,
+  LookupInterruptedError,
+} from '../errors.js';
 import {
   type FetchStep,
   hangUntilAborted,
@@ -325,6 +330,51 @@ describe('runLookupCommand on a thrown error', () => {
     expectNoLeak(harness, STATEHOUSE_FORBIDDEN);
   });
 
+  it('exits 130 with nothing on stdout and no guidance when Ctrl-C comes after the Census answered no-match', async () => {
+    const interruption = new AbortController();
+    const harness = harnessServing([respondJson(currentNoMatch), respondJson(noMatchIn2020)]);
+    const census = harness.dependencies.http;
+    // The first Ctrl-C arrives once the last Census answer (the 2020 list) is in hand, so no
+    // request is left to surface it as HTTP_ABORTED.
+    const answerThenInterrupt: HttpClient = {
+      ...census,
+      getJson: (url, schema, options) =>
+        census.getJson(url, schema, options).then((result) => {
+          if (url.pathname.endsWith('/locations/onelineaddress')) {
+            interruption.abort();
+          }
+          return result;
+        }),
+    };
+    expect(
+      await runLookupCommand(
+        { ...harness.dependencies, http: answerThenInterrupt },
+        argumentsFor(NO_MATCH_FIXTURE.input),
+        interruption.signal,
+      ),
+    ).toBe(LOOKUP_EXIT_CODES.interrupted);
+    expect(interruption.signal.aborted).toBe(true);
+    expect(harness.output.stdout()).toBe('');
+    expect(harness.output.stderr()).toBe(
+      'lookup failed (GEO_LOOKUP_INTERRUPTED): Lookup interrupted after-legislator-lookup.\n',
+    );
+    expect(harness.output.stderr()).not.toContain(
+      renderMissText({ kind: 'no-match', benchmarksTried: ['current', 'census2020'] }),
+    );
+    const records = outcomeRecords(harness);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      level: ERROR_LEVEL,
+      outcome: 'failed',
+      msg: LOOKUP_FAILED_MESSAGE,
+      err: {
+        code: 'GEO_LOOKUP_INTERRUPTED',
+        context: { phase: 'after-legislator-lookup' },
+      },
+    });
+    expectNoLeak(harness, [NO_MATCH_FIXTURE.input, 'nonexistent', 'fixture way', 'address=']);
+  });
+
   it('exits 1 when the database is unusable after a resolution', async () => {
     const harness = harnessServing([respondJson(statehouse)]);
     expect(
@@ -384,6 +434,7 @@ describe('exit codes', () => {
       9,
     ],
     ['HttpAbortedError', new HttpAbortedError({ endpoint: 'GET https://example.test/' }), 130],
+    ['LookupInterruptedError', new LookupInterruptedError('after-recent-activity'), 130],
     [
       'HttpRetryExhaustedError',
       new HttpRetryExhaustedError({
