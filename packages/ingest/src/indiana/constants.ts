@@ -62,6 +62,8 @@ export const MINIMUM_CURRENT_ROSTER_SIZE = 135;
 export const INDIANA_INGEST_SCOPES = {
   sessions: 'indiana:sessions',
   people: 'indiana:people',
+  /** M2-17 backfill; in the `indiana:` family, so the run lock's stale sweep covers it. */
+  termHistory: 'indiana:term-history',
 } as const;
 
 /** `ingest_runs.scope` of one session's bills step, e.g. `indiana:bills:2026`. */

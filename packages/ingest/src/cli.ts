@@ -5,6 +5,7 @@
 import { Command } from 'commander';
 import { registerFederalCommand } from './commands/federal.js';
 import { registerIndianaCommand } from './commands/indiana.js';
+import { registerIndianaTermHistoryCommand } from './commands/indiana-term-history.js';
 import { registerQaCommand } from './commands/qa.js';
 import { registerRepairLatestActionsCommand } from './commands/repair-latest-actions.js';
 
@@ -14,6 +15,7 @@ export function buildProgram(): Command {
   );
   registerFederalCommand(program);
   registerIndianaCommand(program);
+  registerIndianaTermHistoryCommand(program);
   registerQaCommand(program);
   registerRepairLatestActionsCommand(program);
   return program;

@@ -175,6 +175,8 @@ function latestSourceUpdateSeen(
     case 'indiana-sessions':
       return sourceModifiedAt;
     case 'federal-identifiers':
+    // M2-17: a pinned openstates/people commit, not an instant (counts.sourceCommit names it).
+    case 'indiana-term-history':
     case 'unknown':
       return null;
   }
