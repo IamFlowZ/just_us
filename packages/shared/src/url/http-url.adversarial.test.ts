@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { parseHttpUrl, parseOptionalHttpUrl } from './http-url.js';
 
 const REJECTED: ReadonlyArray<readonly [string, string]> = [
+  // M2-18 review: userinfo is refused (reason host); it was in ACCEPTED before.
+  ['userinfo', 'https://user@example.com/'],
   ['javascript', 'javascript:alert(1)'],
   ['javascript with host-shaped body', 'javascript://example.com/%0Aalert(1)'],
   ['uppercase javascript', 'JAVASCRIPT:alert(1)'],
@@ -37,7 +39,6 @@ const ACCEPTED: ReadonlyArray<readonly [string, string]> = [
   ['trailing dot host', 'https://example.com./x'],
   ['punycode IDN', 'https://xn--bcher-kva.example/'],
   ['unicode IDN', 'https://bücher.example/'],
-  ['userinfo', 'https://user@example.com/'],
   ['query with a url inside', 'https://example.com/redirect?to=https%3A%2F%2Fother.org'],
 ];
 

@@ -49,10 +49,16 @@ function rejection(
 
 /**
  * Result-style check: ok(trimmed value) or err(rejection). Whitespace is trimmed; the value is
- * otherwise kept as given, so stored values do not change. Rejects anything that does not parse as
- * an absolute URL, a scheme other than http/https, a missing, IP-literal or single-label host, and
- * two URLs glued together (a second '://' before any '?' or '#', which the URL parser accepts: the first host gains an
- * empty port, 'https://site.orghttps://www.site.org/s46'). Pure.
+ * otherwise kept as given, so stored values do not change. Rejects:
+ * - anything that does not parse as an absolute URL ('not-a-url');
+ * - a scheme other than http/https ('scheme');
+ * - a missing, IP-literal or single-label host, or any userinfo (`user:pass@`) ('host');
+ * - two URLs glued together ('glued-urls'): a second '://' anywhere before the first '?' or '#'.
+ *   That includes a '://' inside the path, so archive-style links such as
+ *   'https://web.archive.org/web/2026/https://iga.in.gov/…' are refused on purpose; a '://' in the
+ *   query or fragment is an ordinary parameter value. The URL parser accepts glued values (the first
+ *   host gains an empty port: 'https://site.orghttps://www.site.org/s46').
+ * Pure.
  */
 export function parseHttpUrl(value: string): Result<string, HttpUrlRejection> {
   const trimmed = value.trim();
@@ -67,7 +73,9 @@ export function parseHttpUrl(value: string): Result<string, HttpUrlRejection> {
   if (!isHttpScheme(scheme)) {
     return err(rejection('scheme', scheme, host));
   }
-  if (!isDomainHost(host)) {
+  // Userinfo ('https://user:pass@host/') never belongs in a stored public link, and it is the classic
+  // way to make a URL read as one host while pointing at another.
+  if (!isDomainHost(host) || parsed.username !== '' || parsed.password !== '') {
     return err(rejection('host', scheme, host));
   }
   // Only the scheme, authority and path can be glued: a '://' inside the query or fragment

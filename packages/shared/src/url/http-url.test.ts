@@ -42,6 +42,28 @@ describe('parseHttpUrl (M2-18 U2)', () => {
     expect(parseHttpUrl(value)).toEqual({ ok: true, value });
   });
 
+  it('refuses an archive-style link with a second "://" in its path (documented)', () => {
+    expect(
+      parseHttpUrl('https://web.archive.org/web/2026/https://iga.in.gov/legislative/2026'),
+    ).toEqual({
+      ok: false,
+      error: { reason: 'glued-urls', scheme: 'https', host: 'web.archive.org' },
+    });
+  });
+
+  it.each([
+    'https://user@iga.in.gov/x',
+    'https://user:secret@iga.in.gov/x',
+    'https://:secret@iga.in.gov/x',
+  ])('refuses userinfo in %s with reason host, never echoing it', (value) => {
+    const result = parseHttpUrl(value);
+    expect(result).toEqual({
+      ok: false,
+      error: { reason: 'host', scheme: 'https', host: 'iga.in.gov' },
+    });
+    expect(JSON.stringify(result)).not.toMatch(/user|secret/);
+  });
+
   it('still rejects a glued URL whose second "://" comes before the query', () => {
     expect(parseHttpUrl('https://a.orghttps://b.org/x?y=1').ok).toBe(false);
   });
