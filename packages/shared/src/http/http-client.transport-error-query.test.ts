@@ -264,4 +264,33 @@ describe('our own typed errors from the transport', () => {
     expect(thrown).toBe(fixtureMissing);
     expect(hasErrorCode(thrown, SHARED_ERROR_CODES.HTTP_FIXTURE_MISSING)).toBe(true);
   });
+
+  it('keeps the identity of our own error but replaces a URL-echoing cause with its sanitised copy', async () => {
+    const url = censusUrl();
+    const rawCause = new Error(`under ${url.href}`);
+    const own = new HttpRetryExhaustedError({
+      endpoint: 'GET https://geocoding.geo.census.gov/geocoder/geographies/coordinates',
+      reason: 'max-attempts',
+      attempts: [],
+      cause: rawCause,
+    });
+    const built = build([rejectWith(own)]);
+    const thrown = await run(built.client.getJson(url, anySchema));
+    expect(thrown).toBe(own);
+    expect(own.cause).toBeInstanceOf(SanitizedTransportError);
+    expect(rawCause.message).toContain(url.search);
+    expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
+
+  it('clones our own error when its cause cannot be redefined, keeping class and code', async () => {
+    const url = censusUrl();
+    const own = new HttpFixtureMissingError({ method: 'GET', url: 'fixture-only', file: 'f.json' });
+    Object.defineProperty(own, 'cause', { value: new Error(`under ${url.href}`) });
+    const built = build([rejectWith(own)]);
+    const thrown = await run(built.client.getJson(url, anySchema));
+    expect(thrown).toBeInstanceOf(HttpFixtureMissingError);
+    expect(hasErrorCode(thrown, SHARED_ERROR_CODES.HTTP_FIXTURE_MISSING)).toBe(true);
+    expect((thrown as Error).cause).toBeInstanceOf(SanitizedTransportError);
+    expectNoQueryIn(everythingVisible(thrown, built).all, url);
+  });
 });

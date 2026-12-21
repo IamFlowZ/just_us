@@ -1,7 +1,7 @@
 import pino, { type Logger } from 'pino';
 import type { ZodType } from 'zod';
 import { assertNever } from '../assert-never.js';
-import { isJustUsError } from '../errors/just-us-error.js';
+import { isJustUsError, type JustUsError } from '../errors/just-us-error.js';
 import { scrubStreetAddresses } from '../logging/redaction.js';
 import { err, ok, type Result } from '../result.js';
 import { type Clock, systemClock } from './clock.js';
@@ -370,7 +370,62 @@ type FailureSanitizer = (thrown: unknown) => unknown;
  * leaves as its sanitised copy (design M1-15 §2.2).
  */
 function toRethrowable(error: unknown, sanitizeFailure: FailureSanitizer): unknown {
-  return isJustUsError(error) ? error : sanitizeFailure(error);
+  let ownError: JustUsError | null;
+  try {
+    ownError = isJustUsError(error) ? error : null;
+  } catch {
+    // A Proxy whose getPrototypeOf trap throws is certainly not one of ours.
+    ownError = null;
+  }
+  return ownError === null ? sanitizeFailure(error) : withSanitizedCause(ownError, sanitizeFailure);
+}
+
+/**
+ * Our own error keeps its identity, but its `cause` may be foreign and echo the URL (fix-pass amendment 4),
+ * so the cause is replaced by its sanitised copy. Mutating `cause` is acceptable here, unlike on a foreign
+ * error: the object is an instance of our own class, built by our code (or a test transport) for this
+ * request, and nothing else holds a reference that relies on the raw cause. When `cause` cannot be
+ * redefined (non-configurable), a clone with the same prototype and own properties carries the sanitised
+ * cause instead, so `instanceof` and `hasErrorCode` still hold.
+ */
+function withSanitizedCause(error: JustUsError, sanitizeFailure: FailureSanitizer): JustUsError {
+  const cause = error.cause;
+  if (cause === undefined) {
+    return error;
+  }
+  const sanitizedCause = sanitizeFailure(cause);
+  if (sanitizedCause === cause) {
+    return error;
+  }
+  const causeDescriptor = {
+    value: sanitizedCause,
+    writable: true,
+    enumerable: false,
+    configurable: true,
+  } as const;
+  if (Reflect.defineProperty(error, 'cause', causeDescriptor)) {
+    return error;
+  }
+  const { cause: _rawCause, ...otherDescriptors } = Object.getOwnPropertyDescriptors(error);
+  const clone: JustUsError = Object.create(Object.getPrototypeOf(error), otherDescriptors);
+  Object.defineProperty(clone, 'cause', causeDescriptor);
+  return clone;
+}
+
+/**
+ * {@link classifyFetchFailure}, but a thrown value whose properties throw when read (a hostile getter or
+ * Proxy) is `unknown` rather than an exception that escapes the client raw (fix-pass amendment 3).
+ */
+function classifyFetchFailureSafely(
+  error: unknown,
+  timeoutReason: unknown,
+  callerSignal: AbortSignal | undefined,
+): ReturnType<typeof classifyFetchFailure> {
+  try {
+    return classifyFetchFailure(error, timeoutReason, callerSignal);
+  } catch {
+    return 'unknown';
+  }
 }
 
 /** Reads the whole body, but gives up with `signal.reason` as soon as the signal aborts. */
@@ -534,7 +589,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       return { kind: 'response', response, bytes };
     } catch (error) {
       // Classified on the raw error: a timeout is recognised by identity, a network failure by class.
-      const failureKind = classifyFetchFailure(error, timeoutReason, callerSignal);
+      const failureKind = classifyFetchFailureSafely(error, timeoutReason, callerSignal);
       switch (failureKind) {
         case 'timeout':
           return {
