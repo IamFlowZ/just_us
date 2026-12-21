@@ -565,6 +565,7 @@ async function readBulkBills(
 async function hydrateReferencedPeople(
   context: StepContext,
   personIds: readonly string[],
+  tally: BillsTally,
 ): Promise<number> {
   const { db, openStates, logger } = context.dependencies;
   const drafts: LegislatorDraft[] = [];
@@ -584,6 +585,7 @@ async function hydrateReferencedPeople(
           for (const issue of mapped.draft.issues.filter(
             (entry) => entry.kind === 'rejected-url',
           )) {
+            tally.rejectedUrls += 1;
             logger.warn(
               { openstatesId: item.value.id, detail: issue.detail },
               REJECTED_URL_LOG_MESSAGE,
@@ -817,7 +819,7 @@ export async function runBillsStep(
       if (context.dryRun) {
         wouldHydratePersonIds = toHydrate.length;
       } else if (toHydrate.length > 0) {
-        add(tally, { peopleHydrated: await hydrateReferencedPeople(context, toHydrate) });
+        add(tally, { peopleHydrated: await hydrateReferencedPeople(context, toHydrate, tally) });
       }
     } catch (error) {
       stop = classifyIngestStop(error);
