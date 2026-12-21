@@ -63,7 +63,7 @@ export const PAGE_TYPES = {
     documentBudgetKibibytes: STATIC_PAGE_DOCUMENT_BUDGET_KIBIBYTES,
     fontBudgetKibibytes: FONT_BUDGET_KIBIBYTES,
   },
-  /** /methodology (M2-03): prose only; about 5 KiB of 60. */
+  /** /methodology (M2-03): prose only; about 10 KiB of 60. */
   methodology: {
     builtPathPattern: METHODOLOGY_BUILT_PATH_PATTERN,
     javaScriptAllowed: false,

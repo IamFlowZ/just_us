@@ -61,6 +61,16 @@ export const LOOKUP_LOG_DISCLOSURE = {
   durationMs: 'how long it took',
 } as const satisfies Readonly<Record<LookupLogKey, string>>;
 
+/**
+ * The fields pino adds to every line (time, hostname, pid), in the privacy section's words. The
+ * lookup line carries them besides LOOKUP_LOG_KEYS; methodology-copy.test.ts pins each phrase.
+ */
+export const LOG_ENVELOPE_DISCLOSURE = {
+  time: 'when it happened',
+  hostname: 'which server wrote it',
+  pid: 'which server wrote it',
+} as const;
+
 export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
   {
     id: 'what-this-site-shows',
@@ -155,10 +165,10 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
         "We never store your address or write it in a log. The address travels inside the form, never in the page's web address. The results page is not stored by your browser's cache or by search engines.",
       ),
       paragraph(
-        `Our server writes a log line for each lookup, so we can fix problems. It records ${LOOKUP_LOG_DISCLOSURE.districtCodes} and ${LOOKUP_LOG_DISCLOSURE.outcome}. It also records ${LOOKUP_LOG_DISCLOSURE.benchmark}, ${LOOKUP_LOG_DISCLOSURE.matchCount}, and ${LOOKUP_LOG_DISCLOSURE.durationMs}. It never records your address, your IP address, or anything else about you.`,
+        `Our server writes a log line for each lookup, so we can fix problems. It records ${LOG_ENVELOPE_DISCLOSURE.time}, ${LOG_ENVELOPE_DISCLOSURE.hostname}, ${LOOKUP_LOG_DISCLOSURE.districtCodes}, and ${LOOKUP_LOG_DISCLOSURE.outcome}. It also records ${LOOKUP_LOG_DISCLOSURE.benchmark}, ${LOOKUP_LOG_DISCLOSURE.matchCount}, and ${LOOKUP_LOG_DISCLOSURE.durationMs}. It never records your address, your IP address, or anything else about you. If a call to the Census Bureau fails and is retried, the server also writes a line about it. That line names the Census service it called, without your address.`,
       ),
       paragraph(
-        'We do not save your IP address. To stop one computer from sending too many lookups, our server keeps a short count in its memory. The count is labelled with a scrambled code, not your address or your IP address. It is erased within ten minutes and is never written to disk.',
+        "We do not save your IP address. To stop one computer from sending too many lookups, our server keeps a short count in its memory. The count is labeled with a scrambled code, not your address or your IP address. Ten minutes after your last lookup, the count no longer applies. It is removed at the next lookup by anyone, or when the server restarts. It never leaves the server's memory.",
       ),
       paragraph(
         'Apart from lookups, our web server does not log visits. It does not record IP addresses or which pages people view.',
@@ -205,7 +215,7 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
   },
   {
     id: 'open-source',
-    heading: 'Open source and licence',
+    heading: 'Open source and license',
     blocks: [
       paragraph(
         'The code that runs this site is open source under the ',
@@ -213,15 +223,15 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
           'GNU Affero General Public License, version 3',
           'https://www.gnu.org/licenses/agpl-3.0.html',
         ),
-        '. Anyone may read it, copy it, and run their own version. Anyone who runs a changed version as a website has to share their changes with its users.',
+        '. Anyone may read it, copy it, and run their own version. Anyone who runs a changed version as a website has to offer its users the full source code of their version.',
       ),
       paragraph('The code is at ', placeholder('repositoryUrl'), '.'),
       paragraph(
-        'People who contribute code sign a contributor licence agreement (',
+        'People who contribute code sign a contributor license agreement (',
         placeholder('claDocument'),
         '). It lets ',
         placeholder('rightsHolder'),
-        ' change the licence later. For example, the project might move to a nonprofit.',
+        ' change the license later. For example, the project might move to a nonprofit.',
       ),
       paragraph(
         'The name "just us" belongs to ',

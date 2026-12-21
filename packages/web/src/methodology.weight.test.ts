@@ -25,7 +25,7 @@ vi.mock('@/server/data-freshness', async (importOriginal) => {
 const GZIP_LEVEL = 9;
 /** The built stylesheet at gzip -9 (M2-15 §0 C10: about 4.7 KiB). */
 const MEASURED_STYLESHEET_GZIP_BYTES = 4754;
-/** Design §3.1: prose only, about 5 KiB of 60; anything near the budget means the page changed shape. */
+/** Prose only, about 10 KiB of 60 as built; anything near the budget means the page changed shape. */
 const EXPECTED_MAXIMUM_DOCUMENT_KIBIBYTES = 15;
 const BUILT_ASSETS_DIRECTORY = fileURLToPath(new URL('../dist/client/_astro/', import.meta.url));
 

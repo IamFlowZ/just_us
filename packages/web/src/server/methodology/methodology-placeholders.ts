@@ -6,7 +6,7 @@ export const PLACEHOLDER_MARKER = 'PLACEHOLDER:' as const;
 
 export const METHODOLOGY_PLACEHOLDERS = {
   operatorIdentity:
-    'Who runs this site: a name or organisation, one or two sentences on who you are and why you built it, and any party, campaign or employer ties a reader would expect to know',
+    'Who runs this site: a name or organization, one or two sentences on who you are and why you built it, and any party, campaign or employer ties a reader would expect to know',
   organisationalStatus:
     'The legal form: an individual, a company, a nonprofit, or a project with a fiscal sponsor (name it)',
   funding:
@@ -17,7 +17,7 @@ export const METHODOLOGY_PLACEHOLDERS = {
   repositoryUrl: 'The public URL of the code repository',
   rightsHolder:
     'The legal name that holds the copyright and the name "just us" (needed by the CLA and the trademark policy)',
-  claDocument: 'A link to the contributor licence agreement',
+  claDocument: 'A link to the contributor license agreement',
   trademarkPolicyDocument: 'A link to the trademark and fork policy',
 } as const satisfies Readonly<Record<string, string>>;
 

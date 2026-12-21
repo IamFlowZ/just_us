@@ -14,6 +14,7 @@ import {
   toPlainText,
 } from './methodology-content.js';
 import {
+  LOG_ENVELOPE_DISCLOSURE,
   LOOKUP_LOG_DISCLOSURE,
   METHODOLOGY_DESCRIPTION,
   METHODOLOGY_INTRO,
@@ -175,8 +176,29 @@ describe('methodology copy: privacy claims (T4)', () => {
     expect(privacy).toContain(
       'It never records your address, your IP address, or anything else about you.',
     );
+    for (const phrase of Object.values(LOG_ENVELOPE_DISCLOSURE)) {
+      expect(privacy, phrase).toContain(phrase);
+    }
+    expect(privacy).toContain('It records when it happened,');
+    expect(privacy).toContain('fails and is retried');
+    expect(privacy).toContain(
+      'That line names the Census service it called, without your address.',
+    );
     // The withdrawn claim: district numbers are logged, so the copy must not say they are discarded.
     expect(privacy).not.toMatch(/only while we build|then they are gone/i);
+  });
+
+  it('describes the rate-limit count truthfully: lazily removed, memory only (review MAJOR 1)', () => {
+    expect(privacy).not.toMatch(/erased within/i);
+    expect(privacy).toContain('Ten minutes after your last lookup, the count no longer applies.');
+    expect(privacy).toContain(
+      'It is removed at the next lookup by anyone, or when the server restarts.',
+    );
+    expect(privacy).toContain("It never leaves the server's memory.");
+  });
+
+  it('uses American spelling in public copy', () => {
+    expect(PAGE_TEXT).not.toMatch(/licence|labelled|organisation/i);
   });
 
   it('makes the cookie claim (pinned by the no-Set-Cookie tests, T9)', () => {
