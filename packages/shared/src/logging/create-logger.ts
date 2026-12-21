@@ -101,12 +101,15 @@ function createStreamDestination(stream: LogStream, pretty: boolean): Destinatio
 }
 
 /**
- * pino with numeric levels, ISO timestamps, no pid/hostname (`base: null`), `serializers.err =
- * serializeError`, and `hooks.streamWrite = redactSerializedLogLine`: the one hook that sees
- * bindings, `msg` and `err` together, so no field named like an address and no street-address-shaped
- * value reaches the sink. Pretty output (pino-pretty) when the chosen stream is a TTY.
+ * pino as {@link createLogger} configures it (numeric levels, ISO timestamps, no pid/hostname,
+ * `serializers.err = serializeError`), with `streamWrite` as its `hooks.streamWrite` (undefined:
+ * no hook). Internal: not exported from the package index. Only `createLogger`, which always passes
+ * the redactor, and the testing-only unredacted logger in `src/testing/` call it.
  */
-export function createLogger(options: CreateLoggerOptions = {}): Logger {
+export function createPinoLogger(
+  options: CreateLoggerOptions,
+  streamWrite: ((line: string) => string) | undefined,
+): Logger {
   const stream = options.stream ?? 'stdout';
   const destination =
     options.destination ?? createStreamDestination(stream, options.pretty ?? isTerminal(stream));
@@ -116,11 +119,21 @@ export function createLogger(options: CreateLoggerOptions = {}): Logger {
       base: null,
       timestamp: pino.stdTimeFunctions.isoTime,
       serializers: { err: serializeError },
-      // A wrapper, not the function itself: anything else pino might pass must never become the
-      // redactor's optional work meter.
-      hooks: { streamWrite: (line: string): string => redactSerializedLogLine(line) },
+      ...(streamWrite === undefined ? {} : { hooks: { streamWrite } }),
     },
     destination,
   );
   return options.bindings === undefined ? logger : logger.child({ ...options.bindings });
+}
+
+/**
+ * pino with numeric levels, ISO timestamps, no pid/hostname (`base: null`), `serializers.err =
+ * serializeError`, and `hooks.streamWrite = redactSerializedLogLine`: the one hook that sees
+ * bindings, `msg` and `err` together, so no field named like an address and no street-address-shaped
+ * value reaches the sink. Pretty output (pino-pretty) when the chosen stream is a TTY.
+ */
+export function createLogger(options: CreateLoggerOptions = {}): Logger {
+  // A wrapper, not the function itself: anything else pino might pass must never become the
+  // redactor's optional work meter.
+  return createPinoLogger(options, (line: string): string => redactSerializedLogLine(line));
 }

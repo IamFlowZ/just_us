@@ -12,6 +12,10 @@ export {
   timeAgainstLinearCalibration,
 } from './calibrated-linear-time.js';
 export {
+  createUnredactedLogger,
+  type UnredactedLoggerOptions,
+} from './create-unredacted-logger.js';
+export {
   createSeededRandom,
   LCG_INCREMENT,
   LCG_MULTIPLIER,
