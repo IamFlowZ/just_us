@@ -13,6 +13,8 @@ export const OPENSTATES_PEOPLE_REPOSITORY = { owner: 'openstates', name: 'people
 export const OPENSTATES_PEOPLE_DEFAULT_COMMIT = 'd69af5a338378c3c585347b4cb23568a51b30bc8';
 /** A full commit SHA; short SHAs are refused so a run is reproducible. */
 export const GIT_COMMIT_SHA_PATTERN = /^[0-9a-f]{40}$/;
+/** What the URL builders accept: an abbreviated or full lowercase hex SHA (the CLI still requires 40). */
+export const GIT_COMMIT_SHA_OR_ABBREVIATION_PATTERN = /^[0-9a-f]{7,40}$/;
 /** The two Indiana directories: current members, and everyone Open States has moved out. */
 export const INDIANA_PEOPLE_DIRECTORIES = ['data/in/legislature', 'data/in/retired'] as const;
 /** One of {@link INDIANA_PEOPLE_DIRECTORIES}. */

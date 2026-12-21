@@ -15,10 +15,12 @@ import {
 } from '@just-us/shared';
 import { z } from 'zod';
 import {
+  OpenStatesPeopleRepoCommitInvalidError,
   OpenStatesPeopleRepoListingError,
   OpenStatesPeopleRepoUnavailableError,
 } from '../errors.js';
 import {
+  GIT_COMMIT_SHA_OR_ABBREVIATION_PATTERN,
   GITHUB_CONTENTS_LISTING_LIMIT,
   gitHubContentsListingSchema,
   type IndianaPeopleDirectory,
@@ -46,8 +48,21 @@ export interface PeopleRepoClient {
 
 const REPOSITORY_PATH = `${OPENSTATES_PEOPLE_REPOSITORY.owner}/${OPENSTATES_PEOPLE_REPOSITORY.name}`;
 
-/** `https://api.github.com/repos/openstates/people/contents/<directory>?ref=<commit>`. */
+const commitShaSchema = z.string().regex(GIT_COMMIT_SHA_OR_ABBREVIATION_PATTERN);
+
+/** @throws OpenStatesPeopleRepoCommitInvalidError unless `commit` is a 7–40 lowercase hex SHA. */
+function assertCommitSha(commit: string): void {
+  if (!commitShaSchema.safeParse(commit).success) {
+    throw new OpenStatesPeopleRepoCommitInvalidError(commit);
+  }
+}
+
+/**
+ * `https://api.github.com/repos/openstates/people/contents/<directory>?ref=<commit>`.
+ * @throws OpenStatesPeopleRepoCommitInvalidError for a commit that is not a hex SHA.
+ */
 export function peopleRepoListingUrl(commit: string, directory: IndianaPeopleDirectory): URL {
+  assertCommitSha(commit);
   const url = new URL(
     `https://${KNOWN_HOSTS.gitHubApi}/repos/${REPOSITORY_PATH}/contents/${directory}`,
   );
@@ -55,12 +70,16 @@ export function peopleRepoListingUrl(commit: string, directory: IndianaPeopleDir
   return url;
 }
 
-/** `https://raw.githubusercontent.com/openstates/people/<commit>/<directory>/<name>`, the name percent-encoded. */
+/**
+ * `https://raw.githubusercontent.com/openstates/people/<commit>/<directory>/<name>`, the name percent-encoded.
+ * @throws OpenStatesPeopleRepoCommitInvalidError for a commit that is not a hex SHA.
+ */
 export function peopleRepoRawUrl(
   commit: string,
   directory: IndianaPeopleDirectory,
   fileName: string,
 ): URL {
+  assertCommitSha(commit);
   const segments = [REPOSITORY_PATH, commit, directory, fileName]
     .flatMap((part) => part.split('/'))
     .map((segment) => encodeURIComponent(segment));

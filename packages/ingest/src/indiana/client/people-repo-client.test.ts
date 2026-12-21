@@ -1,6 +1,7 @@
 import type { FetchFunction } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  OpenStatesPeopleRepoCommitInvalidError,
   OpenStatesPeopleRepoListingError,
   OpenStatesPeopleRepoUnavailableError,
 } from '../errors.js';
@@ -46,6 +47,30 @@ describe('URLs', () => {
     );
     expect(peopleRepoRawUrl(COMMIT, 'data/in/legislature', 'Jeff--Gahan-x y#?.yml').href).toBe(
       `https://raw.githubusercontent.com/openstates/people/${COMMIT}/data/in/legislature/Jeff--Gahan-x%20y%23%3F.yml`,
+    );
+  });
+
+  it('accepts an abbreviated SHA of 7 hex characters', () => {
+    expect(peopleRepoRawUrl('d69af5a', 'data/in/retired', 'A.yml').pathname).toBe(
+      '/openstates/people/d69af5a/data/in/retired/A.yml',
+    );
+  });
+
+  it.each([
+    ['..', 'a parent-directory segment'],
+    ['../../main', 'a path'],
+    ['main', 'a branch name (non-hex)'],
+    ['d69af5', 'six characters'],
+    [`${COMMIT}0`, '41 characters'],
+    [COMMIT.toUpperCase(), 'uppercase hex'],
+    ['d69af5a/x', 'a slash'],
+    ['', 'empty'],
+  ])('refuses %j (%s) with a typed error, in both URL builders', (commit) => {
+    expect(() => peopleRepoRawUrl(commit, 'data/in/retired', 'A.yml')).toThrow(
+      OpenStatesPeopleRepoCommitInvalidError,
+    );
+    expect(() => peopleRepoListingUrl(commit, 'data/in/retired')).toThrow(
+      expect.objectContaining({ code: 'OPENSTATES_PEOPLE_REPO_COMMIT_INVALID', commit }),
     );
   });
 });

@@ -38,6 +38,7 @@ export const OPENSTATES_ERROR_CODES = {
   PEOPLE_REPO_UNAVAILABLE: 'OPENSTATES_PEOPLE_REPO_UNAVAILABLE',
   /** M2-17. A directory listing failed its schema, was truncated, or named a path outside the directory. */
   PEOPLE_REPO_LISTING_INVALID: 'OPENSTATES_PEOPLE_REPO_LISTING_INVALID',
+  PEOPLE_REPO_COMMIT_INVALID: 'OPENSTATES_PEOPLE_REPO_COMMIT_INVALID',
 } as const;
 /** One of the values of {@link OPENSTATES_ERROR_CODES}. */
 export type OpenStatesErrorCode =
@@ -351,5 +352,25 @@ export class OpenStatesPeopleRepoListingError extends JustUsError<
     this.directory = input.directory;
     this.commit = input.commit;
     this.problem = input.problem;
+  }
+}
+
+/**
+ * M2-17. A commit that is not a 7–40 character lowercase hex SHA reached a URL builder. The CLI
+ * already refuses one; this guards the builders against any other caller (a `..` or `/` would
+ * otherwise address another path on raw.githubusercontent.com).
+ */
+export class OpenStatesPeopleRepoCommitInvalidError extends JustUsError<
+  typeof OPENSTATES_ERROR_CODES.PEOPLE_REPO_COMMIT_INVALID
+> {
+  readonly commit: string;
+
+  constructor(commit: string) {
+    super({
+      code: OPENSTATES_ERROR_CODES.PEOPLE_REPO_COMMIT_INVALID,
+      message: `Not a git commit SHA (7 to 40 lowercase hex characters): ${JSON.stringify(commit)}`,
+      context: { commit },
+    });
+    this.commit = commit;
   }
 }

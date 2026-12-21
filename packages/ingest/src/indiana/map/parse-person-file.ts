@@ -31,15 +31,31 @@ export type PersonFileParse =
     };
 
 /**
- * YAML 1.2 core schema, duplicate keys refused, and no pretty errors: a pretty error quotes the
- * offending source lines, and a detail must never carry the file body.
+ * Alias resolutions `yaml` allows before refusing the document. Real person files use no anchors at
+ * all, so a small cap costs nothing and bounds an alias bomb (exponential expansion) well before it
+ * can exhaust memory; the package's default (100) is sized for general documents.
+ */
+export const PERSON_FILE_MAX_ALIAS_COUNT = 10 as const;
+
+/**
+ * YAML 1.2 core schema, duplicate keys refused, aliases capped, and no pretty errors: a pretty error
+ * quotes the offending source lines, and a detail must never carry the file body.
  */
 const YAML_PARSE_OPTIONS = {
   version: '1.2',
   schema: 'core',
   uniqueKeys: true,
   prettyErrors: false,
+  maxAliasCount: PERSON_FILE_MAX_ALIAS_COUNT,
 } as const;
+
+/** A parse failure as a one-line detail: the error code and message, never the input text. */
+function describeYamlFailure(error: unknown): string {
+  if (error instanceof YAMLError) {
+    return `${error.code}: ${error.message}`;
+  }
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
 
 /**
  * `yaml.parse(text, { version: '1.2', schema: 'core', uniqueKeys: true })` (dates stay strings), then
@@ -56,10 +72,10 @@ export function parsePersonFile(ref: PeopleRepoFileRef, text: string): PersonFil
   try {
     document = parse(text, YAML_PARSE_OPTIONS);
   } catch (error) {
-    if (error instanceof YAMLError) {
-      return issue('yaml-invalid', `${error.code}: ${error.message}`);
-    }
-    throw error;
+    // Any throw from `parse` is about this file's text, not our code: `yaml` reports an alias bomb
+    // as a plain ReferenceError ('Excessive alias count'), not a YAMLError. One bad file stays a
+    // typed per-file outcome; it must not crash the run.
+    return issue('yaml-invalid', describeYamlFailure(error));
   }
   const person = peopleRepoPersonSchema.safeParse(document);
   if (!person.success) {
