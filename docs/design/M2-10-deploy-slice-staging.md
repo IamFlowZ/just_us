@@ -799,6 +799,8 @@ volumes:
 		-Server
 	}
 	@staging expression `{env.JUST_US_ENVIRONMENT} == "staging"`
+	# Since M2-24 (2026-12-22) the gate is adapt-time: `"{$JUST_US_ENVIRONMENT}" == "staging"`. `{env.*}` resolved in
+	# Caddy's main process, which never had host.env (reloads re-adapt in ExecReload; the process env is set at start).
 	header @staging X-Robots-Tag "noindex, nofollow"
 
 	# The address travels only in a POST body; a query on the results route never reaches Node (M2-09 F4), same 303 as the app.
