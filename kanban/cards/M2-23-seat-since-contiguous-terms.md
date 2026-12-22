@@ -2,11 +2,14 @@
 id: M2-23
 title: "\"In this seat since\" spans contiguous same-seat terms (federal per-Congress terms, Indiana role splits)"
 milestone: M2
-status: design
+status: implementation
 depends_on: [M2-21]
-branch: null
+branch: card/M2-23-seat-since-chain
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; the two public copy strings (SEAT_DATE_NOTE, methodology first sentence) are listed for Dakota's confirmation."
   final: null
 created: 2026-12-22
 updated: 2026-12-22
@@ -33,3 +36,4 @@ pin with a scenario holding 2025 and 2027 federal terms. **Must ship before 2027
 - 2026-12-22 filed from M2-21 review (major finding on copy accuracy).
 - 2026-12-22 M2-21 merged; moved to research.
 - 2026-12-22 research done (`docs/research/M2-23-seat-since-contiguous-terms.md`): both loaders close a term at `next start − 1 day` (contiguity = end_on + 1 day = next start_on; the "open end" case never arises); federal close ignores chamber/district; dev has no same-seat pairs (only michelle-davis, a chamber change); copy and tests pinning the note listed. Moved to design.
+- 2026-12-22 design approved under the blanket (`docs/design/M2-23-seat-since-contiguous-terms.md`): pure `heldSeatSince` helper keyed on chamber + district code, shared by page and index; copy: note → "This is the earliest date our records show them holding this seat without a break. They may have served longer."; methodology first sentence → "\"In this seat since\" is the earliest date our records show a lawmaker in that seat without a break." Worktree `.claude/worktrees/M2-23-seat-since-chain`, test db `justus_m2_23_test`.
