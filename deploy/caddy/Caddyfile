@@ -30,7 +30,10 @@
 	}
 }
 
-{$SITE_ADDRESS:localhost} {
+# WWW_SITE_ADDRESS is www.<SITE_ADDRESS> for a registered domain and empty otherwise (localhost, an
+# EC2 hostname: no www. name resolves there, so a certificate for it could only fail). Written by
+# just-us-set-site-address; empty adds no second address, so no placeholder name is ever served.
+{$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip
 	# No `log` directive: no access log (M2-09 §7.3).
@@ -51,6 +54,12 @@
 	# 405 before any redirect or proxy (M2-09 review; `order error before redir` above).
 	@badMethods method TRACE TRACK
 	error @badMethods 405
+
+	# www → the apex (M2-22), permanent, 308 so a POST stays a POST. The path is kept and the query
+	# dropped, as the trailing-slash redirect does (M2-09 privacy). First of the redirects, so the apex
+	# applies its own rules after the hop. Matches nothing when WWW_SITE_ADDRESS is empty.
+	@wwwHost host www.{$SITE_ADDRESS:localhost}
+	redir @wwwHost https://{$SITE_ADDRESS:localhost}{path} 308
 
 	# The address travels only in a POST body; a query on the results route never reaches Node (M2-09 F4), same 303 as the app.
 	@resultsWithQuery {

@@ -166,3 +166,18 @@ first_built_page() {
   rm -f -- "${listing:?}"
   return "$status"
 }
+
+# EC2 public DNS names (the Elastic IP's hostname before a domain exists) end in this suffix.
+readonly EC2_HOSTNAME_SUFFIX=".amazonaws.com"
+
+# www_site_address <host>: the Caddyfile's WWW_SITE_ADDRESS for SITE_ADDRESS=<host> (M2-22). Prints
+# www.<host> for a registered domain, where the www CNAME exists; prints nothing for localhost, an
+# EC2 hostname (no www. name resolves there, so its certificate could only fail) or a host that
+# already starts with www. An empty value adds no second site address.
+www_site_address() {
+  local host="$1"
+  case "$host" in
+    "" | localhost | *.localhost | www.* | *"$EC2_HOSTNAME_SUFFIX") return 0 ;;
+  esac
+  printf 'www.%s' "$host"
+}

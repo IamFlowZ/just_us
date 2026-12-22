@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# just-us-set-site-address [<host>]: write SITE_ADDRESS and SITE_ORIGIN into host.env and reload
-# Caddy (M2-10 §4.2). Default host: the instance's public hostname from IMDSv2 (the Elastic IP's
-# EC2 DNS name). A changed origin makes the next release rebuild ('origin-changed').
+# just-us-set-site-address [<host>]: write SITE_ADDRESS, SITE_ORIGIN and WWW_SITE_ADDRESS into
+# host.env and reload Caddy (M2-10 §4.2; the www redirect is M2-22). Default host: the instance's
+# public hostname from IMDSv2 (the Elastic IP's EC2 DNS name). A changed origin makes the next
+# release rebuild ('origin-changed').
 set -euo pipefail
 # shellcheck source=just-us-lib.sh
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
@@ -22,8 +23,10 @@ fi
 candidate="$(mktemp "$JUST_US_HOST_ENV.XXXXXX")"
 trap 'rm -f -- "${candidate:?}"' EXIT
 # grep exits 1 when every line was filtered out (an empty remainder is fine), 2 on a real error.
-grep -v -e '^SITE_ADDRESS=' -e '^SITE_ORIGIN=' "$JUST_US_HOST_ENV" >"$candidate" || [[ $? -eq 1 ]]
-printf 'SITE_ADDRESS=%s\nSITE_ORIGIN=https://%s\n' "$host" "$host" >>"$candidate"
+grep -v -e '^SITE_ADDRESS=' -e '^SITE_ORIGIN=' -e '^WWW_SITE_ADDRESS=' "$JUST_US_HOST_ENV" >"$candidate" || [[ $? -eq 1 ]]
+# WWW_SITE_ADDRESS: www.<host> for a registered domain (Caddy redirects it to the apex), else empty.
+www_host="$(www_site_address "$host")"
+printf 'SITE_ADDRESS=%s\nSITE_ORIGIN=https://%s\nWWW_SITE_ADDRESS=%s\n' "$host" "$host" "$www_host" >>"$candidate"
 # shellcheck source=/dev/null
 if ! (set -a && . "$candidate" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1); then
   die "caddy validate failed with SITE_ADDRESS=$host; host.env and Caddy are unchanged"
@@ -32,4 +35,4 @@ chmod 0644 "$candidate"
 mv -f "$candidate" "$JUST_US_HOST_ENV"
 trap - EXIT
 systemctl reload caddy
-log "site address $host; run just-us-site-release --force (or a deploy) so the build uses the new origin"
+log "site address $host${www_host:+ (and $www_host, redirected to it)}; run just-us-site-release --force (or a deploy) so the build uses the new origin"
