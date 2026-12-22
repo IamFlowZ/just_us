@@ -121,6 +121,8 @@ Requiring `target` to be seated in (c) means the rule never writes a position th
 
 ### 3.2a Amendment after testing (orchestrator, 2026-12-19)
 
+> **Narrowed by M2-21 (2026-12-22):** the open-first-term allowance applies only to a term whose `start_source` is `derived`. A published start is a date a source states, so a vote before it is not this legislator's in that seat. One shared predicate (`indiana/resolve/open-first-term-allowance.ts` and `-sql.ts`) replaces the hand-mirrored copies; see `docs/design/M2-21-published-term-starts.md`.
+
 Tester defect D1: `heldSeatOn` and the QA SQL used derived term start dates, so a database first synced after the
 2026 election (every Indiana term starts 2026-11-04) left Senate "Johnson" unresolved and failed QA on 49 of 50
 positions of `in:2026:senate:rc:2`. Fix adopted: **a legislator's earliest live term overall is treated as

@@ -239,7 +239,7 @@ with:
 
 ```ts
 [
-  '"In this seat since" is the earliest start date we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer.',
+  '"In this seat since" is the start of the current term we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer.',
 ],
 ```
 
@@ -425,3 +425,7 @@ That failure is loud, not silent. The fix belongs with any future historical-rol
    seating); the methodology item says where the date comes from."* Approve, or do you prefer (ii) (storing historical
    roles, §9), which I would file as a post-launch card rather than build before January?
 2. **Methodology wording.** Approve the five sentences in §3.5 as public copy?
+
+## Amendment at review (orchestrator, 2026-12-22)
+
+The first §3.5 sentence was reworded from "the earliest start date we hold for that seat" to "the start of the current term we hold for that seat": the page shows the term in effect today, and federal terms are stored one per Congress (reviewer, major). Chaining contiguous same-seat terms and revising `SEAT_DATE_NOTE` is card M2-23, due before the 120th Congress ingest (2027-01-03).
