@@ -2,7 +2,7 @@
 id: M2-10
 title: Deploy the slice to EC2 staging
 milestone: M2
-status: final-approval
+status: done
 depends_on: [M2-02, M2-06, M2-07, M2-08, M2-09]
 branch: null
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-19
     note: "'consider everything approved' (2026-12-19), all seven recommendations: box becomes system of record once timers run; try Astro CSP, drop if check breaks; alerts deferred to M5; S3 retention 35/400/35/30/90 days; Indiana once daily + weekly --full on the shared key; t4g standard credits on staging; deploy-check not in just check. Blocking inputs use the design's defaults until Dakota answers."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; S1–S14 observed on staging 2026-12-22 (see log); hotfixes M2-22 and M2-24 merged and deployed."
 created: 2026-11-07
 updated: 2026-12-08
 ---
@@ -20,9 +23,9 @@ From M2-02's runbook: provision the instance, Postgres in Docker restored from t
 Process: Full pipeline.
 
 ## Acceptance criteria
-- [ ] A staging URL serves the four page types from live data.
-- [ ] A timer-driven ingest runs and rebuilds the site; a dump lands in S3.
-- [ ] A runbook in `docs/research/` says how to redo it from nothing.
+- [x] A staging URL serves the four page types from live data.
+- [x] A timer-driven ingest runs and rebuilds the site; a dump lands in S3.
+- [x] A runbook in `docs/research/` says how to redo it from nothing.
 
 ## Research
 `docs/research/ec2-deploy-runbook-facts.md` (2026-12-19) on top of M2-02's research.
@@ -56,3 +59,4 @@ Process: Full pipeline.
 - 2026-12-22 Dakota ran step 5 (`just-us-write-secrets`). Deployed 8720290 with the seed restore (release 6,413 pages, smoke PASS); `ingest indiana-term-history` applied on the box (148 re-dated); QA all PASS except the known `indiana-voter-chamber-mismatch` (Zay) and `house-vote-tallies` warns. Acceptance OBSERVED: S1 PASS (home/lookup/legislators/bills/votes 200 no-cache; asset immutable not reached, see S12); S2 PASS (308 → slashless, slashless 200); S3 PASS (404 page); S4 PASS (303 → /lookup); S5 PASS (HSTS, nosniff, Referrer-Policy no-referrer, X-Frame-Options DENY, CSP, no Server header); S6/S7 PASS (A: ten 200 then 429; B first 200; A spoofing B's IP 429; 13 log lines, 0 loopback warnings); S8 PASS (`ingest indiana` ran: session 2027 live upstream, 81 bills + 81 digests, 10 of 250 requests; OnSuccess release); S9 PASS (12.7 MB dump to `dumps/daily/`, `.uploaded` marker); S11 PASS (503 with Retry-After 60; caddy journal has neither the path nor the client IP); S13 web ≈ 103 MiB, postgres ≈ 107 MiB, 3.0 GiB available, release build 32 s → t4g.small would do for production; S14 PASS (container ECONNREFUSED to IMDS; host sts works). DEFECT: `just-us-deploy` exits 141 (SIGPIPE in `just-us-smoke` `first_page` `find | sort | head` over 4,009 bill pages) before step 10, so the six timers were never enabled → card M2-22 (hotfix); timers enabled by hand meanwhile (federal hourly, dump 08:15, release 09:00, indiana 11:30, qa 13:00, indiana-full Sun 10:00). S12 partially observed (rollback and release ran; the same SIGPIPE cut the run) → re-verify after M2-22. S10 pending the domain: Dakota registered just-us.fyi (Namecheap) and set A @ → 18.188.197.106, CNAME www → apex; waiting for DNS, then set-site-address, LE staging CA, production CA, forced release. Laptop AWS CLI is v1 (ignores AWS_REGION; use AWS_DEFAULT_REGION). SSM RunShellScript uses `sh`: ship scripts base64-encoded and run under bash.
 - 2026-12-22 S10 PASS: `just-us-set-site-address just-us.fyi`; ACME staging then production (`ACME_EMAIL`/`CADDY_TLS` set in the box host.env only, not committed); Caddy obtained a Let's Encrypt certificate for just-us.fyi (the ZeroSSL fallback EAB error in the journal is Caddy's normal issuer fallback noise); `https://just-us.fyi/` 200 over HTTP/2 with a trusted chain; forced release 20261222T160926Z-8720290 (6,494 pages, incl. the 2027 session) with canonical origin https://just-us.fyi. `www.just-us.fyi` has no Caddy site block → added to M2-22. Remaining: S12 re-verify and timer step after M2-22 deploys; staging TLS trial for the EC2 name is moot now.
 - 2026-12-22 M2-22 deployed (b73b74b): smoke ran to the end for the first time and failed `X-Robots-Tag` (staging indexable): Caddy's main process never loaded host.env (started before the drop-in; reloads do not re-read EnvironmentFile) → card M2-24. Deploy exit 1 at smoke, so the timers step is still unproven by a deploy. www.just-us.fyi certificate obtained; www → apex 308 confirmed. S12 sequence (rollback → force release) worked but rolled the image tag back to 8720290; the live site runs 8720290 until the next deploy.
+- 2026-12-22 M2-24 deployed (8aec860): `just-us-deploy` exit 0 with all 21 smoke checks PASS (X-Robots-Tag included), the deploy's own step 10 enabled the six timers from a disabled state, Caddy restarted by install.sh with host.env loaded (2 JUST_US vars in its process env). S12 PASS: rollback → 8720290 (image tag rolled with it, as designed), forced release, then roll-forward deploy to 8aec860 (21 PASS). Timer-driven ingest observed: federal hourly timer fired 16:18 and 18:18; dump service uploaded to S3. Card done. DEFECT found by the timers → the hourly federal ingest's bills step exceeds `TimeoutStartSec=2h` at `FEDERAL_RATE=2000` and the watermark never advances (filed separately).
