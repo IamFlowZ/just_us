@@ -4,8 +4,8 @@
  * item with INGEST_RUN_LOCK_LOST and keeps its counts, no later step starts, and the run throws.
  * Replayed Congress.gov fixtures; nothing touches the network.
  */
-import { bills, ingestRuns } from '@just-us/db';
-import { isNotNull } from 'drizzle-orm';
+import { bills, districts, ingestRuns, legislators, terms } from '@just-us/db';
+import { eq, isNotNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { IngestRunLockLostError } from '../common/errors.js';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../common/testing/run-lock-loss.js';
 import { FEDERAL_INGEST_ADVISORY_LOCK_KEY, runFederalIngest } from './run-federal-ingest.js';
 import { runBillsStep } from './steps/bills-step.js';
+import { runMembersStep } from './steps/members-step.js';
 import type { FederalDependencies } from './steps/step-runner.js';
 import { loadRecordedMembers, seedReferenceData } from './testing/federal-database.js';
 import {
@@ -28,6 +29,8 @@ import { useIsolatedTestDatabase } from './testing/isolated-test-database.js';
 
 const database = useIsolatedTestDatabase();
 const LOSING_MEMBER_FETCH = 2;
+/** The recorded delegation: 9 House members and 2 senators. */
+const DELEGATION_SIZE = 11;
 
 /** The dependencies with `onGetMember(n)` / `onGetBill(n)` awaited before the n-th detail fetch. */
 function intercepting(
@@ -104,6 +107,61 @@ describe('ingest federal when the run lock is lost (M1-16)', () => {
     // The member whose fetch was in flight finished; the next one never started.
     expect(members?.counts).toMatchObject({ fetched: LOSING_MEMBER_FETCH, failed: 0 });
     expect(await runLockHolderPids(database.pool, FEDERAL_INGEST_ADVISORY_LOCK_KEY)).toEqual([]);
+  });
+
+  it('members step: a lock lost after the last member deactivates nobody and ends no term', async () => {
+    await seedReferenceData(database.db);
+    const [former] = await database.db
+      .insert(legislators)
+      .values({
+        level: 'federal',
+        source: 'congress_gov',
+        sourceId: 'P000615',
+        slug: 'greg-pence',
+        displayName: 'Greg Pence',
+        isActive: true,
+      })
+      .returning({ id: legislators.id });
+    const [district] = await database.db
+      .select({ id: districts.id })
+      .from(districts)
+      .where(eq(districts.code, 'IN-CD-06'));
+    await database.db.insert(terms).values({
+      legislatorId: former?.id ?? '',
+      districtId: district?.id ?? '',
+      chamber: 'house',
+      startOn: '2023-01-03',
+      sourceRef: 'congress:118',
+    });
+    const lock = createFakeRunLock(FEDERAL_INGEST_ADVISORY_LOCK_KEY);
+    const harness = createFederalHarness(database.db);
+    const deps: FederalDependencies = {
+      ...intercepting(harness.deps, {
+        onGetMember: async (fetchNumber) => {
+          if (fetchNumber === DELEGATION_SIZE) {
+            lock.lose();
+          }
+        },
+      }),
+      lockLost: lock.signal,
+    };
+    const report = await runMembersStep(deps, federalOptions({ only: 'members' }));
+
+    expect(report.status).toBe('failed');
+    expect(report.counts).toMatchObject({ fetched: DELEGATION_SIZE, deactivated: 0 });
+    const [row] = await runRows();
+    expect(row?.status).toBe('failed');
+    expect(row?.error?.startsWith(LOCK_LOST_RUN_ERROR_PREFIX)).toBe(true);
+    const [stillActive] = await database.db
+      .select({ isActive: legislators.isActive })
+      .from(legislators)
+      .where(eq(legislators.sourceId, 'P000615'));
+    expect(stillActive?.isActive).toBe(true);
+    const [term] = await database.db
+      .select({ endOn: terms.endOn })
+      .from(terms)
+      .where(eq(terms.legislatorId, former?.id ?? ''));
+    expect(term?.endOn).toBeNull();
   });
 
   it('bills step: a lock lost during the first hydration stops the pool and fails the row, counts kept', async () => {

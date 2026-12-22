@@ -434,6 +434,8 @@ export async function runSenateVotesSession(
         });
       }
       logger.info({ location: menuOutcome.location }, 'The session has no vote menu yet');
+      // M1-16: never a succeeded row once the lock is lost (the catch finishes it failed).
+      throwIfRunLockLost(deps.lockLost);
       await deps.runs.finish(runId, {
         status: 'succeeded',
         counts: ZERO_SENATE_VOTES_COUNTS,
