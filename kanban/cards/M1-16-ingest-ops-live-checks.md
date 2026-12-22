@@ -2,7 +2,7 @@
 id: M1-16
 title: "Ingest ops live checks: --rate 15000 timing and cross-process Indiana lock"
 milestone: M1
-status: implementation
+status: review
 depends_on: [M1-13]
 branch: card/M1-16-ingest-lock-signal
 approvals:
@@ -40,3 +40,4 @@ Inline (2026-12-22): (1) thread the run lock's AbortSignal (M2-18 `INGEST_RUN_LO
 - 2026-12-22 moved to implementation (items 1–2); worktree `.claude/worktrees/M1-16-ingest-lock-signal`, test db `justus_m1_16_test`.
 - 2026-12-22 items 1–2 implemented (997710f..b47a14d): `throwIfRunLockLost` helper threaded through indiana (per step/person/bill/batch), term-history (per fetch/write) and federal (per item, loops stop); in-flight run → failed `INGEST_RUN_LOCK_LOST`, partial counts kept, no watermark; cross-process CLI test with a test-only replay-fetch preload (`--import`, `JUST_US_TEST_REPLAY_DIRECTORY`, gate file), ~43 s. People step now records partial counts on a stop. check exit 0 (8,178). Moved to testing.
 - 2026-12-22 testing: two majors. D1 federal `runStep`/crosswalk finalise a `succeeded` row + watermark when the lock is lost after the last item (only `processItem` checks); D2 cross-process test races `waitForRunLock` vs the sessions `running` row (2 of 7 runs under load). Indiana side passed all attacks; duration 38–45 s. Back to implementation for the fix pass.
+- 2026-12-22 fix pass (9166e7c D1, d8f3bcb D2): post-execute lock check before every `succeeded` finish (federal runStep, crosswalk, Senate session, between steps; Indiana sessions/people/bills/term-history audited and given the same); cross-process test waits for the sessions `running` row. The tester's failing tests pass unchanged; check exit 0 (8,188). Moved to review.
