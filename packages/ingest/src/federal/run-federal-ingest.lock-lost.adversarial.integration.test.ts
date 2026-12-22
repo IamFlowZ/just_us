@@ -59,10 +59,6 @@ async function stableSnapshot(table: PgTable): Promise<readonly string[]> {
   return rows.map((row) => JSON.stringify(stableRow(row))).toSorted();
 }
 
-async function allTables(): Promise<readonly (readonly string[])[]> {
-  return Promise.all([bills, ...CHILD_TABLES].map((table) => stableSnapshot(table)));
-}
-
 function withHooks(
   deps: FederalDependencies,
   onGetBill: (fetchNumber: number) => Promise<void>,
@@ -200,7 +196,6 @@ describe('the 4-wide hydration pool when the run lock is lost', () => {
         options,
       );
       expect(rerun.status).toBe('succeeded');
-      const converged = await allTables();
       const convergedHydrated = await hydratedDigests();
       await truncateAllTables(database.db);
       await trackBairdAndBanks();
