@@ -2,11 +2,14 @@
 id: M2-21
 title: Use published term starts in vote resolution, QA and the legislator page
 milestone: M2
-status: design
+status: implementation
 depends_on: [M2-17]
-branch: null
+branch: card/M2-21-published-term-starts
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; option (i) chosen by the orchestrator; the §3.5 methodology wording is public copy and is listed for Dakota's confirmation."
   final: null
 created: 2026-12-21
 updated: 2026-12-22
@@ -21,7 +24,7 @@ Process: Full pipeline (small).
 
 ## Acceptance criteria
 - [ ] `heldSeatOnWithOpenFirstTerm` and the mismatch QA SQL apply the allowance only when the earliest term's `start_source` is `derived`.
-- [ ] The legislator read model exposes whether the current term start is published; the page omits the "may have served longer" note when it is, with the methodology copy kept truthful.
+- [ ] The legislator page keeps the "may have served longer" note for every serving member (a published start is the start of Open States' current role record, not proven first seating); the methodology item says where the date comes from (design §3.5). Amended 2026-12-22 from "omit the note when published" (option (i); storing historical roles is a post-launch card).
 - [ ] Tests cover both a published and a derived earliest term.
 
 ## Research
@@ -32,3 +35,4 @@ M2-17 design open question 3 (2026-12-21).
 - 2026-12-21 from the M2-17 review: the backfill matches only the open role, so back-to-back roles in the same seat (Mike Young, SD-35, split 2022-07-27, recorded since 1986) make "In this seat since" read the latest start; consider merging contiguous same-seat roles on display under (b).
 - 2026-12-22 Dakota (2026-12-22): start after the name is settled (just-us.fyi registered). Moved to research (researcher agent).
 - 2026-12-22 research done (`docs/research/M2-21-published-term-starts.md`): allowance hand-mirrored in 3 places, none reads start_source; 149/150 active legislators have a published open earliest term; 0 of 53,732 positions change under any variant; dev has no contiguous same-seat pairs (Mike Young's earlier SD-35 roles were never stored, page says since 2022-07-28). Moved to design.
+- 2026-12-22 design (`docs/design/M2-21-published-term-starts.md`) approved under the blanket; criterion (b) amended to option (i); worktree `.claude/worktrees/M2-21-published-term-starts`, test db `justus_m2_21_test`. At merge: amend M2-14 §3.2a, M2-03 V17 and the accuracy-list line.
