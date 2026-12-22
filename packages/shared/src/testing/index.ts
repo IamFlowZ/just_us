@@ -16,6 +16,17 @@ export {
   type UnredactedLoggerOptions,
 } from './create-unredacted-logger.js';
 export {
+  assertLinearScaling,
+  CLEARLY_SUPERLINEAR_GROWTH,
+  LINEAR_SCALING_GROWTH_ALLOWANCE,
+  SCALING_MAXIMUM_LARGE_REPETITIONS,
+  SCALING_ROUNDS,
+  SCALING_SAMPLE_TARGET_CPU_MS,
+  type ScalingProbe,
+  type ScalingTiming,
+  timeLinearScaling,
+} from './linear-scaling.js';
+export {
   createSeededRandom,
   LCG_INCREMENT,
   LCG_MULTIPLIER,
