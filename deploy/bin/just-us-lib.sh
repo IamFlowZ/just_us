@@ -148,3 +148,21 @@ swap_current_release() {
   ln -sfn "releases/$1" "$temporary"
   mv -fT "$temporary" "$JUST_US_SITE_DIR/current"
 }
+
+# first_built_page <client_dir> <type>: the first index.html under <client_dir>/<type> in sorted
+# order, or nothing (status 0) when that directory is missing. The sorted listing goes to a scratch
+# file and head reads the file. Never `find | sort | head -n 1`: head exits after one line, sort is
+# killed by SIGPIPE (141) once its output passes the pipe buffer (64 KiB; 4,009 bill pages did), and
+# pipefail + set -e end the caller (M2-22). Errors are checked explicitly because a $( ) caller runs
+# this without errexit. LC_ALL=C: byte order, so the box and a laptop pick the same page.
+first_built_page() {
+  local client_dir="$1" type="$2" listing status=0
+  [[ -d "$client_dir/$type" ]] || return 0
+  listing="$(mktemp)"
+  { find "$client_dir/$type" -name index.html -type f | LC_ALL=C sort >"$listing"; } || status=$?
+  if [[ "$status" -eq 0 ]]; then
+    head -n 1 "$listing" || status=$?
+  fi
+  rm -f -- "${listing:?}"
+  return "$status"
+}
