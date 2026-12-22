@@ -55,7 +55,7 @@ export function heldSeatSince(
 /**
  * The calendar day before an ISO date, in UTC arithmetic (no time zone involved). Duplicates
  * ingest's federal `dayBefore` on purpose: web does not depend on ingest (design §9 alt D).
- * @throws RangeError on a value that is not a YYYY-MM-DD date (view dates are zod-validated).
+ * @throws RangeError on a value that is not a YYYY-MM-DD date (view dates are Postgres `date` values in string mode).
  */
 function dayBefore(isoDate: IsoDate): IsoDate {
   const match = ISO_DATE_PATTERN.exec(isoDate);
