@@ -71,6 +71,17 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     expect(withoutComments).not.toMatch(/^\s*email\b/m);
   });
 
+  it('redirects www to the apex (M2-22): an optional second address, matched first, query dropped', () => {
+    expect(withoutComments).toContain('{$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {');
+    expect(withoutComments).toContain('@wwwHost host www.{$SITE_ADDRESS:localhost}');
+    const wwwRedirect = 'redir @wwwHost https://{$SITE_ADDRESS:localhost}{path} 308';
+    expect(withoutComments).toContain(wwwRedirect);
+    const firstRedirect = withoutComments.search(/^\s*redir /m);
+    expect(withoutComments.indexOf(wwwRedirect)).toBe(
+      withoutComments.indexOf('redir', firstRedirect),
+    );
+  });
+
   it('falls back to tls internal until an ACME e-mail exists', () => {
     expect(withoutComments).toContain('tls {$CADDY_TLS:internal}');
   });
