@@ -141,9 +141,10 @@ if command -v journalctl >/dev/null 2>&1; then
   sleep 1
   # The journal goes to a file first: in `journalctl | grep -q` grep exits at the first match, a
   # journal past the pipe buffer then dies of SIGPIPE, and pipefail would turn the match into a PASS.
-  # A journalctl failure leaves the file empty, which reads as absent, as the old pipeline did.
-  journalctl --no-pager -o cat --since "@$trace_started" SYSLOG_IDENTIFIER=just-us-web >"$scratch/journal" 2>/dev/null || true
-  if grep -q PROBE "$scratch/journal"; then
+  # A journalctl failure means the journal was never read, so the privacy check fails (M2-22 review).
+  if ! journalctl --no-pager -o cat --since "@$trace_started" SYSLOG_IDENTIFIER=just-us-web >"$scratch/journal" 2>/dev/null; then
+    fail "TRACE journal scan: journalctl failed, so the probe marker could not be checked"
+  elif grep -q PROBE "$scratch/journal"; then
     fail "TRACE probe marker found in the web journal"
   else
     pass "TRACE probe marker absent from the web journal"
