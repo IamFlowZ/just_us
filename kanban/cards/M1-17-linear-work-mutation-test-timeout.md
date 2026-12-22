@@ -2,11 +2,14 @@
 id: M1-17
 title: "linear-work mutation test times out under full-suite load"
 milestone: M1
-status: backlog
+status: implementation
 depends_on: []
-branch: null
+branch: card/M1-17-linear-work-mutation-timeout
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; inline design in the Goal (operation counting or same-process ratio)."
   final: null
 created: 2026-12-22
 updated: 2026-12-22
@@ -26,3 +29,4 @@ compare the mutant's ratio against the real hook in the same process rather than
 
 ## Log
 - 2026-12-22 filed from M1-16 testing (seen twice today; not caused by that card).
+- 2026-12-22 third occurrence (main check, 73 s while another worktree check ran; 41 s alone). Started: worktree `.claude/worktrees/M1-17-linear-work-mutation-timeout`.
