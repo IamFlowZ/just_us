@@ -2,6 +2,10 @@ import {
   assertWithinCalibratedLinearTime,
   LinearBoundExceededError,
 } from '../../testing/calibrated-linear-time.js';
+import {
+  assertLinearScaling,
+  LINEAR_SCALING_GROWTH_ALLOWANCE,
+} from '../../testing/linear-scaling.js';
 import { MAX_NORMALISATION_ROUNDS, type NormalisedView } from '../text-normalisation.js';
 import {
   createWorkTally,
@@ -21,12 +25,16 @@ import {
  *   handed to them, values visited, duplicate-key spellings tried) is counted through a
  *   {@link WorkMeter} and held to a linear bound in the input length: {@link assertLinearWork}.
  *   Counts are exact and identical on every machine and under any load.
- * - Work inside V8's regular-expression engine (backtracking) cannot be counted without rewriting
- *   the patterns, so it is held to a calibrated relative timing instead:
+ * - Work inside V8's regular-expression engine (backtracking) or a built-in such as
+ *   `Array.prototype.includes` cannot be counted without rewriting it, so it is timed instead,
+ *   never against a fixed budget. Normalisation and scrubbing are held to a calibrated relative
+ *   timing:
  *   {@link assertWithinCalibratedLinearTime} times a linear pattern pass of known cost over an input
  *   of the same length in the same process, in CPU time, and requires the work to cost at most a
  *   generous multiple of it. Load from other processes barely moves CPU time; a quadratic
- *   regression is thousands of times over at these sizes.
+ *   regression is thousands of times over at these sizes. Log-line redaction is held to a growth
+ *   rate instead ({@link assertLinearLineRedaction}): its uncounted cost is cheap per operation, so
+ *   a calibrated allowance only caught it on very large lines.
  * The absolute millisecond figures these replaced live on in `just bench-logging`.
  *
  * The assertions take the implementation under test as a parameter: the logging tests pass the real
@@ -169,18 +177,55 @@ export function assertLinearScrub(scrub: MeteredScrubber, text: string): string 
 }
 
 /**
- * Redacts a serialised log line with `redactLine`, holding it to the calibrated time and the counted
- * work to the per-code-unit bounds of the line's length. Returns the counted work, for tighter
+ * How much smaller the line {@link assertLinearLineRedaction} times against the whole one is: its
+ * leading eighth of top-level entries. Large enough that a quadratic term the whole line is
+ * dominated by measures several times {@link LINEAR_SCALING_GROWTH_ALLOWANCE}; small enough that
+ * the small line still has enough entries to time.
+ */
+export const LINE_SCALING_RATIO = 8;
+
+/**
+ * The serialised record made of the leading `1 / LINE_SCALING_RATIO` of `line`'s top-level entries,
+ * the same shape at a fraction of the length. Throws a `TypeError` (a programmer error) unless `line`
+ * is a serialised object of at least {@link LINE_SCALING_RATIO} entries: a record cannot be cut short
+ * any other way and stay JSON.
+ */
+export function leadingFractionOfLine(line: string): string {
+  const parsed: unknown = JSON.parse(line);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new TypeError('a growth-rate timing of a log line needs a serialised object');
+  }
+  const entries = Object.entries(parsed);
+  if (entries.length < LINE_SCALING_RATIO) {
+    throw new TypeError(
+      `a growth-rate timing of a log line needs at least ${LINE_SCALING_RATIO} top-level entries, got ${entries.length}`,
+    );
+  }
+  return JSON.stringify(
+    Object.fromEntries(entries.slice(0, Math.ceil(entries.length / LINE_SCALING_RATIO))),
+  );
+}
+
+/**
+ * Redacts a serialised log line with `redactLine`, holding the counted work to the per-code-unit
+ * bounds of the line's length and its growth rate to linear. Returns the counted work, for tighter
  * assertions by the caller. Timed as well as counted, because not every cost is counted: a set of
  * taken keys turned into an array scanned with `includes` tries no more spellings but compares
- * quadratically. Timed first, so a regression fails before the counted run repeats its cost. No
- * prefix probe: a serialised record cannot be cut short and stay JSON.
+ * quadratically. The timing is a growth rate, not an allowance (M1-17): the CPU per code unit of the
+ * whole line against that of its leading eighth ({@link leadingFractionOfLine}), in the same
+ * process, which load does not move. A calibrated allowance generous enough for every real input
+ * needed 16,000 keys and tens of seconds to catch the array; the growth rate catches it at 4,000 in
+ * well under a second. Timed first, so a regression fails before the counted run repeats its cost.
  */
 export function assertLinearLineRedaction(
   redactLine: MeteredLineRedactor,
   line: string,
 ): WorkTotals {
-  assertWithinCalibratedLinearTime(() => redactLine(line, NO_WORK_METER), line.length);
+  const smallLine = leadingFractionOfLine(line);
+  assertLinearScaling(
+    { run: () => redactLine(smallLine, NO_WORK_METER), inputLength: smallLine.length },
+    { run: () => redactLine(line, NO_WORK_METER), inputLength: line.length },
+  );
   const work = measureWork((meter) => redactLine(line, meter));
   assertLinearWork(work, line.length);
   return work;
