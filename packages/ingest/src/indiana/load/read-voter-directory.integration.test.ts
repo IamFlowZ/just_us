@@ -45,7 +45,9 @@ describe('readVoterDirectoryEntries', () => {
     const hunley = entries.find((entry) => entry.personIds[0] === HUNLEY_ID);
     expect(hunley).toMatchObject({
       chambers: ['senate'],
-      terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: '2026-06-30' }],
+      terms: [
+        { chamber: 'senate', startOn: '2025-11-18', endOn: '2026-06-30', startSource: 'derived' },
+      ],
     });
   });
 
@@ -59,8 +61,21 @@ describe('readVoterDirectoryEntries', () => {
       familyName: 'Hunley',
       otherNames: ['A. Hunley', 'A.M. Hunley', 'Hunley, A.'],
       chambers: ['senate'],
-      terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null }],
+      terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null, startSource: 'derived' }],
     });
+  });
+
+  it("M2-21: carries each live term's start source, published and the default derived", async () => {
+    await database.db.execute(
+      sql`update terms set start_source = 'published', start_on = '2022-11-09' where legislator_id = (select id from legislators where source_id = ${HUNLEY_ID})`,
+    );
+    const entries = await readVoterDirectoryEntries(database.db);
+    expect(entries.find((entry) => entry.personIds[0] === HUNLEY_ID)?.terms).toEqual([
+      { chamber: 'senate', startOn: '2022-11-09', endOn: null, startSource: 'published' },
+    ]);
+    expect(entries.find((entry) => entry.displayName === 'Greg Walker')?.terms).toEqual([
+      { chamber: 'senate', startOn: '2025-11-18', endOn: null, startSource: 'derived' },
+    ]);
   });
 
   it("keeps a deactivated member's aliases; ignores removed terms; indexes merged person ids", async () => {
