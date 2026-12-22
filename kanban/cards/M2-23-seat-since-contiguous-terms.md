@@ -2,7 +2,7 @@
 id: M2-23
 title: "\"In this seat since\" spans contiguous same-seat terms (federal per-Congress terms, Indiana role splits)"
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-21]
 branch: card/M2-23-seat-since-chain
 approvals:
@@ -37,3 +37,4 @@ pin with a scenario holding 2025 and 2027 federal terms. **Must ship before 2027
 - 2026-12-22 M2-21 merged; moved to research.
 - 2026-12-22 research done (`docs/research/M2-23-seat-since-contiguous-terms.md`): both loaders close a term at `next start − 1 day` (contiguity = end_on + 1 day = next start_on; the "open end" case never arises); federal close ignores chamber/district; dev has no same-seat pairs (only michelle-davis, a chamber change); copy and tests pinning the note listed. Moved to design.
 - 2026-12-22 design approved under the blanket (`docs/design/M2-23-seat-since-contiguous-terms.md`): pure `heldSeatSince` helper keyed on chamber + district code, shared by page and index; copy: note → "This is the earliest date our records show them holding this seat without a break. They may have served longer."; methodology first sentence → "\"In this seat since\" is the earliest date our records show a lawmaker in that seat without a break." Worktree `.claude/worktrees/M2-23-seat-since-chain`, test db `justus_m2_23_test`.
+- 2026-12-22 implemented (b9e8f85..e090445): `heldSeatSince` + 19 unit tests, page prints the chain start, copy changed, scenario CD-04 (2019–21, 2023, 2025, 2027) build test shows 2023-01-03; deviation: read-site-pages count now derived from the scenario. check exit 0 (8,310 / 2,649 / 72); +27 bytes per page. Moved to testing.
