@@ -2,7 +2,7 @@
 id: M2-24
 title: "Staging serves no X-Robots-Tag: Caddy's runtime env never loaded host.env"
 milestone: M2
-status: implementation
+status: review
 depends_on: [M2-22]
 branch: card/M2-24-staging-noindex-env
 approvals:
@@ -44,3 +44,4 @@ Design (inline):
 
 ## Log
 - 2026-12-22 found on staging after deploying M2-22 (smoke now runs to the end). Card filed; implementer started.
+- 2026-12-22 implemented (caac1b9, 3699a46, 21f7ddc): adapt-time gate, restart on drop-in change, robots container test (serving process has no env var), verify_and_reload tests, runbook S5. check + deploy-check green. Review (tester stage folded into review + the staging deploy, deploy-only hotfix).
