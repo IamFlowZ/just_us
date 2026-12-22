@@ -1,7 +1,8 @@
 /**
  * M2-22: `www_site_address` (deploy/bin/just-us-lib.sh) decides the Caddyfile's WWW_SITE_ADDRESS,
- * the second site address Caddy redirects to the apex. A www. name where none resolves (localhost,
- * the EC2 hostname) would only produce failing certificate attempts, so those get nothing. Run as
+ * the second site address Caddy redirects to the apex. Only a registrable apex gets one. A www. name
+ * where none resolves (a subdomain, an IP literal, localhost, the EC2 hostname) would only produce
+ * failing certificate attempts, so those get nothing. Run as
  * just-us-set-site-address runs it: the lib sourced under `bash -euo pipefail`, called in $( ).
  */
 import { spawnSync } from 'node:child_process';
@@ -22,8 +23,8 @@ function wwwSiteAddress(host: string): { readonly status: number | null; readonl
 describe('www_site_address (M2-22)', () => {
   it.each([
     ['just-us.fyi', 'www.just-us.fyi'],
-    ['staging.example.org', 'www.staging.example.org'],
-  ])('a registered domain %s gets %s', (host, expected) => {
+    ['example.org', 'www.example.org'],
+  ])('a registrable apex %s gets %s', (host, expected) => {
     expect(wwwSiteAddress(host)).toEqual({ status: 0, stdout: expected });
   });
 
@@ -33,6 +34,13 @@ describe('www_site_address (M2-22)', () => {
     ['a .localhost name', 'just-us.localhost'],
     ['a host that is already www.', 'www.just-us.fyi'],
     ['an empty host', ''],
+    ['a subdomain (no www. record exists for it)', 'staging.just-us.fyi'],
+    ['a deeper subdomain', 'a.staging.example.org'],
+    ['an IPv4 literal', '3.14.15.92'],
+    ['a two-part numeric host', '10.0'],
+    ['an IPv6 literal', '2600:1f16::1'],
+    ['a bracketed IPv6 literal', '[::1]'],
+    ['a host with a port', 'just-us.fyi:443'],
   ])('%s gets nothing', (_label, host) => {
     expect(wwwSiteAddress(host)).toEqual({ status: 0, stdout: '' });
   });

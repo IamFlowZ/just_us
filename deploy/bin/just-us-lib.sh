@@ -171,13 +171,19 @@ first_built_page() {
 readonly EC2_HOSTNAME_SUFFIX=".amazonaws.com"
 
 # www_site_address <host>: the Caddyfile's WWW_SITE_ADDRESS for SITE_ADDRESS=<host> (M2-22). Prints
-# www.<host> for a registered domain, where the www CNAME exists; prints nothing for localhost, an
-# EC2 hostname (no www. name resolves there, so its certificate could only fail) or a host that
-# already starts with www. An empty value adds no second site address.
+# www.<host> only for a registrable apex (exactly one dot, no colon, not all digits), where the www
+# CNAME exists. Prints nothing for a subdomain (staging.just-us.fyi has no www. record), an IP literal,
+# localhost or an EC2 hostname: Caddy would retry a certificate for a www. name with no DNS forever.
+# An empty value adds no second site address.
 www_site_address() {
-  local host="$1"
+  local host="$1" without_dots
+  # The named cases document the hosts we meet; the one-dot rule below excludes most of them anyway.
   case "$host" in
-    "" | localhost | *.localhost | www.* | *"$EC2_HOSTNAME_SUFFIX") return 0 ;;
+    "" | localhost | *.localhost | www.* | *"$EC2_HOSTNAME_SUFFIX" | *:*) return 0 ;;
+    *[!0-9.]*) ;;
+    *) return 0 ;; # digits and dots only: an IPv4 literal
   esac
+  without_dots="${host//./}"
+  [[ $((${#host} - ${#without_dots})) -eq 1 ]] || return 0
   printf 'www.%s' "$host"
 }

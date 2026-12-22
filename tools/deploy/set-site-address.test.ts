@@ -87,8 +87,14 @@ describe('just-us-set-site-address (M2-22)', () => {
 
   it('a host.env without the key (an older box) gains it', () => {
     writeFileSync(hostEnvPath, 'JUST_US_DATABASE=justus\nSITE_ADDRESS=a.example.org\n');
+    expect(run(['just-us.fyi']).status).toBe(0);
+    expect(hostEnvLines()).toContain('WWW_SITE_ADDRESS=www.just-us.fyi');
+  });
+
+  it('a subdomain gets an empty WWW_SITE_ADDRESS: no www. record exists for it (M2-22 review)', () => {
     expect(run(['staging.just-us.fyi']).status).toBe(0);
-    expect(hostEnvLines()).toContain('WWW_SITE_ADDRESS=www.staging.just-us.fyi');
+    expect(hostEnvLines()).toContain('WWW_SITE_ADDRESS=');
+    expect(hostEnvLines()).not.toContain('WWW_SITE_ADDRESS=www.staging.just-us.fyi');
   });
 
   it('Caddy is validated with the new WWW_SITE_ADDRESS in scope before host.env is replaced', () => {
