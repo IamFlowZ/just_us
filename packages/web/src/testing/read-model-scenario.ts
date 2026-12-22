@@ -89,7 +89,23 @@ export const SCENARIO_LEGISLATOR_SLUGS = {
   removedTermLegislator: 'test-removed-term',
   /** A closed House term followed by an open Senate term. */
   closedThenOpenLegislator: 'test-closed-then-open',
+  /**
+   * congress_gov; House, IN-CD-04. Terms 2019-2021, then 2023, 2025 and 2027 back to back (M2-23):
+   * "In this seat since" is 2023-01-03 on any build date (the chain; the 2019 term is past a gap).
+   */
+  reelectedFederalRepresentative: 'test-representative-cd-04',
 } as const;
+
+/**
+ * The CD-04 member's terms as [start_on, end_on]: an earlier stretch, a gap (2021-01-03 to
+ * 2023-01-02 not held), then the 118th, the 119th (closed as the 120th ingest closes it) and the 120th.
+ */
+const REELECTED_FEDERAL_REPRESENTATIVE_TERMS = [
+  ['2019-01-03', '2021-01-02'],
+  ['2023-01-03', '2025-01-02'],
+  ['2025-01-03', '2027-01-02'],
+  ['2027-01-03', null],
+] as const satisfies ReadonlyArray<readonly [string, string | null]>;
 
 /** Slugs of the scenario's bills. */
 export const SCENARIO_BILL_SLUGS = {
@@ -272,6 +288,27 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     startOn: '2022-11-09',
     party: 'Republican',
   });
+  const reelectedFederalRepresentative = await insertTestLegislator(db, {
+    slug: slugs.reelectedFederalRepresentative,
+    displayName: 'Test Representative CD-04',
+    level: 'federal',
+    party: 'Republican',
+    source: 'congress_gov',
+    sourceId: 'test:representative-cd-04',
+  });
+  const cd04 = await findDistrictId(db, 'IN-CD-04');
+  // Closed the way the federal loader closes a term when the next Congress loads (end = next start - 1).
+  // A 2022-cycle district for 2019 dates is a test simplification; production rows come from the loader.
+  for (const [startOn, endOn] of REELECTED_FEDERAL_REPRESENTATIVE_TERMS) {
+    await insertTestTerm(db, {
+      legislatorId: reelectedFederalRepresentative,
+      districtId: cd04,
+      chamber: 'house',
+      startOn,
+      endOn,
+      party: 'Republican',
+    });
+  }
 
   // The federal House bill.
   const federalHouseBill = await insertTestBill(db, {
@@ -751,6 +788,7 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
       inactiveLegislator,
       removedTermLegislator,
       closedThenOpenLegislator,
+      reelectedFederalRepresentative,
     },
     billIds: {
       federalHouseBill,
