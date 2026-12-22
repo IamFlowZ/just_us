@@ -2,7 +2,7 @@
 id: M2-21
 title: Use published term starts in vote resolution, QA and the legislator page
 milestone: M2
-status: testing
+status: review
 depends_on: [M2-17]
 branch: card/M2-21-published-term-starts
 approvals:
@@ -37,3 +37,4 @@ M2-17 design open question 3 (2026-12-21).
 - 2026-12-22 research done (`docs/research/M2-21-published-term-starts.md`): allowance hand-mirrored in 3 places, none reads start_source; 149/150 active legislators have a published open earliest term; 0 of 53,732 positions change under any variant; dev has no contiguous same-seat pairs (Mike Young's earlier SD-35 roles were never stored, page says since 2022-07-28). Moved to design.
 - 2026-12-22 design (`docs/design/M2-21-published-term-starts.md`) approved under the blanket; criterion (b) amended to option (i); worktree `.claude/worktrees/M2-21-published-term-starts`, test db `justus_m2_21_test`. At merge: amend M2-14 §3.2a, M2-03 V17 and the accuracy-list line.
 - 2026-12-22 implementation done (517f8ce..eaa3449); check green except the pre-existing board test (empty backlog), fixed on main. Deviations: bills-step dry-run literal, insertTestTerm startSource option, twin-terms acceptance expects the derived twin. Moved to testing.
+- 2026-12-22 testing done (bacee24): no defects; model-vs-Postgres check over 130 adversarial positions, truth table rows 10–16, end-to-end published-start-before-vote fixture run (position kept via name agreement, flagged not-seated in QA, idempotent), seat-date note pinned on derived/federal pages, §3.5 copy pinned verbatim. check exit 0 (8,202 / 2,631 / 72). Moved to review.
