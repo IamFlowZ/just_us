@@ -2,7 +2,7 @@
 id: M2-21
 title: Use published term starts in vote resolution, QA and the legislator page
 milestone: M2
-status: research
+status: design
 depends_on: [M2-17]
 branch: null
 approvals:
@@ -31,3 +31,4 @@ M2-17 design open question 3 (2026-12-21).
 - 2026-12-21 filed from the M2-17 design.
 - 2026-12-21 from the M2-17 review: the backfill matches only the open role, so back-to-back roles in the same seat (Mike Young, SD-35, split 2022-07-27, recorded since 1986) make "In this seat since" read the latest start; consider merging contiguous same-seat roles on display under (b).
 - 2026-12-22 Dakota (2026-12-22): start after the name is settled (just-us.fyi registered). Moved to research (researcher agent).
+- 2026-12-22 research done (`docs/research/M2-21-published-term-starts.md`): allowance hand-mirrored in 3 places, none reads start_source; 149/150 active legislators have a published open earliest term; 0 of 53,732 positions change under any variant; dev has no contiguous same-seat pairs (Mike Young's earlier SD-35 roles were never stored, page says since 2022-07-28). Moved to design.
