@@ -319,6 +319,8 @@ export async function runIndianaTermHistory(
         }
       }
     }
+    // M1-16: a lock lost during the last write fails the row instead of finishing it succeeded.
+    throwIfRunLockLost(options.lockLost);
     const report = reportOf(tally, options, runId);
     await runStore.finish(startedRunId, {
       status: 'succeeded',

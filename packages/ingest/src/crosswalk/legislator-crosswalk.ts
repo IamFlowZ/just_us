@@ -2,6 +2,7 @@ import type { IngestRunCounts } from '@just-us/db';
 import { serializeError } from '@just-us/shared';
 import { describeErrorForRun } from '../common/errors.js';
 import { optionalRunCounts, RECORDED_FAILURE_KINDS } from '../common/failure-kinds.js';
+import { throwIfRunLockLost } from '../common/run-lock-signal.js';
 import { notFoundError } from '../federal/senate/senate-gov-client.js';
 import type { SenateVotesDependencies } from '../federal/senate/senate-votes-dependencies.js';
 import type { StepReport } from '../federal/steps/step-runner.js';
@@ -36,7 +37,14 @@ export interface CrosswalkRunCounts extends IngestRunCounts {
 /** What the crosswalk needs from the Senate dependencies. */
 export type CrosswalkDependencies = Pick<
   SenateVotesDependencies,
-  'senateGov' | 'congressLegislators' | 'federalReader' | 'reader' | 'writer' | 'runs' | 'logger'
+  | 'senateGov'
+  | 'congressLegislators'
+  | 'federalReader'
+  | 'reader'
+  | 'writer'
+  | 'runs'
+  | 'logger'
+  | 'lockLost'
 >;
 
 const ZERO_CROSSWALK_COUNTS: CrosswalkRunCounts = {
@@ -97,7 +105,10 @@ export async function runLegislatorCrosswalk(
       mapping.desired,
     );
     const plan = planIdentifierWrites(mapping.desired, existing);
+    // M1-16: a lock lost during the fetches stops before the write; one lost during it fails the row.
+    throwIfRunLockLost(deps.lockLost);
     const applied = await deps.writer.applyIdentifierPlan(plan);
+    throwIfRunLockLost(deps.lockLost);
 
     for (const conflict of plan.conflicts) {
       logger.warn(

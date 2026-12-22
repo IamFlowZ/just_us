@@ -115,6 +115,7 @@ export async function runMembersStep(
       logger: deps.logger,
       clock: deps.clock,
       quota: deps.congressGov.rateLimitStatus,
+      lockLost: deps.lockLost,
     },
     {
       scope,

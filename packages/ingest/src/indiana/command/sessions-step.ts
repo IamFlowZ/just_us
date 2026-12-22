@@ -70,6 +70,8 @@ export async function runSessionsStep(context: StepContext): Promise<SessionsSte
       restored: loaded?.restored ?? 0,
       apiRequests: dependencies.requestMeter.stepRequests(),
     };
+    // M1-16: a lock lost during the load fails the row instead of finishing it succeeded.
+    throwIfStepLockLost(context);
     await finishStepRun(context, runId, {
       status: 'succeeded',
       counts,

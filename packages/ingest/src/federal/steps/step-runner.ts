@@ -223,7 +223,7 @@ export type QuotaStatus = ReturnType<CongressGovClient['rateLimitStatus']>;
  * `runStep` itself throws only when `ingest_runs` cannot be written.
  */
 export async function runStep(
-  deps: Pick<FederalDependencies, 'runs' | 'logger' | 'clock'> & {
+  deps: Pick<FederalDependencies, 'runs' | 'logger' | 'clock' | 'lockLost'> & {
     readonly quota?: (() => QuotaStatus) | undefined;
   },
   definition: {
@@ -241,6 +241,11 @@ export async function runStep(
     execution = await definition.execute();
   } catch (error) {
     execution = { results: [], fetched: 0, seen: [], stepError: error };
+  }
+  // M1-16: a lock lost after the last item (or during the step's own writes between items) must
+  // not finalise a succeeded row or move the watermark; the counts reached are kept.
+  if (execution.stepError === undefined && deps.lockLost?.aborted === true) {
+    execution = { ...execution, stepError: deps.lockLost.reason };
   }
   const failed = execution.stepError !== undefined;
   // A failed step writes no watermark, so its holds neither hold nor expire.

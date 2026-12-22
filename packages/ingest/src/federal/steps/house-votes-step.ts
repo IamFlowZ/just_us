@@ -484,6 +484,7 @@ export async function runHouseVotesStep(
           logger: deps.logger,
           clock: deps.clock,
           quota: deps.congressGov.rateLimitStatus,
+          lockLost: deps.lockLost,
         },
         {
           scope,

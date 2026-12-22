@@ -123,6 +123,7 @@ async function runSteps(
         break;
       case 'votes':
         reports.push(...(await runHouseVotesStep(dependencies, options)));
+        throwIfRunLockLost(dependencies.lockLost);
         reports.push(...(await runSenateStep(environment, options)));
         break;
       case 'bills':

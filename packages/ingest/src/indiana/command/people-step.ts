@@ -185,6 +185,8 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
         'Indiana people loaded',
       );
     }
+    // M1-16: a lock lost during the load fails the row (not the roster-incomplete outcome) and moves no watermark.
+    throwIfStepLockLost(context);
     if (!complete) {
       const error = new OpenStatesRosterIncompleteError({
         received: roster.drafts.length,

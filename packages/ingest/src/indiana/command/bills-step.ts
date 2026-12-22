@@ -854,6 +854,8 @@ export async function runBillsStep(
         sponsorshipsUnresolved: reresolution.sponsorshipsUnresolved,
       };
     }
+    // M1-16: a lock lost during re-resolution fails the row and moves no watermark.
+    throwIfStepLockLost(context);
     const holds =
       stop === null ? partitionBillHolds(context, mode.value, tally, scope) : NO_BILL_HOLDS;
     tally.counts = withOptionalCounts(
