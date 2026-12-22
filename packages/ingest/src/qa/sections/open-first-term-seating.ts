@@ -5,7 +5,8 @@
  * derived start, in the vote's chamber, starting after the vote with its end bound holding. The seat
  * tests are the shared SQL fragments of `indiana/resolve/open-first-term-allowance-sql.ts`, as in
  * `voter-chamber-mismatch.ts`, so the two sets are disjoint by construction (that check counts
- * positions failing both tests). Also: live open Indiana terms by start source (AC1's flag). */
+ * positions failing both tests). Also: live open Indiana terms by start source (AC1's flag).
+ */
 import {
   CHAMBERS,
   type Chamber,
