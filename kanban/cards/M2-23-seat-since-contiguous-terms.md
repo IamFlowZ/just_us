@@ -2,7 +2,7 @@
 id: M2-23
 title: "\"In this seat since\" spans contiguous same-seat terms (federal per-Congress terms, Indiana role splits)"
 milestone: M2
-status: research
+status: design
 depends_on: [M2-21]
 branch: null
 approvals:
@@ -32,3 +32,4 @@ pin with a scenario holding 2025 and 2027 federal terms. **Must ship before 2027
 ## Log
 - 2026-12-22 filed from M2-21 review (major finding on copy accuracy).
 - 2026-12-22 M2-21 merged; moved to research.
+- 2026-12-22 research done (`docs/research/M2-23-seat-since-contiguous-terms.md`): both loaders close a term at `next start − 1 day` (contiguity = end_on + 1 day = next start_on; the "open end" case never arises); federal close ignores chamber/district; dev has no same-seat pairs (only michelle-davis, a chamber change); copy and tests pinning the note listed. Moved to design.
