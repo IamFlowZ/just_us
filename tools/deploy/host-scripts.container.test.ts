@@ -562,7 +562,7 @@ STUB
         // systemctl, systemd-analyze and caddy are recording stubs; the drop-in goes through the
         // real install_if_changed, so "newly installed" is the first-boot case on the box.
         const reloadPrelude = String.raw`
-        sed -n '/^log() /p;/^install_if_changed() {/,/^}/p;/^verify_and_reload() {/,/^}/p' /repo/deploy/install/install.sh > /tmp/extract.sh
+        sed -n '/^log() /p;/^die() {/,/^}/p;/^install_if_changed() {/,/^}/p;/^verify_and_reload() {/,/^}/p' /repo/deploy/install/install.sh > /tmp/extract.sh
         . /tmp/extract.sh
         for name in systemctl systemd-analyze caddy; do
           printf '#!/bin/bash\necho "%s $*" >> "$STUB_LOG"\n' "$name" > "/stub/$name"
@@ -570,13 +570,14 @@ STUB
         done
         CONFIG=/tmp/cfg
         cp /tmp/host.env /tmp/cfg/host.env
+        echo JUST_US_ENVIRONMENT=staging >> /tmp/cfg/host.env
         dropin=/tmp/etc/caddy.service.d/just-us.conf
         converge() {
           CADDY_DROPIN_CHANGED="$(install_if_changed 0644 /repo/deploy/systemd/caddy-just-us.conf "$dropin")"
           CADDYFILE_CHANGED="$1"; UNITS_CHANGED="$2"
           : > "$STUB_LOG"
           ( set -euo pipefail; verify_and_reload ) 2>/tmp/err; echo "code=$?"
-          grep '^systemctl' "$STUB_LOG" | grep -v ' enable ' | tr '\n' ';'; echo
+          grep '^systemctl' "$STUB_LOG" | sed 's/ enable --now .*/ enable/' | tr '\n' ';'; echo
         }`;
 
         it('a newly installed drop-in: daemon-reload, then restart (never only a reload)', () => {
@@ -584,7 +585,9 @@ STUB
           converge "" ""
           test -f "$dropin" && echo installed`);
           expect(output).toContain('code=0');
-          expect(output).toContain('systemctl daemon-reload;systemctl restart caddy;');
+          expect(output).toContain(
+            'systemctl daemon-reload;systemctl enable;systemctl restart caddy;',
+          );
           expect(output).not.toMatch(/systemctl reload/);
           expect(output).toContain('installed');
         });
@@ -593,8 +596,48 @@ STUB
           const { output } = inContainer(`${reloadPrelude}
           mkdir -p "$(dirname "$dropin")"; echo '[Service]' > "$dropin"
           converge changed ""`);
-          expect(output).toContain('systemctl daemon-reload;systemctl restart caddy;');
+          expect(output).toContain(
+            'systemctl daemon-reload;systemctl enable;systemctl restart caddy;',
+          );
           expect(output).not.toMatch(/systemctl reload/);
+        });
+
+        it('first boot: drop-in, Caddyfile and units all change: daemon-reload, enable --now, then restart', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          converge changed changed`);
+          expect(output).toContain('code=0');
+          const lastLine = output.trim().split('\n').at(-1);
+          expect(lastLine).toBe(
+            'systemctl daemon-reload;systemctl enable;systemctl restart caddy;',
+          );
+        });
+
+        it.each([
+          ['a typo', 'JUST_US_ENVIRONMENT=stagng'],
+          ['the wrong case', 'JUST_US_ENVIRONMENT=Staging'],
+          ['empty', 'JUST_US_ENVIRONMENT='],
+          ['missing', ''],
+        ])(
+          'JUST_US_ENVIRONMENT %s in host.env: dies naming the file and allowed values, touches nothing',
+          (_label, line) => {
+            const { output } = inContainer(`${reloadPrelude}
+          grep -v '^JUST_US_ENVIRONMENT=' /tmp/cfg/host.env > /tmp/cfg/h
+          echo '${line}' >> /tmp/cfg/h
+          mv /tmp/cfg/h /tmp/cfg/host.env
+          converge changed changed
+          echo "--- err"; cat /tmp/err; echo "--- log"; cat "$STUB_LOG"`);
+            expect(output).toContain('code=1');
+            expect(output).toContain('JUST_US_ENVIRONMENT in /tmp/cfg/host.env is');
+            expect(output).toContain('allowed values: staging, production');
+            expect(output).not.toMatch(/^(systemctl|caddy) /m);
+          },
+        );
+
+        it('JUST_US_ENVIRONMENT=production is accepted (control)', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          sed -i 's/^JUST_US_ENVIRONMENT=.*/JUST_US_ENVIRONMENT=production/' /tmp/cfg/host.env
+          converge "" ""`);
+          expect(output).toContain('code=0');
         });
 
         it('a Caddyfile-only change reloads and never restarts or daemon-reloads', () => {
@@ -602,7 +645,7 @@ STUB
           converge "" "" >/dev/null
           converge changed ""`);
           const lastLine = output.trim().split('\n').at(-1);
-          expect(lastLine).toBe('systemctl reload-or-restart caddy;');
+          expect(lastLine).toBe('systemctl enable;systemctl reload-or-restart caddy;');
         });
 
         it('only just-us units changed: daemon-reload, Caddy untouched; nothing changed: nothing', () => {
@@ -610,8 +653,8 @@ STUB
           converge "" "" >/dev/null
           echo "units=[$(converge "" changed | tail -n 1)]"
           echo "none=[$(converge "" "" | tail -n 1)]"`);
-          expect(output).toContain('units=[systemctl daemon-reload;]');
-          expect(output).toContain('none=[]');
+          expect(output).toContain('units=[systemctl daemon-reload;systemctl enable;]');
+          expect(output).toContain('none=[systemctl enable;]');
         });
       });
     });

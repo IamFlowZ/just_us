@@ -174,6 +174,13 @@ ensure_swap() {
 verify_and_reload() {
   # systemd-analyze needs the executables the units name, which exist only here (not on laptops).
   systemd-analyze verify /etc/systemd/system/just-us-*.service /etc/systemd/system/just-us-*.timer
+  # The Caddyfile's noindex gate fails open: any value but exactly `staging` serves an indexable
+  # site without an error. Checked on every converge, not only when host.env is seeded (M2-24).
+  local environment
+  # shellcheck source=/dev/null
+  environment="$(unset JUST_US_ENVIRONMENT && . "$CONFIG/host.env" && printf '%s' "${JUST_US_ENVIRONMENT:-}")"
+  [[ "$environment" =~ ^(staging|production)$ ]] ||
+    die "JUST_US_ENVIRONMENT in $CONFIG/host.env is '$environment'; allowed values: staging, production"
   # host.env exists only on the box (seeded above), so shellcheck cannot follow it.
   # shellcheck source=/dev/null
   (set -a && . "$CONFIG/host.env" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null)
