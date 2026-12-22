@@ -210,6 +210,8 @@ export async function insertReadModelScenario(db: DatabaseExecutor): Promise<Rea
     chamber: 'senate',
     startOn: '2022-11-09',
     party: 'Democratic',
+    // M2-21: a published start (Open States' role date); the page keeps the seat-date note.
+    startSource: 'published',
   });
   const stateRepresentative = await insertTestLegislator(db, {
     slug: slugs.stateRepresentative,

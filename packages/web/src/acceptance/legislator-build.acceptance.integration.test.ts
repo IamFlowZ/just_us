@@ -18,9 +18,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listBuiltPages, readBuiltSite, readText } from '../../scripts/built-site.js';
 import { checkPageWeights, measurePageWeight } from '../../scripts/check-page-weight.js';
 import { MAX_DOCUMENT_TITLE_CHARACTERS } from '../server/document-title.js';
+import { SEAT_DATE_NOTE } from '../server/legislator-copy.js';
 import { BYTES_PER_KIBIBYTE, PAGE_TYPES } from '../server/page-types.js';
 import { LEGISLATOR_BUILT_PATH_PATTERN } from '../server/route-patterns.js';
-import { insertReadModelScenario } from '../testing/read-model-scenario.js';
+import {
+  insertReadModelScenario,
+  SCENARIO_LEGISLATOR_SLUGS,
+} from '../testing/read-model-scenario.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
@@ -199,6 +203,21 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
         .document;
       expect(over.querySelector('h1')?.textContent).toBe('B'.repeat(61));
       expect(over.title.length).toBeLessThanOrEqual(70);
+      // M2-21 decision (i): a published Indiana start keeps the "may have served longer" note.
+      const publishedStart = new JSDOM(
+        readText(site, `legislators/${SCENARIO_LEGISLATOR_SLUGS.stateSenator}/index.html`) ?? '',
+      ).window.document;
+      const seatSince = [...publishedStart.querySelectorAll('dt')].find(
+        (term) => term.textContent?.trim() === 'In this seat since:',
+      );
+      expect(
+        seatSince?.nextElementSibling?.querySelector('time')?.getAttribute('datetime'),
+        'In this seat since',
+      ).toBe('2022-11-09');
+      // The note is the paragraph right after the details list that holds the seat date.
+      expect(seatSince?.closest('dl')?.nextElementSibling?.textContent?.trim()).toBe(
+        SEAT_DATE_NOTE,
+      );
 
       const { failures } = checkPageWeights(site, PAGE_TYPES);
       expect(failures).toEqual([]);

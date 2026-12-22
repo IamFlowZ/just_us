@@ -17,6 +17,7 @@ import type {
   ReviewStatus,
   SourceSystem,
   SummaryGenerator,
+  TermDateSource,
   VoteOption,
 } from '../schema/enums.js';
 import type { BillVersionLink, VoteDocument } from '../schema/json-types.js';
@@ -111,6 +112,8 @@ export interface TestTermInput {
   readonly startOn: string;
   readonly endOn?: string | null;
   readonly party?: string | null;
+  /** Who set `startOn` (M2-17); omitted = the column default, 'derived'. */
+  readonly startSource?: TermDateSource;
 }
 
 /** Inserts a term; returns its id. */
@@ -124,6 +127,7 @@ export async function insertTestTerm(db: DatabaseExecutor, input: TestTermInput)
       startOn: input.startOn,
       endOn: input.endOn ?? null,
       party: input.party ?? null,
+      ...(input.startSource === undefined ? {} : { startSource: input.startSource }),
       sourceRef: 'test',
     })
     .returning({ id: terms.id });
