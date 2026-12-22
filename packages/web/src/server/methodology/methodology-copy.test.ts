@@ -304,7 +304,7 @@ describe('methodology copy: where "In this seat since" comes from (M2-21)', () =
   it('says where "In this seat since" comes from and that a lawmaker may have served longer (M2-21)', () => {
     const accuracy = sectionText('accuracy');
     expect(accuracy).toContain(
-      '"In this seat since" is the earliest start date we hold for that seat.',
+      '"In this seat since" is the start of the current term we hold for that seat.',
     );
     expect(accuracy).toContain('the date Open States lists');
     expect(accuracy).toContain(
@@ -319,7 +319,7 @@ describe('methodology copy: where "In this seat since" comes from (M2-21)', () =
 describe('methodology copy: M2-21 design 3.5 verbatim', () => {
   it('the accuracy list carries the designed seat-date item exactly', () => {
     expect(sectionText('accuracy')).toContain(
-      '"In this seat since" is the earliest start date we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer.',
+      '"In this seat since" is the start of the current term we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer.',
     );
   });
 });

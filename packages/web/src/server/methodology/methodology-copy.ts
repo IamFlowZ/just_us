@@ -235,7 +235,7 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
           'On federal bill pages, we list only the sponsors from Indiana. We include a federal bill when an Indiana member introduced it or signed on to it, or when it came up in a recorded vote.',
         ],
         [
-          '"In this seat since" is the earliest start date we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer.',
+          '"In this seat since" is the start of the current term we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer.',
         ],
         [
           'Indiana vote records name members by last name. We match each name to the member who sat in that chamber on the day of the vote. When we cannot be sure, we show the name as the record prints it, without a link.',
