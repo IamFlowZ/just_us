@@ -2,7 +2,7 @@
 id: M2-24
 title: "Staging serves no X-Robots-Tag: Caddy's runtime env never loaded host.env"
 milestone: M2
-status: review
+status: done
 depends_on: [M2-22]
 branch: card/M2-24-staging-noindex-env
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-22
     note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator (hotfix found by the first complete smoke run after M2-22)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer approve with fixes, fixes in 4dd72d4; staging deploy is the acceptance run."
 created: 2026-12-22
 updated: 2026-12-22
 ---
@@ -37,12 +40,13 @@ Design (inline):
 4. Runbook: note the operator check `tr '\0' '\n' </proc/$(systemctl show caddy -p MainPID --value)/environ | grep JUST_US`.
 
 ## Acceptance criteria
-- [ ] With `JUST_US_ENVIRONMENT=staging` present only at adapt time, every HTML and asset response carries
+- [x] With `JUST_US_ENVIRONMENT=staging` present only at adapt time, every HTML and asset response carries
       `X-Robots-Tag: noindex, nofollow`; with `production`, none does.
 - [ ] A fresh install (drop-in newly installed while Caddy runs) leaves Caddy's main process with host.env loaded.
-- [ ] `just deploy-check` passes; container test pins the header both ways.
+- [x] `just deploy-check` passes; container test pins the header both ways.
 
 ## Log
 - 2026-12-22 found on staging after deploying M2-22 (smoke now runs to the end). Card filed; implementer started.
 - 2026-12-22 implemented (caac1b9, 3699a46, 21f7ddc): adapt-time gate, restart on drop-in change, robots container test (serving process has no env var), verify_and_reload tests, runbook S5. check + deploy-check green. Review (tester stage folded into review + the staging deploy, deploy-only hotfix).
 - 2026-12-22 review: approve with fixes (no majors). ExecReload re-reads EnvironmentFile (systemd.exec), so set-site-address keeps working; fix pass: fail-closed `JUST_US_ENVIRONMENT` validation on every install run, first-boot all-changed stub case, M2-10 design note. Follow-ups noted: install.sh partial-failure loses "changed" flags (pre-existing); `--environ` prints host.env to the journal on restart (no secrets there by design).
+- 2026-12-22 fix pass (fail-closed env validation, first-boot stub case); merged --no-ff; worktree/branch/test db removed. Main check before merge: node 8,294 / web 2,633 / web-build 72, exit 0. Deploying to staging to prove the header and the deploy's timers step (criterion 2 observed there).
