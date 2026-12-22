@@ -150,7 +150,7 @@ const HUNLEY: VoterDirectoryEntry = {
   familyName: 'Hunley',
   otherNames: [],
   chambers: ['senate'],
-  terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null }],
+  terms: [{ chamber: 'senate', startOn: '2025-11-18', endOn: null, startSource: 'derived' }],
   slug: null,
 };
 

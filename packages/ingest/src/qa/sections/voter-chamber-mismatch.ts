@@ -1,13 +1,20 @@
 /**
  * VOTER CHAMBER (M2-14): live Indiana positions credited to a legislator who held no live term in the
  * vote's chamber on the vote date. The legislator's earliest live term counts as open-ended backwards
- * (its derived start is not trusted; the resolver's heldSeatOnWithOpenFirstTerm agrees). A legislator with terms elsewhere is a cross-chamber attribution
+ * only when its start is derived (M2-14 §3.2a as narrowed by M2-21); the seat test is the shared
+ * fragment `termSeatsOnWithOpenFirstTermSql`, the SQL twin of the resolver's
+ * heldSeatOnWithOpenFirstTerm. A legislator with terms elsewhere is a cross-chamber attribution
  * (fail); one with no live term at all is a hydrated former member whose seat is unknown (warn).
  * Unresolved positions are out of scope here (`indiana-voters-resolved` covers them).
  */
 import { CHAMBERS, type Chamber, type DatabaseExecutor } from '@just-us/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import {
+  earliestLiveStartOnSql,
+  seatTestColumnsOf,
+  termSeatsOnWithOpenFirstTermSql,
+} from '../../indiana/resolve/open-first-term-allowance-sql.js';
 import {
   QA_VOTER_CHAMBER_MISMATCH_KINDS,
   type QaVoterChamberMismatch,
@@ -96,13 +103,13 @@ export async function readVoterChamberMismatches(
            and not exists (select 1 from terms t
                             where t.legislator_id = p.legislator_id and t.removed_at is null
                               and t.chamber = v.chamber
-                              -- M2-14 D1, as heldSeatOnWithOpenFirstTerm: the legislator's earliest
-                              -- live term is open-ended backwards (derived start dates); end_on bounds.
-                              and (t.start_on <= v.voted_on
-                                   or t.start_on = (select min(e.start_on) from terms e
-                                                     where e.legislator_id = t.legislator_id
-                                                       and e.removed_at is null))
-                              and (t.end_on is null or v.voted_on <= t.end_on))
+                              -- M2-14 D1 narrowed by M2-21, as heldSeatOnWithOpenFirstTerm
+                              and ${termSeatsOnWithOpenFirstTermSql(
+                                seatTestColumnsOf('t', {
+                                  earliestStartOn: earliestLiveStartOnSql('t'),
+                                  votedOn: sql`v.voted_on`,
+                                }),
+                              )})
          group by 1, 2, 3, 4, 5, 6`,
     mismatchRowSchema,
   );

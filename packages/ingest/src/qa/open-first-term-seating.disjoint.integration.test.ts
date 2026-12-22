@@ -2,7 +2,8 @@
  * M2-17 tester: `indiana-open-first-term-seating` and `indiana-voter-chamber-mismatch` must partition
  * the non-strict positions: every live position that fails the strict seat test is in exactly one of
  * the two sets. Probed on the day boundaries of one legislator's term, with a re-dated (removed)
- * derived row in the history.
+ * derived row in the history. M2-21: the live term is derived (open backwards) by default; a
+ * published live term grants no allowance, so its early positions move to the mismatch set.
  */
 import {
   districts,
@@ -13,7 +14,7 @@ import {
   votePositions,
   votes,
 } from '@just-us/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useIsolatedTestDatabase } from '../federal/testing/isolated-test-database.js';
 import { collectQaReport } from './collect-qa-report.js';
@@ -58,7 +59,7 @@ describe('open-first-term seating versus voter-chamber mismatch', () => {
       })
       .returning({ id: legislators.id });
     legislatorId = person?.id ?? '';
-    // The backfill's shape: derived row removed, published row live (closed 2027-01-01).
+    // A re-dated shape: the earlier derived row removed, a derived row live (closed 2027-01-01).
     await database.db.insert(terms).values([
       {
         legislatorId,
@@ -75,11 +76,19 @@ describe('open-first-term seating versus voter-chamber mismatch', () => {
         chamber: 'senate',
         startOn: '2026-11-04',
         endOn: '2027-01-01',
-        startSource: 'published',
+        startSource: 'derived',
         sourceRef: 'openstates:current_role',
       },
     ]);
   });
+
+  /** The backfill's shape (M2-17): the live row's start is published. */
+  async function publishLiveStart(): Promise<void> {
+    await database.db
+      .update(terms)
+      .set({ startSource: 'published' })
+      .where(and(eq(terms.legislatorId, legislatorId), isNull(terms.removedAt)));
+  }
 
   async function vote(input: {
     readonly key: string;
@@ -133,7 +142,7 @@ describe('open-first-term seating versus voter-chamber mismatch', () => {
       expect.objectContaining({
         legislatorSlug: 'invented-senator',
         termStartOn: '2026-11-04',
-        termStartSource: 'published',
+        termStartSource: 'derived',
         earliestVotedOn: '2026-11-03',
         latestVotedOn: '2026-11-03',
       }),
@@ -149,5 +158,36 @@ describe('open-first-term seating versus voter-chamber mismatch', () => {
       expect.objectContaining({ termStartOn: '2026-11-04', positions: 1 }),
     ]);
     expect(report.voterChamberMismatches).toEqual([]);
+  });
+
+  it('M2-21: a published live start grants no allowance; the early positions are mismatches, still a partition', async () => {
+    await publishLiveStart();
+    await vote({ key: 'v:inside-removed', votedOn: '2026-06-01', chamber: 'senate' });
+    await vote({ key: 'v:before', votedOn: '2026-11-03', chamber: 'senate' });
+    await vote({ key: 'v:first-day', votedOn: '2026-11-04', chamber: 'senate' });
+    await vote({ key: 'v:last-day', votedOn: '2027-01-01', chamber: 'senate' });
+    await vote({ key: 'v:day-after', votedOn: '2027-01-02', chamber: 'senate' });
+
+    const report = await collectQaReport({ db: database.db, clock: { now: () => NOW } });
+
+    const seating = report.openFirstTermSeatings.reduce((sum, entry) => sum + entry.positions, 0);
+    const mismatched = report.voterChamberMismatches.reduce(
+      (sum, entry) => sum + entry.positions,
+      0,
+    );
+    const strict = 2;
+    expect(seating).toBe(0);
+    expect(report.openFirstTermSeatingTotals).toEqual({ positions: 0, votes: 0, legislators: 0 });
+    // inside-removed, before and day-after.
+    expect(mismatched).toBe(3);
+    expect(seating + mismatched + strict).toBe(5);
+    expect(report.voterChamberMismatches).toEqual([
+      expect.objectContaining({
+        legislatorSlug: 'invented-senator',
+        kind: 'not-seated',
+        positions: 3,
+        votes: 3,
+      }),
+    ]);
   });
 });

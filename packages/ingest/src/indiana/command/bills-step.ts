@@ -633,7 +633,15 @@ function withUnloadedRoster(
         terms:
           draft.seat === null
             ? []
-            : [{ chamber: draft.seat.chamber, startOn: termStartOn, endOn: null }],
+            : [
+                // loadPeople opens a seat with the database default, a derived start (M2-17).
+                {
+                  chamber: draft.seat.chamber,
+                  startOn: termStartOn,
+                  endOn: null,
+                  startSource: 'derived',
+                },
+              ],
         slug: null,
       }),
     );

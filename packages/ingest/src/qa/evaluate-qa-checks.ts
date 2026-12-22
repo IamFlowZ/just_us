@@ -388,7 +388,7 @@ function indianaVoterChamberMismatch(report: QaReportSections): QaCheck {
 
 /**
  * M2-17: live Indiana positions seated only through the open-first-term allowance (warn), with the
- * split of live open Indiana terms by start source.
+ * split of live open Indiana terms by start source. M2-21: only a derived earliest start qualifies.
  */
 function indianaOpenFirstTermSeating(report: QaReportSections): QaCheck {
   // Distinct totals from SQL: groups share roll calls, so their vote counts cannot be summed.
@@ -400,7 +400,7 @@ function indianaOpenFirstTermSeating(report: QaReportSections): QaCheck {
     'indiana-open-first-term-seating',
     report.openFirstTermSeatings.length > 0 || totals.positions > 0 ? 'warn' : 'pass',
     `${counted(totals.positions, 'position', 'positions')} on ${counted(totals.votes, 'vote', 'votes')} (${counted(totals.legislators, 'legislator', 'legislators')}) seated only through the open-first-term allowance; open Indiana terms: ${count(starts.published)} published starts, ${count(starts.derived)} derived`,
-    "no live Indiana position is seated only because its legislator's earliest term counts as open backwards",
+    "no live Indiana position is seated only because its legislator's earliest term, whose start is derived, counts as open backwards",
   );
 }
 

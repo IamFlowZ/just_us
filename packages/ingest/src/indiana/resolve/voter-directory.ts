@@ -3,8 +3,13 @@
  * by name keys in three tiers, built once per run from `legislators` (their `raw.other_names`) and
  * `terms`. Pure: the loader reads the rows, this module only indexes and matches.
  */
-import type { Chamber } from '@just-us/db';
+import type { Chamber, TermDateSource } from '@just-us/db';
 import { normalizeNameKey } from '../map/names.js';
+import {
+  earliestStartOn,
+  termSeatsOn,
+  termSeatsOnWithOpenFirstTerm,
+} from './open-first-term-allowance.js';
 
 /**
  * One live (not removed) term. `endOn` is the inclusive last day in office, null while the seat is
@@ -14,6 +19,8 @@ export interface VoterDirectoryTerm {
   readonly chamber: Chamber;
   readonly startOn: string;
   readonly endOn: string | null;
+  /** M2-17/M2-21: who set startOn; only a derived earliest start is open-ended backwards. */
+  readonly startSource: TermDateSource;
 }
 
 /** One legislator as the resolver sees it. */
@@ -197,39 +204,28 @@ export function findEntryByLegislatorId(
 
 /** True when one of the entry's live terms held a seat in `chamber` on `date` ('YYYY-MM-DD'). */
 export function heldSeatOn(entry: VoterDirectoryEntry, chamber: Chamber, date: string): boolean {
-  return entry.terms.some(
-    (term) =>
-      term.chamber === chamber &&
-      term.startOn <= date &&
-      (term.endOn === null || date <= term.endOn),
-  );
+  return entry.terms.some((term) => term.chamber === chamber && termSeatsOn(term, date));
 }
 
 /**
- * The chamber rule's seat test (M2-14 §3.2, D1). Like {@link heldSeatOn}, except that the
- * legislator's earliest live term overall is open-ended backwards when it is in `chamber`: its
- * `startOn` is ignored, its `endOn` still bounds. Term starts are derived (map/term-dates.ts), so a
- * database first synced after an election starts every term on the day after it, though the member
- * may have sat long before; the first term known is the one whose start we cannot trust. A later term
- * (a chamber mover's second chamber) keeps its start, so a mover's House id on a Senate vote before
- * the move is still rejected. The QA check `indiana-voter-chamber-mismatch` applies the same rule.
- * The presiding-officer elimination keeps {@link heldSeatOn}: a member seated after the vote must not
- * count there.
+ * The chamber rule's seat test (M2-14 §3.2, D1; narrowed by M2-21). Like {@link heldSeatOn}, except
+ * that the legislator's earliest live term overall is open-ended backwards when it is in `chamber`
+ * and its start is derived: its `startOn` is ignored, its `endOn` still bounds. A derived start is a
+ * sync lower bound (map/term-dates.ts): a database first synced after an election starts every term
+ * on the day after it, though the member may have sat long before. A published start is a date Open
+ * States states, so it keeps its start. A later term (a chamber mover's second chamber) keeps its
+ * start too, so a mover's House id on a Senate vote before the move is still rejected. The rule lives
+ * in `open-first-term-allowance.ts`; the QA checks use its SQL twin. The presiding-officer
+ * elimination keeps {@link heldSeatOn}: a member seated after the vote must not count there.
  */
 export function heldSeatOnWithOpenFirstTerm(
   entry: VoterDirectoryEntry,
   chamber: Chamber,
   date: string,
 ): boolean {
-  const earliestStartOn = entry.terms.reduce<string | null>(
-    (earliest, term) => (earliest === null || term.startOn < earliest ? term.startOn : earliest),
-    null,
-  );
+  const earliest = earliestStartOn(entry.terms);
   return entry.terms.some(
-    (term) =>
-      term.chamber === chamber &&
-      (term.startOn === earliestStartOn || term.startOn <= date) &&
-      (term.endOn === null || date <= term.endOn),
+    (term) => term.chamber === chamber && termSeatsOnWithOpenFirstTerm(term, earliest, date),
   );
 }
 

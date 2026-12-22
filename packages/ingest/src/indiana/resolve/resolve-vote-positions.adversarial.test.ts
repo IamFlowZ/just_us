@@ -32,11 +32,11 @@ function member(
 const MOVE_DAY = '2024-11-06';
 /** House until 2024-11-05, Senate from 2024-11-06 (name: Mover, also the House member's family name). */
 const MOVER = member('mover', 'Morgan', 'Mover', [
-  { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05' },
-  { chamber: 'senate', startOn: MOVE_DAY, endOn: null },
+  { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05', startSource: 'derived' },
+  { chamber: 'senate', startOn: MOVE_DAY, endOn: null, startSource: 'derived' },
 ]);
 const OTHER_SENATOR_MOVER = member('mover2', 'Pat', 'Mover', [
-  { chamber: 'senate', startOn: '2022-11-09', endOn: null },
+  { chamber: 'senate', startOn: '2022-11-09', endOn: null, startSource: 'derived' },
 ]);
 const directory = buildVoterDirectory([MOVER, OTHER_SENATOR_MOVER]);
 
@@ -125,10 +125,10 @@ describe('collisions after a correction', () => {
 
   it('a corrected position colliding with a genuine one makes both unresolved', () => {
     const pat = member('pat', 'Pat', 'Walker', [
-      { chamber: 'senate', startOn: '2020-01-01', endOn: null },
+      { chamber: 'senate', startOn: '2020-01-01', endOn: null, startSource: 'derived' },
     ]);
     const wrong = member('wrong', 'Wes', 'Walker', [
-      { chamber: 'house', startOn: '2020-01-01', endOn: null },
+      { chamber: 'house', startOn: '2020-01-01', endOn: null, startSource: 'derived' },
     ]);
     const resolutions = resolveVotePositions(
       buildVoterDirectory([pat, wrong]),

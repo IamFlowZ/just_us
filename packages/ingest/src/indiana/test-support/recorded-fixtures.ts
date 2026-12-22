@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { TermDateSource } from '@just-us/db';
 import {
   createHttpClient,
   createSecret,
@@ -248,10 +249,11 @@ export function recordedDigestEdgeBill(
 /**
  * A directory from the recorded roster, as the loader would build it after a first sync: one entry
  * per legislator with a synthetic legislator id `L:<person id>`, its seat's chamber, and one open
- * term from `termStartOn`.
+ * term from `termStartOn` whose start source is `termStartSource` (default 'derived', a sync lower bound).
  */
 export function recordedDirectoryEntries(
   termStartOn = '2025-11-18',
+  termStartSource: TermDateSource = 'derived',
 ): readonly VoterDirectoryEntry[] {
   return recordedCurrentPeople().flatMap((person): VoterDirectoryEntry[] => {
     const mapped = mapPerson(person, 'current');
@@ -268,7 +270,17 @@ export function recordedDirectoryEntries(
         familyName: mapped.draft.row.familyName,
         otherNames: person.other_names.map((otherName) => otherName.name),
         chambers: seat === null ? [] : [seat.chamber],
-        terms: seat === null ? [] : [{ chamber: seat.chamber, startOn: termStartOn, endOn: null }],
+        terms:
+          seat === null
+            ? []
+            : [
+                {
+                  chamber: seat.chamber,
+                  startOn: termStartOn,
+                  endOn: null,
+                  startSource: termStartSource,
+                },
+              ],
         slug: null,
       },
     ];

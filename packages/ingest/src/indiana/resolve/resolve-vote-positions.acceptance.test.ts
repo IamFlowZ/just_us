@@ -26,7 +26,7 @@ const ADAMS: VoterDirectoryEntry = {
   familyName: 'Adams',
   otherNames: [],
   chambers: ['house'],
-  terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+  terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null, startSource: 'derived' }],
   slug: null,
 };
 const BAKER: VoterDirectoryEntry = {
@@ -37,7 +37,7 @@ const BAKER: VoterDirectoryEntry = {
   familyName: 'Baker',
   otherNames: [],
   chambers: ['house'],
-  terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+  terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null, startSource: 'derived' }],
   slug: null,
 };
 const CLARK: VoterDirectoryEntry = {
@@ -48,7 +48,7 @@ const CLARK: VoterDirectoryEntry = {
   familyName: 'Clark',
   otherNames: [],
   chambers: ['house'],
-  terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+  terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null, startSource: 'derived' }],
   slug: null,
 };
 const HOUSE_DIRECTORY = buildVoterDirectory([ADAMS, BAKER, CLARK]);
