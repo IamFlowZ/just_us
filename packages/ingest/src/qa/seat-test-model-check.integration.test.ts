@@ -183,6 +183,14 @@ function modelCategory(scenario: Scenario, votedOn: string): Category {
     : 'mismatch';
 }
 
+/** The looked-up or inserted value, or a thrown error naming what was missing. */
+function found<T>(value: T | undefined, what: string): T {
+  if (value === undefined) {
+    throw new Error(`seat-test model check: no ${what}`);
+  }
+  return value;
+}
+
 describe('QA seat checks agree with the resolver model (M2-21)', () => {
   const expected = new Map<string, { category: Category; hasLiveTerms: boolean; label: string }>();
   let report: Awaited<ReturnType<typeof collectQaReport>>;
@@ -195,7 +203,7 @@ describe('QA seat checks agree with the resolver model (M2-21)', () => {
       .where(
         and(eq(legislativeSessions.level, 'state'), eq(legislativeSessions.identifier, '2026')),
       );
-    const sessionId = session?.id ?? '';
+    const sessionId = found(session?.id, 'the state 2026 session (seedAll)');
     const districtIds = new Map(
       (await database.db.select({ id: districts.id, code: districts.code }).from(districts)).map(
         (row) => [row.code, row.id] as const,
@@ -217,11 +225,14 @@ describe('QA seat checks agree with the resolver model (M2-21)', () => {
             isActive: true,
           })
           .returning({ id: legislators.id });
-        const legislatorId = person?.id ?? '';
+        const legislatorId = found(person?.id, `the inserted legislator ${slug}`);
         for (const term of scenario.terms) {
           await database.db.insert(terms).values({
             legislatorId,
-            districtId: districtIds.get(term.districtCode) ?? '',
+            districtId: found(
+              districtIds.get(term.districtCode),
+              `district ${term.districtCode} (seedAll)`,
+            ),
             chamber: term.chamber,
             startOn: term.startOn,
             endOn: term.endOn,
@@ -244,7 +255,7 @@ describe('QA seat checks agree with the resolver model (M2-21)', () => {
           })
           .returning({ id: votes.id });
         await database.db.insert(votePositions).values({
-          voteId: vote?.id ?? '',
+          voteId: found(vote?.id, `the inserted vote v:${slug}`),
           legislatorId,
           voterKey: slug,
           voterName: slug,

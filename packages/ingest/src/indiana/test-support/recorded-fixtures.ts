@@ -3,7 +3,6 @@
  * (client/fixtures) parsed into DTOs, a replaying Open States client, and a voter directory built
  * from the recorded roster.
  */
-
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TermDateSource } from '@just-us/db';
