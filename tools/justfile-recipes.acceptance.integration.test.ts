@@ -274,7 +274,9 @@ describe('the board recipes through the real board tool', () => {
         cwd: REPO_ROOT,
         timeout: TIMEOUT_MS,
       });
-      expect(stdout).toMatch(/^BACKLOG \(\d+\)/m);
+      // Empty columns are skipped by the renderer (an empty backlog is a normal state near launch),
+      // so assert on the one column that always has cards once anything has shipped.
+      expect(stdout).toMatch(/^DONE \(\d+\)/m);
     },
     TIMEOUT_MS,
   );
