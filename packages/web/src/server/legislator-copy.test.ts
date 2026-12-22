@@ -219,7 +219,7 @@ describe('sentences', () => {
     );
     expect(officialWebsiteLinkText('Todd Young')).toBe("Todd Young's official website");
     expect(SEAT_DATE_NOTE).toBe(
-      'This is the earliest date in our records for this seat. They may have served longer.',
+      'This is the earliest date our records show them holding this seat without a break. They may have served longer.',
     );
     expect(AUTHORITY_SENTENCE).toBe(
       'If something here looks wrong, the official website above is the authority.',
