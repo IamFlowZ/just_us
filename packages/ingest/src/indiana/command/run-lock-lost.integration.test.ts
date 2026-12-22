@@ -19,7 +19,10 @@ import {
 import type { OpenStatesClient } from '../client/open-states-client.js';
 import type { OpenStatesBillsQuery } from '../client/urls.js';
 import { INDIANA_INGEST_SCOPES } from '../constants.js';
-import { createFakeOpenStates } from '../test-support/fake-open-states.js';
+import {
+  createFakeOpenStates,
+  type FakeOpenStatesOptions,
+} from '../test-support/fake-open-states.js';
 import { type HarnessRunOptions, runHarnessedIngest } from '../test-support/ingest-harness.js';
 import { recordedBills, recordedRosterSlice } from '../test-support/recorded-fixtures.js';
 import { INDIANA_INGEST_ADVISORY_LOCK_KEY } from './run-indiana-ingest.js';
@@ -77,7 +80,11 @@ describe('ingest indiana when the run lock is lost (M1-16)', () => {
   });
 
   /** A full run whose fake client calls `onPage` before each response. */
-  function run(onPage: (pageNumber: number) => Promise<void>, extra: Partial<HarnessRunOptions>) {
+  function run(
+    onPage: (pageNumber: number) => Promise<void>,
+    extra: Partial<HarnessRunOptions>,
+    fake: FakeOpenStatesOptions = {},
+  ) {
     return runHarnessedIngest(database.db, {
       now: NOW,
       flags: { full: true, session: '2026' },
@@ -88,6 +95,7 @@ describe('ingest indiana when the run lock is lost (M1-16)', () => {
             bills: sessionPages,
             currentPeople: TWO_PAGE_ROSTER,
             knownPeople: [],
+            ...fake,
           }).client,
           onPage,
         ),
@@ -96,7 +104,10 @@ describe('ingest indiana when the run lock is lost (M1-16)', () => {
   }
 
   /** The unlocked core with a fake run lock lost just before the `losingPage`-th response. */
-  async function runLosingLockAt(losingPage: number): Promise<unknown> {
+  async function runLosingLockAt(
+    losingPage: number,
+    fake: FakeOpenStatesOptions = {},
+  ): Promise<unknown> {
     const lock = createFakeRunLock(INDIANA_INGEST_ADVISORY_LOCK_KEY);
     return run(
       async (pageNumber) => {
@@ -105,6 +116,7 @@ describe('ingest indiana when the run lock is lost (M1-16)', () => {
         }
       },
       { lockLost: lock.signal },
+      fake,
     ).catch((error: unknown) => error);
   }
 
@@ -159,6 +171,22 @@ describe('ingest indiana when the run lock is lost (M1-16)', () => {
     expectLockLostRow(people);
     expect(people.counts).toMatchObject({ fetched: 50, inserted: 0, deactivated: 0 });
     expect(await database.db.select({ id: legislators.id }).from(legislators)).toEqual([]);
+  });
+
+  it('people: a mid-roster stop records failedByKind summing to failed (M1-08 S2)', async () => {
+    const failure = await runLosingLockAt(3, {
+      invalidCurrentPeople: [
+        { index: 50, openstatesId: 'ocd-person/broken', updatedAt: null, issues: [] },
+      ],
+    });
+    expect(failure).toBeInstanceOf(IngestRunLockLostError);
+    const people = (await runRows()).find((row) => row.scope === INDIANA_INGEST_SCOPES.people);
+    expect(people?.status).toBe('failed');
+    expect(people?.counts).toMatchObject({
+      fetched: 51,
+      failed: 1,
+      failedByKind: { 'record-schema': 1 },
+    });
   });
 
   it('bills: stops at the next bill, keeps the first page loaded and counted, writes no watermark', async () => {

@@ -81,6 +81,23 @@ interface RosterProgress {
   failed: number;
 }
 
+/**
+ * The roster tallies as run counts. Every failed person failed its schema, so `failedByKind` sums to
+ * `failed` (M1-08 S2), as on the complete-roster path.
+ */
+function rosterProgressCounts(
+  progress: Readonly<RosterProgress>,
+): Pick<IndianaPeopleRunCounts, 'fetched' | 'skipped' | 'failed' | 'failedByKind'> {
+  return {
+    fetched: progress.fetched,
+    skipped: progress.skipped,
+    failed: progress.failed,
+    ...optionalRunCounts({
+      failureKinds: Array.from({ length: progress.failed }, () => PERSON_SCHEMA_FAILURE_KIND),
+    }),
+  };
+}
+
 async function fetchCurrentRoster(
   context: StepContext,
   progress: RosterProgress,
@@ -229,12 +246,11 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
     };
   } catch (error) {
     const stop = classifyIngestStop(error);
-    // M1-16: a step stopped mid-roster (a lost run lock, a quota stop) keeps what it had fetched.
-    const stoppedCounts = {
+    // M1-16: a step stopped mid-roster (a lost run lock, a quota stop) keeps what it had fetched;
+    // once the roster is complete, `counts` already carries it.
+    const stoppedCounts: IndianaPeopleRunCounts = {
       ...counts,
-      fetched: Math.max(counts.fetched, progress.fetched),
-      skipped: Math.max(counts.skipped, progress.skipped),
-      failed: Math.max(counts.failed, progress.failed),
+      ...(counts === EMPTY_PEOPLE_COUNTS ? rosterProgressCounts(progress) : {}),
       apiRequests: dependencies.requestMeter.stepRequests(),
     };
     const message =
