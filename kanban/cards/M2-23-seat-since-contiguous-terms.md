@@ -1,0 +1,33 @@
+---
+id: M2-23
+title: "\"In this seat since\" spans contiguous same-seat terms (federal per-Congress terms, Indiana role splits)"
+milestone: M2
+status: backlog
+depends_on: [M2-21]
+branch: null
+approvals:
+  design: null
+  final: null
+created: 2026-12-22
+updated: 2026-12-22
+---
+## Goal
+The legislator page shows the start of the term in effect today (`legislator-page-model.ts` ~207–210, 327). Federal terms
+are stored one per Congress (`member-mapper.ts:126` sets the start, `member-loader.ts:236` closes the previous one), so
+once `ingest federal --congress 120` runs on 2027-01-03 every re-elected member's page will read "In this seat since
+January 3, 2027" although we hold their 2025 term too. Indiana role splits (Mike Young SD-35, roles split 2022-07-27 if
+ever stored) have the same shape. Found in M2-21 review.
+
+Make the read model take the earliest start of the chain of contiguous live terms in the same chamber and district
+(end_on + 1 day = next start_on, or an open end followed by the next start), falling back to the current term's start;
+revise `SEAT_DATE_NOTE` (M2-06 copy) and the M2-03 methodology item (as reworded by M2-21) so both say what the page shows;
+pin with a scenario holding 2025 and 2027 federal terms. **Must ship before 2027-01-03** (the 120th Congress ingest).
+
+## Acceptance criteria
+- [ ] A member with contiguous 119th and 120th terms shows the 119th start; a member who changed seats shows the new seat's start.
+- [ ] A gap (lost a term, returned later) is not bridged.
+- [ ] `SEAT_DATE_NOTE` and the methodology item match the page's rule; parity/plain-language tests pass.
+- [ ] Build test on the scenario; no change to page weight budgets.
+
+## Log
+- 2026-12-22 filed from M2-21 review (major finding on copy accuracy).
