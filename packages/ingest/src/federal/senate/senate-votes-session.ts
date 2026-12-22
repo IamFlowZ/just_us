@@ -506,6 +506,7 @@ export async function runSenateVotesSession(
       const result = await processItem<SenateVoteItemOutcome>({
         key,
         logger,
+        lockLost: deps.lockLost,
         run: async () => {
           const outcome = await deps.senateGov.getRollCallVote(
             congress,

@@ -3,6 +3,7 @@
  * runs. `runSenateVotesForCongress` is what the federal command runs (every begun session, newest
  * first); `runSenateVotesStep` runs one session and stays for the step harness and dev use.
  */
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import {
   type CrosswalkRunCounts,
   runLegislatorCrosswalk,
@@ -136,6 +137,8 @@ export async function runSenateVotesForCongress(
   const newestFirst = sessionsToIngest(options.congress, new Date(deps.clock.now())).toReversed();
   const sessions: StepReport<SenateVotesRunCounts>[] = [];
   for (const session of newestFirst) {
+    // M1-16: a session that failed on a lost run lock must not be followed by another one.
+    throwIfRunLockLost(deps.lockLost);
     sessions.push(
       await runSenateVotesSession(deps, {
         congress: options.congress,

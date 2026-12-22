@@ -22,6 +22,7 @@ import { classifyItemError, SourceUnavailableError } from '../../common/errors.j
 import { failureKindOf } from '../../common/failure-kinds.js';
 import type { ItemResult, ItemTag } from '../../common/item-results.js';
 import { logRejectedUrls } from '../../common/rejected-url.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { resolveSince } from '../../common/watermark.js';
 import { type CongressSession, sessionsToIngest, sessionYear } from '../calendar.js';
@@ -233,6 +234,7 @@ async function walkItem(run: SessionRun, item: HouseVoteListItem): Promise<void>
     previous: run.results,
     holdWatermarkAt: startDate,
     logger: run.deps.logger,
+    lockLost: run.deps.lockLost,
     run: () => loadListedVote(run, item, run.stored.get(sourceId)),
   });
   run.results.push(result);
@@ -352,6 +354,8 @@ async function probeClerk(run: SessionRun): Promise<void> {
   const highest = (await deps.reader.maxStoredRollCall(run.sessionId, run.session)) ?? 0;
   const year = sessionYear(run.congress, run.session);
   for (let roll = highest + 1; roll <= highest + CLERK_MAX_PROBES_PER_RUN; roll += 1) {
+    // M1-16: the probe fetches before processItem; a lost run lock stops it before the request.
+    throwIfRunLockLost(deps.lockLost);
     const url = clerkRollCallUrl(year, roll);
     const sourceId = houseVoteSourceId(run.congress, run.session, roll);
     let fetched: HttpResult<ClerkRollCall> | undefined;
@@ -372,6 +376,7 @@ async function probeClerk(run: SessionRun): Promise<void> {
       previous: run.results,
       holdWatermarkAt: null,
       logger: deps.logger,
+      lockLost: deps.lockLost,
       run: async () => {
         if (outcome === undefined) {
           throw fetchError;
@@ -465,6 +470,7 @@ export async function runHouseVotesStep(
   const sessions = sessionsToIngest(options.congress, new Date(deps.clock.now()));
   const reports: StepReport[] = [];
   for (const session of sessions) {
+    throwIfRunLockLost(deps.lockLost);
     const scope = houseVotesScope(options.congress, session);
     const previousWatermark = await deps.runs.lastSuccessfulWatermark(FEDERAL_SOURCE, scope);
     const since = resolveSince({

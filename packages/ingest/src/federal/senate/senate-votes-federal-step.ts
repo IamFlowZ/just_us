@@ -81,7 +81,13 @@ export const senateVotesStep: SenateVotesStep = async ({
   options,
 }) => {
   const deps = createSenateVotesDependencies(
-    { db: database, http, logger: dependencies.logger, clock: dependencies.clock },
+    {
+      db: database,
+      http,
+      logger: dependencies.logger,
+      clock: dependencies.clock,
+      lockLost: dependencies.lockLost,
+    },
     { dryRun: options.dryRun },
   );
   const outcome = await runSenateVotesForCongress(deps, {

@@ -213,6 +213,7 @@ async function executeBillsStep(
             previous: results,
             holdWatermarkAt: null,
             logger: deps.logger,
+            lockLost: deps.lockLost,
             run: async () => {
               const cosponsorDetails = await cosponsorDetailsFor(deps, bill, storedBill);
               const loaded = await deps.writer.loadPartialBill(
@@ -288,6 +289,7 @@ async function executeBillsStep(
             previous: results,
             holdWatermarkAt: request.hold,
             logger: deps.logger,
+            lockLost: deps.lockLost,
             run: () =>
               hydrateBill(deps, {
                 key: request.key,
@@ -337,6 +339,7 @@ async function executeBillsStep(
               previous: results,
               holdWatermarkAt: null,
               logger: deps.logger,
+              lockLost: deps.lockLost,
               run: () =>
                 hydrateBill(deps, {
                   key: candidate.key,

@@ -51,6 +51,11 @@ export interface SenateVotesDependencies {
   readonly logger: Logger;
   /** M1-12. Where invariant refusals are announced (menu-lost-votes, menu-unavailable). */
   readonly operationalEvents: OperationalEventHook;
+  /**
+   * M1-16: the federal run lock's signal (from `ingest federal`'s dependencies); each roll call and
+   * each session checks it, so a run that lost its lock stops writing at the next item.
+   */
+  readonly lockLost?: AbortSignal | undefined;
 }
 
 /** The inputs of {@link createSenateVotesDependencies}. */
@@ -62,6 +67,8 @@ export interface SenateVotesContext {
   readonly clock: Clock;
   /** M1-12. Default: a hook with one logging sink over `logger`, stamped by `clock`. */
   readonly operationalEvents?: OperationalEventHook | undefined;
+  /** M1-16: the federal run lock's signal; undefined without a lock (a dry run, tests). */
+  readonly lockLost?: AbortSignal | undefined;
 }
 
 /**
@@ -91,5 +98,6 @@ export function createSenateVotesDependencies(
     operationalEvents:
       context.operationalEvents ??
       createOperationalEventHook({ clock, sinks: [createLoggingOperationalEventSink(logger)] }),
+    lockLost: context.lockLost,
   };
 }

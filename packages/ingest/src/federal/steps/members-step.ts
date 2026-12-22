@@ -57,6 +57,7 @@ async function executeMembersStep(
           previous: results,
           holdWatermarkAt: null,
           logger: deps.logger,
+          lockLost: deps.lockLost,
           run: async () => {
             const detail = await deps.congressGov.getMember(bioguideId);
             const mapped = mapMember(detail.value, {
