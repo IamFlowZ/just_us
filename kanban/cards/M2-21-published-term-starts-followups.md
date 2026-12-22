@@ -2,7 +2,7 @@
 id: M2-21
 title: Use published term starts in vote resolution, QA and the legislator page
 milestone: M2
-status: review
+status: done
 depends_on: [M2-17]
 branch: card/M2-21-published-term-starts
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-22
     note: "'consider everything approved' (2026-12-19) blanket approval; option (i) chosen by the orchestrator; the §3.5 methodology wording is public copy and is listed for Dakota's confirmation."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; tester no defects; reviewer approve with fixes, fixes applied (5b5896c, 7932fd2)."
 created: 2026-12-21
 updated: 2026-12-22
 ---
@@ -39,3 +42,4 @@ M2-17 design open question 3 (2026-12-21).
 - 2026-12-22 implementation done (517f8ce..eaa3449); check green except the pre-existing board test (empty backlog), fixed on main. Deviations: bills-step dry-run literal, insertTestTerm startSource option, twin-terms acceptance expects the derived twin. Moved to testing.
 - 2026-12-22 testing done (bacee24): no defects; model-vs-Postgres check over 130 adversarial positions, truth table rows 10–16, end-to-end published-start-before-vote fixture run (position kept via name agreement, flagged not-seated in QA, idempotent), seat-date note pinned on derived/federal pages, §3.5 copy pinned verbatim. check exit 0 (8,202 / 2,631 / 72). Moved to review.
 - 2026-12-22 review: approve with fixes. Major: the page shows the current term's start, not the earliest we hold (federal per-Congress terms will show 2027-01-03 after the 120th ingest) → first methodology sentence reworded to "the start of the current term we hold for that seat"; the structural fix (chain contiguous same-seat terms, revise SEAT_DATE_NOTE) is card M2-23, due before 2027-01-03. Two nits. Fix pass sent.
+- 2026-12-22 fix pass done; design docs amended (M2-21 §3.5, M2-14 §3.2a, M2-03 V17/accuracy list); merged --no-ff as 90c4567; worktree and branch removed (test db drop pending: the tester's trailing check still holds it). Main check to follow when the machine is idle.
