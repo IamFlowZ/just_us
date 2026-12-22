@@ -22,7 +22,10 @@ import {
 } from '@just-us/db/testing';
 import { count } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { insertReadModelScenario } from '../../testing/read-model-scenario.js';
+import {
+  insertReadModelScenario,
+  SCENARIO_LEGISLATOR_SLUGS,
+} from '../../testing/read-model-scenario.js';
 import {
   createTestWebLoginRole,
   dropTestWebLoginRole,
@@ -110,7 +113,8 @@ describe('readSitePages', () => {
       bills: pages.bills.length,
       votes: pages.votes.length,
     }).toEqual(await countRows(testDatabase.db));
-    expect(pages.legislators.length).toBe(7);
+    // One page per scenario legislator (M2-23 added the CD-04 member).
+    expect(pages.legislators.length).toBe(Object.keys(SCENARIO_LEGISLATOR_SLUGS).length);
     expect(pages.votes.length).toBe(3);
   });
 
