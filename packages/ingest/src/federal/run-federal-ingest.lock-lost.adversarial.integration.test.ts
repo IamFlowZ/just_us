@@ -54,11 +54,6 @@ function stableRow(row: object): Readonly<Record<string, unknown>> {
   );
 }
 
-async function stableSnapshot(table: PgTable): Promise<readonly string[]> {
-  const rows: readonly object[] = await database.db.select().from(table);
-  return rows.map((row) => JSON.stringify(stableRow(row))).toSorted();
-}
-
 function withHooks(
   deps: FederalDependencies,
   onGetBill: (fetchNumber: number) => Promise<void>,
