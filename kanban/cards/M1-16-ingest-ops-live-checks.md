@@ -2,7 +2,7 @@
 id: M1-16
 title: "Ingest ops live checks: --rate 15000 timing and cross-process Indiana lock"
 milestone: M1
-status: implementation
+status: testing
 depends_on: [M1-13]
 branch: card/M1-16-ingest-lock-signal
 approvals:
@@ -38,3 +38,4 @@ Inline (2026-12-22): (1) thread the run lock's AbortSignal (M2-18 `INGEST_RUN_LO
 - 2026-12-20 added from the M2-18 review: thread the run's AbortSignal into each ingest step's item loop so a lost run lock marks the in-flight `ingest_runs` row failed (today only the process exit code and stderr carry `INGEST_RUN_LOCK_LOST`).
 - 2026-12-21 from the M2-17 review: `run-term-history.ts` also ignores the lost-lock signal mid-run (writes continue, run row says succeeded, exit 1); cover both Indiana commands when threading the AbortSignal.
 - 2026-12-22 moved to implementation (items 1–2); worktree `.claude/worktrees/M1-16-ingest-lock-signal`, test db `justus_m1_16_test`.
+- 2026-12-22 items 1–2 implemented (997710f..b47a14d): `throwIfRunLockLost` helper threaded through indiana (per step/person/bill/batch), term-history (per fetch/write) and federal (per item, loops stop); in-flight run → failed `INGEST_RUN_LOCK_LOST`, partial counts kept, no watermark; cross-process CLI test with a test-only replay-fetch preload (`--import`, `JUST_US_TEST_REPLAY_DIRECTORY`, gate file), ~43 s. People step now records partial counts on a stop. check exit 0 (8,178). Moved to testing.
