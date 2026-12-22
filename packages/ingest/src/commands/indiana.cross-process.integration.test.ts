@@ -17,7 +17,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ingestRuns, seedAll } from '@just-us/db';
+import { type IngestRun, ingestRuns, seedAll } from '@just-us/db';
 import { asc } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { INGEST_ERROR_CODES } from '../common/errors.js';
@@ -140,8 +140,11 @@ async function waitForRunLock(first: Started): Promise<readonly number[]> {
   throw new Error(`the first ingest did not take the run lock within ${LOCK_WAIT_LIMIT_MILLIS} ms`);
 }
 
+/** The columns of `ingest_runs` this test compares. */
+type RunRow = Pick<IngestRun, 'scope' | 'status' | 'error'>;
+
 /** Polls until the first run's sessions row is `running`; returns every row at that moment. */
-async function waitForRunningSessionsRow() {
+async function waitForRunningSessionsRow(): Promise<readonly RunRow[]> {
   for (let waited = 0; waited < ROW_WAIT_LIMIT_MILLIS; waited += LOCK_WAIT_POLL_MILLIS) {
     const rows = await runRows();
     if (
@@ -156,7 +159,7 @@ async function waitForRunningSessionsRow() {
   );
 }
 
-function runRows() {
+function runRows(): Promise<readonly RunRow[]> {
   return database.db
     .select({ scope: ingestRuns.scope, status: ingestRuns.status, error: ingestRuns.error })
     .from(ingestRuns)

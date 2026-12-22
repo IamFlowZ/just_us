@@ -96,15 +96,23 @@ export async function runLockHolderPids(
 }
 
 /**
+ * Only databases named `*_test` (TEST_DATABASE_NAME_SUFFIX): the kill can never reach
+ * `justus_production` or the dev database, even if the helper is handed the wrong pool.
+ */
+const TEST_DATABASE_NAME_PATTERN = String.raw`'%\_test'`;
+
+/**
  * Terminates the backend holding session advisory lock `lockKey` in the pool's database through a
- * separate pooled connection, and returns how many backends were terminated (1 when a run holds it).
+ * separate pooled connection, and returns how many backends were terminated (1 when a run holds it;
+ * 0 outside a `*_test` database).
  */
 export async function terminateRunLockHolder(
   pool: DatabaseHandle['pool'],
   lockKey: number,
 ): Promise<number> {
   const result = await pool.query<{ readonly terminated: boolean }>(
-    `select pg_terminate_backend(pid) as terminated from pg_locks where ${RUN_LOCK_HOLDERS_WHERE}`,
+    `select pg_terminate_backend(pid) as terminated from pg_locks
+      where ${RUN_LOCK_HOLDERS_WHERE} and current_database() like ${TEST_DATABASE_NAME_PATTERN}`,
     [...lockKeyParameters(lockKey)],
   );
   return result.rows.filter((row) => row.terminated).length;
