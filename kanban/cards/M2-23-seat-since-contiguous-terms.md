@@ -2,7 +2,7 @@
 id: M2-23
 title: "\"In this seat since\" spans contiguous same-seat terms (federal per-Congress terms, Indiana role splits)"
 milestone: M2
-status: backlog
+status: research
 depends_on: [M2-21]
 branch: null
 approvals:
@@ -31,3 +31,4 @@ pin with a scenario holding 2025 and 2027 federal terms. **Must ship before 2027
 
 ## Log
 - 2026-12-22 filed from M2-21 review (major finding on copy accuracy).
+- 2026-12-22 M2-21 merged; moved to research.
