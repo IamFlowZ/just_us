@@ -148,3 +148,42 @@ swap_current_release() {
   ln -sfn "releases/$1" "$temporary"
   mv -fT "$temporary" "$JUST_US_SITE_DIR/current"
 }
+
+# first_built_page <client_dir> <type>: the first index.html under <client_dir>/<type> in sorted
+# order, or nothing (status 0) when that directory is missing. The sorted listing goes to a scratch
+# file and head reads the file. Never `find | sort | head -n 1`: head exits after one line, sort is
+# killed by SIGPIPE (141) once its output passes the pipe buffer (64 KiB; 4,009 bill pages did), and
+# pipefail + set -e end the caller (M2-22). Errors are checked explicitly because a $( ) caller runs
+# this without errexit. LC_ALL=C: byte order, so the box and a laptop pick the same page.
+first_built_page() {
+  local client_dir="$1" type="$2" listing status=0
+  [[ -d "$client_dir/$type" ]] || return 0
+  listing="$(mktemp)"
+  { find "$client_dir/$type" -name index.html -type f | LC_ALL=C sort >"$listing"; } || status=$?
+  if [[ "$status" -eq 0 ]]; then
+    head -n 1 "$listing" || status=$?
+  fi
+  rm -f -- "${listing:?}"
+  return "$status"
+}
+
+# EC2 public DNS names (the Elastic IP's hostname before a domain exists) end in this suffix.
+readonly EC2_HOSTNAME_SUFFIX=".amazonaws.com"
+
+# www_site_address <host>: the Caddyfile's WWW_SITE_ADDRESS for SITE_ADDRESS=<host> (M2-22). Prints
+# www.<host> only for a registrable apex (exactly one dot, no colon, not all digits), where the www
+# CNAME exists. Prints nothing for a subdomain (staging.just-us.fyi has no www. record), an IP literal,
+# localhost or an EC2 hostname: Caddy would retry a certificate for a www. name with no DNS forever.
+# An empty value adds no second site address.
+www_site_address() {
+  local host="$1" without_dots
+  # The named cases document the hosts we meet; the one-dot rule below excludes most of them anyway.
+  case "$host" in
+    "" | localhost | *.localhost | www.* | *"$EC2_HOSTNAME_SUFFIX" | *:*) return 0 ;;
+    *[!0-9.]*) ;;
+    *) return 0 ;; # digits and dots only: an IPv4 literal
+  esac
+  without_dots="${host//./}"
+  [[ $((${#host} - ${#without_dots})) -eq 1 ]] || return 0
+  printf 'www.%s' "$host"
+}

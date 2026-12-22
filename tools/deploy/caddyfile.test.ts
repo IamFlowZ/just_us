@@ -44,7 +44,9 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
   it('serves static pages from the current release with try_files for directory-format pages', () => {
     expect(withoutComments).toContain('root * {$SITE_DIR:/srv/just-us/site}/current/client');
     expect(withoutComments).toContain('try_files {path} {path}/index.html');
-    expect(withoutComments).toContain('@trailingSlash path_regexp trailing ^(/[^\\\\]+)/$');
+    expect(withoutComments).toContain('@trailingSlash path_regexp trailing ^(/[^\\\\?#\\s]+)/$');
+    expect(withoutComments).toContain('@oddTrailingSlash path_regexp ^/.*[?#\\s].*/$');
+    expect(withoutComments).toContain('redir @oddTrailingSlash https://{hostport}/ 308');
     expect(withoutComments).toContain('redir @trailingSlash https://{hostport}{re.trailing.1} 308');
   });
 
@@ -69,6 +71,23 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     expect(withoutComments).toContain('error @badMethods 405');
     expect(withoutComments).toContain('order error before redir');
     expect(withoutComments).not.toMatch(/^\s*email\b/m);
+  });
+
+  it('redirects www to the apex (M2-22): an optional second address, matched first, query dropped', () => {
+    expect(withoutComments).toContain('{$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {');
+    expect(withoutComments).toContain('@wwwHost host www.{$SITE_ADDRESS:localhost}');
+    expect(withoutComments).toMatch(
+      /@wwwOddPath \{\s*host www\.\{\$SITE_ADDRESS:localhost\}\s*path_regexp \[\?#\\s\]\s*\}/,
+    );
+    const wwwRedirect = 'redir @wwwOddPath https://{$SITE_ADDRESS:localhost}/ 308';
+    expect(withoutComments).toContain(wwwRedirect);
+    expect(withoutComments.indexOf(wwwRedirect)).toBeLessThan(
+      withoutComments.indexOf('redir @wwwHost https://{$SITE_ADDRESS:localhost}{path} 308'),
+    );
+    const firstRedirect = withoutComments.search(/^\s*redir /m);
+    expect(withoutComments.indexOf(wwwRedirect)).toBe(
+      withoutComments.indexOf('redir', firstRedirect),
+    );
   });
 
   it('falls back to tls internal until an ACME e-mail exists', () => {

@@ -51,13 +51,6 @@ page_url() {
   printf '%s' "${relative:-/}"
 }
 
-# The first built page under client/$1, or nothing when the release has no such directory (find on a
-# missing directory exits non-zero, which pipefail would turn into a silent exit of the script).
-first_page() {
-  [[ -d "$client_dir/$1" ]] || return 0
-  find "$client_dir/$1" -name index.html -type f | sort | head -n 1
-}
-
 check_page() {
   local label="$1" path="$2" status content_type cache
   status="$(request page "$base_url$path")"
@@ -78,7 +71,7 @@ else
   fail "lookup: the release has no lookup/index.html"
 fi
 for type in legislators bills votes; do
-  page="$(first_page "$type")"
+  page="$(first_built_page "$client_dir" "$type")"
   if [[ -n "$page" ]]; then
     check_page "$type" "$(page_url "$page")"
   else
@@ -87,7 +80,10 @@ for type in legislators bills votes; do
 done
 
 # S1: hashed assets are immutable.
-asset="$(grep -o '/_astro/[^"]*' "$client_dir/index.html" | head -n 1 || true)"
+# Matches go to a file before head reads one (no early-closing consumer under pipefail, M2-22). grep
+# exits 1 when nothing matches; that is acceptable here because the empty result is reported as FAIL.
+grep -o '/_astro/[^"]*' "$client_dir/index.html" >"$scratch/assets" || true
+asset="$(head -n 1 "$scratch/assets")"
 if [[ -n "$asset" ]]; then
   request asset "$base_url$asset" >/dev/null
   cache="$(header asset Cache-Control)"
@@ -143,7 +139,12 @@ else
 fi
 if command -v journalctl >/dev/null 2>&1; then
   sleep 1
-  if journalctl --no-pager -o cat --since "@$trace_started" SYSLOG_IDENTIFIER=just-us-web 2>/dev/null | grep -q PROBE; then
+  # The journal goes to a file first: in `journalctl | grep -q` grep exits at the first match, a
+  # journal past the pipe buffer then dies of SIGPIPE, and pipefail would turn the match into a PASS.
+  # A journalctl failure means the journal was never read, so the privacy check fails (M2-22 review).
+  if ! journalctl --no-pager -o cat --since "@$trace_started" SYSLOG_IDENTIFIER=just-us-web >"$scratch/journal" 2>/dev/null; then
+    fail "TRACE journal scan: journalctl failed, so the probe marker could not be checked"
+  elif grep -q PROBE "$scratch/journal"; then
     fail "TRACE probe marker found in the web journal"
   else
     pass "TRACE probe marker absent from the web journal"

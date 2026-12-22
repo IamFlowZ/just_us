@@ -17,6 +17,8 @@ const NETWORK = `just-us-caddy-test-${SUFFIX}`;
 const UPSTREAM = `just-us-caddy-upstream-${SUFFIX}`;
 const CADDY = `just-us-caddy-under-test-${SUFFIX}`;
 const HOST_NAME = CADDY;
+/** A network alias of the Caddy container, so the www redirect can be exercised end to end. */
+const WWW_HOST_NAME = `www.${CADDY}`;
 const CALL_TIMEOUT_MS = 90_000;
 
 const hasImage = (image: string): boolean =>
@@ -50,7 +52,7 @@ const specs = JSON.parse(process.argv[1]);
 (async () => {
   const out = [];
   for (const spec of specs) {
-    const res = await fetch(base + spec.path, { method: spec.method ?? 'GET', headers: spec.headers ?? {}, body: spec.body, redirect: 'manual' });
+    const res = await fetch((spec.url ?? base) + spec.path, { method: spec.method ?? 'GET', headers: spec.headers ?? {}, body: spec.body, redirect: 'manual' });
     out.push({ status: res.status, headers: Object.fromEntries(res.headers), body: (await res.text()).slice(0, 400) });
   }
   const hits = process.argv[2] === 'nohits' ? [] : await (await fetch('http://${UPSTREAM}:4321/__hits')).json();
@@ -98,6 +100,8 @@ function askRawMethods(probes: readonly { path: string; method: string }[]): {
 }
 
 interface Probe {
+  /** Origin to ask instead of https://HOST_NAME. */
+  readonly url?: string;
   readonly path: string;
   readonly method?: string;
   readonly headers?: Record<string, string>;
@@ -174,6 +178,23 @@ describe.skipIf(!hasImage(CADDY_IMAGE))(
       const result = validate(base);
       expect(`${result.stdout}${result.stderr}`).toContain('Valid configuration');
     });
+
+    it.each([
+      ['set (a registered domain)', ['WWW_SITE_ADDRESS=www.staging.example.org']],
+      ['empty (an EC2 hostname)', ['WWW_SITE_ADDRESS=']],
+      [
+        'set with an ACME e-mail as CADDY_TLS',
+        ['WWW_SITE_ADDRESS=www.staging.example.org', 'CADDY_TLS=ops@example.invalid'],
+      ],
+    ])('with WWW_SITE_ADDRESS %s (M2-22)', (_label, extra) => {
+      const result = validate([...base, ...extra]);
+      expect(`${result.stdout}${result.stderr}`).toContain('Valid configuration');
+    });
+
+    it('as compose.local.yml runs it: SITE_ADDRESS=localhost, no WWW_SITE_ADDRESS', () => {
+      const result = validate(['SITE_ADDRESS=localhost', 'CADDY_TLS=internal']);
+      expect(`${result.stdout}${result.stderr}`).toContain('Valid configuration');
+    });
   },
 );
 
@@ -217,12 +238,16 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
       CADDY,
       '--network',
       NETWORK,
+      '--network-alias',
+      WWW_HOST_NAME,
       '-v',
       `${join(REPOSITORY_ROOT, 'deploy/caddy/Caddyfile')}:/etc/caddy/Caddyfile:ro`,
       '-v',
       `${siteRoot}:/site:ro`,
       '-e',
       `SITE_ADDRESS=${HOST_NAME}`,
+      '-e',
+      `WWW_SITE_ADDRESS=${WWW_HOST_NAME}`,
       '-e',
       'CADDY_TLS=internal',
       '-e',
@@ -268,6 +293,39 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(out[3]).toMatchObject({ status: 200, body: 'LOOKUP-FORM' });
     expect(out[4]).toMatchObject({ status: 404 });
     expect(out[4]?.body).toBe('NOT-FOUND-PAGE');
+    expect(hits).toEqual([]);
+  });
+
+  it('redirects www to the apex with 308, path kept and query dropped, before anything reaches Node (M2-22)', () => {
+    const www = `https://${WWW_HOST_NAME}`;
+    const { out, hits } = ask([
+      { url: www, path: '/bills/us/119/hr/1?utm=1' },
+      { url: www, path: '/' },
+      { url: www, path: '/lookup/results', method: 'POST', body: 'a=b' },
+    ]);
+    expect(out[0]?.status).toBe(308);
+    expect(out[0]?.headers['location']).toBe(`https://${HOST_NAME}/bills/us/119/hr/1`);
+    expect(out[1]?.headers['location']).toBe(`https://${HOST_NAME}/`);
+    expect(out[2]?.status).toBe(308);
+    expect(out[2]?.headers['location']).toBe(`https://${HOST_NAME}/lookup/results`);
+    expect(hits).toEqual([]);
+  });
+
+  it('a decoded ?, # or space never reaches a Location: www and trailing-slash redirects go to the bare root (M2-22 review)', () => {
+    const www = `https://${WWW_HOST_NAME}`;
+    const oddPaths = ['/foo%3Faddress=1%20Main%20St', '/foo%23address', '/foo%20Main%20St'];
+    const { out, hits } = ask([
+      ...oddPaths.map((path) => ({ url: www, path })),
+      ...oddPaths.map((path) => ({ path: `${path}/` })),
+      { url: www, path: '/foo%3Fa=1/' },
+    ]);
+    expect(out).toHaveLength(oddPaths.length * 2 + 1);
+    for (const answer of out) {
+      expect(answer.status).toBe(308);
+      const location = answer.headers['location'] ?? '';
+      expect(location).toBe(`https://${HOST_NAME}/`);
+      expect(location).not.toMatch(/[?#\s]/);
+    }
     expect(hits).toEqual([]);
   });
 
