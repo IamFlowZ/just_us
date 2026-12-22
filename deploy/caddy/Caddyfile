@@ -33,6 +33,9 @@
 # WWW_SITE_ADDRESS is www.<SITE_ADDRESS> for a registered domain and empty otherwise (localhost, an
 # EC2 hostname: no www. name resolves there, so a certificate for it could only fail). Written by
 # just-us-set-site-address; empty adds no second address, so no placeholder name is ever served.
+# Caddy splices {$WWW_SITE_ADDRESS} into the file as raw text and tokenises it: a stray space, brace
+# or second name would change the site block. Only just-us-set-site-address writes it (from
+# www_site_address in just-us-lib.sh); never edit it by hand in host.env.
 {$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip
@@ -58,6 +61,14 @@
 	# www → the apex (M2-22), permanent, 308 so a POST stays a POST. The path is kept and the query
 	# dropped, as the trailing-slash redirect does (M2-09 privacy). First of the redirects, so the apex
 	# applies its own rules after the hop. Matches nothing when WWW_SITE_ADDRESS is empty.
+	# {path} is the DECODED path: /foo%3Faddress=1%20Main%20St would become a Location with a real
+	# query (?address=1 Main St). A path holding ?, # or whitespace once decoded goes to the bare root
+	# instead (M2-22 review). Same-directive redirects run in file order, so this one is checked first.
+	@wwwOddPath {
+		host www.{$SITE_ADDRESS:localhost}
+		path_regexp [?#\s]
+	}
+	redir @wwwOddPath https://{$SITE_ADDRESS:localhost}/ 308
 	@wwwHost host www.{$SITE_ADDRESS:localhost}
 	redir @wwwHost https://{$SITE_ADDRESS:localhost}{path} 308
 
@@ -75,7 +86,11 @@
 	# Open-redirect guard (M2-10 review): the target is absolute on this site's own host, so a path like
 	# //evil.com/ or /\evil.com/ (which browsers read as //evil.com) can never leave the site, and a
 	# backslash anywhere in the path never matches. {hostport} is the Host this site block matched.
-	@trailingSlash path_regexp trailing ^(/[^\\]+)/$
+	# {re.trailing.1} is decoded too: a path holding ?, # or whitespace once decoded never feeds the
+	# Location (it would become a real query, fragment or raw space); it goes to the bare root (M2-22).
+	@oddTrailingSlash path_regexp ^/.*[?#\s].*/$
+	redir @oddTrailingSlash https://{hostport}/ 308
+	@trailingSlash path_regexp trailing ^(/[^\\?#\s]+)/$
 	redir @trailingSlash https://{hostport}{re.trailing.1} 308
 
 	handle /lookup/results {

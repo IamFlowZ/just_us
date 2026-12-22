@@ -311,6 +311,24 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits).toEqual([]);
   });
 
+  it('a decoded ?, # or space never reaches a Location: www and trailing-slash redirects go to the bare root (M2-22 review)', () => {
+    const www = `https://${WWW_HOST_NAME}`;
+    const oddPaths = ['/foo%3Faddress=1%20Main%20St', '/foo%23address', '/foo%20Main%20St'];
+    const { out, hits } = ask([
+      ...oddPaths.map((path) => ({ url: www, path })),
+      ...oddPaths.map((path) => ({ path: `${path}/` })),
+      { url: www, path: '/foo%3Fa=1/' },
+    ]);
+    expect(out).toHaveLength(oddPaths.length * 2 + 1);
+    for (const answer of out) {
+      expect(answer.status).toBe(308);
+      const location = answer.headers['location'] ?? '';
+      expect(location).toBe(`https://${HOST_NAME}/`);
+      expect(location).not.toMatch(/[?#\s]/);
+    }
+    expect(hits).toEqual([]);
+  });
+
   it('a trailing-slash redirect drops the query string (intentional: M2-09 privacy)', () => {
     // Ruled intentional in the fix pass: a query is never carried forward to a canonical page URL.
     const { out } = ask([{ path: '/bills/us/119/hr/1/?utm=1' }]);
