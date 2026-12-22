@@ -20,6 +20,7 @@ import {
   describeQuotaStop,
   finishStepRun,
   type StepContext,
+  throwIfStepLockLost,
 } from './ingest-context.js';
 
 /** What the sessions step returns; `mapping` is null only when it stopped on quota. */
@@ -57,6 +58,8 @@ export async function runSessionsStep(context: StepContext): Promise<SessionsSte
     for (const issue of mapping.issues) {
       dependencies.logger.warn({ issue }, 'Open States session mapping issue');
     }
+    // M1-16: the one item is the session list's transaction; a lost run lock stops before it.
+    throwIfStepLockLost(context);
     const loaded = context.dryRun ? null : await loadSessions(dependencies.db, mapping);
     const counts: IndianaSessionsRunCounts = {
       ...EMPTY_SESSIONS_COUNTS,

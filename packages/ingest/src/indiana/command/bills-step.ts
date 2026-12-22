@@ -67,6 +67,7 @@ import {
   recordStepProgress,
   runStoreOf,
   type StepContext,
+  throwIfStepLockLost,
 } from './ingest-context.js';
 import { readObservationWindow } from './people-step.js';
 
@@ -490,6 +491,7 @@ async function readApiBills(
         }
       }
       for (const item of page.items) {
+        throwIfStepLockLost(context);
         add(tally, { fetched: 1 });
         if (!item.ok) {
           recordFailure(
@@ -548,6 +550,7 @@ async function readBulkBills(
     recordFailure(context, tally, failure, null);
   }
   for (const [index, record] of assembly.records.entries()) {
+    throwIfStepLockLost(context);
     add(tally, { fetched: 1 });
     await processBillRecord(
       context,
@@ -569,6 +572,7 @@ async function hydrateReferencedPeople(
   const { db, openStates, logger } = context.dependencies;
   const drafts: LegislatorDraft[] = [];
   for (let start = 0; start < personIds.length; start += OPENSTATES_MAX_PERSON_IDS_PER_REQUEST) {
+    throwIfStepLockLost(context);
     const ids = personIds.slice(start, start + OPENSTATES_MAX_PERSON_IDS_PER_REQUEST);
     for await (const page of openStates.listPeople({ kind: 'ids', ids })) {
       for (const item of page.items) {
@@ -598,6 +602,7 @@ async function hydrateReferencedPeople(
   if (drafts.length === 0) {
     return 0;
   }
+  throwIfStepLockLost(context);
   const { existingSlugBySourceId, takenSlugs } = await readLegislatorSlugs(db);
   await loadPeople(db, {
     drafts,
@@ -605,6 +610,7 @@ async function hydrateReferencedPeople(
     window: await readObservationWindow(db, nowOf(context)),
     mode: 'referenced',
     deactivateMissing: false,
+    lockLost: context.lockLost,
   });
   return drafts.length;
 }
@@ -754,7 +760,8 @@ function withOptionalCounts(
 /**
  * Runs `indiana:bills:{session}`. A quota stop ends it `stopped` (run row failed with
  * OPENSTATES_QUOTA_STOP, no watermark) after the DB-only re-resolution; other errors finish the
- * run `failed` and propagate.
+ * run `failed` and propagate. A lost run lock (M1-16) is one of them: it is checked before every
+ * bill, hydration batch and the re-resolution, and the row keeps the counts reached so far.
  */
 export async function runBillsStep(
   context: StepContext,
@@ -827,6 +834,8 @@ export async function runBillsStep(
       }
       logger.warn({ stop }, 'Open States quota reached; stopping cleanly');
     }
+    // M1-16: the re-resolution pass writes too; a run that lost its lock fails before it.
+    throwIfStepLockLost(context);
     if (context.dryRun) {
       unresolvedVoterNames = topEntries(
         [...tally.unresolvedNames.values()],

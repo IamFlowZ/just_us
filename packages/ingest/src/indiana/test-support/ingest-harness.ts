@@ -35,6 +35,8 @@ export interface HarnessRunOptions {
   readonly logger?: Logger;
   /** When given, runs as the CLI does: under the run-level advisory lock (M1-09 R1). */
   readonly pool?: DatabaseHandle['pool'];
+  /** M1-16: a stand-in for the run lock's signal, for the unlocked core (ignored with `pool`). */
+  readonly lockLost?: AbortSignal;
 }
 
 /** A finished run with what the test may inspect. */
@@ -84,7 +86,7 @@ export async function runHarnessedIngest(
   };
   const report =
     options.pool === undefined
-      ? await runIndianaIngest(dependencies, flags.value)
+      ? await runIndianaIngest(dependencies, flags.value, options.lockLost)
       : await runLockedIndianaIngest(options.pool, dependencies, flags.value);
   return { report, replay, meter };
 }

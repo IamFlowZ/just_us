@@ -29,6 +29,7 @@ import {
   INDIANA_RUN_SOURCE,
   nowOf,
   type StepContext,
+  throwIfStepLockLost,
 } from './ingest-context.js';
 
 /** The failure kind of a person record that failed its schema (the bills step's 'record-schema'). */
@@ -73,19 +74,27 @@ interface RosterFetch {
   readonly totalItems: number;
 }
 
-async function fetchCurrentRoster(context: StepContext): Promise<RosterFetch> {
+/** Mutable roster tallies, local to one people step: what a step that stops early still reports. */
+interface RosterProgress {
+  fetched: number;
+  skipped: number;
+  failed: number;
+}
+
+async function fetchCurrentRoster(
+  context: StepContext,
+  progress: RosterProgress,
+): Promise<RosterFetch> {
   const { openStates, logger } = context.dependencies;
   const drafts: LegislatorDraft[] = [];
-  let fetched = 0;
-  let skipped = 0;
-  let failed = 0;
   let totalItems = 0;
   for await (const page of openStates.listPeople({ kind: 'current' })) {
     totalItems = page.totalItems;
     for (const item of page.items) {
-      fetched += 1;
+      throwIfStepLockLost(context);
+      progress.fetched += 1;
       if (!item.ok) {
-        failed += 1;
+        progress.failed += 1;
         logger.warn(
           { openstatesId: item.error.openstatesId, issues: item.error.issues },
           'Open States person failed its schema; not loaded',
@@ -94,7 +103,7 @@ async function fetchCurrentRoster(context: StepContext): Promise<RosterFetch> {
       }
       const mapped = mapPerson(item.value, 'current');
       if (mapped.kind === 'skipped') {
-        skipped += 1;
+        progress.skipped += 1;
         continue;
       }
       for (const issue of mapped.draft.issues) {
@@ -103,7 +112,7 @@ async function fetchCurrentRoster(context: StepContext): Promise<RosterFetch> {
       drafts.push(mapped.draft);
     }
   }
-  return { drafts, fetched, skipped, failed, totalItems };
+  return { drafts, ...progress, totalItems };
 }
 
 function latestUpdatedAt(drafts: readonly LegislatorDraft[]): Date | null {
@@ -122,8 +131,9 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
   const scope = INDIANA_INGEST_SCOPES.people;
   const runId = await beginStepRun(context, scope, null);
   let counts: IndianaPeopleRunCounts = EMPTY_PEOPLE_COUNTS;
+  const progress: RosterProgress = { fetched: 0, skipped: 0, failed: 0 };
   try {
-    const roster = await fetchCurrentRoster(context);
+    const roster = await fetchCurrentRoster(context, progress);
     const minimum = dependencies.minimumRosterSize ?? MINIMUM_CURRENT_ROSTER_SIZE;
     const expected = roster.totalItems - roster.skipped;
     const complete = roster.drafts.length === expected && roster.drafts.length >= minimum;
@@ -145,6 +155,7 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
       }),
     };
     if (!context.dryRun) {
+      throwIfStepLockLost(context);
       const window = await readObservationWindow(dependencies.db, nowOf(context));
       const { existingSlugBySourceId, takenSlugs } = await readLegislatorSlugs(dependencies.db);
       const outcome = await loadPeople(dependencies.db, {
@@ -153,6 +164,7 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
         window,
         mode: 'current',
         deactivateMissing: complete,
+        lockLost: context.lockLost,
       });
       const termsClosed = Object.values(outcome.termsClosed).reduce((sum, value) => sum + value, 0);
       counts = {
@@ -215,7 +227,14 @@ export async function runPeopleStep(context: StepContext): Promise<PeopleStepRes
     };
   } catch (error) {
     const stop = classifyIngestStop(error);
-    const stoppedCounts = { ...counts, apiRequests: dependencies.requestMeter.stepRequests() };
+    // M1-16: a step stopped mid-roster (a lost run lock, a quota stop) keeps what it had fetched.
+    const stoppedCounts = {
+      ...counts,
+      fetched: Math.max(counts.fetched, progress.fetched),
+      skipped: Math.max(counts.skipped, progress.skipped),
+      failed: Math.max(counts.failed, progress.failed),
+      apiRequests: dependencies.requestMeter.stepRequests(),
+    };
     const message =
       stop === null ? describeErrorForRun(error) : describeQuotaStop(stop, dependencies.budget);
     await finishStepRun(context, runId, {
