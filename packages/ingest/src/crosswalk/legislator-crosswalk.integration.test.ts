@@ -3,6 +3,7 @@ import { useTestDatabase } from '@just-us/db/testing';
 import type { FetchFunction } from '@just-us/shared';
 import { asc } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { createFakeRunLock, LOCK_LOST_RUN_ERROR_PREFIX } from '../common/testing/run-lock-loss.js';
 import { cvcMemberDataUrl } from '../federal/senate/senate-gov-urls.js';
 import {
   createSenateVotesDependencies,
@@ -198,5 +199,41 @@ describe('runLegislatorCrosswalk', () => {
     expect(report.counts).toMatchObject({ inserted: 17, updated: 0 });
     expect(await crosswalkIdentifiers()).toEqual([]);
     expect(await testDatabase.db.select().from(ingestRuns)).toEqual([]);
+  });
+
+  // M1-16: a lock lost during the identifier write.
+  it('fails the row with INGEST_RUN_LOCK_LOST and keeps the counts of what was written', async () => {
+    await insertFederalLegislators(testDatabase.db);
+    const lock = createFakeRunLock(0x4a55_0104);
+    const base = createSenateVotesDependencies(
+      {
+        db: testDatabase.db,
+        http: createTestHttpClient(replayFixtures()),
+        logger: createCapturingLogger().logger,
+        clock,
+        lockLost: lock.signal,
+      },
+      { dryRun: false },
+    );
+    const report = await runLegislatorCrosswalk({
+      ...base,
+      writer: {
+        ...base.writer,
+        applyIdentifierPlan: async (plan) => {
+          const applied = await base.writer.applyIdentifierPlan(plan);
+          lock.lose();
+          return applied;
+        },
+      },
+    });
+
+    expect(report.status).toBe('failed');
+    expect(report.counts.inserted).toBeGreaterThan(0);
+    const [row] = await testDatabase.db
+      .select({ status: ingestRuns.status, error: ingestRuns.error, counts: ingestRuns.counts })
+      .from(ingestRuns);
+    expect(row?.status).toBe('failed');
+    expect(row?.error?.startsWith(LOCK_LOST_RUN_ERROR_PREFIX)).toBe(true);
+    expect(row?.counts).toEqual(report.counts);
   });
 });

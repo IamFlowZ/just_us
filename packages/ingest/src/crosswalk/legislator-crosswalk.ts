@@ -83,6 +83,8 @@ export async function runLegislatorCrosswalk(
     since: undefined,
   });
   const logger = deps.logger.child({ scope: CROSSWALK_SCOPE });
+  // M1-16: what the failed row records; the real counts once the write has happened.
+  let countsSoFar: CrosswalkRunCounts = ZERO_CROSSWALK_COUNTS;
   try {
     const cvc = await deps.senateGov.getCvcMemberData();
     if (cvc.kind === 'not-found') {
@@ -105,10 +107,9 @@ export async function runLegislatorCrosswalk(
       mapping.desired,
     );
     const plan = planIdentifierWrites(mapping.desired, existing);
-    // M1-16: a lock lost during the fetches stops before the write; one lost during it fails the row.
+    // M1-16: a lock lost during the fetches stops before the write.
     throwIfRunLockLost(deps.lockLost);
     const applied = await deps.writer.applyIdentifierPlan(plan);
-    throwIfRunLockLost(deps.lockLost);
 
     for (const conflict of plan.conflicts) {
       logger.warn(
@@ -146,6 +147,9 @@ export async function runLegislatorCrosswalk(
         failureKinds: plan.conflicts.map(() => RECORDED_FAILURE_KINDS.identifierConflict),
       }),
     };
+    countsSoFar = counts;
+    // A lock lost during the write fails the row, which keeps the counts of what was written.
+    throwIfRunLockLost(deps.lockLost);
     await deps.runs.finish(runId, { status: 'succeeded', counts, watermark: null, error: null });
     logger.info({ counts }, 'Identifier crosswalk finished');
     return {
@@ -160,7 +164,7 @@ export async function runLegislatorCrosswalk(
     logger.error({ err: error }, 'Identifier crosswalk failed');
     await deps.runs.finish(runId, {
       status: 'failed',
-      counts: ZERO_CROSSWALK_COUNTS,
+      counts: countsSoFar,
       watermark: null,
       error: describeErrorForRun(error),
     });
@@ -168,7 +172,7 @@ export async function runLegislatorCrosswalk(
       scope: CROSSWALK_SCOPE,
       status: 'failed',
       since: undefined,
-      counts: ZERO_CROSSWALK_COUNTS,
+      counts: countsSoFar,
       watermark: null,
       error: serializeError(error),
     };
