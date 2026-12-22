@@ -1,7 +1,8 @@
 # M2-10 §7.3. Static pages from the current release; only the on-demand route reaches Node.
 # Environment (host.env through the caddy.service drop-in, or compose.local.yml): SITE_ADDRESS,
 # CADDY_TLS (internal | <acme e-mail>), ACME_CA, HSTS_MAX_AGE, JUST_US_ENVIRONMENT, optional
-# WEB_UPSTREAM and SITE_DIR.
+# WEB_UPSTREAM and SITE_DIR. Every one is read as {$VAR} (substituted when the file is adapted);
+# none as a runtime {env.VAR} placeholder (M2-24).
 #
 # No global `email`: with input 4 unanswered it would have no argument and Caddy refuses the file.
 # The ACME contact travels in `tls {$CADDY_TLS}` instead (`tls <e-mail>` = automatic HTTPS with that
@@ -50,7 +51,11 @@
 		Cross-Origin-Opener-Policy same-origin
 		-Server
 	}
-	@staging expression `{env.JUST_US_ENVIRONMENT} == "staging"`
+	# Decided at adapt time ({$VAR}), never at request time ({env.VAR}): on the box the adapt runs in
+	# `caddy reload` (ExecReload, which gets host.env) but requests are served by the main process, whose
+	# environment is whatever it started with. {env.*} left staging indexable on 2026-12-22 (M2-24).
+	# Quoted so an empty or unset value adapts to `"" == "staging"` (false), not a syntax error.
+	@staging expression `"{$JUST_US_ENVIRONMENT}" == "staging"`
 	header @staging X-Robots-Tag "noindex, nofollow"
 
 	# TRACE/TRACK echo the request (headers, possibly an address in a body) and are never needed:

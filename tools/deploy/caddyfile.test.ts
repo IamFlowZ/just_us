@@ -66,6 +66,14 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     expect(withoutComments).toContain('header @staging X-Robots-Tag "noindex, nofollow"');
   });
 
+  it('decides the staging noindex header at adapt time, and reads no runtime {env.*} placeholder (M2-24)', () => {
+    // {env.*} resolves in Caddy's main process, which on the box may never have had host.env.
+    expect(withoutComments).toContain(
+      '@staging expression `"{$JUST_US_ENVIRONMENT}" == "staging"`',
+    );
+    expect(withoutComments).not.toContain('{env.');
+  });
+
   it('answers TRACE and TRACK with 405, and has no global email directive', () => {
     expect(withoutComments).toContain('@badMethods method TRACE TRACK');
     expect(withoutComments).toContain('error @badMethods 405');
