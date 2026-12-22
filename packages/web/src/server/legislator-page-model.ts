@@ -43,6 +43,7 @@ import type {
 } from './read-models/legislator-page-view.js';
 import type { SponsorshipRole } from './read-models/sponsorship-roles.js';
 import type { IsoDate } from './read-models/view-primitives.js';
+import { heldSeatSince } from './seat-held-since.js';
 import { TRUNCATION_MARK, truncateAtWord } from './truncate-at-word.js';
 
 /** Vote descriptions (nominations, en bloc lists, D15) are cut at a word boundary; the vote page has the full text. */
@@ -62,7 +63,12 @@ export const DEFAULT_LINK_TARGETS: LinkTargets = publishedLinkBuilders();
 
 /** Where the legislator stands relative to the build date. Derived from terms only (not is_active; §9). */
 export type SeatStatus =
-  | { readonly kind: 'serving'; readonly term: LegislatorTermView }
+  | {
+      readonly kind: 'serving';
+      readonly term: LegislatorTermView;
+      /** heldSeatSince(terms, term): the earliest start of the unbroken same-seat run (M2-23). */
+      readonly heldSince: IsoDate;
+    }
   | { readonly kind: 'incoming'; readonly term: LegislatorTermView }
   | { readonly kind: 'former'; readonly term: LegislatorTermView }
   | { readonly kind: 'no-seat-on-record' };
@@ -197,6 +203,8 @@ function maxBy<Item>(items: readonly Item[], key: (item: Item) => string): Item 
  * Pure, total and deterministic. In order: a term covering the date (latest start wins) is
  * serving; else the earliest future term is incoming; else the latest-ended past term is former;
  * else no-seat-on-record. ISO dates compare correctly as strings. `endOn` is inclusive.
+ * A serving status carries `heldSince`, the earliest start of the unbroken same-seat run that ends
+ * in the serving term (heldSeatSince, M2-23), so the page and the index share one value.
  */
 export function selectSeatStatus(
   terms: readonly LegislatorTermView[],
@@ -207,7 +215,7 @@ export function selectSeatStatus(
     (term) => term.startOn,
   );
   if (serving !== undefined) {
-    return { kind: 'serving', term: serving };
+    return { kind: 'serving', term: serving, heldSince: heldSeatSince(terms, serving) };
   }
   const future = terms.filter((term) => term.startOn > asOfDate);
   const incoming = future.reduce<LegislatorTermView | undefined>(
@@ -324,7 +332,7 @@ function detailsOf(view: LegislatorPageView, seat: SeatStatus): readonly DetailR
   const seatRows = ((): readonly DetailRow[] => {
     switch (seat.kind) {
       case 'serving':
-        return [date('In this seat since', term.startOn)];
+        return [date('In this seat since', seat.heldSince)];
       case 'incoming':
         return [date('Takes this seat on', term.startOn)];
       case 'former':

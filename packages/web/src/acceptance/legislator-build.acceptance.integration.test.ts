@@ -224,6 +224,11 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
         [SCENARIO_LEGISLATOR_SLUGS.stateRepresentative, '2024-11-06'],
         [SCENARIO_LEGISLATOR_SLUGS.federalRepresentative, '2025-01-03'],
         [SCENARIO_LEGISLATOR_SLUGS.federalSenator, '2025-01-03'],
+        // M2-23: the 2023, 2025 and 2027 CD-04 terms chain on any build date (before 2027-01-03
+        // the 119th serves, from then the 120th); the 2019 term lies past a gap and never joins.
+        [SCENARIO_LEGISLATOR_SLUGS.reelectedFederalRepresentative, '2023-01-03'],
+        // M2-23: a chamber mover whose House term ends the day before the Senate term: no chain.
+        [SCENARIO_LEGISLATOR_SLUGS.closedThenOpenLegislator, '2022-11-09'],
       ] as const) {
         const page = new JSDOM(readText(site, `legislators/${slug}/index.html`) ?? '').window
           .document;

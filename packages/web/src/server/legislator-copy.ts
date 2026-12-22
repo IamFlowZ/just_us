@@ -196,7 +196,7 @@ export function asSentence(text: string): string {
 }
 
 export const SEAT_DATE_NOTE =
-  'This is the earliest date in our records for this seat. They may have served longer.';
+  'This is the earliest date our records show them holding this seat without a break. They may have served longer.';
 
 export const NO_SEAT_STATUS_TRAIL =
   'is not in office now. Our records do not show which seat they held.';

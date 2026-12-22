@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadLegislatorFixture } from '../testing/legislator-page-fixtures.js';
 import { formatDocumentTitle, MAX_DOCUMENT_TITLE_CHARACTERS } from './document-title.js';
 import { WEB_ERROR_CODES, WebStoredDataInvalidError } from './errors.js';
+import { SEAT_DATE_NOTE } from './legislator-copy.js';
 import {
   DEFAULT_LINK_TARGETS,
   type LinkTargets,
@@ -56,17 +57,32 @@ describe('selectSeatStatus', () => {
   it('keeps a re-elected member serving, not incoming', () => {
     const current = term('2025-01-03', '2027-01-02');
     const next = term('2027-01-03', null);
-    expect(selectSeatStatus([next, current], AS_OF)).toEqual({ kind: 'serving', term: current });
+    expect(selectSeatStatus([next, current], AS_OF)).toEqual({
+      kind: 'serving',
+      term: current,
+      heldSince: '2025-01-03',
+    });
     expect(selectSeatStatus([next, current], '2027-01-03')).toEqual({
       kind: 'serving',
       term: next,
+      heldSince: '2025-01-03',
+    });
+    expect(selectSeatStatus([next, current], '2027-01-04')).toEqual({
+      kind: 'serving',
+      term: next,
+      heldSince: '2025-01-03',
     });
   });
 
   it('picks the latest start when two terms cover the date', () => {
     const older = term('2020-01-03', null);
     const newer = term('2025-01-03', null);
-    expect(selectSeatStatus([older, newer], AS_OF)).toEqual({ kind: 'serving', term: newer });
+    // Both are open terms in one seat: an overlap, joined at the earliest start (M2-23).
+    expect(selectSeatStatus([older, newer], AS_OF)).toEqual({
+      kind: 'serving',
+      term: newer,
+      heldSince: '2020-01-03',
+    });
   });
 
   it('is incoming on the earliest future term', () => {
@@ -103,7 +119,7 @@ describe('toLegislatorPageModel on the recorded fixtures', () => {
       { term: 'In this seat since', definition: 'January 3, 2025', isoDate: '2025-01-03' },
     ]);
     expect(model.seatDateNote).toBe(
-      'This is the earliest date in our records for this seat. They may have served longer.',
+      'This is the earliest date our records show them holding this seat without a break. They may have served longer.',
     );
     expect(model.officialWebsite).toEqual({
       href: 'https://carson.house.gov/',
@@ -262,6 +278,51 @@ describe('toLegislatorPageModel on the recorded fixtures', () => {
         MAX_DOCUMENT_TITLE_CHARACTERS,
       );
     }
+  });
+});
+
+describe('toLegislatorPageModel: "In this seat since" across contiguous terms (M2-23)', () => {
+  const carson = loadLegislatorFixture('andre-carson');
+  const servingTermOf = (view: LegislatorPageView): LegislatorTermView => {
+    const [first] = view.terms;
+    if (first === undefined) {
+      throw new Error(`fixture ${view.slug} has no terms`);
+    }
+    return first;
+  };
+  const term119 = { ...servingTermOf(carson), startOn: '2025-01-03', endOn: '2027-01-02' };
+  const term120 = { ...servingTermOf(carson), startOn: '2027-01-03', endOn: null };
+  const reelected: LegislatorPageView = { ...carson, terms: [term120, term119] };
+
+  it('a re-elected member shows the 119th start after the 120th opens', () => {
+    const model = toLegislatorPageModel(reelected, '2027-01-04', GATED);
+    expect(model.seat).toEqual({ kind: 'serving', term: term120, heldSince: '2025-01-03' });
+    expect(model.details).toContainEqual({
+      term: 'In this seat since',
+      definition: 'January 3, 2025',
+      isoDate: '2025-01-03',
+    });
+    expect(model.seatDateNote).toBe(SEAT_DATE_NOTE);
+  });
+
+  it('the same member before the 120th opens shows the same date', () => {
+    const model = toLegislatorPageModel(reelected, AS_OF, GATED);
+    expect(model.details).toContainEqual({
+      term: 'In this seat since',
+      definition: 'January 3, 2025',
+      isoDate: '2025-01-03',
+    });
+  });
+
+  it('a gap is not bridged: the returning term start is shown', () => {
+    const earlier = { ...term119, startOn: '2019-01-03', endOn: '2021-01-02' };
+    const returning = { ...term119, startOn: '2023-01-03', endOn: null };
+    const model = toLegislatorPageModel({ ...carson, terms: [returning, earlier] }, AS_OF, GATED);
+    expect(model.details).toContainEqual({
+      term: 'In this seat since',
+      definition: 'January 3, 2023',
+      isoDate: '2023-01-03',
+    });
   });
 });
 
@@ -472,6 +533,12 @@ describe('members who changed chambers (M2-06 review)', () => {
   it('michelle-davis: Senate seat, House votes; the intro and every row name the House', () => {
     const model = toLegislatorPageModel(loadLegislatorFixture('michelle-davis'), AS_OF, GATED);
     expect(model.seat).toMatchObject({ kind: 'serving', term: { chamber: 'senate' } });
+    // The House term ends the day before the Senate term starts: a seat change, not a chain (M2-23).
+    expect(model.details).toContainEqual({
+      term: 'In this seat since',
+      definition: 'November 4, 2026',
+      isoDate: '2026-11-04',
+    });
     expect(model.statusSentence.text).toBe(
       'Michelle Davis is the Indiana State Senator for Senate District 41.',
     );

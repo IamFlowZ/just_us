@@ -139,7 +139,11 @@ function sentence(beforeDate: string, date: DateLabel | null, afterDate: string)
   return { beforeDate, date, afterDate, text: `${beforeDate}${date?.label ?? ''}${afterDate}` };
 }
 
-/** The row's detail line for its seat status (§3.3). The term's party wins over the legislator's. */
+/**
+ * The row's detail line for its seat status (§3.3). The term's party wins over the legislator's.
+ * A serving row prints no "since" date; if it ever does, it reads seat.heldSince (M2-23), the value
+ * the legislator page prints.
+ */
 function rowDetail(view: LegislatorPageView, seat: SeatStatus): StatusSentence {
   if (seat.kind === 'no-seat-on-record') {
     return sentence(`${indexPartyLabel(view.party)}, ${NO_SEAT_DETAIL}`, null, '');

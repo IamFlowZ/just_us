@@ -4,7 +4,7 @@ import {
   loadLegislatorFixture,
 } from '../../testing/legislator-page-fixtures.js';
 import { WebRouteKeyInvalidError } from '../errors.js';
-import { selectSeatStatus } from '../legislator-page-model.js';
+import { selectSeatStatus, toLegislatorPageModel } from '../legislator-page-model.js';
 import type {
   LegislatorPageView,
   LegislatorTermView,
@@ -241,11 +241,15 @@ describe('legislatorIndexGroupOf', () => {
   const term = onlyTerm(young);
 
   it('maps a seat to its chamber group, and former or seatless members to former-members', () => {
-    expect(legislatorIndexGroupOf('federal', { kind: 'serving', term })).toBe('us-senate');
+    expect(
+      legislatorIndexGroupOf('federal', { kind: 'serving', term, heldSince: term.startOn }),
+    ).toBe('us-senate');
     expect(
       legislatorIndexGroupOf('federal', { kind: 'incoming', term: { ...term, chamber: 'house' } }),
     ).toBe('us-house');
-    expect(legislatorIndexGroupOf('state', { kind: 'serving', term })).toBe('indiana-senate');
+    expect(
+      legislatorIndexGroupOf('state', { kind: 'serving', term, heldSince: term.startOn }),
+    ).toBe('indiana-senate');
     expect(
       legislatorIndexGroupOf('state', { kind: 'incoming', term: { ...term, chamber: 'house' } }),
     ).toBe('indiana-house');
@@ -258,5 +262,37 @@ describe('legislatorIndexGroupOf', () => {
     expect(legislatorIndexGroupOf(davis.level, selectSeatStatus(davis.terms, AS_OF))).toBe(
       'indiana-senate',
     );
+  });
+});
+
+describe('a re-elected member on the index and the page share heldSince (M2-23)', () => {
+  const carson = loadLegislatorFixture('andre-carson');
+  const [servingTerm] = carson.terms;
+  if (servingTerm === undefined) {
+    throw new Error('fixture andre-carson has no terms');
+  }
+  const term119 = { ...servingTerm, startOn: '2025-01-03', endOn: '2027-01-02' };
+  const term120 = { ...servingTerm, startOn: '2027-01-03', endOn: null };
+  const reelected: LegislatorPageView = { ...carson, terms: [term120, term119] };
+  const AFTER_120TH_OPENS = '2027-01-04';
+
+  it('the seat status the index groups by carries the date the page prints', () => {
+    const seat = selectSeatStatus(reelected.terms, AFTER_120TH_OPENS);
+    expect(seat).toEqual({ kind: 'serving', term: term120, heldSince: '2025-01-03' });
+    const pageRow = toLegislatorPageModel(reelected, AFTER_120TH_OPENS).details.find(
+      (row) => row.term === 'In this seat since',
+    );
+    expect(seat.kind === 'serving' ? seat.heldSince : null).toBe(pageRow?.isoDate);
+  });
+
+  it('the index row is unchanged: grouped by seat, no "since" date printed', () => {
+    const indexModel = toLegislatorIndexModel([reelected], AFTER_120TH_OPENS);
+    expect(groupOfSlug(indexModel, 'andre-carson')).toBe('us-house');
+    expect(rowOf(indexModel, 'andre-carson').detail).toEqual({
+      beforeDate: 'Democratic, District 7',
+      date: null,
+      afterDate: '',
+      text: 'Democratic, District 7',
+    });
   });
 });

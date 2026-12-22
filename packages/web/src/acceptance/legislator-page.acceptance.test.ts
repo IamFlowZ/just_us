@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import LegislatorProfile from '@/components/legislator/legislator-profile.astro';
 import BaseLayout from '@/layouts/base-layout.astro';
 import { formatDocumentTitle, MAX_DOCUMENT_TITLE_CHARACTERS } from '@/server/document-title';
+import { SEAT_DATE_NOTE } from '@/server/legislator-copy';
 import {
   DEFAULT_LINK_TARGETS,
   type LegislatorPageModel,
@@ -276,7 +277,7 @@ describe('(2) rendered copy and spacing', () => {
     const rows = [...document.querySelectorAll('dt')].map((term) => term.textContent);
     expect(rows).toContain('Takes this seat on:');
     expect(rows).not.toContain('In this seat since:');
-    expect(document.body.textContent).not.toContain('earliest date in our records');
+    expect(document.body.textContent).not.toContain(SEAT_DATE_NOTE);
   });
 
   it('the start date is serving on its first day and the end date is still serving on its last day', () => {
@@ -316,7 +317,7 @@ describe('(2) rendered copy and spacing', () => {
   it('serving legislators carry the earliest-date caveat; former and no-seat do not', async () => {
     const serving = await renderPage(modelOf('mark-genda'));
     expect(serving.body.textContent).toContain(
-      'This is the earliest date in our records for this seat. They may have served longer.',
+      'This is the earliest date our records show them holding this seat without a break. They may have served longer.',
     );
     for (const slug of ['greg-walker', 'andy-zay'] as const) {
       expect((await renderPage(modelOf(slug))).body.textContent).not.toContain('earliest date');
