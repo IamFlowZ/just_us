@@ -272,15 +272,18 @@ export interface QaVoterChamberMismatch {
 }
 
 /**
- * M2-17. Live Indiana positions seated only because the legislator's earliest live term counts as
- * open backwards (M2-14 §3.2a). One group per session, chamber, legislator and allowance term.
+ * M2-17. Live Indiana positions seated only because the legislator's earliest live term, whose start
+ * is derived, counts as open backwards (M2-14 §3.2a, narrowed by M2-21). One group per session, chamber, legislator and allowance term.
  */
 export interface QaOpenFirstTermSeating {
   readonly session: string;
   readonly chamber: Chamber;
   readonly legislatorSlug: string;
   readonly legislatorName: string;
-  /** The allowance term: its stored start and who set it. 'published' here means a vote predates a published start. */
+  /**
+   * The allowance term: its stored start and who set it. Always 'derived' since M2-21 (a published
+   * start is never open backwards); the field is kept so the report shape does not change.
+   */
   readonly termStartOn: string;
   readonly termStartSource: TermDateSource;
   readonly positions: number;

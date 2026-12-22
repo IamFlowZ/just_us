@@ -1,11 +1,11 @@
 /**
- * OPEN FIRST TERM (M2-17): live Indiana positions seated only through the open-first-term allowance
- * of M2-14 §3.2a, i.e. `heldSeatOnWithOpenFirstTerm` holds and `heldSeatOn` does not. The allowance
- * term is the legislator's earliest live term overall, in the vote's chamber, starting after the vote
- * with its end bound holding. This mirrors the resolver by hand, the same manual invariant
- * `voter-chamber-mismatch.ts` documents; the two sets are disjoint (that check counts positions
- * failing both tests). Also: live open Indiana terms by start source (AC1's flag).
- */
+ * OPEN FIRST TERM (M2-17, M2-21): live Indiana positions seated only through the open-first-term
+ * allowance of M2-14 §3.2a as narrowed by M2-21, i.e. `heldSeatOnWithOpenFirstTerm` holds and
+ * `heldSeatOn` does not. The allowance term is the legislator's earliest live term overall, with a
+ * derived start, in the vote's chamber, starting after the vote with its end bound holding. The seat
+ * tests are the shared SQL fragments of `indiana/resolve/open-first-term-allowance-sql.ts`, as in
+ * `voter-chamber-mismatch.ts`, so the two sets are disjoint by construction (that check counts
+ * positions failing both tests). Also: live open Indiana terms by start source (AC1's flag). */
 import {
   CHAMBERS,
   type Chamber,
@@ -15,6 +15,12 @@ import {
 } from '@just-us/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import {
+  earliestLiveStartOnSql,
+  seatTestColumnsOf,
+  termSeatsOnSql,
+  termSeatsOnWithOpenFirstTermSql,
+} from '../../indiana/resolve/open-first-term-allowance-sql.js';
 import type {
   QaIndianaOpenTermStarts,
   QaOpenFirstTermSeating,
@@ -89,10 +95,21 @@ export function summarizeOpenFirstTermSeatings(
     );
 }
 
+const CANDIDATE_SEAT_TEST_COLUMNS = seatTestColumnsOf('candidate', {
+  earliestStartOn: earliestLiveStartOnSql('candidate'),
+  votedOn: sql`v.voted_on`,
+});
+
+const STRICT_SEAT_TEST_COLUMNS = seatTestColumnsOf('t', {
+  earliestStartOn: earliestLiveStartOnSql('t'),
+  votedOn: sql`v.voted_on`,
+});
+
 /**
  * One row per allowance-seated live position: the position, its vote, and the allowance term that
  * seats it. Two earliest terms in the vote's chamber can start the same day (different districts);
- * the lateral pick keeps one per position, preferring a published start, so no position counts twice.
+ * the lateral keeps one per position, so no position counts twice. Every candidate's start is derived
+ * (M2-21), so same-day candidates give identical output columns and `limit 1` stays deterministic.
  */
 const ALLOWANCE_SEATED_POSITIONS = sql`
   select p.id as position_id, v.id as vote_id, v.voted_on, v.chamber,
@@ -102,26 +119,23 @@ const ALLOWANCE_SEATED_POSITIONS = sql`
     join votes v on v.id = p.vote_id and v.removed_at is null and v.source = 'openstates'
     join legislative_sessions s on s.id = v.session_id
     join legislators l on l.id = p.legislator_id
-    -- the allowance term: earliest live term overall, in the vote's chamber, starting after the
-    -- vote, with the end bound holding (heldSeatOnWithOpenFirstTerm)
+    -- the allowance term: in the vote's chamber, seating the voter only through the allowance
+    -- (heldSeatOnWithOpenFirstTerm without heldSeatOn's start bound)
     cross join lateral (
       select candidate.start_on, candidate.start_source
         from terms candidate
        where candidate.legislator_id = p.legislator_id and candidate.removed_at is null
-         and candidate.chamber = v.chamber and candidate.start_on > v.voted_on
-         and candidate.start_on = (select min(e.start_on) from terms e
-                                    where e.legislator_id = candidate.legislator_id
-                                      and e.removed_at is null)
-         and (candidate.end_on is null or v.voted_on <= candidate.end_on)
-       order by (candidate.start_source = 'published') desc
+         and candidate.chamber = v.chamber
+         and not ${termSeatsOnSql(CANDIDATE_SEAT_TEST_COLUMNS)}
+         and ${termSeatsOnWithOpenFirstTermSql(CANDIDATE_SEAT_TEST_COLUMNS)}
        limit 1
     ) a
    where p.removed_at is null
      -- and the strict test (heldSeatOn) fails
      and not exists (select 1 from terms t
                       where t.legislator_id = p.legislator_id and t.removed_at is null
-                        and t.chamber = v.chamber and t.start_on <= v.voted_on
-                        and (t.end_on is null or v.voted_on <= t.end_on))`;
+                        and t.chamber = v.chamber
+                        and ${termSeatsOnSql(STRICT_SEAT_TEST_COLUMNS)})`;
 
 const totalsRowSchema = z.object({
   positions: countSchema,

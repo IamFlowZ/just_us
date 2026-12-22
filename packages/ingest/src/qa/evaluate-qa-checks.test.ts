@@ -402,7 +402,7 @@ describe('Indiana', () => {
       latestVotedOn: '2026-01-14',
     };
     const RULE =
-      "no live Indiana position is seated only because its legislator's earliest term counts as open backwards";
+      "no live Indiana position is seated only because its legislator's earliest term, whose start is derived, counts as open backwards";
 
     it('passes with no group, still stating the open-term split', () => {
       expect(checkOf(healthySections(), 'indiana-open-first-term-seating')).toEqual({
