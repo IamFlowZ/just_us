@@ -71,7 +71,7 @@ describe('first_built_page edge cases (M2-22)', () => {
   it('paths with spaces come back whole', () => {
     const result = run('spaced');
     expect(result.status).toBe(0);
-    expect(result.stdout).toBe(`[${join(clientDirectory, 'spaced', 'a b', 'index.html')}]`);
+    expect(result.stdout).toBe(`[${join(clientDirectory, 'spaced', 'a b', 'c d', 'index.html')}]`);
   });
 
   it('a missing client directory prints nothing and exits 0', () => {
