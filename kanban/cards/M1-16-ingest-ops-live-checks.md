@@ -2,7 +2,7 @@
 id: M1-16
 title: "Ingest ops live checks: --rate 15000 timing and cross-process Indiana lock"
 milestone: M1
-status: review
+status: implementation
 depends_on: [M1-13]
 branch: card/M1-16-ingest-lock-signal
 approvals:
@@ -10,7 +10,10 @@ approvals:
     by: Dakota
     date: 2026-12-22
     note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator for the code items; the --rate 15000 timing stays dated (January 2027)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval for items 1–2; tester two majors fixed; reviewer approve with fixes, six fixes applied. Item 3 (the --rate 15000 timing) is an operator step in January 2027."
 created: 2026-12-11
 updated: 2026-12-22
 ---
@@ -42,3 +45,4 @@ Inline (2026-12-22): (1) thread the run lock's AbortSignal (M2-18 `INGEST_RUN_LO
 - 2026-12-22 testing: two majors. D1 federal `runStep`/crosswalk finalise a `succeeded` row + watermark when the lock is lost after the last item (only `processItem` checks); D2 cross-process test races `waitForRunLock` vs the sessions `running` row (2 of 7 runs under load). Indiana side passed all attacks; duration 38–45 s. Back to implementation for the fix pass.
 - 2026-12-22 fix pass (9166e7c D1, d8f3bcb D2): post-execute lock check before every `succeeded` finish (federal runStep, crosswalk, Senate session, between steps; Indiana sessions/people/bills/term-history audited and given the same); cross-process test waits for the sessions `running` row. The tester's failing tests pass unchanged; check exit 0 (8,188). Moved to review.
 - 2026-12-22 review: approve with fixes (no majors): federal member deactivation unguarded, Senate "no menu yet" success unguarded, crosswalk failed row loses counts, people failedByKind sum, kill helper restricted to `%_test` databases, two return types. Fix pass sent.
+- 2026-12-22 review fixes (9a5d36e, abd99a3, 4fbf375, 4e0f3dc) applied, check exit 0 (8,191 / 2,631 / 72). Items 1–2 merged --no-ff; worktree, branch, test db removed. Card stays in implementation for item 3 only: measure `ingest federal --rate 15000` wall time after 2027-01-03 (120th Congress) and record it here (dated, operator step). Note: the cross-process test uses `--session 2026` with recorded fixtures (no 2027 pages were recorded).
