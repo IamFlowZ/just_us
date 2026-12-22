@@ -219,6 +219,26 @@ describe('M2-06 build attacks (real astro build, real Postgres)', () => {
         SEAT_DATE_NOTE,
       );
 
+      // M2-21 tester: the same note on a derived Indiana start and on a federal member (every serving member).
+      for (const [slug, isoDate] of [
+        [SCENARIO_LEGISLATOR_SLUGS.stateRepresentative, '2024-11-06'],
+        [SCENARIO_LEGISLATOR_SLUGS.federalRepresentative, '2025-01-03'],
+        [SCENARIO_LEGISLATOR_SLUGS.federalSenator, '2025-01-03'],
+      ] as const) {
+        const page = new JSDOM(readText(site, `legislators/${slug}/index.html`) ?? '').window
+          .document;
+        const since = [...page.querySelectorAll('dt')].find(
+          (term) => term.textContent?.trim() === 'In this seat since:',
+        );
+        expect(
+          since?.nextElementSibling?.querySelector('time')?.getAttribute('datetime'),
+          slug,
+        ).toBe(isoDate);
+        expect(since?.closest('dl')?.nextElementSibling?.textContent?.trim(), slug).toBe(
+          SEAT_DATE_NOTE,
+        );
+      }
+
       const { failures } = checkPageWeights(site, PAGE_TYPES);
       expect(failures).toEqual([]);
       // checkPageWeights keeps only the heaviest page per type (M2-16), so each page is measured here.
