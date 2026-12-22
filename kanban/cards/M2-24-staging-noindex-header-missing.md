@@ -45,3 +45,4 @@ Design (inline):
 ## Log
 - 2026-12-22 found on staging after deploying M2-22 (smoke now runs to the end). Card filed; implementer started.
 - 2026-12-22 implemented (caac1b9, 3699a46, 21f7ddc): adapt-time gate, restart on drop-in change, robots container test (serving process has no env var), verify_and_reload tests, runbook S5. check + deploy-check green. Review (tester stage folded into review + the staging deploy, deploy-only hotfix).
+- 2026-12-22 review: approve with fixes (no majors). ExecReload re-reads EnvironmentFile (systemd.exec), so set-site-address keeps working; fix pass: fail-closed `JUST_US_ENVIRONMENT` validation on every install run, first-boot all-changed stub case, M2-10 design note. Follow-ups noted: install.sh partial-failure loses "changed" flags (pre-existing); `--environ` prints host.env to the journal on restart (no secrets there by design).
