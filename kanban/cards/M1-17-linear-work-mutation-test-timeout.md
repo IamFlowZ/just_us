@@ -2,7 +2,7 @@
 id: M1-17
 title: "linear-work mutation test times out under full-suite load"
 milestone: M1
-status: implementation
+status: review
 depends_on: []
 branch: card/M1-17-linear-work-mutation-timeout
 approvals:
@@ -30,3 +30,4 @@ compare the mutant's ratio against the real hook in the same process rather than
 ## Log
 - 2026-12-22 filed from M1-16 testing (seen twice today; not caused by that card).
 - 2026-12-22 third occurrence (main check, 73 s while another worktree check ran; 41 s alone). Started: worktree `.claude/worktrees/M1-17-linear-work-mutation-timeout`.
+- 2026-12-22 implemented (0e1eaeb, 860b67e): same-process growth-rate check (`timeLinearScaling`, ratio of CPU per code unit at full vs 1/8 size; linear ≈1, quadratic ≈5–6, limit 2; samples repeated until ≥25 ms CPU) replaces the millisecond allowance for line redaction; mutation test 73 s → ~1 s, 5/5 under 6× load; check exit 0 (8,207). Counting was not viable (the mutant's extra work is inside `Array.prototype.includes`). Normalisation/scrub allowances left (≈1.5 s, far from timeout). Straight to review (test-infrastructure card; the reviewer runs the flakiness loop).
