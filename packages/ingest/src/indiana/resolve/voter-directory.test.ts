@@ -177,8 +177,8 @@ describe('generated keys and directory rules (synthetic variants of recorded ent
     const member: VoterDirectoryEntry = {
       ...entry,
       terms: [
-        { chamber: 'house', startOn: '2023-11-22', endOn: '2024-11-05' },
-        { chamber: 'senate', startOn: '2024-11-06', endOn: null },
+        { chamber: 'house', startOn: '2023-11-22', endOn: '2024-11-05', startSource: 'derived' },
+        { chamber: 'senate', startOn: '2024-11-06', endOn: null, startSource: 'derived' },
       ],
     };
     expect(heldSeatOn(member, 'house', '2023-11-21')).toBe(false);
@@ -218,7 +218,7 @@ describe('generated keys and directory rules (synthetic variants of recorded ent
   });
 });
 
-describe('heldSeatOnWithOpenFirstTerm (M2-14 D1)', () => {
+describe('heldSeatOnWithOpenFirstTerm (M2-14 D1, M2-21)', () => {
   const entry = (terms: VoterDirectoryEntry['terms']): VoterDirectoryEntry => ({
     legislatorId: 'L:x',
     personIds: ['ocd-person/x'],
@@ -232,7 +232,9 @@ describe('heldSeatOnWithOpenFirstTerm (M2-14 D1)', () => {
   });
 
   it('ignores the start of the earliest term, which heldSeatOn does not', () => {
-    const derived = entry([{ chamber: 'senate', startOn: '2026-11-04', endOn: null }]);
+    const derived = entry([
+      { chamber: 'senate', startOn: '2026-11-04', endOn: null, startSource: 'derived' },
+    ]);
     expect(heldSeatOnWithOpenFirstTerm(derived, 'senate', '2025-11-18')).toBe(true);
     expect(heldSeatOn(derived, 'senate', '2025-11-18')).toBe(false);
     expect(heldSeatOnWithOpenFirstTerm(derived, 'house', '2025-11-18')).toBe(false);
@@ -240,8 +242,8 @@ describe('heldSeatOnWithOpenFirstTerm (M2-14 D1)', () => {
 
   it('keeps end_on as a bound, and the start of any later term', () => {
     const mover = entry([
-      { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05' },
-      { chamber: 'senate', startOn: '2024-11-06', endOn: null },
+      { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05', startSource: 'derived' },
+      { chamber: 'senate', startOn: '2024-11-06', endOn: null, startSource: 'derived' },
     ]);
     expect(heldSeatOnWithOpenFirstTerm(mover, 'house', '2020-01-01')).toBe(true);
     expect(heldSeatOnWithOpenFirstTerm(mover, 'house', '2024-11-06')).toBe(false);
@@ -251,5 +253,45 @@ describe('heldSeatOnWithOpenFirstTerm (M2-14 D1)', () => {
 
   it('is false with no terms', () => {
     expect(heldSeatOnWithOpenFirstTerm(entry([]), 'senate', '2025-11-18')).toBe(false);
+  });
+
+  it('M2-21: a published earliest start after the vote does not seat', () => {
+    const published = entry([
+      { chamber: 'senate', startOn: '2026-11-04', endOn: null, startSource: 'published' },
+    ]);
+    expect(heldSeatOnWithOpenFirstTerm(published, 'senate', '2025-11-18')).toBe(false);
+    expect(heldSeatOnWithOpenFirstTerm(published, 'senate', '2026-11-04')).toBe(true);
+  });
+
+  it('M2-21: a published earliest closed term seats strictly inside its dates', () => {
+    const published = entry([
+      { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05', startSource: 'published' },
+    ]);
+    expect(heldSeatOnWithOpenFirstTerm(published, 'house', '2023-02-01')).toBe(true);
+    expect(heldSeatOnWithOpenFirstTerm(published, 'house', '2022-11-08')).toBe(false);
+    expect(heldSeatOnWithOpenFirstTerm(published, 'house', '2024-11-06')).toBe(false);
+  });
+
+  it('M2-21: two earliest terms on the same day are judged by their own sources', () => {
+    const mixed = entry([
+      { chamber: 'house', startOn: '2026-11-04', endOn: null, startSource: 'published' },
+      { chamber: 'house', startOn: '2026-11-04', endOn: null, startSource: 'derived' },
+    ]);
+    expect(heldSeatOnWithOpenFirstTerm(mixed, 'house', '2025-11-18')).toBe(true);
+    const bothPublished = entry([
+      { chamber: 'house', startOn: '2026-11-04', endOn: null, startSource: 'published' },
+      { chamber: 'house', startOn: '2026-11-04', endOn: null, startSource: 'published' },
+    ]);
+    expect(heldSeatOnWithOpenFirstTerm(bothPublished, 'house', '2025-11-18')).toBe(false);
+  });
+
+  it('M2-21: a mover with a derived earliest House term and a published Senate term', () => {
+    const mover = entry([
+      { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05', startSource: 'derived' },
+      { chamber: 'senate', startOn: '2024-11-06', endOn: null, startSource: 'published' },
+    ]);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'house', '2020-01-01')).toBe(true);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'senate', '2024-11-05')).toBe(false);
+    expect(heldSeatOnWithOpenFirstTerm(mover, 'senate', '2024-11-06')).toBe(true);
   });
 });

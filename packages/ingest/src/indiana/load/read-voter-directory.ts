@@ -42,6 +42,7 @@ export async function readVoterDirectoryEntries(
       chamber: terms.chamber,
       startOn: terms.startOn,
       endOn: terms.endOn,
+      startSource: terms.startSource,
     })
     .from(terms)
     .innerJoin(legislators, eq(legislators.id, terms.legislatorId))
@@ -75,7 +76,12 @@ export async function readVoterDirectoryEntries(
       otherNames: aliases.other_names.map((otherName) => otherName.name),
       chambers,
       terms: personTerms
-        .map((term) => ({ chamber: term.chamber, startOn: term.startOn, endOn: term.endOn }))
+        .map((term) => ({
+          chamber: term.chamber,
+          startOn: term.startOn,
+          endOn: term.endOn,
+          startSource: term.startSource,
+        }))
         .sort((left, right) => left.startOn.localeCompare(right.startOn)),
       slug: person.slug,
     };

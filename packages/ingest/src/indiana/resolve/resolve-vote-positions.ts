@@ -117,7 +117,8 @@ const NOT_SEATED_IN_CHAMBER: PositionResolution = {
 /**
  * The chamber rule (M2-14) for a position carrying a person id. "Held a seat" is
  * {@link heldSeatOnWithOpenFirstTerm}: the legislator's earliest live term is open-ended backwards
- * when it is in the vote's chamber (derived term starts, D1). Let `entry` be the id's legislator:
+ * when it is in the vote's chamber and its start is derived (D1; M2-21: a published start keeps its
+ * date). Let `entry` be the id's legislator:
  *  a. it held a seat in `chamber` on `votedOn` → kept ('person-id');
  *  b. the printed name, matched within `chamber`, names `entry` itself → kept ('person-id'): the name
  *     agrees with upstream, so our term dates are the suspect (QA fails on it);

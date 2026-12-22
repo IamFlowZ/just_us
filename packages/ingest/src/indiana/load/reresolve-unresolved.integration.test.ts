@@ -198,7 +198,9 @@ describe('reresolveUnresolved', () => {
         ? {
             ...entry,
             chambers: ['house'],
-            terms: [{ chamber: 'house', startOn: '2025-11-18', endOn: null }],
+            terms: [
+              { chamber: 'house', startOn: '2025-11-18', endOn: null, startSource: 'derived' },
+            ],
           }
         : entry;
     });

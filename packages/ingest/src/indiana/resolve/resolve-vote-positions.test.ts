@@ -169,7 +169,12 @@ describe('resolveVotePositions on SB 164 House roll call 344 (names only)', () =
 });
 
 describe('resolveVotePositions: "Mr. Speaker" after the roster moved (fails closed)', () => {
-  const HOUSE_TERM: VoterDirectoryTerm = { chamber: 'house', startOn: '2025-11-18', endOn: null };
+  const HOUSE_TERM: VoterDirectoryTerm = {
+    chamber: 'house',
+    startOn: '2025-11-18',
+    endOn: null,
+    startSource: 'derived',
+  };
   /** Synthetic: whoever took Huston's seat, recorded (first sync) as seated since the session began. */
   const EARLY_SEATED_REPLACEMENT: VoterDirectoryEntry = {
     legislatorId: 'L:replacement',
@@ -435,32 +440,32 @@ describe('chamber rule (M2-14): an upstream id not seated in the vote chamber th
   }
   const SESSION_START = '2025-11-18';
   const BLAKE = member('blake', 'Blake', 'Johnson', [
-    { chamber: 'house', startOn: SESSION_START, endOn: null },
+    { chamber: 'house', startOn: SESSION_START, endOn: null, startSource: 'derived' },
   ]);
   const TYLER = member('tyler', 'Tyler', 'Johnson', [
-    { chamber: 'senate', startOn: SESSION_START, endOn: null },
+    { chamber: 'senate', startOn: SESSION_START, endOn: null, startSource: 'derived' },
   ]);
   const WALKER_G = member('walker-g', 'Greg', 'Walker', [
-    { chamber: 'senate', startOn: SESSION_START, endOn: null },
+    { chamber: 'senate', startOn: SESSION_START, endOn: null, startSource: 'derived' },
   ]);
   const WALKER_K = member('walker-k', 'Kyle', 'Walker', [
-    { chamber: 'senate', startOn: SESSION_START, endOn: null },
+    { chamber: 'senate', startOn: SESSION_START, endOn: null, startSource: 'derived' },
   ]);
   const ZAY = member('zay', 'Andy', 'Zay', []);
   /** Served in the House until the 2024 election, then moved to the Senate. */
   const MOVER = member('mover', 'Morgan', 'Mover', [
-    { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05' },
-    { chamber: 'senate', startOn: '2024-11-06', endOn: null },
+    { chamber: 'house', startOn: '2022-11-09', endOn: '2024-11-05', startSource: 'derived' },
+    { chamber: 'senate', startOn: '2024-11-06', endOn: null, startSource: 'derived' },
   ]);
   /** A senator whose seat ended mid-2026. */
   const RETIREE = member('retiree', 'Ruth', 'Retiree', [
-    { chamber: 'senate', startOn: SESSION_START, endOn: '2026-06-30' },
+    { chamber: 'senate', startOn: SESSION_START, endOn: '2026-06-30', startSource: 'derived' },
   ]);
   const SPEAKERMAN = member('speakerman', 'Sam', 'Speakerman', [
-    { chamber: 'house', startOn: SESSION_START, endOn: null },
+    { chamber: 'house', startOn: SESSION_START, endOn: null, startSource: 'derived' },
   ]);
   const ADAMS = member('adams', 'Alice', 'Adams', [
-    { chamber: 'house', startOn: SESSION_START, endOn: null },
+    { chamber: 'house', startOn: SESSION_START, endOn: null, startSource: 'derived' },
   ]);
   const directory = buildVoterDirectory([
     BLAKE,
@@ -693,5 +698,86 @@ describe('chamber rule (M2-14): an upstream id not seated in the vote chamber th
         'senate',
       ),
     ).toEqual(resolvedAs(BLAKE, 'person-id'));
+  });
+});
+
+describe('chamber rule with a published earliest start (M2-21)', () => {
+  /** Constructed entries (synthetic ids), one open Senate term each. */
+  function senator(
+    key: string,
+    givenName: string,
+    familyName: string,
+    startOn: string,
+    startSource: VoterDirectoryTerm['startSource'],
+  ): VoterDirectoryEntry {
+    return {
+      legislatorId: `L:${key}`,
+      personIds: [`ocd-person/${key}`],
+      displayName: `${givenName} ${familyName}`,
+      givenName,
+      familyName,
+      otherNames: [],
+      chambers: ['senate'],
+      terms: [{ chamber: 'senate', startOn, endOn: null, startSource }],
+      slug: null,
+    };
+  }
+  const VOTED_ON = '2026-01-14';
+  /** Published start after the vote: a source says she was not yet seated. */
+  const LANA_LATE = senator('lana-late', 'Lana', 'Late', '2026-02-01', 'published');
+  /** Derived earliest start after the vote: a sync lower bound, open backwards. */
+  const ROBIN_QUINN = senator('robin-quinn', 'Robin', 'Quinn', '2026-11-04', 'derived');
+  /** Published earliest start after the vote: not open backwards. */
+  const SKY_LATER = senator('sky-later', 'Sky', 'Later', '2026-11-04', 'published');
+  const directory = buildVoterDirectory([LANA_LATE, ROBIN_QUINN, SKY_LATER]);
+
+  function resolveOne(voterName: string, voterPersonId: string): PositionResolution | undefined {
+    const [resolution] = resolveVotePositions(
+      directory,
+      {
+        voteSourceId: 'in:2026:senate:rc:m2-21',
+        chamber: 'senate',
+        votedOn: VOTED_ON,
+        countedTotal: 1,
+        positions: [{ voterName, voterPersonId }],
+      },
+      NO_PREVIOUS_RESOLUTIONS,
+    );
+    return resolution;
+  }
+
+  function resolvedAs(
+    entry: VoterDirectoryEntry,
+    method: PositionResolutionMethod,
+  ): PositionResolution {
+    return {
+      kind: 'resolved',
+      legislatorId: entry.legislatorId,
+      personId: entry.personIds[0],
+      method,
+    };
+  }
+
+  it('(b) keeps the id when the name agrees, though the published start is after the vote', () => {
+    expect(resolveOne('Late', LANA_LATE.personIds[0])).toEqual(resolvedAs(LANA_LATE, 'person-id'));
+  });
+
+  it('(c) credits a namesake whose derived earliest term covers the date through the allowance', () => {
+    expect(resolveOne('Quinn', LANA_LATE.personIds[0])).toEqual(
+      resolvedAs(ROBIN_QUINN, 'chamber-name'),
+    );
+  });
+
+  it('(e) leaves the position unresolved when the namesake also has a published start after the vote', () => {
+    expect(resolveOne('Later', LANA_LATE.personIds[0])).toEqual({
+      kind: 'unresolved',
+      reason: 'not-seated-in-chamber',
+    });
+  });
+
+  it('the derived twin of the same id is seated through the allowance', () => {
+    expect(resolveOne('Quinn', ROBIN_QUINN.personIds[0])).toEqual(
+      resolvedAs(ROBIN_QUINN, 'person-id'),
+    );
   });
 });
