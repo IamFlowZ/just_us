@@ -47,6 +47,8 @@ const FAKE_API_KEY = 'fake-key-never-sent-anywhere';
 const LOCK_WAIT_POLL_MILLIS = 100;
 /** tsx compiles the CLI's import graph on start; on a busy machine that takes several seconds. */
 const LOCK_WAIT_LIMIT_MILLIS = 60_000;
+/** The sessions row follows the lock by one stale-row sweep; generous for a loaded machine. */
+const ROW_WAIT_LIMIT_MILLIS = 10_000;
 /** 7 recorded requests at 10 a minute (one every 6 s, burst 1), plus process start and the loads. */
 const TEST_TIMEOUT_MILLIS = 240_000;
 
@@ -138,6 +140,22 @@ async function waitForRunLock(first: Started): Promise<readonly number[]> {
   throw new Error(`the first ingest did not take the run lock within ${LOCK_WAIT_LIMIT_MILLIS} ms`);
 }
 
+/** Polls until the first run's sessions row is `running`; returns every row at that moment. */
+async function waitForRunningSessionsRow() {
+  for (let waited = 0; waited < ROW_WAIT_LIMIT_MILLIS; waited += LOCK_WAIT_POLL_MILLIS) {
+    const rows = await runRows();
+    if (
+      rows.some((row) => row.scope === INDIANA_INGEST_SCOPES.sessions && row.status === 'running')
+    ) {
+      return rows;
+    }
+    await new Promise((resolve) => setTimeout(resolve, LOCK_WAIT_POLL_MILLIS));
+  }
+  throw new Error(
+    `the first ingest wrote no running sessions row within ${ROW_WAIT_LIMIT_MILLIS} ms of taking the lock`,
+  );
+}
+
 function runRows() {
   return database.db
     .select({ scope: ingestRuns.scope, status: ingestRuns.status, error: ingestRuns.error })
@@ -156,8 +174,9 @@ describe('two ingest indiana processes at once (M1-16)', () => {
       const first = startIngest(gatePath);
       const holders = await waitForRunLock(first);
       expect(holders).toHaveLength(1);
-      // The first is inside the lock, parked on its first request: only its sessions row exists.
-      const rowsWhileHeld = await runRows();
+      // The first is inside the lock; it writes its sessions row (after abandoning stale rows) and
+      // then parks on its first request. Wait for that row: pg_locks shows the lock before it exists.
+      const rowsWhileHeld = await waitForRunningSessionsRow();
       expect(rowsWhileHeld).toEqual([
         { scope: INDIANA_INGEST_SCOPES.sessions, status: 'running', error: null },
       ]);
