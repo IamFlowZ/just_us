@@ -300,6 +300,22 @@ describe('methodology copy: the facts filled on 2026-12-21', () => {
   });
 });
 
+describe('methodology copy: where "In this seat since" comes from (M2-21)', () => {
+  it('says where "In this seat since" comes from and that a lawmaker may have served longer (M2-21)', () => {
+    const accuracy = sectionText('accuracy');
+    expect(accuracy).toContain(
+      '"In this seat since" is the earliest start date we hold for that seat.',
+    );
+    expect(accuracy).toContain('the date Open States lists');
+    expect(accuracy).toContain(
+      'Open States may list only the latest part of a longer time in the seat.',
+    );
+    expect(accuracy).toContain('first day of a two-year Congress');
+    expect(accuracy).toContain('A lawmaker may have served longer.');
+    expect(accuracy).not.toContain('"In this seat since" is the earliest date in our records.');
+  });
+});
+
 describe('methodology copy: the repository sentence', () => {
   it('says the code is not published while REPOSITORY_URL is null, and links it once set', () => {
     const openSource = sectionText('open-source');
