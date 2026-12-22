@@ -6,6 +6,7 @@
  */
 import { type Logger, type SerializedError, serializeError } from '@just-us/shared';
 import { classifyItemError, SourceUnavailableError } from './errors.js';
+import { throwIfRunLockLost } from './run-lock-signal.js';
 
 /** Consecutive transport failures that end a step with `SourceUnavailableError`. */
 export const CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT = 5;
@@ -80,8 +81,11 @@ export function assertSourceAvailable(results: readonly { readonly kind: string 
 export async function processItem<TOutcome extends { readonly kind: string }>(input: {
   readonly key: string;
   readonly logger: Logger;
+  /** M1-16: the run lock's signal; once aborted, its reason is thrown before `run` starts. */
+  readonly lockLost?: AbortSignal | undefined;
   readonly run: () => Promise<TOutcome>;
 }): Promise<ProcessedItem<TOutcome>> {
+  throwIfRunLockLost(input.lockLost);
   try {
     return { ...(await input.run()), key: input.key };
   } catch (error) {

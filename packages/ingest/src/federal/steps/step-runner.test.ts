@@ -1,8 +1,16 @@
 import { HttpRetryExhaustedError, HttpStatusError } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
-import { SourceDataError, SourceUnavailableError } from '../../common/errors.js';
+import {
+  INGEST_ERROR_CODES,
+  SourceDataError,
+  SourceUnavailableError,
+} from '../../common/errors.js';
 import type { IngestRunFinish, IngestRunStore } from '../../common/ingest-run-store.js';
 import type { ItemResult } from '../../common/item-results.js';
+import {
+  createFakeRunLock,
+  LOCK_LOST_RUN_ERROR_PREFIX,
+} from '../../common/testing/run-lock-loss.js';
 import { FROZEN_CLOCK } from '../testing/federal-fixtures.js';
 import { captureLogger } from '../testing/federal-harness.js';
 import {
@@ -387,5 +395,78 @@ describe('runStep: the 7-day watermark hold cap (M1-08 P1)', () => {
       expiredHolds: [],
     });
     expect(captured.lines()).toEqual([]);
+  });
+});
+
+describe('processItem and runStep when the run lock is lost (M1-16)', () => {
+  const FEDERAL_LOCK_KEY = 0x4a55_0104;
+
+  it('processItem throws the lost-lock reason before the work starts and logs no item failure', async () => {
+    const captured = captureLogger();
+    const lock = createFakeRunLock(FEDERAL_LOCK_KEY);
+    lock.lose();
+    let ran = false;
+    const failure = await processItem({
+      key: 'k',
+      previous: [],
+      holdWatermarkAt: null,
+      logger: captured.logger,
+      lockLost: lock.signal,
+      run: () => {
+        ran = true;
+        return Promise.resolve(loadedOutcome({ outcome: 'inserted', removed: 0, restored: 0 }));
+      },
+    }).catch((error: unknown) => error);
+    expect(failure).toBe(lock.signal.reason);
+    expect(ran).toBe(false);
+    expect(captured.lines()).toEqual([]);
+  });
+
+  it('a step whose lock is lost after its first item is recorded failed with INGEST_RUN_LOCK_LOST, its counts kept', async () => {
+    const { store, finished } = memoryRunStore();
+    const { logger } = captureLogger();
+    const lock = createFakeRunLock(FEDERAL_LOCK_KEY);
+    const keys = ['a', 'b', 'c'] as const;
+    const started: string[] = [];
+    // The shape every federal step has: items through processItem, a throw becomes stepError.
+    const execute = async () => {
+      const results: ItemResult[] = [];
+      try {
+        for (const key of keys) {
+          results.push(
+            await processItem({
+              key,
+              previous: results,
+              holdWatermarkAt: null,
+              logger,
+              lockLost: lock.signal,
+              run: async () => {
+                started.push(key);
+                lock.lose();
+                return loadedOutcome({ outcome: 'inserted', removed: 0, restored: 0 });
+              },
+            }),
+          );
+        }
+        return { results, fetched: keys.length, seen: [] };
+      } catch (error) {
+        return { results, fetched: results.length, seen: [], stepError: error };
+      }
+    };
+    const report = await runStep(
+      { runs: store, logger, clock: FROZEN_CLOCK },
+      { scope: 'federal:members:119', since: undefined, previousWatermark: null, execute },
+    );
+    expect(started).toEqual(['a']);
+    expect(report).toMatchObject({
+      status: 'failed',
+      watermark: null,
+      error: { code: INGEST_ERROR_CODES.INGEST_RUN_LOCK_LOST },
+    });
+    expect(report.counts).toMatchObject({ fetched: 1, inserted: 1 });
+    const [finish] = finished();
+    expect(finish?.status).toBe('failed');
+    expect(finish?.counts).toMatchObject({ fetched: 1, inserted: 1 });
+    expect(finish?.error?.startsWith(LOCK_LOST_RUN_ERROR_PREFIX)).toBe(true);
   });
 });

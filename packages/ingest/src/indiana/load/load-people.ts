@@ -18,6 +18,7 @@ import {
   withTransaction,
 } from '@just-us/db';
 import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import type { LegislatorDraft, PersonMappingMode } from '../map/map-person.js';
 import {
   type DerivedTermDate,
@@ -41,6 +42,11 @@ export interface PeopleLoadInput {
   readonly mode: PersonMappingMode;
   /** True only for a complete current roster (§4.2 step 2). */
   readonly deactivateMissing: boolean;
+  /**
+   * M1-16: the run lock's signal. Checked between the roster transaction and the deactivation
+   * sweep, so a run that lost its lock never deactivates anyone.
+   */
+  readonly lockLost?: AbortSignal | undefined;
 }
 
 /** Terms per date basis. */
@@ -256,6 +262,7 @@ export async function loadPeople(
   const sweptClosures: DerivedTermDate[] = [];
   let deactivated = 0;
   if (input.deactivateMissing) {
+    throwIfRunLockLost(input.lockLost);
     const rosterIds = input.drafts.map((draft) => draft.row.sourceId);
     await withTransaction(executor, async (transaction) => {
       const missing = await transaction

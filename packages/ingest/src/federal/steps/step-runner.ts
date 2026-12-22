@@ -22,6 +22,7 @@ import {
   ITEM_FAILED_LOG_MESSAGE,
   trailingTransportFailures,
 } from '../../common/process-item.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import {
   earliestHoldAt,
   foldWatermark,
@@ -107,6 +108,11 @@ export interface FederalDependencies {
   readonly logger: Logger;
   /** Bills hydrated at once in the bills step's refresh and hydration phases. Default 1 (sequential). */
   readonly hydrationConcurrency?: number | undefined;
+  /**
+   * M1-16: the run lock's signal (set by runFederalIngest under the lock). processItem checks it
+   * before every item, so a run that lost its lock fails the running step at its next item.
+   */
+  readonly lockLost?: AbortSignal | undefined;
 }
 
 /** `Omit` over a union keeps only common keys; this one maps over the members. */
@@ -151,15 +157,19 @@ export function loadedOutcome(
 /**
  * Runs one unit of work. A throw classified `item` or `transport` becomes a failed result (logged at
  * error, never swallowed); `fatal` is rethrown. When the transport failures at the end of
- * `previous` plus this one reach the breaker threshold, `SourceUnavailableError` is thrown.
+ * `previous` plus this one reach the breaker threshold, `SourceUnavailableError` is thrown. A lost
+ * run lock (`lockLost` aborted, M1-16) throws IngestRunLockLostError before `run` starts, outside the
+ * item's isolation, so the step fails.
  */
 export async function processItem(input: {
   readonly key: string;
   readonly previous: readonly ItemResult[];
   readonly holdWatermarkAt: Date | null;
   readonly logger: Logger;
+  readonly lockLost?: AbortSignal | undefined;
   readonly run: () => Promise<ItemOutcome>;
 }): Promise<ItemResult> {
+  throwIfRunLockLost(input.lockLost);
   try {
     const outcome = await input.run();
     return { ...outcome, key: input.key };
@@ -213,7 +223,7 @@ export type QuotaStatus = ReturnType<CongressGovClient['rateLimitStatus']>;
  * `runStep` itself throws only when `ingest_runs` cannot be written.
  */
 export async function runStep(
-  deps: Pick<FederalDependencies, 'runs' | 'logger' | 'clock'> & {
+  deps: Pick<FederalDependencies, 'runs' | 'logger' | 'clock' | 'lockLost'> & {
     readonly quota?: (() => QuotaStatus) | undefined;
   },
   definition: {
@@ -231,6 +241,11 @@ export async function runStep(
     execution = await definition.execute();
   } catch (error) {
     execution = { results: [], fetched: 0, seen: [], stepError: error };
+  }
+  // M1-16: a lock lost after the last item (or during the step's own writes between items) must
+  // not finalise a succeeded row or move the watermark; the counts reached are kept.
+  if (execution.stepError === undefined && deps.lockLost?.aborted === true) {
+    execution = { ...execution, stepError: deps.lockLost.reason };
   }
   const failed = execution.stepError !== undefined;
   // A failed step writes no watermark, so its holds neither hold nor expire.

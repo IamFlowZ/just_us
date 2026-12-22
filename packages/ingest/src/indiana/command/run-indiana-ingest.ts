@@ -10,6 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import { withTryAdvisoryLock } from '../../common/advisory-lock.js';
 import { DRY_RUN_SESSION_ID } from '../../common/dry-run.js';
 import { describeErrorForRun } from '../../common/errors.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import {
   EXIT_CODES,
   INDIANA_INGEST_SCOPES,
@@ -111,13 +112,16 @@ function budgetOf(dependencies: IndianaIngestDependencies): IndianaIngestReport[
 /**
  * Runs the whole command and returns its report. Bulk input problems are reported (bills step
  * failed, exit 1) before any Open States request; a quota stop is reported with exit 75; any other
- * error propagates after the started run rows are finished.
+ * error propagates after the started run rows are finished. `lockLost` (M1-16) is the run lock's
+ * signal: once it aborts, the running step stops at its next item, finishes its row `failed` with
+ * INGEST_RUN_LOCK_LOST and rethrows, and no later step starts.
  */
 export async function runIndianaIngest(
   dependencies: IndianaIngestDependencies,
   flags: IndianaIngestFlags,
+  lockLost?: AbortSignal,
 ): Promise<IndianaIngestReport> {
-  const context: StepContext = { dependencies, dryRun: flags.dryRun };
+  const context: StepContext = { dependencies, dryRun: flags.dryRun, lockLost };
   const emptyReport = {
     dryRun: flags.dryRun,
     sessions: skippedStep(INDIANA_INGEST_SCOPES.sessions, EMPTY_SESSIONS_COUNTS),
@@ -160,6 +164,7 @@ export async function runIndianaIngest(
     }
   }
 
+  throwIfRunLockLost(lockLost);
   const sessions = await runSessionsStep(context);
   if (sessions.mapping === null) {
     return {
@@ -180,6 +185,7 @@ export async function runIndianaIngest(
     sessions.mapping.rows.map((row) => row.identifier),
   );
 
+  throwIfRunLockLost(lockLost);
   const people = await runPeopleStep(context);
   if (people.stop !== null) {
     return {
@@ -196,6 +202,7 @@ export async function runIndianaIngest(
     };
   }
 
+  throwIfRunLockLost(lockLost);
   const bills = await runBillsStep(context, { flags, session, bulk, roster: people.roster });
   return {
     session: identifier,
@@ -221,6 +228,7 @@ export async function runIndianaIngest(
  * writing anything (exit 1). Once the lock is held, every `running` Indiana row is stale (no other
  * Indiana run can hold it), so the whole `indiana:` family is marked abandoned before the steps start;
  * that also closes a killed run's row for another session. A dry run takes no lock and writes nothing.
+ * The lock's lost-connection signal is threaded into every step (M1-16).
  */
 export async function runLockedIndianaIngest(
   pool: DatabaseHandle['pool'],
@@ -233,7 +241,7 @@ export async function runLockedIndianaIngest(
   return withTryAdvisoryLock(
     pool,
     INDIANA_INGEST_ADVISORY_LOCK_KEY,
-    async () => {
+    async (lockLost) => {
       const abandoned = await runStoreOf(dependencies).abandonStaleRuns(INDIANA_RUN_SOURCE, {
         scopePrefix: INDIANA_SCOPE_FAMILY,
       });
@@ -243,7 +251,7 @@ export async function runLockedIndianaIngest(
           'marked runs left running by a killed process as failed',
         );
       }
-      return runIndianaIngest(dependencies, flags);
+      return runIndianaIngest(dependencies, flags, lockLost);
     },
     { logger: dependencies.logger },
   );

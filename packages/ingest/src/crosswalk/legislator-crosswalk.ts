@@ -2,6 +2,7 @@ import type { IngestRunCounts } from '@just-us/db';
 import { serializeError } from '@just-us/shared';
 import { describeErrorForRun } from '../common/errors.js';
 import { optionalRunCounts, RECORDED_FAILURE_KINDS } from '../common/failure-kinds.js';
+import { throwIfRunLockLost } from '../common/run-lock-signal.js';
 import { notFoundError } from '../federal/senate/senate-gov-client.js';
 import type { SenateVotesDependencies } from '../federal/senate/senate-votes-dependencies.js';
 import type { StepReport } from '../federal/steps/step-runner.js';
@@ -36,7 +37,14 @@ export interface CrosswalkRunCounts extends IngestRunCounts {
 /** What the crosswalk needs from the Senate dependencies. */
 export type CrosswalkDependencies = Pick<
   SenateVotesDependencies,
-  'senateGov' | 'congressLegislators' | 'federalReader' | 'reader' | 'writer' | 'runs' | 'logger'
+  | 'senateGov'
+  | 'congressLegislators'
+  | 'federalReader'
+  | 'reader'
+  | 'writer'
+  | 'runs'
+  | 'logger'
+  | 'lockLost'
 >;
 
 const ZERO_CROSSWALK_COUNTS: CrosswalkRunCounts = {
@@ -75,6 +83,8 @@ export async function runLegislatorCrosswalk(
     since: undefined,
   });
   const logger = deps.logger.child({ scope: CROSSWALK_SCOPE });
+  // M1-16: what the failed row records; the real counts once the write has happened.
+  let countsSoFar: CrosswalkRunCounts = ZERO_CROSSWALK_COUNTS;
   try {
     const cvc = await deps.senateGov.getCvcMemberData();
     if (cvc.kind === 'not-found') {
@@ -97,6 +107,8 @@ export async function runLegislatorCrosswalk(
       mapping.desired,
     );
     const plan = planIdentifierWrites(mapping.desired, existing);
+    // M1-16: a lock lost during the fetches stops before the write.
+    throwIfRunLockLost(deps.lockLost);
     const applied = await deps.writer.applyIdentifierPlan(plan);
 
     for (const conflict of plan.conflicts) {
@@ -135,6 +147,9 @@ export async function runLegislatorCrosswalk(
         failureKinds: plan.conflicts.map(() => RECORDED_FAILURE_KINDS.identifierConflict),
       }),
     };
+    countsSoFar = counts;
+    // A lock lost during the write fails the row, which keeps the counts of what was written.
+    throwIfRunLockLost(deps.lockLost);
     await deps.runs.finish(runId, { status: 'succeeded', counts, watermark: null, error: null });
     logger.info({ counts }, 'Identifier crosswalk finished');
     return {
@@ -149,7 +164,7 @@ export async function runLegislatorCrosswalk(
     logger.error({ err: error }, 'Identifier crosswalk failed');
     await deps.runs.finish(runId, {
       status: 'failed',
-      counts: ZERO_CROSSWALK_COUNTS,
+      counts: countsSoFar,
       watermark: null,
       error: describeErrorForRun(error),
     });
@@ -157,7 +172,7 @@ export async function runLegislatorCrosswalk(
       scope: CROSSWALK_SCOPE,
       status: 'failed',
       since: undefined,
-      counts: ZERO_CROSSWALK_COUNTS,
+      counts: countsSoFar,
       watermark: null,
       error: serializeError(error),
     };

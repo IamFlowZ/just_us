@@ -9,6 +9,7 @@ import {
   type IngestRunFinish,
   type IngestRunStore,
 } from '../../common/ingest-run-store.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import type { OpenStatesClient } from '../client/open-states-client.js';
 import { OPENSTATES_ERROR_CODES } from '../errors.js';
 import type { DailyBudgetPlan, IngestStop } from './daily-budget.js';
@@ -35,6 +36,16 @@ export interface IndianaIngestDependencies {
 export interface StepContext {
   readonly dependencies: IndianaIngestDependencies;
   readonly dryRun: boolean;
+  /**
+   * M1-16: aborts with IngestRunLockLostError when the run lock's connection dies; undefined when no
+   * lock is held (a dry run, or the unlocked core in tests).
+   */
+  readonly lockLost?: AbortSignal | undefined;
+}
+
+/** M1-16: stops the step at an item boundary once the run lock is lost (see throwIfRunLockLost). */
+export function throwIfStepLockLost(context: StepContext): void {
+  throwIfRunLockLost(context.lockLost);
 }
 
 /** The current instant from the injected clock. */

@@ -6,6 +6,7 @@
 import { SourceDataError } from '../../common/errors.js';
 import type { ItemResult } from '../../common/item-results.js';
 import { logRejectedUrls } from '../../common/rejected-url.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import { easternCalendarDate } from '../eastern-time.js';
 import { FEDERAL_SOURCE, type FederalIngestOptions, membersScope } from '../federal-options.js';
@@ -57,6 +58,7 @@ async function executeMembersStep(
           previous: results,
           holdWatermarkAt: null,
           logger: deps.logger,
+          lockLost: deps.lockLost,
           run: async () => {
             const detail = await deps.congressGov.getMember(bioguideId);
             const mapped = mapMember(detail.value, {
@@ -73,6 +75,8 @@ async function executeMembersStep(
         }),
       );
     }
+    // M1-16: a run that lost its lock after the last member deactivates nobody (as loadPeople).
+    throwIfRunLockLost(deps.lockLost);
     // Every listed member counts as present, even one whose detail failed: a failed fetch never deactivates anyone.
     const deactivation = await deps.writer.deactivateMissingMembers({
       presentBioguideIds: new Set(bioguideIds),
@@ -114,6 +118,7 @@ export async function runMembersStep(
       logger: deps.logger,
       clock: deps.clock,
       quota: deps.congressGov.rateLimitStatus,
+      lockLost: deps.lockLost,
     },
     {
       scope,

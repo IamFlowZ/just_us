@@ -10,6 +10,7 @@ import type { Logger } from '@just-us/shared';
 import { withTryAdvisoryLock } from '../../common/advisory-lock.js';
 import { describeErrorForRun } from '../../common/errors.js';
 import type { IngestRunStore } from '../../common/ingest-run-store.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import type { PeopleRepoClient } from '../client/people-repo-client.js';
 import {
   INDIANA_PEOPLE_DIRECTORIES,
@@ -54,6 +55,12 @@ export interface TermHistoryOptions {
   readonly commit: string;
   readonly dryRun: boolean;
   readonly signal?: AbortSignal | undefined;
+  /**
+   * M1-16: the Indiana run lock's signal (set by runLockedIndianaTermHistory). Checked before every
+   * file fetch and every legislator's write transaction: once it aborts, the run row is finished
+   * `failed` with INGEST_RUN_LOCK_LOST and the counts reached so far, and the error propagates.
+   */
+  readonly lockLost?: AbortSignal | undefined;
 }
 
 /** Log messages of the run (one warn line per item, never a YAML body). */
@@ -220,6 +227,7 @@ async function fetchAndPlan(
   tally: TermHistoryTally,
   files: readonly { readonly subject: TermHistorySubject; readonly ref: PeopleRepoFileRef }[],
   signal: AbortSignal | undefined,
+  lockLost: AbortSignal | undefined,
 ): Promise<readonly PersonTermPlan[]> {
   const fetched: {
     readonly subject: TermHistorySubject;
@@ -228,6 +236,7 @@ async function fetchAndPlan(
   }[] = [];
   // One at a time; the raw host's policy paces them. Every fetch finishes before any write.
   for (const file of files) {
+    throwIfRunLockLost(lockLost);
     fetched.push({ ...file, text: await dependencies.peopleRepo.fetchFile(file.ref, signal) });
     tally.fetched += 1;
   }
@@ -301,14 +310,17 @@ export async function runIndianaTermHistory(
     }
     const subjects = await readTermHistorySubjects(db);
     const files = partitionListing(dependencies, tally, entries, subjects);
-    tally.plans = await fetchAndPlan(dependencies, tally, files, options.signal);
+    tally.plans = await fetchAndPlan(dependencies, tally, files, options.signal, options.lockLost);
     if (!options.dryRun) {
       for (const plan of tally.plans) {
         if (plan.kind === 'planned' && plan.terms.some((term) => term.write !== 'none')) {
+          throwIfRunLockLost(options.lockLost);
           tally.writes = addWrites(tally.writes, await loadPersonTermHistory(db, plan));
         }
       }
     }
+    // M1-16: a lock lost during the last write fails the row instead of finishing it succeeded.
+    throwIfRunLockLost(options.lockLost);
     const report = reportOf(tally, options, runId);
     await runStore.finish(startedRunId, {
       status: 'succeeded',
@@ -336,7 +348,7 @@ export async function runIndianaTermHistory(
  * A real run under the Indiana run lock (M1-13, the lock `ingest indiana` and
  * `repair-latest-actions` take): a held lock throws IngestAlreadyRunningError before any request or
  * write. Once held, every `running` Indiana row is stale and is marked abandoned. A dry run takes no
- * lock and writes nothing.
+ * lock and writes nothing. The lock's lost-connection signal becomes `options.lockLost` (M1-16).
  */
 export async function runLockedIndianaTermHistory(
   pool: DatabaseHandle['pool'],
@@ -349,14 +361,14 @@ export async function runLockedIndianaTermHistory(
   return withTryAdvisoryLock(
     pool,
     INDIANA_INGEST_ADVISORY_LOCK_KEY,
-    async () => {
+    async (lockLost) => {
       const abandoned = await dependencies.runStore.abandonStaleRuns(INDIANA_RUN_SOURCE, {
         scopePrefix: INDIANA_SCOPE_FAMILY,
       });
       if (abandoned > 0) {
         dependencies.logger.warn({ abandoned }, TERM_HISTORY_LOG_MESSAGES.abandoned);
       }
-      return runIndianaTermHistory(dependencies, options);
+      return runIndianaTermHistory(dependencies, { ...options, lockLost });
     },
     { logger: dependencies.logger },
   );

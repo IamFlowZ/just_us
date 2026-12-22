@@ -7,6 +7,7 @@ import type { Database, DatabaseHandle } from '@just-us/db';
 import { type HttpClient, serializeError } from '@just-us/shared';
 import { withTryAdvisoryLock } from '../common/advisory-lock.js';
 import { EMPTY_FEDERAL_RUN_COUNTS } from '../common/item-results.js';
+import { throwIfRunLockLost } from '../common/run-lock-signal.js';
 import { congressForDate } from './calendar.js';
 import {
   FEDERAL_SCOPE_PREFIX,
@@ -107,6 +108,8 @@ async function runSteps(
   const reports: StepReport[] = [];
   let warnedAboutQuota = false;
   for (const step of options.only === undefined ? FEDERAL_STEP_ORDER : [options.only]) {
+    // M1-16: a failed step never stops the next, except a lost run lock: nothing more may write.
+    throwIfRunLockLost(dependencies.lockLost);
     switch (step) {
       case 'members':
         if (options.congress !== current) {
@@ -120,6 +123,7 @@ async function runSteps(
         break;
       case 'votes':
         reports.push(...(await runHouseVotesStep(dependencies, options)));
+        throwIfRunLockLost(dependencies.lockLost);
         reports.push(...(await runSenateStep(environment, options)));
         break;
       case 'bills':
@@ -145,7 +149,9 @@ async function runSteps(
 
 /**
  * Runs `ingest federal`. A second concurrent (non-dry) run throws `IngestAlreadyRunningError` before
- * writing anything.
+ * writing anything. Under the lock, its lost-connection signal becomes `dependencies.lockLost`
+ * (M1-16): the running step fails at its next item with INGEST_RUN_LOCK_LOST, no later step starts,
+ * and the run throws IngestRunLockLostError.
  */
 export function runFederalIngest(
   environment: FederalIngestEnvironment,
@@ -157,7 +163,11 @@ export function runFederalIngest(
   return withTryAdvisoryLock(
     environment.pool,
     FEDERAL_INGEST_ADVISORY_LOCK_KEY,
-    () => runSteps(environment, options),
+    (lockLost) =>
+      runSteps(
+        { ...environment, dependencies: { ...environment.dependencies, lockLost } },
+        options,
+      ),
     { logger: environment.dependencies.logger },
   );
 }

@@ -1,7 +1,7 @@
 import { HttpRetryExhaustedError } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import { createCapturingLogger } from '../federal/senate/testing/database-fixtures.js';
-import { SourceDataError, SourceUnavailableError } from './errors.js';
+import { IngestRunLockLostError, SourceDataError, SourceUnavailableError } from './errors.js';
 import {
   assertSourceAvailable,
   CONSECUTIVE_TRANSPORT_FAILURES_BEFORE_ABORT,
@@ -10,6 +10,7 @@ import {
   processItem,
   trailingTransportFailures,
 } from './process-item.js';
+import { createFakeRunLock } from './testing/run-lock-loss.js';
 
 function retryExhausted(): HttpRetryExhaustedError {
   return new HttpRetryExhaustedError({
@@ -122,5 +123,39 @@ describe('the transport breaker', () => {
     expect(thrown instanceof SourceUnavailableError && thrown.lastItemKey).toBe('v4');
     expect(thrown instanceof SourceUnavailableError && thrown.cause).toBe(five[4]?.cause);
     expect(() => assertSourceAvailable([...five.slice(0, 4), { kind: 'loaded' }])).not.toThrow();
+  });
+});
+
+describe('processItem and the run lock (M1-16)', () => {
+  it('throws the lost-lock reason before the work starts, outside the item isolation', async () => {
+    const capturing = createCapturingLogger();
+    const lock = createFakeRunLock(0x4a55_0104);
+    lock.lose();
+    let ran = false;
+    const failure = await processItem({
+      key: 'v1',
+      logger: capturing.logger,
+      lockLost: lock.signal,
+      run: () => {
+        ran = true;
+        return Promise.resolve({ kind: 'loaded' as const });
+      },
+    }).catch((error: unknown) => error);
+    expect(failure).toBe(lock.signal.reason);
+    expect(failure).toBeInstanceOf(IngestRunLockLostError);
+    expect(ran).toBe(false);
+    // Not an item failure: nothing is logged as one.
+    expect(capturing.records()).toEqual([]);
+  });
+
+  it('runs the work while the lock is held', async () => {
+    const { logger } = createCapturingLogger();
+    const result = await processItem({
+      key: 'v2',
+      logger,
+      lockLost: createFakeRunLock(0x4a55_0104).signal,
+      run: () => Promise.resolve({ kind: 'loaded' as const }),
+    });
+    expect(result).toEqual({ kind: 'loaded', key: 'v2' });
   });
 });

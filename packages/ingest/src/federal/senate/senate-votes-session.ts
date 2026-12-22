@@ -14,6 +14,7 @@ import {
   type ProcessedItem,
   processItem,
 } from '../../common/process-item.js';
+import { throwIfRunLockLost } from '../../common/run-lock-signal.js';
 import { TRACKED_STATE_CODE } from '../../common/tracked-state.js';
 import {
   foldWatermark,
@@ -433,6 +434,8 @@ export async function runSenateVotesSession(
         });
       }
       logger.info({ location: menuOutcome.location }, 'The session has no vote menu yet');
+      // M1-16: never a succeeded row once the lock is lost (the catch finishes it failed).
+      throwIfRunLockLost(deps.lockLost);
       await deps.runs.finish(runId, {
         status: 'succeeded',
         counts: ZERO_SENATE_VOTES_COUNTS,
@@ -506,6 +509,7 @@ export async function runSenateVotesSession(
       const result = await processItem<SenateVoteItemOutcome>({
         key,
         logger,
+        lockLost: deps.lockLost,
         run: async () => {
           const outcome = await deps.senateGov.getRollCallVote(
             congress,
@@ -557,6 +561,9 @@ export async function runSenateVotesSession(
       items.push({ planned, result });
       assertSourceAvailable(items.map((item) => item.result));
     }
+    // M1-16: a lock lost after the last roll call stops before the vanish sweep, the relink and a
+    // succeeded row (the catch below finishes it failed with INGEST_RUN_LOCK_LOST).
+    throwIfRunLockLost(deps.lockLost);
 
     // After the loads, so a run the transport breaker stops marks nothing; before the relink,
     // so the relink covers the final live set. A refused menu's fallback plan never marks.
@@ -576,7 +583,9 @@ export async function runSenateVotesSession(
       }
     }
 
+    throwIfRunLockLost(deps.lockLost);
     const relinked = await deps.writer.relinkPositions(voteScope);
+    throwIfRunLockLost(deps.lockLost);
     const holds = partitionAndLogHolds(watermarkHolds(items), { now, scope, logger });
     const counts = tallySenateVoteCounts({
       items,
