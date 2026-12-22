@@ -1,0 +1,36 @@
+---
+id: M2-22
+title: "just-us-deploy dies with SIGPIPE in the smoke step, so the timers are never enabled"
+milestone: M2
+status: implementation
+depends_on: [M2-10]
+branch: card/M2-22-deploy-smoke-sigpipe
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator (hotfix found during staging acceptance)."
+  final: null
+created: 2026-12-22
+updated: 2026-12-22
+---
+## Goal
+On the staging box (2026-12-22) `just-us-deploy <sha>` exits 141 after the smoke check prints the legislators PASS line,
+so step 10 (`systemctl enable --now` the six timers) never runs. Cause: `just-us-smoke`'s `first_page` runs
+`find … | sort | head -n 1` under `set -o pipefail`; for `bills` (4,009 pages) `sort`'s output exceeds the pipe buffer,
+`head` exits after one line, `sort` gets SIGPIPE (141), pipefail propagates it through the command substitution and
+`set -e` kills the script. Legislators (198 pages) fit in the buffer, which is why it dies exactly there.
+
+Design (inline): move page discovery into a `first_built_page <client_dir> <type>` function in `just-us-lib.sh` that
+writes the sorted listing to a scratch file and reads the first line (no early-closing consumer in a pipeline), use it
+from `just-us-smoke`, and audit the deploy scripts for the same `| head` / `| grep -q` shapes under pipefail (fix the
+same way or `|| true` only where a failure is genuinely acceptable). Regression test in `tools/deploy/` (vitest, spawns
+bash): a fake release with 6,000 `bills/**/index.html` files returns the first path with exit 0.
+
+## Acceptance criteria
+- [ ] `just-us-smoke` completes against a release with > 4,000 bill pages (exit 0 when all checks pass).
+- [ ] `just-us-deploy` reaches step 10 and enables the six timers.
+- [ ] `just deploy-check` (shellcheck) passes; the regression test runs in `just check`.
+
+## Log
+- 2026-12-22 found during M2-10 acceptance (deploy exit 141 twice, timers disabled); card filed, implementer started.
