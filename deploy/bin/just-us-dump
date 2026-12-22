@@ -27,6 +27,7 @@ chmod 0700 "$JUST_US_DUMPS_DIR"
 output="$(just --justfile "$JUST_US_SRC_DIR/justfile" --working-directory "$JUST_US_SRC_DIR" \
   --set production_database "$JUST_US_DATABASE" --set dumps_directory "$JUST_US_DUMPS_DIR" dump-production)"
 printf '%s\n' "$output" >&2
+# head is fed by sed's few matching lines (sed itself reads all of $output), far under the pipe buffer.
 file="$(printf '%s\n' "$output" | sed -n 's/^Wrote \(.*\.dump\) (.*$/\1/p' | head -n 1)"
 [[ -n "$file" && -f "$file" ]] || die "could not find the dump file in the recipe's output"
 name="$(basename "$file")"

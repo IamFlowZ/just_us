@@ -41,6 +41,7 @@ ensure_apt_key() {
   install -d -m 0755 /etc/apt/keyrings
   scratch="$(mktemp)"
   curl -fsSL "$url" | gpg --dearmor >"$scratch"
+  # Small producer (one key's colon listing, far under the 64 KiB pipe buffer), so awk's early exit cannot SIGPIPE gpg.
   actual="$(gpg --show-keys --with-colons "$scratch" | awk -F: '/^fpr/ { print $10; exit }')"
   [[ "$actual" == "$fingerprint" ]] || die "$name signing key fingerprint is $actual, expected $fingerprint"
   install -m 0644 "$scratch" "$keyring"
@@ -158,6 +159,7 @@ ensure_files() {
 }
 
 ensure_swap() {
+  # Small producer (a few swap device names), so grep -q's early exit cannot SIGPIPE swapon.
   if ! swapon --show=NAME --noheadings | grep -qx "$SWAP_FILE"; then
     if [[ ! -f "$SWAP_FILE" ]]; then
       fallocate -l "$SWAP_SIZE" "$SWAP_FILE"
