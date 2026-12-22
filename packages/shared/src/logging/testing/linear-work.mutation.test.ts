@@ -26,11 +26,12 @@ import {
  *   repeatedly), caught by the counts;
  * - extra work the counts cannot see (inside V8's regular-expression engine, or an array scanned
  *   where the real code looks up a set), whose counts match the real implementation's, caught by
- *   the calibrated timing.
+ *   the timing: calibrated for the normaliser and scrubber, a growth rate for the log hook.
  * Inputs are 16 KiB (8 KiB for the timed plants, which are timed up to six times), not the quarter
  * mebibyte of the real tests, so a plant fails in about a second instead of minutes; the bounds are
  * relative to input length, so they bite at any size. At 8 KiB a timed plant costs about 2,000
- * calibration passes against an allowance of 400.
+ * calibration passes against an allowance of 400. No bound here is a wall-clock budget: every
+ * timing compares CPU time against other CPU time in the same process (M1-17).
  */
 
 const MUTATION_INPUT_LENGTH = 16 * 1_024;
@@ -180,12 +181,14 @@ function addressKeyedLineOf(keyCount: number): string {
 const SAME_TEXT_KEY_COUNT = 1_000;
 const addressKeyedLine = addressKeyedLineOf(SAME_TEXT_KEY_COUNT);
 /**
- * The array-scanning plant needs more keys: the calibrated allowance is about 70 µs of CPU per key,
- * and its comparisons cost about 10 ns each, so its quadratic term overtakes the allowance only past
- * about 15,000 keys. At 16,000 it measures about twice the allowance (failing after its retry
- * rounds, a few seconds); the real hook on the same line about a twentieth of it.
+ * The array-scanning plant is caught by its growth rate (CPU per code unit of the whole line against
+ * its leading eighth), which needs its quadratic comparisons to outweigh its linear scrubbing at the
+ * whole line's size. At 4,000 keys they do several times over: on a laptop (2026-12-22) the plant
+ * measures a growth of about 5 against an allowance of 2, failing at once, in about half a second;
+ * the real hook on the same line about 1. (The calibrated allowance it replaced needed 16,000 keys
+ * and about 20 s alone, 70 s under load, to fail it.)
  */
-const ARRAY_SCAN_KEY_COUNT = 16_000;
+const ARRAY_SCAN_KEY_COUNT = 4_000;
 const largeAddressKeyedLine = addressKeyedLineOf(ARRAY_SCAN_KEY_COUNT);
 
 describe('linear-work assertions catch a quadratic normaliser', () => {
@@ -263,7 +266,7 @@ describe('linear-work assertions catch quadratic duplicate-key numbering', () =>
     ).not.toThrow();
   });
 
-  it('fail a log hook that keeps taken keys in an array (timed: its counts are linear)', () => {
+  it('fail a log hook that keeps taken keys in an array (timed growth rate: its counts are linear)', () => {
     // Its counts are linear (shown on the small line: they do not depend on size), so only the
     // timing can catch it.
     const work = measureWork((meter) => arrayScanningLineRedactor(addressKeyedLine, meter));
@@ -271,7 +274,7 @@ describe('linear-work assertions catch quadratic duplicate-key numbering', () =>
     expect(work['duplicate-key-probe']).toBe(SAME_TEXT_KEY_COUNT - 1);
     expect(() =>
       assertLinearLineRedaction(arrayScanningLineRedactor, largeAddressKeyedLine),
-    ).toThrow(/took .* over the allowance/);
+    ).toThrow(/grew superlinearly .* over the allowance/);
   });
 
   it('plants a redactor that still redacts, so only its cost is wrong', () => {
