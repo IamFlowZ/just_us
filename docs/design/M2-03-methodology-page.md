@@ -30,7 +30,7 @@ read-only query against `justus` on 2026-12-20.
 | V14 | No subscribers, accounts or email exist in M2 (M4 adds email; magic links only). | CLAUDE.md; schema §Subscribers (tables exist, nothing writes them) |
 | V15 | Federal sponsorships store Indiana members only; federal bills are tracked through an Indiana member's sponsorship or through a recorded roll call (416 dev bills have no sponsorship row). | M2-07 §0 row on federal sponsorships |
 | V16 | Federal vote pages list Indiana's members only, with the scope note "We list only Indiana's members. The totals above count the whole U.S. House." | M2-08 Q5 |
-| V17 | "In this seat since {date}" is the start of the current term we hold, with the note "They may have served longer." (wording amended by M2-21, 2026-12-22; M2-23 revisits) | M2-06 Q1; `server/legislator-copy.ts:198` |
+| V17 | "In this seat since {date}" is the earliest date our records show them in the seat without a break, with the note "They may have served longer." (wording amended by M2-21 and M2-23, 2026-12-22) | M2-06 Q1; `server/legislator-copy.ts:198` |
 | V18 | Indiana vote records name members by surname; ingest re-resolves within the vote's chamber; a name that cannot be matched with certainty is printed as recorded, unlinked. | M2-14 AC1; M2-08 Q2 |
 | V19 | Vote words: `Yea`, `Aye`, `Guilty` → Yes; `Nay`, `No`, `Not Guilty` → No; `Not Voting` → Did not vote; Indiana `excused` → Excused; anything else (a Speaker candidate's name) is printed as recorded. | `ingest/src/federal/mappers/vote-option.ts:9-18`; `ingest/src/indiana/constants.ts:101-110`; `server/vote-page/vote-labels.ts` |
 | V20 | Bill pages link "Official page on {host}"; vote pages link their official record (`clerk.house.gov`, `senate.gov`, IGA PDF). Committee and voice votes are not recorded ("Committee votes and voice votes are not recorded here."). | `bill-page-copy.ts:48,113`; `vote-page/official-record-link.ts` |
@@ -301,7 +301,7 @@ with an address you enter."
      - On U.S. House and Senate vote pages, we list only Indiana's members. The totals count the whole chamber.
      - On federal bill pages, we list only the sponsors from Indiana. We include a federal bill when an Indiana member
        introduced it or signed on to it, or when it came up in a recorded vote.
-     - "In this seat since" is the start of the current term we hold for that seat. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer. (M2-21, 2026-12-22)
+     - "In this seat since" is the earliest date our records show a lawmaker in that seat without a break. For Indiana lawmakers, it is the date Open States lists, or the day our records of them begin. Open States may list only the latest part of a longer time in the seat. For members of Congress, it is the first day of a two-year Congress in our records. A lawmaker may have served longer. (M2-21; first sentence M2-23, 2026-12-22)
      - Indiana vote records name members by last name. We match each name to the member who sat in that chamber on the
        day of the vote. When we cannot be sure, we show the name as the record prints it, without a link.
      - Different records use different words for the same vote. We show "Yea" and "Aye" as Yes, "Nay" as No, and "Not

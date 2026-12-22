@@ -361,3 +361,7 @@ Stale `packages/web/dist-types/**` copies are build output, not source, and are 
 
 Not a question, recorded for later: a QA count of same-seat live terms that overlap or share a day (the anomaly joined
 silently by §3.1) would make such rows visible. It could be filed as a backlog card if wanted.
+
+## Amendment at review (orchestrator, 2026-12-22)
+
+The redistricting limitation (§9 alt B) is latent today, not only once a second cycle is seeded: any term from before 2022 stored against a 2022-cycle district code would chain across the 2021 redraw (e.g. an Indiana term starting in 2018, or a 117th-Congress term if ever loaded). Nothing chains like that today (research Q4), so no guard or QA count is needed now; revisit on the redistricting card. The helper's comment on date validation was corrected (view dates are Postgres `date` values in string mode, not zod-validated).

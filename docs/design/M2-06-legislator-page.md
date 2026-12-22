@@ -346,8 +346,8 @@ judging it. Positions and results are plain text, never colour-coded.
 
 For no-seat-on-record, the list keeps only Party and Official website.
 
-`seatDateNote` is shown under the list whenever "In this seat since" is shown: "This is the earliest date in our
-records for this seat. They may have served longer." (D5; approved, Q1.)
+`seatDateNote` is shown under the list whenever "In this seat since" is shown: "This is the earliest date our records
+show them holding this seat without a break. They may have served longer." (D5; approved, Q1; wording amended by M2-23, 2026-12-22.)
 
 **Bills section** (`h2` "Bills"). Intro: "Bills {Name} introduced or signed on to, newest first."
 
@@ -796,8 +796,8 @@ silently disagree with the stored data, and the fix belongs in ingest (M2-14).
 
 ## 10. Decisions (Gate 1, Dakota, 2026-12-19: "consider everything approved", all recommendations)
 
-1. **Term dates.** Show "In this seat since {date}" with the note "This is the earliest date in our records for this
-   seat. They may have served longer." (§3.6)
+1. **Term dates.** Show "In this seat since {date}" with the note "This is the earliest date our records show them holding
+   this seat without a break. They may have served longer." (§3.6; wording amended by M2-23, 2026-12-22)
 2. **Photos.** None at launch. Self-hosted images may come in a later card.
 3. **Email addresses.** Not shown. The page links the official website only.
 4. **List lengths.** The 10 most recent bills per role and the 20 most recent roll calls, with totals stated. No
