@@ -2,14 +2,14 @@
 id: M2-21
 title: Use published term starts in vote resolution, QA and the legislator page
 milestone: M2
-status: backlog
+status: research
 depends_on: [M2-17]
 branch: null
 approvals:
   design: null
   final: null
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 ## Goal
 Once M2-17 records `terms.start_source`, an earliest term whose start is `published` is a real seating date, not a
@@ -30,3 +30,4 @@ M2-17 design open question 3 (2026-12-21).
 ## Log
 - 2026-12-21 filed from the M2-17 design.
 - 2026-12-21 from the M2-17 review: the backfill matches only the open role, so back-to-back roles in the same seat (Mike Young, SD-35, split 2022-07-27, recorded since 1986) make "In this seat since" read the latest start; consider merging contiguous same-seat roles on display under (b).
+- 2026-12-22 Dakota (2026-12-22): start after the name is settled (just-us.fyi registered). Moved to research (researcher agent).

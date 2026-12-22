@@ -2,14 +2,17 @@
 id: M1-16
 title: "Ingest ops live checks: --rate 15000 timing and cross-process Indiana lock"
 milestone: M1
-status: backlog
+status: implementation
 depends_on: [M1-13]
-branch: null
+branch: card/M1-16-ingest-lock-signal
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator for the code items; the --rate 15000 timing stays dated (January 2027)."
   final: null
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-22
 ---
 ## Goal
 Two things M1-13 could only model or test in-process. (1) Record the wall time of a real full hydration with
@@ -27,7 +30,11 @@ Process: Operator check + a small acceptance test; no design stage.
 ## Research
 M1-13 card, tester gaps (2026-12-08): "no live `--rate 15000` timing; concurrent Indiana runs in-process, not OS processes." Design `docs/design/M1-13-ingest-ops-followups.md` §4.4 and §8.5.2.
 
+## Design
+Inline (2026-12-22): (1) thread the run lock's AbortSignal (M2-18 `INGEST_RUN_LOCK_LOST`) into every Indiana step's item loop (`ingest indiana` sessions/people/bills and `ingest indiana-term-history` per-legislator writes) so a lost lock stops work at the next item, marks the in-flight `ingest_runs` row `failed` with the lock-lost error, and exits with the existing code; the federal command gets the same treatment if its loops lack it. (2) Cross-process lock acceptance test: an integration test spawns two `ingest indiana --session 2027` child processes against the test database with a recorded-fixture transport (no live Open States requests), asserts the second exits 1 with `IngestAlreadyRunningError` and the first's run row succeeds. (3) The `--rate 15000` wall-time measurement is recorded in January after the 120th Congress convenes (operator step, stays on this card).
+
 ## Log
 - 2026-12-11 filed at M1-13 merge.
 - 2026-12-20 added from the M2-18 review: thread the run's AbortSignal into each ingest step's item loop so a lost run lock marks the in-flight `ingest_runs` row failed (today only the process exit code and stderr carry `INGEST_RUN_LOCK_LOST`).
 - 2026-12-21 from the M2-17 review: `run-term-history.ts` also ignores the lost-lock signal mid-run (writes continue, run row says succeeded, exit 1); cover both Indiana commands when threading the AbortSignal.
+- 2026-12-22 moved to implementation (items 1–2); worktree `.claude/worktrees/M1-16-ingest-lock-signal`, test db `justus_m1_16_test`.
