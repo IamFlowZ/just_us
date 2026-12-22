@@ -996,7 +996,7 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
         chamber: 'senate',
         startOn: '2026-11-04',
       });
-      // Published (M2-17 backfill) but after the vote: still allowance-only, with source published.
+      // Published (M2-17 backfill) but after the vote: no allowance since M2-21, so a mismatch.
       const late = await seated({
         name: 'Lana Late',
         district: 'IN-SD-16',
@@ -1051,17 +1051,6 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
       expect(report.openFirstTermSeatings).toEqual([
         {
           ...common,
-          legislatorSlug: 'lana-late',
-          legislatorName: 'Lana Late',
-          termStartOn: '2026-02-01',
-          termStartSource: 'published',
-          positions: 2,
-          votes: 2,
-          earliestVotedOn: '2026-01-14',
-          latestVotedOn: '2026-01-20',
-        },
-        {
-          ...common,
           legislatorSlug: 'rhonda-rogers',
           legislatorName: 'Rhonda Rogers',
           termStartOn: '2026-11-04',
@@ -1083,16 +1072,28 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
           latestVotedOn: '2026-01-20',
         },
       ]);
-      // Disjoint from the mismatch check: Hal is there, and only Hal.
+      // Disjoint from the mismatch check: Hal and Lana (published start after the votes) are there.
       expect(report.voterChamberMismatches.map((entry) => entry.legislatorSlug)).toEqual([
         'hal-house',
+        'lana-late',
       ]);
+      expect(
+        report.voterChamberMismatches.find((entry) => entry.legislatorSlug === 'lana-late'),
+      ).toEqual({
+        ...common,
+        voterName: 'Late',
+        legislatorSlug: 'lana-late',
+        legislatorName: 'Lana Late',
+        kind: 'not-seated',
+        positions: 2,
+        votes: 2,
+      });
       expect(report.indianaOpenTermStarts).toEqual({ published: 2, derived: 3 });
       expect(report.checks.find((check) => check.id === 'indiana-open-first-term-seating')).toEqual(
         expect.objectContaining({
           status: 'warn',
           observed:
-            '5 positions on 2 votes (3 legislators) seated only through the open-first-term allowance; open Indiana terms: 2 published starts, 3 derived',
+            '3 positions on 2 votes (2 legislators) seated only through the open-first-term allowance; open Indiana terms: 2 published starts, 3 derived',
         }),
       );
     });
@@ -1120,7 +1121,7 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
       ).toMatch(/^3 positions on 1 vote \(3 legislators\)/);
     });
 
-    it('two earliest terms in the vote chamber starting the same day count the position once, under the published one', async () => {
+    it('two earliest terms in the vote chamber starting the same day count the position once, under the derived one (M2-21)', async () => {
       const twin = await seated({
         name: 'Tess Twin',
         district: 'IN-SD-24',
@@ -1144,7 +1145,7 @@ describe('VOTER CHAMBER: live Indiana positions credited outside the vote chambe
           entry.termStartSource,
           entry.positions,
         ]),
-      ).toEqual([['tess-twin', 'published', 1]]);
+      ).toEqual([['tess-twin', 'derived', 1]]);
       expect(report.openFirstTermSeatingTotals).toEqual({ positions: 1, votes: 1, legislators: 1 });
     });
 
