@@ -1,0 +1,46 @@
+---
+id: M2-24
+title: "Staging serves no X-Robots-Tag: Caddy's runtime env never loaded host.env"
+milestone: M2
+status: implementation
+depends_on: [M2-22]
+branch: card/M2-24-staging-noindex-env
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-22
+    note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator (hotfix found by the first complete smoke run after M2-22)."
+  final: null
+created: 2026-12-22
+updated: 2026-12-22
+---
+## Goal
+The first `just-us-smoke` run that reached the header checks (after M2-22 fixed the SIGPIPE) failed `X-Robots-Tag ''`:
+staging is indexable. `deploy/caddy/Caddyfile:53` gates the header on the runtime placeholder
+`{env.JUST_US_ENVIRONMENT}`, which Caddy's main process resolves from its own environment. On the box that process
+(pid 2188, started 2026-12-21 13:46:30 at first boot) has 11 environment variables and none from
+`/etc/just-us/host.env`: the `EnvironmentFile=` drop-in was installed in the same minute but Caddy was already running,
+and every later change went through `systemctl reload`, which re-adapts the Caddyfile in an `ExecReload` process (so
+adapt-time `{$VAR}` substitutions work, which is why the site address and certificates are right) but never changes the
+main process's environment. `install.sh` `verify_and_reload` uses `reload-or-restart`, so a drop-in change never
+restarts either.
+
+Design (inline):
+1. Caddyfile: gate the header at adapt time: `@staging expression \`"{$JUST_US_ENVIRONMENT}" == "staging"\`` (quoted so
+   an empty value adapts to `"" == "staging"`), and audit for any other `{env.*}` placeholder; prefer `{$VAR}` for
+   everything that comes from host.env.
+2. `install.sh`: when `caddy-just-us.conf` (the drop-in) is newly installed or changed, `systemctl daemon-reload` and
+   `systemctl restart caddy` (not reload), so the main process picks up `EnvironmentFile`; comment why. Keep reload for
+   Caddyfile-only changes.
+3. Smoke: already fails on the missing header; add the same check to the container test with the environment set only
+   through the adapt step (not the process env) to pin the fix.
+4. Runbook: note the operator check `tr '\0' '\n' </proc/$(systemctl show caddy -p MainPID --value)/environ | grep JUST_US`.
+
+## Acceptance criteria
+- [ ] With `JUST_US_ENVIRONMENT=staging` present only at adapt time, every HTML and asset response carries
+      `X-Robots-Tag: noindex, nofollow`; with `production`, none does.
+- [ ] A fresh install (drop-in newly installed while Caddy runs) leaves Caddy's main process with host.env loaded.
+- [ ] `just deploy-check` passes; container test pins the header both ways.
+
+## Log
+- 2026-12-22 found on staging after deploying M2-22 (smoke now runs to the end). Card filed; implementer started.
