@@ -557,6 +557,63 @@ STUB
         expect(output).toContain('again=0');
         expect(output).toContain('same=yes');
       });
+
+      describe('verify_and_reload: restart for the caddy drop-in, reload for the Caddyfile (M2-24)', () => {
+        // systemctl, systemd-analyze and caddy are recording stubs; the drop-in goes through the
+        // real install_if_changed, so "newly installed" is the first-boot case on the box.
+        const reloadPrelude = String.raw`
+        sed -n '/^log() /p;/^install_if_changed() {/,/^}/p;/^verify_and_reload() {/,/^}/p' /repo/deploy/install/install.sh > /tmp/extract.sh
+        . /tmp/extract.sh
+        for name in systemctl systemd-analyze caddy; do
+          printf '#!/bin/bash\necho "%s $*" >> "$STUB_LOG"\n' "$name" > "/stub/$name"
+          chmod +x "/stub/$name"
+        done
+        CONFIG=/tmp/cfg
+        cp /tmp/host.env /tmp/cfg/host.env
+        dropin=/tmp/etc/caddy.service.d/just-us.conf
+        converge() {
+          CADDY_DROPIN_CHANGED="$(install_if_changed 0644 /repo/deploy/systemd/caddy-just-us.conf "$dropin")"
+          CADDYFILE_CHANGED="$1"; UNITS_CHANGED="$2"
+          : > "$STUB_LOG"
+          ( set -euo pipefail; verify_and_reload ) 2>/tmp/err; echo "code=$?"
+          grep '^systemctl' "$STUB_LOG" | grep -v ' enable ' | tr '\n' ';'; echo
+        }`;
+
+        it('a newly installed drop-in: daemon-reload, then restart (never only a reload)', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          converge "" ""
+          test -f "$dropin" && echo installed`);
+          expect(output).toContain('code=0');
+          expect(output).toContain('systemctl daemon-reload;systemctl restart caddy;');
+          expect(output).not.toMatch(/systemctl reload/);
+          expect(output).toContain('installed');
+        });
+
+        it('a changed drop-in restarts, even when the Caddyfile changed too', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          mkdir -p "$(dirname "$dropin")"; echo '[Service]' > "$dropin"
+          converge changed ""`);
+          expect(output).toContain('systemctl daemon-reload;systemctl restart caddy;');
+          expect(output).not.toMatch(/systemctl reload/);
+        });
+
+        it('a Caddyfile-only change reloads and never restarts or daemon-reloads', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          converge "" "" >/dev/null
+          converge changed ""`);
+          const lastLine = output.trim().split('\n').at(-1);
+          expect(lastLine).toBe('systemctl reload-or-restart caddy;');
+        });
+
+        it('only just-us units changed: daemon-reload, Caddy untouched; nothing changed: nothing', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          converge "" "" >/dev/null
+          echo "units=[$(converge "" changed | tail -n 1)]"
+          echo "none=[$(converge "" "" | tail -n 1)]"`);
+          expect(output).toContain('units=[systemctl daemon-reload;]');
+          expect(output).toContain('none=[]');
+        });
+      });
     });
   },
 );

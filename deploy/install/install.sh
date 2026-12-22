@@ -146,7 +146,7 @@ ensure_files() {
   for name in "$DEPLOY"/systemd/just-us-*; do
     changes+="$(install_if_changed 0644 "$name" "/etc/systemd/system/$(basename "$name")")"
   done
-  changes+="$(install_if_changed 0644 "$DEPLOY/systemd/caddy-just-us.conf" /etc/systemd/system/caddy.service.d/just-us.conf)"
+  CADDY_DROPIN_CHANGED="$(install_if_changed 0644 "$DEPLOY/systemd/caddy-just-us.conf" /etc/systemd/system/caddy.service.d/just-us.conf)"
   if [[ -n "$(install_if_changed 0644 "$DEPLOY/systemd/journald-just-us.conf" /etc/systemd/journald.conf.d/just-us.conf)" ]]; then
     systemctl restart systemd-journald
   fi
@@ -177,9 +177,16 @@ verify_and_reload() {
   # host.env exists only on the box (seeded above), so shellcheck cannot follow it.
   # shellcheck source=/dev/null
   (set -a && . "$CONFIG/host.env" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null)
-  [[ -z "$UNITS_CHANGED" ]] || systemctl daemon-reload
+  [[ -z "$UNITS_CHANGED$CADDY_DROPIN_CHANGED" ]] || systemctl daemon-reload
   systemctl enable --now just-us-imds-guard.service caddy.service >/dev/null
-  if [[ -n "$CADDYFILE_CHANGED" || -n "$UNITS_CHANGED" ]]; then
+  if [[ -n "$CADDY_DROPIN_CHANGED" ]]; then
+    # The drop-in adds EnvironmentFile=host.env, which only a new main process receives. A reload
+    # re-adapts the Caddyfile in a separate ExecReload process and never changes the running main
+    # process's environment, so on first boot (the caddy package starts Caddy before the drop-in
+    # exists) a reload would leave Caddy without host.env for good (M2-24, found 2026-12-22).
+    systemctl restart caddy
+  elif [[ -n "$CADDYFILE_CHANGED" ]]; then
+    # Caddyfile only: a graceful reload is enough, since every host.env value is an adapt-time {$VAR}.
     systemctl reload-or-restart caddy
   fi
 }
