@@ -2,7 +2,7 @@
 id: M2-22
 title: "just-us-deploy dies with SIGPIPE in the smoke step, so the timers are never enabled"
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-10]
 branch: card/M2-22-deploy-smoke-sigpipe
 approvals:
@@ -34,3 +34,4 @@ bash): a fake release with 6,000 `bills/**/index.html` files returns the first p
 
 ## Log
 - 2026-12-22 found during M2-10 acceptance (deploy exit 141 twice, timers disabled); card filed, implementer started.
+- 2026-12-22 implementation done (a73e76d..492bbdb): `first_built_page` via scratch file (+ `LC_ALL=C sort`); TRACE journal grep and `_astro` lookup also moved off early-exit pipes (the TRACE one could turn a match into PASS); www→apex 308 redirect (`WWW_SITE_ADDRESS`, empty for localhost/EC2 names; drops query per M2-09). Box needs `just-us-set-site-address just-us.fyi` again after deploy. check green (node 8,179 / web 2,631 / web-build 72). Moved to testing.
