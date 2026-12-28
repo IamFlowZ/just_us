@@ -643,6 +643,35 @@ STUB
         expect(output).toContain('token-kept=1');
       });
 
+      it.each(['web', 'jobs'])(
+        '--add-mail: when %s.env cannot be replaced, no login is shown and the same command finishes the job',
+        (failing) => {
+          const { output } = inContainer(`${firstRun}
+        printf '#!/bin/bash\\nfor last; do :; done\\ncase "$last" in */${failing}.env) exit 1 ;; esac\\nexec /bin/mv "$@"\\n' > /stub/mv; chmod +x /stub/mv
+        cp /tmp/cfg/jobs.env /tmp/jobs.before
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/tmp/out 2>&1; echo "failed=$?"
+        echo "login-shown=$(grep -c '^password:' /tmp/out)"
+        cmp /tmp/jobs.before /tmp/cfg/jobs.env && echo jobs-untouched
+        echo "files=$(ls /tmp/cfg | tr '\\n' ' ')"
+        rm /stub/mv
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/tmp/out 2>&1; echo "rerun=$?"
+        value() { sed -n "s/^$2=//p" "/tmp/cfg/$1.env"; }
+        echo "login-shown-after=$(grep -c "^password:  $(value web POSTMARK_WEBHOOK_PASSWORD)$" /tmp/out)"
+        [ "$(value web SUBSCRIBE_DATABASE_URL)" = "$(value jobs SUBSCRIBE_DATABASE_URL)" ] && echo same-url
+        echo "tokens=$(cat /tmp/cfg/web.env /tmp/cfg/jobs.env | grep -c '^POSTMARK_SERVER_TOKEN=')"
+        stat -c '%a %n' /tmp/cfg/*`);
+          expect(output).toContain('failed=1');
+          expect(output).toContain('login-shown=0');
+          expect(output).toContain('jobs-untouched');
+          expect(output).toContain('files=jobs.env postgres.env web.env ');
+          expect(output).toContain('rerun=0');
+          expect(output).toContain('login-shown-after=1');
+          expect(output).toContain('same-url');
+          expect(output).toContain('tokens=2');
+          expect(output.match(/^600 /gm)).toHaveLength(3);
+        },
+      );
+
       it('--add-mail refuses what is not a token, or a box without env files, and writes nothing', () => {
         const { output } = inContainer(`${stubOpenssl}
         printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "missing=$?"; cat /tmp/err
