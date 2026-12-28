@@ -36,6 +36,8 @@ export const INGEST_ERROR_CODES = {
   INGEST_SOURCE_UNAVAILABLE: 'INGEST_SOURCE_UNAVAILABLE',
   /** --rate paces api.congress.gov above the key's own x-ratelimit-limit. */
   INGEST_RATE_ABOVE_KEY_LIMIT: 'INGEST_RATE_ABOVE_KEY_LIMIT',
+  /** M2-25: a rolled access-log file has too many unreadable lines; Caddy's log format changed. */
+  INGEST_ACCESS_LOG_FORMAT: 'INGEST_ACCESS_LOG_FORMAT',
 } as const;
 /** One of {@link INGEST_ERROR_CODES}. */
 export type IngestErrorCode = (typeof INGEST_ERROR_CODES)[keyof typeof INGEST_ERROR_CODES];
@@ -232,6 +234,29 @@ export class SourceDataError extends JustUsError<typeof INGEST_ERROR_CODES.INGES
     this.entity = input.entity;
     this.key = input.key;
     this.invariant = input.invariant;
+  }
+}
+
+/**
+ * More than 1% of a rolled access-log file is unreadable (M2-25), most likely a page type added to the
+ * Caddyfile only. Names the file and the counts, never a line. The file is kept. Exit code 1.
+ */
+export class AccessLogFormatError extends JustUsError<
+  typeof INGEST_ERROR_CODES.INGEST_ACCESS_LOG_FORMAT
+> {
+  readonly fileName: string;
+
+  constructor(input: {
+    readonly fileName: string;
+    readonly lineCount: number;
+    readonly malformedCount: number;
+  }) {
+    super({
+      code: INGEST_ERROR_CODES.INGEST_ACCESS_LOG_FORMAT,
+      message: `${input.fileName}: ${input.malformedCount} of ${input.lineCount} log lines are unreadable; compare deploy/caddy/Caddyfile with packages/ingest/src/page-views/page-view-key.ts`,
+      context: { ...input },
+    });
+    this.fileName = input.fileName;
   }
 }
 
