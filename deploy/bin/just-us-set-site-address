@@ -21,18 +21,21 @@ fi
 # Write a candidate copy, validate Caddy against it, and only then replace host.env and reload:
 # a failed validation leaves the running configuration and host.env exactly as they were.
 candidate="$(mktemp "$JUST_US_HOST_ENV.XXXXXX")"
-trap 'rm -f -- "${candidate:?}"' EXIT
+# caddy validate creates the access-log file as root, which Caddy could not open: give it a scratch one (M2-25).
+validate_dir="$(mktemp -d)"
+trap 'rm -f -- "${candidate:?}"; rm -rf -- "${validate_dir:?}"' EXIT
 # grep exits 1 when every line was filtered out (an empty remainder is fine), 2 on a real error.
 grep -v -e '^SITE_ADDRESS=' -e '^SITE_ORIGIN=' -e '^WWW_SITE_ADDRESS=' "$JUST_US_HOST_ENV" >"$candidate" || [[ $? -eq 1 ]]
 # WWW_SITE_ADDRESS: www.<host> for a registered domain (Caddy redirects it to the apex), else empty.
 www_host="$(www_site_address "$host")"
 printf 'SITE_ADDRESS=%s\nSITE_ORIGIN=https://%s\nWWW_SITE_ADDRESS=%s\n' "$host" "$host" "$www_host" >>"$candidate"
 # shellcheck source=/dev/null
-if ! (set -a && . "$candidate" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1); then
+if ! (set -a && . "$candidate" && set +a &&
+  ACCESS_LOG_FILE="$validate_dir/access.log" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1); then
   die "caddy validate failed with SITE_ADDRESS=$host; host.env and Caddy are unchanged"
 fi
 chmod 0644 "$candidate"
 mv -f "$candidate" "$JUST_US_HOST_ENV"
-trap - EXIT
+trap 'rm -rf -- "${validate_dir:?}"' EXIT
 systemctl reload caddy
 log "site address $host${www_host:+ (and $www_host, redirected to it)}; run just-us-site-release --force (or a deploy) so the build uses the new origin"

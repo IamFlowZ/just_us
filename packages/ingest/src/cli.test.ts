@@ -8,6 +8,7 @@ describe('ingest cli', () => {
       .sort();
     expect(names).toEqual([
       'federal',
+      'fold-page-views',
       'indiana',
       'indiana-term-history',
       'qa',

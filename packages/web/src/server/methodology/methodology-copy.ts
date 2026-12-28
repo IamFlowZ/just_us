@@ -75,7 +75,15 @@ export const METHODOLOGY_FOOTER_LINK_TEXT = 'Read how this site works';
  * server) pin it (T9, design V13). Remove this sentence if either test has to change.
  */
 export const NO_COOKIES_SENTENCE =
-  'The site uses no cookies, no ads, no analytics, and no outside scripts or fonts.';
+  'The site uses no cookies, no ads, no outside scripts or fonts, and no third-party analytics.';
+
+/**
+ * What the access log and `page_views_daily` hold (M2-25): counts by day, page and referring website.
+ * Pinned to deploy/caddy/Caddyfile by methodology-claims.adversarial.test.ts. "Viewed", never
+ * "visitors": bots cannot be told apart.
+ */
+export const PAGE_COUNT_SENTENCES =
+  'Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details or which pages one person viewed. It also counts which websites send people here, when a browser shares that.';
 
 /**
  * The no-accounts claim (T4). The M4 card that adds the digest email must rewrite the privacy
@@ -213,9 +221,7 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
       paragraph(
         "We do not save your IP address. To stop one computer from sending too many lookups, our server keeps a short count in its memory. The count is labeled with a scrambled code, not your address or your IP address. Ten minutes after your last lookup, the count no longer applies. It is removed at the next lookup by anyone, or when the server restarts. It never leaves the server's memory.",
       ),
-      paragraph(
-        'Apart from lookups, our web server does not log visits. It does not record IP addresses or which pages people view.',
-      ),
+      paragraph(PAGE_COUNT_SENTENCES),
       paragraph(NO_ACCOUNTS_SENTENCE),
       paragraph(`${NO_COOKIES_SENTENCE} Every page works without JavaScript.`),
     ],

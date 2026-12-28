@@ -268,7 +268,11 @@ const runRowSchema = z.object({
 
 const latestRowSchema = z.object({ key: z.string(), latest: z.string() });
 
-/** Every run row, and the per-source and per-session maxima of source_updated_at. */
+/**
+ * Every run row of a legislative source, and the per-source and per-session maxima of source_updated_at. Page-view
+ * folds (`access_log`, M2-25) are left out: their scope is a day, so one failed day would stay "latest
+ * run failed" for good and the report would grow by a row a day.
+ */
 export async function readScopeRuns(
   executor: DatabaseExecutor,
   now: Date,
@@ -283,7 +287,8 @@ export async function readScopeRuns(
                ${isoInstant(sql`watermark`)} as watermark,
                ${isoInstant(sql`source_modified_at`)} as source_modified_at,
                error, counts
-          from ingest_runs`,
+          from ingest_runs
+         where source::text <> 'access_log'`,
     runRowSchema,
   );
   const legislatorMaxima = await selectRows(

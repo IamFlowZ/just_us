@@ -895,6 +895,21 @@ describe('collectQaReport: expired watermark holds stay on record (M1-12 AC10)',
 });
 
 describe('collectQaReport on an empty database', () => {
+  it('leaves page-view folds out: a failed one adds no run row and changes no check (M2-25)', async () => {
+    const before = await collectQaReport({ db: database.db, clock: CLOCK });
+    await database.db.insert(ingestRuns).values({
+      source: 'access_log',
+      scope: 'page_views:2026-09-30',
+      status: 'failed',
+      startedAt: new Date('2026-10-01T00:20:00.000Z'),
+      finishedAt: new Date('2026-10-01T00:20:05.000Z'),
+      error: 'INGEST_ACCESS_LOG_FORMAT: test',
+    });
+    const after = await collectQaReport({ db: database.db, clock: CLOCK });
+    expect(after.runs).toEqual(before.runs);
+    expect(after.checks).toEqual(before.checks);
+  });
+
   it('reports zero counts and the seeded sessions without failing on missing rows', async () => {
     const report = await collectQaReport({ db: database.db, clock: CLOCK });
     expect(report.tables.every((table) => table.total === 0)).toBe(true);

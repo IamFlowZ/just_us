@@ -1,6 +1,7 @@
 /**
  * The data version a release was built from (M2-10 §3.3): it grows every time an ingest run
- * succeeds with at least one counted write (WRITE_COUNT_KEYS), and stays put for no-op runs.
+ * succeeds with at least one counted write (WRITE_COUNT_KEYS), and stays put for no-op runs. Page-view folds
+ * (`access_log`, M2-25) never count: no page shows them.
  *
  * The design named max(ingest_runs.id), but `id` is a random UUID, so the version is the number of
  * such runs instead. ingest_runs rows are never deleted (CLAUDE.md "Deletion"), so the count only
@@ -39,7 +40,7 @@ export async function readDataVersion(executor: DatabaseExecutor): Promise<numbe
   );
   const result = await executor.execute(sql`
     select count(*) as data_version from ingest_runs
-     where status = 'succeeded' and (${writeSum}) > 0
+     where status = 'succeeded' and source::text <> 'access_log' and (${writeSum}) > 0
   `);
   return dataVersionRowSchema.parse(result.rows[0]).data_version;
 }

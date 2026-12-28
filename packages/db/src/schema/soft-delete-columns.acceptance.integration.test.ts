@@ -40,6 +40,8 @@ const ALL_DESIGNED_TABLES: ReadonlyArray<string> = [
   'digest_issues',
   'sends',
   'ingest_runs',
+  'page_views_daily',
+  'page_view_log_files',
 ];
 
 interface RemovedAtColumnRow {

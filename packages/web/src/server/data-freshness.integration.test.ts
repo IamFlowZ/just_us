@@ -23,6 +23,28 @@ describe('readDataFreshness', () => {
     expect(await readDataFreshness(testDatabase.db)).toEqual({ kind: 'never-loaded' });
   });
 
+  it('ignores a later page-view fold: it loads no legislative data (M2-25)', async () => {
+    const lastIngest = new Date('2026-12-27T10:00:00.000Z');
+    await testDatabase.db.insert(ingestRuns).values({
+      source: 'access_log',
+      scope: 'page_views:2026-12-28',
+      status: 'succeeded',
+      finishedAt: new Date('2026-12-29T00:20:05.000Z'),
+      counts: { inserted: 40 },
+    });
+    expect(await readDataFreshness(testDatabase.db)).toEqual({ kind: 'never-loaded' });
+    await testDatabase.db.insert(ingestRuns).values({
+      source: 'openstates',
+      scope: 'indiana:bills:2027',
+      status: 'succeeded',
+      finishedAt: lastIngest,
+    });
+    expect(await readDataFreshness(testDatabase.db)).toEqual({
+      kind: 'loaded',
+      lastSuccessfulRunFinishedAt: lastIngest,
+    });
+  });
+
   it('takes the latest finish of succeeded runs, ignoring running and failed ones', async () => {
     await testDatabase.db.insert(ingestRuns).values([
       {

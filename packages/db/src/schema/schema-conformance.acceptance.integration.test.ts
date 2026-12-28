@@ -662,6 +662,31 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'source_modified_at', dataType: 'timestamp with time zone', nullable: true },
     ],
   },
+  {
+    // M2-25
+    table: 'page_views_daily',
+    columns: [
+      { name: 'day', dataType: 'date', nullable: false },
+      { name: 'page_type', dataType: 'text', nullable: false },
+      { name: 'page_path', dataType: 'text', nullable: false, defaultContains: "''" },
+      { name: 'status_class', dataType: 'text', nullable: false },
+      { name: 'referrer_host', dataType: 'text', nullable: false, defaultContains: "''" },
+      { name: 'view_count', dataType: 'integer', nullable: false },
+    ],
+  },
+  {
+    table: 'page_view_log_files',
+    columns: [
+      { name: 'file_name', dataType: 'text', nullable: false },
+      { name: 'line_count', dataType: 'integer', nullable: false },
+      {
+        name: 'folded_at',
+        dataType: 'timestamp with time zone',
+        nullable: false,
+        defaultContains: 'now()',
+      },
+    ],
+  },
 ];
 
 interface EnumSpec {
@@ -681,6 +706,7 @@ const ENUM_SPECS: ReadonlyArray<EnumSpec> = [
       'openstates',
       'congress_legislators',
       'census_geocoder',
+      'access_log',
       'manual',
     ],
   },
@@ -1262,6 +1288,18 @@ describe('schema conformance (docs/design/schema.md)', () => {
     it('ingest_runs: an index on (scope, started_at desc)', () => {
       const indexes = fetchIndexes('ingest_runs');
       expect(findIndex(indexes, (def) => /\(scope, started_at desc/i.test(def))).toBeDefined();
+    });
+
+    it('page_views_daily: the natural key is the primary key, with its three checks (M2-25)', () => {
+      expect(
+        findIndex(fetchIndexes('page_views_daily'), (def) =>
+          def.includes('(day, page_type, page_path, status_class, referrer_host)'),
+        )?.indexname,
+      ).toBe('page_views_daily_pk');
+      const checks = (snapshot().checkConstraintsByTable.get('page_views_daily') ?? []).join('\n');
+      expect(checks).toContain("page_path ~ '^(/[a-z0-9/-]*)?$'");
+      expect(checks).toContain('status_class');
+      expect(checks).toContain('view_count > 0');
     });
   });
 });

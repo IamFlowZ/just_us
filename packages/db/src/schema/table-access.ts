@@ -1,7 +1,7 @@
 /**
  * Who may read each table. Public tables are readable by the web site's read-only role
- * (`justus_web_reader`, migration 0004); private tables hold subscriber data and are never granted
- * to it. Metadata only: the grants themselves live in migrations. table-access.test.ts fails when a
+ * (`justus_web_reader`, migration 0004); private tables hold subscriber data or operator statistics and are never
+ * granted to it. Metadata only: the grants themselves live in migrations. table-access.test.ts fails when a
  * schema table is missing here, or when the migrations' revoke list disagrees with the private set,
  * so a new table cannot merge unclassified.
  */
@@ -31,6 +31,9 @@ export const TABLE_ACCESS = {
   // Private until a public digest archive exists (M2-04 Q4); flipping it needs a grant migration.
   digest_issues: TABLE_ACCESS_LEVEL.private,
   sends: TABLE_ACCESS_LEVEL.private,
+  // Operator statistics (M2-25); no page shows them. Revoked in migration 0006.
+  page_views_daily: TABLE_ACCESS_LEVEL.private,
+  page_view_log_files: TABLE_ACCESS_LEVEL.private,
 } as const satisfies Readonly<Record<string, TableAccessLevel>>;
 
 /** A table name in {@link TABLE_ACCESS}. */

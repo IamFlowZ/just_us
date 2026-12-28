@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6): every check prints PASS or
+# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6, M2-25 S15): every check prints PASS or
 # FAIL; exit 1 if any failed. Runs on the box and on laptops (bash 3.2, BSD tools).
 # Page URLs come from the release directory itself: the first legislator, bill and vote page built.
 set -euo pipefail
@@ -21,6 +21,16 @@ client_dir="$site_dir/client"
 
 # An invented address that matches nothing (M2-09's no-match fixture shape); never a real one.
 readonly NO_MATCH_ADDRESS="1 Nonexistent Fixture Way, Nowhere, IN 46999"
+# S15: the live access log, read before the first request so that the check can tell whether it grew.
+readonly ACCESS_LOG="$JUST_US_CADDY_LOG_DIR/access.log"
+readonly IPV4_PATTERN='([0-9]{1,3}\.){3}[0-9]{1,3}'
+# The text S15's probes put where an address could be typed. Random per run, so that no visitor can put it in
+# a log and make a deploy fail.
+readonly TOKEN_PREFIX='s15probe'
+probe_token="$TOKEN_PREFIX$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+readonly probe_token
+smoke_started="$(date +%s)"
+readonly smoke_started
 failures=0
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "${scratch:?}"' EXIT
@@ -51,6 +61,39 @@ page_url() {
   printf '%s' "${relative:-/}"
 }
 
+# Lines in the access log; 0 when it is not there yet (or was rolled a moment ago).
+access_log_lines() {
+  if [[ -f "$ACCESS_LOG" ]]; then
+    wc -l <"$ACCESS_LOG" | tr -d ' '
+  else
+    echo 0
+  fi
+}
+
+# "<inode> <path>" of the live access log and the files rolled from it. A file that Caddy renames meanwhile makes
+# ls fail; a missing entry only makes the check below stricter (more lines count as added, or none do).
+list_access_logs() {
+  find "$JUST_US_CADDY_LOG_DIR" -maxdepth 1 -type f \( -name access.log -o -name 'access-*.log' \) \
+    -exec ls -i {} + 2>/dev/null || true
+}
+
+# The lines written since the start of the run, each as "<line number>:<line>". Caddy rolls by renaming, so a
+# file is recognised by its inode: a roll at 00:00 UTC mid-run hides nothing and is not "did not grow".
+collect_added_log_lines() {
+  local inode path skip
+  list_access_logs >"$scratch/access-logs-after"
+  while read -r inode path; do
+    if [[ "$inode" == "$access_log_inode_before" ]]; then
+      skip="$access_log_lines_before"
+    elif grep -q "^ *$inode " "$scratch/access-logs-before"; then
+      continue
+    else
+      skip=0
+    fi
+    awk -v skip="$skip" 'NR > skip { print NR ":" $0 }' "$path" || return 1
+  done <"$scratch/access-logs-after"
+}
+
 check_page() {
   local label="$1" path="$2" status content_type cache
   status="$(request page "$base_url$path")"
@@ -62,6 +105,14 @@ check_page() {
     fail "$label $path: status $status, content-type '$content_type', cache-control '$cache'"
   fi
 }
+
+access_log_readable=false
+if [[ -d "$JUST_US_CADDY_LOG_DIR" && "$(id -u)" -eq 0 ]]; then
+  access_log_readable=true
+  list_access_logs >"$scratch/access-logs-before"
+  access_log_inode_before="$(awk '/\/access\.log$/ { print $1 }' "$scratch/access-logs-before")"
+  access_log_lines_before="$(access_log_lines)"
+fi
 
 # S1: the page types.
 check_page home /
@@ -120,7 +171,7 @@ else
 fi
 
 # S4: a query on the results route never reaches Node.
-status="$(request query -X POST --data 'x=' "$base_url/lookup/results?address=1%20Nonexistent%20Fixture%20Way")"
+status="$(request query -X POST --data 'x=' "$base_url/lookup/results?address=1%20$probe_token%20Way")"
 location="$(header query Location)"
 if [[ "$status" == "303" && "$location" == "/lookup" ]]; then
   pass "query on /lookup/results: 303 → /lookup"
@@ -199,6 +250,85 @@ if [[ "$status" == "200" && "$cache" == *no-store* ]]; then
   pass "lookup (no-match address): 200 no-store"
 else
   fail "lookup (no-match address): status $status, cache-control '$cache'"
+fi
+
+# S15 (M2-25): text typed into a path, or sent with another Host, reaches neither a log nor page_views_daily.
+for path in "/lookup/results%3Faddress=1%20$probe_token%20Way" "/1%20$probe_token%20Way"; do
+  status="$(request typed "$base_url$path")"
+  if [[ "$status" == "404" ]]; then
+    pass "address typed into a path: 404"
+  else
+    fail "address typed into a path: status $status"
+  fi
+done
+# A Host that is not ours matches no site block, so Caddy would log it through its default logger, into the
+# journal. Any answer will do here: the journal check below is the point. Over plain http too, where the
+# redirect to https repeats the whole URL; only on the default ports is that listener's address known.
+unknown_host_urls=("$base_url")
+if [[ "$base_url" =~ ^https://[^:]+$ ]]; then
+  unknown_host_urls+=("http://${base_url#https://}")
+fi
+for url in "${unknown_host_urls[@]}"; do
+  status="$(request unknown-host -H "Host: $probe_token.invalid" "$url/lookup/results/?address=1%20$probe_token%20Way")"
+  # A refused connection prints 000 twice (curl's own, then request's).
+  if [[ "$status" == 000* ]]; then
+    fail "unknown Host over ${url%%:*}: no answer"
+  else
+    pass "unknown Host over ${url%%:*}: answered ($status)"
+  fi
+done
+sleep 1
+if ! command -v journalctl >/dev/null 2>&1; then
+  printf 'SKIP  caddy journal privacy (no journalctl here)\n'
+elif [[ "$(id -u)" -ne 0 ]]; then
+  printf 'SKIP  caddy journal privacy (run with sudo)\n'
+elif ! journalctl --no-pager -o cat --since "@$smoke_started" -u caddy >"$scratch/caddy-journal" 2>/dev/null; then
+  fail "caddy journal: journalctl failed, so it was not checked"
+elif grep -q "$probe_token" "$scratch/caddy-journal"; then
+  fail "caddy journal holds text from a probe's URL or Host"
+else
+  pass "caddy journal holds no text from the probes"
+fi
+if [[ ! -d "$JUST_US_CADDY_LOG_DIR" ]]; then
+  printf 'SKIP  access-log privacy (no %s here)\n' "$JUST_US_CADDY_LOG_DIR"
+elif [[ "$access_log_readable" != true ]]; then
+  printf 'SKIP  access-log privacy (run with sudo)\n'
+else
+  scan_status=0
+  collect_added_log_lines >"$scratch/access-log-added" 2>/dev/null || scan_status=2
+  added="$(wc -l <"$scratch/access-log-added" | tr -d ' ')"
+  # An unwritten log would pass every privacy check below, so it must have grown.
+  if [[ "$added" -gt 0 ]]; then
+    pass "access log grew ($access_log_lines_before to $((access_log_lines_before + added)) lines)"
+  else
+    fail "access log did not grow ($access_log_lines_before to $access_log_lines_before lines)"
+  fi
+  # Other visitors write lines during the run and choose their Referer, so its hostname is taken out first:
+  # a name like 1.2.3.4.example must not fail a deploy. The probes send no Referer.
+  sed 's/"referrer_host":"[^"]*"//' "$scratch/access-log-added" >"$scratch/access-log-scan"
+  if [[ "$scan_status" -eq 0 ]]; then
+    # grep exits 1 when nothing matches (the good case) and 2 when it could not read the file.
+    grep -Ei "$probe_token|$IPV4_PATTERN|\"(request|uri|headers|remote_ip|client_ip)\"" "$scratch/access-log-scan" \
+      >"$scratch/access-log-matches" 2>/dev/null || scan_status=$?
+  fi
+  if [[ "$scan_status" -eq 1 ]]; then
+    pass "access log holds no address, IP or request field"
+  elif [[ "$scan_status" -eq 0 ]]; then
+    # Line numbers only: the text is what must not be repeated.
+    fail "access log holds an address, an IP or a request field (first at line $(head -n 1 "$scratch/access-log-matches" | cut -d: -f1))"
+  else
+    fail "access log could not be read, so it was not checked"
+  fi
+  # page_path only: referrer_host is a visitor's choice, and this table is permanent, so a match on it would
+  # fail every later deploy. The prefix finds the probes of earlier runs, which the nightly fold has stored.
+  if [[ -z "${JUST_US_DATABASE:-}" ]]; then
+    printf 'SKIP  page_views_daily privacy (JUST_US_DATABASE is not set)\n'
+  elif leaked_rows="$(printf '%s' "select count(*) from page_views_daily where page_path ~* '$TOKEN_PREFIX|$IPV4_PATTERN';" |
+    postgres_psql -d "$JUST_US_DATABASE" -tA 2>/dev/null)" && [[ "$leaked_rows" == "0" ]]; then
+    pass "page_views_daily holds no address or IP"
+  else
+    fail "page_views_daily: expected 0 rows holding an address or IP, got '${leaked_rows:-query failed}'"
+  fi
 fi
 
 if [[ "$failures" -gt 0 ]]; then
