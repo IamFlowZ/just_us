@@ -1,7 +1,7 @@
 /**
  * WCAG 1.4.10 for data tables, in headless Chromium: at a 320 px viewport (1280 px at 400 % zoom)
  * neither the page nor any `.table-scroll` region may scroll sideways, and no word of a row header
- * (a member's name) may break across lines (M2-18). The region's own scrolling is
+ * (a member's name) or of a date (`<time>`, M2-33) may break across lines (M2-18). The region's own scrolling is
  * only a fallback for exotic content; real pages must fit (M2-08 tester D1). Serves a built
  * dist/client with node:http on the loopback interface.
  */
@@ -33,42 +33,49 @@ export interface TableReflowMeasurement {
   readonly regions: readonly (readonly [number, number])[];
   /** M2-18. Words of a table row header (`tbody th`) laid out across two or more line boxes. */
   readonly splitRowHeaderWords: readonly string[];
+  /** M2-33. Words of a `<time>` anywhere in the page laid out across two or more line boxes. */
+  readonly splitDateWords: readonly string[];
 }
 
 const measurementSchema = z.object({
   documentScrollWidth: z.number(),
   regions: z.array(z.tuple([z.number(), z.number()])),
   splitRowHeaderWords: z.array(z.string()),
+  splitDateWords: z.array(z.string()),
 });
 
 /**
  * Runs in the page. For every word piece (split at whitespace and after hyphens) of every `tbody th`
- * text node, a Range over the piece returns one client rect per line box it occupies; more than one
+ * and `<time>` text node, a Range over the piece returns one client rect per line box it occupies; more than one
  * distinct top means the word was broken somewhere other than at a hyphen.
  */
 // String.raw keeps the regex's backslash: a plain template literal would turn \S into S.
 export const MEASURE_IN_PAGE = String.raw`(() => {
-  const splitRowHeaderWords = [];
-  for (const cell of document.querySelectorAll('tbody th')) {
-    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      // A hyphen is a break opportunity ('SD-46' may wrap after 'SD-'), so each hyphen-ended piece
-      // is measured on its own: only a break inside a piece is a mid-word break.
-      for (const match of node.data.matchAll(/[^\s-]+-*|-+/g)) {
-        const range = document.createRange();
-        range.setStart(node, match.index);
-        range.setEnd(node, match.index + match[0].length);
-        const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
-        if (tops.size > 1) {
-          splitRowHeaderWords.push(match[0]);
+  const splitWordsWithin = (selector) => {
+    const splitWords = [];
+    for (const element of document.querySelectorAll(selector)) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        // A hyphen is a break opportunity ('SD-46' may wrap after 'SD-'), so each hyphen-ended piece
+        // is measured on its own: only a break inside a piece is a mid-word break.
+        for (const match of node.data.matchAll(/[^\s-]+-*|-+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const tops = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)));
+          if (tops.size > 1) {
+            splitWords.push(match[0]);
+          }
         }
       }
     }
-  }
+    return splitWords;
+  };
   return {
     documentScrollWidth: document.documentElement.scrollWidth,
     regions: [...document.querySelectorAll('.table-scroll')].map((region) => [region.scrollWidth, region.clientWidth]),
-    splitRowHeaderWords,
+    splitRowHeaderWords: splitWordsWithin('tbody th'),
+    splitDateWords: splitWordsWithin('time'),
   };
 })()`;
 
@@ -156,6 +163,9 @@ export function describeTableReflowFailures(
       ),
     ...measurement.splitRowHeaderWords.map(
       (word) => `${measurement.urlPath}: row header word "${word}" breaks across lines`,
+    ),
+    ...measurement.splitDateWords.map(
+      (word) => `${measurement.urlPath}: date word "${word}" breaks across lines`,
     ),
   ]);
 }

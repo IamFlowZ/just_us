@@ -8,7 +8,7 @@ import {
 } from './table-reflow-in-browser.js';
 
 describe('describeTableReflowFailures', () => {
-  it('is empty when the page and its regions fit and no row header word breaks', () => {
+  it('is empty when the page and its regions fit and no row header or date word breaks', () => {
     expect(
       describeTableReflowFailures([
         {
@@ -16,12 +16,13 @@ describe('describeTableReflowFailures', () => {
           documentScrollWidth: 320,
           regions: [[288, 288]],
           splitRowHeaderWords: [],
+          splitDateWords: [],
         },
       ]),
     ).toEqual([]);
   });
 
-  it('names a wide page, a scrolling region and each broken word (M2-18)', () => {
+  it('names a wide page, a scrolling region and each broken word (M2-18, M2-33)', () => {
     expect(
       describeTableReflowFailures([
         {
@@ -29,12 +30,14 @@ describe('describeTableReflowFailures', () => {
           documentScrollWidth: REFLOW_VIEWPORT_WIDTH + 1,
           regions: [[292, 288]],
           splitRowHeaderWords: ['Representative'],
+          splitDateWords: ['February'],
         },
       ]),
     ).toEqual([
       '/votes/b: page is 321px wide',
       '/votes/b: table region scrolls (292px in 288px)',
       '/votes/b: row header word "Representative" breaks across lines',
+      '/votes/b: date word "February" breaks across lines',
     ]);
   });
 
