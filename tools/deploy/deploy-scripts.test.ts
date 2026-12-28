@@ -30,7 +30,6 @@ const BASH4_CONSTRUCTS = [
 ];
 
 describe('deploy scripts (M2-10 §3.9)', () => {
-
   it('every systemctl call that lists failed units names the list-units verb (M2-26 dry run on staging, 2026-12-28)', () => {
     // `systemctl --failed 'just-us-*'` reads the pattern as the command verb and prints
     // "Unknown command verb", so the failed-units section was always empty.
