@@ -24,19 +24,51 @@ export const STRICT_JUDGEMENT_WORDS =
 /** British spellings public copy must not use (the site writes American English). */
 export const BRITISH_SPELLINGS = /licence|labelled|organisation|organise|favour|colour|behaviour/i;
 
-/** Abbreviations whose full stop does not end a sentence, replaced before splitting. */
-const ABBREVIATIONS = [['U.S.', 'US']] as const;
+/** Sentence-ending punctuation, with any closing quotes or brackets, before white space. */
+const SENTENCE_BREAK = /(?<=[.!?…][)\]"”’']*)\s+/;
+/** A bill number's or month's abbreviation: a digit after it continues the sentence ("H.R. 1", "Jan. 5"). */
+const ABBREVIATION_BEFORE_NUMBER =
+  /(?:^|[^\p{L}\p{N}.])(?:(?:H|S)\.(?:(?:J|C)\.)?(?:[BR]\.)?|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.)$/u;
+const ENDS_WITH_US = /(?:^|[^\p{L}\p{N}.])U\.S\.$/u;
+/**
+ * What may follow "U.S." inside a sentence: a lowercase word (but not the site's name, which can open
+ * a sentence) or a federal body or office. Anything else starts a new sentence, so a sentence that
+ * ends in "U.S." never hides the end of its claim.
+ */
+const CONTINUES_AFTER_US =
+  /^(?:(?!just us\b)\p{Ll}|(?:Senate|Senators?|House|Representatives?|Congress|Census|Capitol|Constitution|Supreme|Government|Department)\b)/u;
 
-/** Sentences of plain text: split at . ! ? (optionally inside a closing quote) followed by space. */
-export function sentencesOf(text: string): readonly string[] {
-  const protectedText = ABBREVIATIONS.reduce(
-    (current, [abbreviation, replacement]) => current.replaceAll(abbreviation, replacement),
-    text,
+/** True when the full stop that ends `before` belongs to an abbreviation, not to the sentence. */
+function isAbbreviationStop(before: string, after: string): boolean {
+  return (
+    (ABBREVIATION_BEFORE_NUMBER.test(before) && /^\d/.test(after)) ||
+    (ENDS_WITH_US.test(before) && CONTINUES_AFTER_US.test(after))
   );
-  return protectedText
+}
+
+/** One line's sentences: the parts between breaks, rejoined where the break followed an abbreviation. */
+function splitLine(line: string): readonly string[] {
+  const sentences: string[] = [];
+  for (const part of line.split(SENTENCE_BREAK)) {
+    const previous = sentences.at(-1);
+    if (previous !== undefined && isAbbreviationStop(previous, part)) {
+      sentences[sentences.length - 1] = `${previous} ${part}`;
+    } else {
+      sentences.push(part);
+    }
+  }
+  return sentences;
+}
+
+/**
+ * Sentences of plain text: split at . ! ? … (optionally inside closing quotes or brackets) followed
+ * by white space, but not after an abbreviation inside a sentence. "U.S." reads as "US".
+ */
+export function sentencesOf(text: string): readonly string[] {
+  return text
     .split('\n')
-    .flatMap((line) => line.split(/(?<=[.!?]["”]?)\s+/))
-    .map((sentence) => sentence.trim())
+    .flatMap(splitLine)
+    .map((sentence) => sentence.replaceAll('U.S.', 'US').trim())
     .filter((sentence) => sentence !== '');
 }
 
