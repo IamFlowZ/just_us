@@ -56,7 +56,7 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
       'X-Content-Type-Options nosniff',
       'Referrer-Policy same-origin',
       'X-Frame-Options DENY',
-      "Content-Security-Policy \"frame-ancestors 'none'",
+      "+Content-Security-Policy \"frame-ancestors 'none'",
       'Permissions-Policy',
       'Cross-Origin-Opener-Policy same-origin',
       '-Server',

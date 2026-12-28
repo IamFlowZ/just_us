@@ -33,13 +33,16 @@ function docker(args: readonly string[], input?: string) {
   });
 }
 
+/** The shape of the CSP header Astro sends with an on-demand page (M2-30). */
+const UPSTREAM_CSP = "script-src 'self' 'sha256-c3R1Yg=='; style-src 'self';";
+
 const UPSTREAM_SCRIPT = `
 const http = require('http');
 let hits = [];
 http.createServer((req, res) => {
   if (req.url === '/__hits') { res.end(JSON.stringify(hits)); return; }
   hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null, origin: req.headers['origin'] ?? null, secFetchSite: req.headers['sec-fetch-site'] ?? null });
-  res.writeHead(200, { 'content-type': 'text/plain' });
+  res.writeHead(200, { 'content-type': 'text/plain', 'content-security-policy': ${JSON.stringify(UPSTREAM_CSP)} });
   res.end('from-upstream');
 }).listen(4321, '0.0.0.0');
 `;
@@ -157,8 +160,16 @@ const EXPECTED_SECURITY_HEADERS = {
 function expectSecurityHeaders(
   label: string | number,
   headers: Readonly<Record<string, string>>,
+  upstreamPolicies: readonly string[] = [],
 ): void {
-  expect(headers, String(label)).toMatchObject(EXPECTED_SECURITY_HEADERS);
+  // Repeated headers arrive joined with ', ', so an exact match also proves how many were sent.
+  expect(headers, String(label)).toMatchObject({
+    ...EXPECTED_SECURITY_HEADERS,
+    'content-security-policy': [
+      ...upstreamPolicies,
+      EXPECTED_SECURITY_HEADERS['content-security-policy'],
+    ].join(', '),
+  });
   expect(headers['server'], String(label)).toBeUndefined();
 }
 
@@ -440,8 +451,16 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     ]);
     expect(out.map((answer) => answer.status)).toEqual([200, 200, 404, 308, 303, 200]);
     for (const answer of out) {
-      expectSecurityHeaders(answer.status, answer.headers);
+      const proxied = answer.body === 'from-upstream';
+      expectSecurityHeaders(answer.status, answer.headers, proxied ? [UPSTREAM_CSP] : []);
     }
+  });
+
+  it("keeps the upstream's own CSP beside the site's on a proxied page; a static page gets exactly one (M2-30)", () => {
+    const { out } = ask([{ path: '/lookup/results', method: 'POST', body: 'a=b' }, { path: '/' }]);
+    const policies = out.map((answer) => answer.headers['content-security-policy']?.split(', '));
+    const sitePolicy = EXPECTED_SECURITY_HEADERS['content-security-policy'];
+    expect(policies).toEqual([[UPSTREAM_CSP, sitePolicy], [sitePolicy]]);
   });
 
   it('sends the same headers with the 405 for TRACE and TRACK, whose body stays empty (M2-30)', () => {
