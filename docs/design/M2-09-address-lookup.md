@@ -12,7 +12,7 @@ Each fact was read in the installed code on 2026-12-11, unless it is marked othe
 |---|---|---|
 | F1 | Astro 7.4.14 and `@astrojs/node` 11.1.15 are installed. The built `dist/server/entry.mjs` exports `handler` and `startServer`. It starts by itself unless `ASTRO_NODE_AUTOSTART=disabled`. It listens on `HOST`/`PORT` from the environment. | `node_modules/@astrojs/node/dist/server.js`, `standalone.js` |
 | F2 | Astro reads the client address once per request. It uses the **first** `X-Forwarded-For` value only when the `Host` (or forwarded host) validates against `security.allowedDomains`. Otherwise it uses the socket's `remoteAddress`. M2-04's config sets no `allowedDomains`, so today `Astro.clientAddress` is always the socket peer. | `node_modules/astro/dist/core/app/node.js` lines 61–67 |
-| F3 | The `checkOrigin` check works as follows. `Sec-Fetch-Site: same-origin` or `none` passes. Without that header, the `Origin` is compared with the request URL's origin. Without `allowedDomains`, that origin falls back to `localhost:<port>`. So behind a proxy, a browser that omits `Sec-Fetch-Site` gets a plain-text 403. The rejection page is Astro's own plain text, not our HTML. | `node_modules/astro/dist/core/app/origin-check.js`, `node.js` |
+| F3 | The `checkOrigin` check works as follows. `Sec-Fetch-Site: same-origin` or `none` passes. Without that header, the `Origin` is compared with the request URL's origin. Without `allowedDomains`, that origin falls back to `localhost:<port>`. So behind a proxy, a browser that omits `Sec-Fetch-Site` gets a plain-text 403. The rejection page is Astro's own plain text, not our HTML. | `node_modules/astro/dist/core/app/origin-check.js`, `node.js` Amended 2026-12-28 (M2-30): `allowedDomains` alone is not enough. Under `Referrer-Policy: no-referrer` a browser sends `Origin: null` on form POSTs, even same-origin, so a browser without `Sec-Fetch-Site` (Safari before 16.4) got the 403 from our own form. The site now sends `same-origin`: our form's POST carries the real `Origin`, and other sites still get no referrer. |
 | F4 | The node adapter writes `req.url` (path **and query**) to the console in two cases: when it cannot build the request, and for an unhandled rejection or render error inside a request. | `serve-app.js` lines 33, 107, 161 |
 | F5 | `bodySizeLimit` defaults to 1 GiB. A larger body throws when the body is consumed. | `@astrojs/node/dist/types.d.ts`, `index.js:62` |
 | F6 | Under the Container API, `clientAddress` is `""`. | `astro/dist/container/index.js:332` |
@@ -536,7 +536,7 @@ pino and its redaction hook.
 | `GEO_CENSUS_CONTRACT_VIOLATION` (layer names, CDSESSN, GEOID), `HTTP_SCHEMA_MISMATCH` | thrown → classified, `error` | `census-contract-violation` | 502 | error copy |
 | `GEO_DISTRICT_REFERENCE` | thrown → classified, `error` | `district-reference` | 500 | error copy |
 | `HTTP_STATUS` below 500, database errors, `WEB_DATABASE_*`, anything else | thrown → classified, `error` | `failed` | 500 | error copy |
-| Cross-site POST without `Sec-Fetch-Site` (F3) | Astro's `checkOrigin`, before our code | n/a | 403 plain text | Astro's text. Accepted: only forged cross-site posts reach it once M2-10 sets `allowedDomains` |
+| Cross-site POST without `Sec-Fetch-Site` (F3) | Astro's `checkOrigin`, before our code | n/a | 403 plain text | Astro's text. Accepted: with `allowedDomains` set and `Referrer-Policy: same-origin` (M2-30), our own form no longer triggers it; posts from other sites or opaque origins do. |
 
 **Copy** (in `lookup-copy.ts`; plain language, neutral, no blame):
 - **Census unavailable:** "We could not reach the U.S. Census Bureau's address service, which we use to find your
@@ -646,6 +646,7 @@ export const LOOKUP_SETTINGS = {
 - Node on `127.0.0.1` only.
 - Caddy:
   - no `trusted_proxies`;
+  - `Referrer-Policy: same-origin` on every response, errors included, never `no-referrer` (F3, M2-30). Same-origin requests then carry a `Referer`, which can hold a query someone typed into `/lookup`. Neither Caddy nor Node may log its path or query; M2-25 may keep the hostname only. The full security header set goes on every response through the `security_headers` snippet, which every `handle_errors` block must import, because the site block's copy never reaches an error response. The site CSP is added with `+Content-Security-Policy`, never set, because Astro sends its own hashed `script-src`/`style-src` header with on-demand pages and browsers enforce both.
   - **no access log** (an access log would store IPs and request URIs); *amended by M2-25 (2026-12-28): a filtered log that never holds the request object replaces this rule; see `docs/design/M2-25-page-view-counts-from-filtered-access-log.md`*;
   - optionally, `rewrite` stripping any query on `/lookup/results*` before proxying (defence in depth against F4).
 - Run §6.1's shared-bucket test against staging: two sources each get their own 10 lookups, and a spoofed `X-Forwarded-For` lands in the sender's own bucket.

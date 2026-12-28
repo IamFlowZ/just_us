@@ -171,30 +171,44 @@ else
   printf 'SKIP  journal scan for the TRACE probe (no journalctl here)\n'
 fi
 
-# S5: security headers on a static page.
+# S5: security headers on a static page and on the 404 above (the site block's headers never
+# reach an error response, so each error handler must set them itself, M2-30).
+# check_security_headers <request-name> <label>
+check_security_headers() {
+  local name="$1" label="$2" expected referrer_policy server_header robots
+  for expected in Strict-Transport-Security X-Content-Type-Options X-Frame-Options \
+    Content-Security-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
+    if [[ -n "$(header "$name" "$expected")" ]]; then
+      pass "$label: header $expected"
+    else
+      fail "$label: header $expected missing"
+    fi
+  done
+  # The value matters (M2-30): under no-referrer, browsers without Sec-Fetch-Site get a 403 from the lookup form.
+  referrer_policy="$(header "$name" Referrer-Policy)"
+  if [[ "$referrer_policy" == "same-origin" ]]; then
+    pass "$label: header Referrer-Policy same-origin"
+  else
+    fail "$label: header Referrer-Policy is '$referrer_policy', expected 'same-origin'"
+  fi
+  server_header="$(header "$name" Server)"
+  if [[ -z "$server_header" ]]; then
+    pass "$label: no Server header"
+  else
+    fail "$label: Server header present: $server_header"
+  fi
+  if [[ "${JUST_US_ENVIRONMENT:-staging}" == "staging" ]]; then
+    robots="$(header "$name" X-Robots-Tag)"
+    if [[ "$robots" == "noindex, nofollow" ]]; then
+      pass "$label: X-Robots-Tag noindex"
+    else
+      fail "$label: X-Robots-Tag '$robots'"
+    fi
+  fi
+}
 request headers "$base_url/" >/dev/null
-for expected in Strict-Transport-Security X-Content-Type-Options Referrer-Policy X-Frame-Options \
-  Content-Security-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
-  if [[ -n "$(header headers "$expected")" ]]; then
-    pass "header $expected"
-  else
-    fail "header $expected missing"
-  fi
-done
-server_header="$(header headers Server)"
-if [[ -z "$server_header" ]]; then
-  pass "no Server header"
-else
-  fail "Server header present: $server_header"
-fi
-if [[ "${JUST_US_ENVIRONMENT:-staging}" == "staging" ]]; then
-  robots="$(header headers X-Robots-Tag)"
-  if [[ "$robots" == "noindex, nofollow" ]]; then
-    pass "X-Robots-Tag noindex"
-  else
-    fail "X-Robots-Tag '$robots'"
-  fi
-fi
+check_security_headers headers "home"
+check_security_headers missing "404"
 
 # S6: one lookup with the invented no-match address.
 status="$(request lookup -X POST --data-urlencode "address=$NO_MATCH_ADDRESS" "$base_url/lookup/results")"

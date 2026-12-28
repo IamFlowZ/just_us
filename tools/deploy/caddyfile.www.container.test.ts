@@ -195,7 +195,7 @@ describe.skipIf(!available)(
       const headers = out[0]?.headers ?? {};
       expect(headers['strict-transport-security']).toMatch(/^max-age=/);
       expect(headers['x-content-type-options']).toBe('nosniff');
-      expect(headers['referrer-policy']).toBe('no-referrer');
+      expect(headers['referrer-policy']).toBe('same-origin');
       expect(headers['x-frame-options']).toBe('DENY');
       expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
       expect(headers['x-robots-tag']).toBe('noindex, nofollow');
@@ -205,6 +205,9 @@ describe.skipIf(!available)(
     it('TRACE and TRACK to the www name are 405, not redirected and never proxied', () => {
       const { out, hits } = ask([www('/', 'TRACE'), www('/bills/us/119/hr/1', 'TRACK')]);
       expect(out.map((answer) => answer.status)).toEqual([405, 405]);
+      for (const answer of out) {
+        expect(answer.headers['referrer-policy']).toBe('same-origin');
+      }
       expect(hits).toEqual([]);
     });
 

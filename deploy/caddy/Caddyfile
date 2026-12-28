@@ -31,6 +31,29 @@
 	}
 }
 
+# The site's response headers. Removing Server makes Caddy defer this whole block until the response is
+# written, and an error response is written by the error handlers instead, so the site block and every
+# handle_errors block import this (M2-30). The @staging header below is not deferred and reaches both.
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
+		X-Content-Type-Options nosniff
+		# same-origin, never no-referrer (M2-30). Fetch standard, "append a request Origin header": under
+		# no-referrer a browser sends `Origin: null` on every form POST, even to this site. A browser that
+		# also sends no Sec-Fetch-Site (Safari before 16.4) then gets a bare 403 from Astro's checkOrigin,
+		# so the address form cannot be used there. same-origin keeps the real Origin on our own POSTs and
+		# still sends no Referer to any other site.
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		# `+` adds: Astro sends the lookup results page with its own CSP header (hashed script-src and
+		# style-src), and setting ours would replace it. Browsers enforce every CSP header they get (M2-30).
+		+Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
+	}
+}
+
 # WWW_SITE_ADDRESS is www.<SITE_ADDRESS> for a registered domain and empty otherwise (localhost, an
 # EC2 hostname: no www. name resolves there, so a certificate for it could only fail). Written by
 # just-us-set-site-address; empty adds no second address, so no placeholder name is ever served.
@@ -42,16 +65,7 @@
 	encode zstd gzip
 	# The filtered `log access` block below (M2-25) replaced this older rule, kept for its reference:
 	# No `log` directive: no access log (M2-09 §7.3).
-	header {
-		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
-		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
-		X-Frame-Options DENY
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
-		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
-		Cross-Origin-Opener-Policy same-origin
-		-Server
-	}
+	import security_headers
 	# Decided at adapt time ({$VAR}), never at request time ({env.VAR}): on the box the adapt runs in
 	# `caddy reload` (ExecReload, which gets host.env) but requests are served by the main process, whose
 	# environment is whatever it started with. {env.*} left staging indexable on 2026-12-22 (M2-24).
@@ -179,14 +193,21 @@
 		file_server
 	}
 
+	# Every error handler imports security_headers: the site block's own copy never reaches an error response.
 	handle_errors 404 {
+		import security_headers
 		root * {$SITE_DIR:/srv/just-us/site}/current/client
 		rewrite * /404.html
 		file_server
 	}
 	handle_errors 502 503 504 {
+		import security_headers
 		header Content-Type "text/html; charset=utf-8"
 		header Retry-After 60
 		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Address lookup is restarting</title><h1>Address lookup is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
+	}
+	# Every other error (the TRACE/TRACK 405): the headers only; Caddy keeps the status and empty body.
+	handle_errors {
+		import security_headers
 	}
 }
