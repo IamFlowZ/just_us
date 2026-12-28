@@ -31,8 +31,9 @@
 	}
 }
 
-# The site's response headers. Caddy writes error responses without the site-level `header` directives,
-# so the site block and every handle_errors block import this (M2-30).
+# The site's response headers. Removing Server makes Caddy defer this whole block until the response is
+# written, and an error response is written by the error handlers instead, so the site block and every
+# handle_errors block import this (M2-30). The @staging header below is not deferred and reaches both.
 (security_headers) {
 	header {
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
@@ -127,7 +128,7 @@
 		file_server
 	}
 
-	# Every error handler imports security_headers: nothing set above reaches an error response.
+	# Every error handler imports security_headers: the site block's own copy never reaches an error response.
 	handle_errors 404 {
 		import security_headers
 		root * {$SITE_DIR:/srv/just-us/site}/current/client

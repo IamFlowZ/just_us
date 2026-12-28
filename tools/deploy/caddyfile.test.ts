@@ -73,7 +73,7 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
   });
 
   it('imports the security headers in the site block and in every error handler (M2-30)', () => {
-    // Caddy drops the site-level headers when it writes an error response.
+    // The site block's own (deferred) copy never reaches an error response.
     expect(withoutComments).toMatch(/^\(security_headers\) \{\s*header \{/m);
     const errorHandlers = withoutComments.match(/handle_errors[^{]*\{/g) ?? [];
     const importing = withoutComments.match(/handle_errors[^{]*\{\s*import security_headers\n/g);

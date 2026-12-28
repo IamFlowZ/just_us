@@ -153,8 +153,8 @@ else
   printf 'SKIP  journal scan for the TRACE probe (no journalctl here)\n'
 fi
 
-# S5: security headers on a static page and on the 404 above (Caddy writes error responses without
-# the site-level headers, so each error handler must set them itself, M2-30).
+# S5: security headers on a static page and on the 404 above (the site block's headers never
+# reach an error response, so each error handler must set them itself, M2-30).
 # check_security_headers <request-name> <label>
 check_security_headers() {
   local name="$1" label="$2" expected referrer_policy server_header robots
