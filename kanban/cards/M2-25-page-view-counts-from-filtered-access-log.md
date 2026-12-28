@@ -2,7 +2,7 @@
 id: M2-25
 title: "Page-view counts from a filtered Caddy access log, aggregated daily; no IPs, cookies or scripts"
 milestone: M2
-status: research
+status: design
 depends_on: [M2-10]
 branch: null
 approvals:
@@ -31,3 +31,4 @@ addresses kept). Unique-visitor estimates (hashed IPs) are explicitly out of sco
 
 ## Log
 - 2026-12-28 filed from Dakota's decision (filtered Caddy log + weekly digest, over Plausible). Research started.
+- 2026-12-28 research done (`docs/research/M2-25-filtered-access-log.md`, tested on caddy 2.11.9 locally): `format filter` drops IP, headers, TLS and query before writing; bodies never logged; but any text typed into a PATH is logged whole (404 lines, `%3F`-encoded queries), so query stripping alone cannot meet "no address in any field". Orchestrator direction: never log the raw URI; a Caddy `map {uri}` with regex matches classifies the request into a known page type + canonical path (legislator/bill/vote slug patterns, fixed pages, assets, lookup) and everything else becomes `/other` with no path; `log_append` the classified path and referrer host, `delete request>uri`. Also: `methodology-claims.adversarial.test.ts:101-108` asserts no `log` directive (to be replaced by an assertion on the filter set); a second methodology sentence changes; log dir ownership, rotation by restart-free `roll_at` and `ingest_runs.source` enum are design items. Moved to design.
