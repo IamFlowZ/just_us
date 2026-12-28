@@ -1120,6 +1120,14 @@ source: deploy/caddy/Caddyfile
 - **Record:** Any header that is missing or different, and on which page.
 - **Owner:** M2-30, M2-10
 
+### 8.9 A mail event from anyone but our mail provider
+
+- **Do:** In a terminal, send an empty event to the address our mail provider (Postmark) reports bounces to:
+  `curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' --data '{}' "$O/hooks/postmark"`
+- **Expect:** `404`, whether or not mail is set up. Only the provider's own servers reach that page.
+- **Record:** The status.
+- **Owner:** M4-02
+
 ### What only a test can show
 
 A request with an address in its path or query leaves no trace of that address in the server's access log. Do not try
@@ -1237,6 +1245,7 @@ orchestrator files a new card that links to it.
 | 8.6 | | | |
 | 8.7 | | | |
 | 8.8 | | | |
+| 8.9 | | | |
 
 ### Accessibility grid
 
@@ -1343,7 +1352,7 @@ made before M2-25, M2-29 and M2-30 were merged into this branch, and was not rep
 | The three pages of section 6, `/robots.txt` and `/sitemap.xml` | 200 |
 | `/no-such-page` | 404 |
 
-Not covered by this run: steps 1.3, 1.4, 8.4, 8.5, 8.6 and 8.8, which Caddy answers, and everything that needs a real
+Not covered by this run: steps 1.3, 1.4, 8.4, 8.5, 8.6, 8.8 and 8.9, which Caddy answers, and everything that needs a real
 browser, a phone or a screen reader.
 
 ## Appendix C: Coverage
@@ -1370,6 +1379,7 @@ Files are under `packages/web/src/pages`.
 | `sitemap.xml.ts` | 1.7 | — | — |
 | `sitemap-[group].xml.ts` | 1.7 | — | — |
 | `share/[image].png.ts` | 1.8 | — | — |
+| `hooks/postmark.ts` | 8.9 | — | `tools/deploy/caddyfile.webhook.container.test.ts` |
 
 ### Lookup outcomes
 
