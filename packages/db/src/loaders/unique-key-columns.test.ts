@@ -43,6 +43,9 @@ const EXPECTED_KEY_COLUMNS: Readonly<Record<string, ReadonlyArray<string>>> = {
   digest_issues: ['id', 'cadence', 'period_start'],
   sends: ['id', 'issue_id', 'subscriber_id'],
   ingest_runs: ['id'],
+  // M2-25: no surrogate id; the natural key is the row.
+  page_views_daily: ['day', 'page_type', 'page_path', 'status_class', 'referrer_host'],
+  page_view_log_files: ['file_name'],
 };
 
 const SCHEMA_EXPORTS: ReadonlyArray<unknown> = Object.values(schema);
