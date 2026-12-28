@@ -1,6 +1,6 @@
 # Social posts
 
-## Launch week 1: what the site is
+## Launch week, post 1: what the site is
 
 ### X, Bluesky, Mastodon
 
@@ -26,7 +26,7 @@ This post is from the person who runs the site.[^operator] Corrections are welco
 
 just us.[^card-image] What your Indiana legislators did.[^card-image]
 
-## Launch week 2: one address, five legislators
+## Launch week, post 2: one address, five legislators
 
 ### X, Bluesky, Mastodon
 
@@ -44,7 +44,7 @@ https://just-us.fyi[^domain]
 
 just us.[^card-image] Find your legislators.[^card-image]
 
-## Launch week 3: official summaries
+## Launch week, post 3: official summaries
 
 ### X, Bluesky, Mastodon
 
@@ -62,17 +62,17 @@ https://just-us.fyi[^domain]
 
 just us.[^card-image] A bill.[^card-image]
 
-## Launch week 4: sources and corrections
+## Launch week, post 4: sources and corrections
 
 ### X, Bluesky, Mastodon
 
-The facts on just us come from Congress.gov, the U.S. Senate, and Open States.[^sources] Each bill and vote page links to its official record.[^official-record] https://just-us.fyi[^domain]
+The facts on just us come from Congress.gov, the U.S. Senate, and Open States.[^source-congress][^source-senate][^source-open-states] Each bill and vote page links to its official record.[^official-record] https://just-us.fyi[^domain]
 
 ### LinkedIn and Facebook
 
-The facts on just us come from Congress.gov, the U.S. Senate, and Open States.[^sources] Each bill and vote page links to its official record.[^official-record]
+The facts on just us come from Congress.gov, the U.S. Senate, and Open States.[^source-congress][^source-senate][^source-open-states] Each bill and vote page links to its official record.[^official-record]
 
-Readers can report an error by email.[^contact] The email address is on the site's methodology page.[^contact]
+Readers can report an error by email.[^contact] The email address is on the page called "How this site works."[^contact]
 
 https://just-us.fyi[^domain]
 
@@ -80,7 +80,7 @@ https://just-us.fyi[^domain]
 
 just us.[^card-image] How this site works.[^card-image]
 
-## Launch week 5: how the site is built
+## Launch week, post 5: how the site is built
 
 ### X, Bluesky, Mastodon
 
@@ -146,11 +146,11 @@ just us.[^card-image] A vote.[^card-image]
 
 ### X, Bluesky, Mastodon
 
-Each Indiana bill on just us has its own page.[^page-types] The page shows the official digest when one exists, and links to the official record.[^missing-summaries] https://just-us.fyi[^domain]
+Each Indiana bill on just us has its own page.[^page-types] The page shows the official digest when one exists, and links to the official record.[^missing-summaries][^official-record] https://just-us.fyi[^domain]
 
 ### LinkedIn and Facebook
 
-Each Indiana bill on just us has its own page.[^page-types] The page shows the official digest when one exists, and links to the official record.[^missing-summaries]
+Each Indiana bill on just us has its own page.[^page-types] The page shows the official digest when one exists, and links to the official record.[^missing-summaries][^official-record]
 
 The Legislative Services Agency writes the digests.[^summary-authors] The site shows them word for word.[^summaries]
 

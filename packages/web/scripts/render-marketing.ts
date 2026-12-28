@@ -1,10 +1,11 @@
 /**
  * `just marketing` (M2-28): renders the copy kit in docs/marketing. By default it writes review copy,
  * with every source under the text, to dist/review. With --publish it writes paste-ready text to
- * dist/publish, and refuses while a figure is stale, a source awaits another card, or the press
- * quote is unfilled. All six files are written, or none. No network, no database.
+ * dist/publish, and refuses while the figures are not today's production reading, a source awaits
+ * another card, the press quote is unfilled, or the text has a banned word or a forbidden claim. A
+ * refused publish also removes the last published output, so stale copy cannot be posted. All six files are written, or none. No network, no database.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { todayInIndiana } from '../src/server/build-date.js';
@@ -19,6 +20,7 @@ import {
   type RenderMode,
   renderTemplate,
 } from './marketing/render-template.js';
+import { findWordingProblems } from './marketing/wording-problems.js';
 import { runWebScript } from './run-web-script.js';
 
 export const MARKETING_DIRECTORY = fileURLToPath(
@@ -34,6 +36,8 @@ export const TEMPLATE_FILE_NAMES = [
   'faq.md',
 ] as const;
 export type TemplateFileName = (typeof TEMPLATE_FILE_NAMES)[number];
+/** The one template that may quote a person. */
+export const QUOTING_TEMPLATE_FILE_NAME = 'press-release.md' satisfies TemplateFileName;
 
 const PUBLISH_FLAG = '--publish';
 const USAGE = 'usage: just marketing [--publish]';
@@ -61,13 +65,24 @@ export function renderMarketingFiles(
 ): readonly MarketingFile[] {
   const contact = CORRECTIONS_EMAIL_ADDRESS;
   const outcomes = templates.map(({ name, text: template }) => {
-    const rendered = renderTemplate({ template, figures, contact, mode, today });
+    const rendered = renderTemplate({
+      template,
+      figures,
+      contact,
+      mode,
+      today,
+      allowsQuotes: name === QUOTING_TEMPLATE_FILE_NAME,
+    });
     if (!rendered.ok) {
       return { problems: rendered.error.map((p) => `${name}: ${describeTemplateProblem(p)}`) };
     }
     try {
       // The same reader the tests use, so unsupported Markdown never reaches the output.
-      toCheckableText(fillTokens(template, figures, contact));
+      const checkable = toCheckableText(fillTokens(template, figures, contact));
+      const wording = mode === RENDER_MODES.publish ? findWordingProblems(checkable) : [];
+      if (wording.length > 0) {
+        return { problems: wording.map((problem) => `${name}: ${problem}`) };
+      }
     } catch (error) {
       if (error instanceof MarketingKitInvalidError) {
         return { problems: error.problems.map((problem) => `${name}: ${problem}`) };
@@ -98,6 +113,10 @@ export async function renderMarketingKit(
   mode: RenderMode,
   now: Date,
 ): Promise<string> {
+  const outputDirectory = join(directory, 'dist', mode);
+  if (mode === RENDER_MODES.publish) {
+    await rm(outputDirectory, { recursive: true, force: true });
+  }
   const figures = parseMarketingFigures(
     await readKitFile(directory, FIGURES_FILE_NAME),
     join(directory, FIGURES_FILE_NAME),
@@ -106,7 +125,6 @@ export async function renderMarketingKit(
     TEMPLATE_FILE_NAMES.map(async (name) => ({ name, text: await readKitFile(directory, name) })),
   );
   const files = renderMarketingFiles(templates, figures, mode, todayInIndiana(now));
-  const outputDirectory = join(directory, 'dist', mode);
   await mkdir(outputDirectory, { recursive: true });
   await Promise.all(files.map(({ name, text }) => writeFile(join(outputDirectory, name), text)));
   return outputDirectory;

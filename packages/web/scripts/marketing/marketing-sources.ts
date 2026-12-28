@@ -25,6 +25,12 @@ export interface MarketingSource {
 export const NO_CLAIM_MARK = 'no-claim';
 
 /**
+ * The mark of each quoted sentence in the press release: a person's own words, so it needs no source
+ * and may use the first person. Every other check still applies. Refused in the other templates.
+ */
+export const QUOTE_MARK = 'quote';
+
+/**
  * The kit's page-view and cookie statements. Every template that mentions page views carries both
  * word for word ("just us" may stand for "It"). They shorten the methodology page's sentences, which
  * the sources `page-counts` and `no-cookies` pin.
@@ -148,13 +154,6 @@ export const MARKETING_SOURCES = {
         'We send your address to the U.S. Census Bureau to find your districts. We do not save it.',
     },
   },
-  'lookup-log': {
-    factBaseSection: '§3',
-    evidence: {
-      kind: 'methodology',
-      quote: 'It never records your address, your IP address, or anything else about you.',
-    },
-  },
   'no-accounts': {
     factBaseSection: '§3',
     evidence: { kind: 'methodology', quote: 'There are no accounts and no sign-ups.' },
@@ -245,10 +244,6 @@ export const MARKETING_SOURCES = {
       quote: 'They are not registered. They are common-law trademarks',
     },
   },
-  'name-policy': {
-    factBaseSection: '§8.3',
-    evidence: { kind: 'file', path: 'TRADEMARK-POLICY.md', quote: 'only if it keeps two rules.' },
-  },
   'name-style': {
     factBaseSection: '§8.1',
     evidence: {
@@ -290,14 +285,6 @@ export const MARKETING_SOURCES = {
       quote: '**Out of scope for MVP:** SMS, native app',
     },
   },
-  'digest-plan': {
-    factBaseSection: '§2',
-    evidence: {
-      kind: 'file',
-      path: 'CLAUDE.md',
-      quote: '**Digest:** weekly during session, monthly otherwise',
-    },
-  },
   'launch-window': {
     factBaseSection: '§7',
     evidence: {
@@ -322,23 +309,11 @@ export const MARKETING_SOURCES = {
       quote: 'just-us.fyi, registered at Namecheap',
     },
   },
-  sources: {
-    factBaseSection: '§6',
-    evidence: { kind: 'methodology', quote: 'Every fact on it comes from a public source:' },
-  },
   'vote-files': {
     factBaseSection: '§6',
     evidence: {
       kind: 'methodology',
       quote: 'Open States reads them from files the Indiana General Assembly posts.',
-    },
-  },
-  'page-types': {
-    factBaseSection: '§2',
-    evidence: {
-      kind: 'file',
-      path: 'packages/web/src/server/page-types.ts',
-      quote: 'BILL_BUILT_PATH_PATTERN',
     },
   },
   'example-address': {
@@ -383,6 +358,88 @@ export const MARKETING_SOURCES = {
       // The alt-text pattern; marketing-kit.test.ts compares each alt text with shareImageAlt.
       // biome-ignore lint/suspicious/noTemplateCurlyInString: a quote of source code, not a template.
       quote: 'const card = `${endSentence(SITE_NAME)} ${endSentence(label)}`;',
+    },
+  },
+  'lookup-log': {
+    factBaseSection: '§3',
+    evidence: {
+      kind: 'methodology',
+      quote:
+        'Our server writes a log line for each lookup, so we can fix problems. It records when it happened, which server wrote it, which districts the lookup found, and whether it worked.',
+    },
+  },
+  'lookup-log-limits': {
+    factBaseSection: '§3',
+    evidence: {
+      kind: 'methodology',
+      quote: 'It never records your address, your IP address, or anything else about you.',
+    },
+  },
+  'name-policy': {
+    factBaseSection: '§8.3',
+    evidence: {
+      kind: 'methodology',
+      quote:
+        'A copy of this site that changes its rules on privacy or neutrality has to use a different name.',
+    },
+  },
+  'name-attribution': {
+    factBaseSection: '§8.3',
+    evidence: {
+      kind: 'file',
+      path: 'TRADEMARK-POLICY.md',
+      quote: 'Any copy may say plainly where its code came from',
+    },
+  },
+  // The decision's record; no public page mentions the digest yet.
+  'digest-plan': {
+    factBaseSection: '§2',
+    evidence: {
+      kind: 'file',
+      path: 'kanban/cards/M2-28-marketing-copy-kit.md',
+      quote: 'digest mentioned only as "later in 2027", no sign-up',
+    },
+  },
+  'page-types': {
+    factBaseSection: '§2',
+    evidence: {
+      kind: 'file',
+      path: 'CLAUDE.md',
+      quote: 'Public pages per legislator, bill, and vote',
+    },
+  },
+  'bill-page-summary': {
+    factBaseSection: '§2',
+    evidence: {
+      kind: 'file',
+      path: 'packages/web/src/server/bill-page/bill-page-copy.ts',
+      quote: "summary: 'Official summary', sponsors: 'Sponsors', rollCalls: 'Floor votes'",
+    },
+  },
+  'bill-page-votes': {
+    factBaseSection: '§2',
+    evidence: {
+      kind: 'file',
+      path: 'packages/web/src/server/bill-page/bill-page-copy.ts',
+      quote:
+        "rollCallsCaption: 'Recorded floor votes on this bill, newest first', noRollCalls: 'There have been no recorded floor votes on this bill.'",
+    },
+  },
+  'referrer-counts': {
+    factBaseSection: '§3',
+    evidence: {
+      kind: 'methodology',
+      quote: 'It also counts which websites send people here, when a browser shares that.',
+    },
+  },
+  // Delete the FAQ sentence and this source when the VoiceOver passes are recorded: the runbook line
+  // changes then, and the test that looks this quote up fails.
+  'hand-testing': {
+    factBaseSection: '§5',
+    evidence: {
+      kind: 'file',
+      path: 'docs/runbooks/user-journey-acceptance.md',
+      quote: 'No screen-reader pass has been recorded yet.',
     },
   },
 } as const satisfies Readonly<Record<string, MarketingSource>>;

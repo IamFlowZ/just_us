@@ -43,6 +43,10 @@ describe('toCheckableText', () => {
     expect(text.allLines).toEqual(['One', 'Three', 'Head', 'Two', 'a cell', 'b', 'Prose.']);
   });
 
+  it('reads a backslash escape as the character it shows', () => {
+    expect(toCheckableText('A pro\\-x page\\.').allLines).toEqual(['A pro-x page.']);
+  });
+
   it('allows an underscore inside a word', () => {
     expect(toCheckableText('The file just_us_name.').allLines).toEqual(['The file just_us_name.']);
   });
@@ -62,6 +66,8 @@ describe('toCheckableText', () => {
     ['single emphasis', 'It is *so*.'],
     ['underscore emphasis', 'It is _so_.'],
     ['raw HTML', 'A <br> tag.'],
+    ['a character reference', 'A page&nbsp;here.'],
+    ['an invisible character', 'A pa\u2060ge.'],
     ['a comment', '<!-- hidden -->'],
     ['an image', '![alt](https://just-us.fyi/a.png)'],
     ['a link that is not https', '[mail](mailto:someone)'],

@@ -37,11 +37,14 @@ export function readKitFigures(): MarketingFigures {
   return parseMarketingFigures(readFileSync(path, 'utf8'), path);
 }
 
+/** A template as the checks see it: tokens filled, then read. */
+export function toKitTemplate(name: TemplateFileName, template: string): KitTemplate {
+  const filled = fillTokens(template, readKitFigures(), CORRECTIONS_EMAIL_ADDRESS);
+  return { name, template, filled, checkable: toCheckableText(filled) };
+}
+
 export function readKitTemplates(): readonly KitTemplate[] {
-  const figures = readKitFigures();
-  return TEMPLATE_FILE_NAMES.map((name) => {
-    const template = readFileSync(join(MARKETING_DIRECTORY, name), 'utf8');
-    const filled = fillTokens(template, figures, CORRECTIONS_EMAIL_ADDRESS);
-    return { name, template, filled, checkable: toCheckableText(filled) };
-  });
+  return TEMPLATE_FILE_NAMES.map((name) =>
+    toKitTemplate(name, readFileSync(join(MARKETING_DIRECTORY, name), 'utf8')),
+  );
 }

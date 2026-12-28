@@ -7,7 +7,12 @@ import { err, ok, type Result } from '@just-us/shared';
 import { formatCalendarDate } from '../../src/server/calendar-dates.js';
 import { FOOTNOTE_MARK } from './checkable-text.js';
 import { displayFigures, type MarketingFigures } from './marketing-figures.js';
-import { MARKETING_SOURCES, type MarketingSource, NO_CLAIM_MARK } from './marketing-sources.js';
+import {
+  MARKETING_SOURCES,
+  type MarketingSource,
+  NO_CLAIM_MARK,
+  QUOTE_MARK,
+} from './marketing-sources.js';
 
 export const RENDER_MODES = { review: 'review', publish: 'publish' } as const;
 export type RenderMode = (typeof RENDER_MODES)[keyof typeof RENDER_MODES];
@@ -18,7 +23,9 @@ export type TemplateProblem =
   | { readonly kind: 'awaiting-card'; readonly id: string; readonly card: string }
   | { readonly kind: 'reading-not-publishable'; readonly reason: string }
   /** The template still holds `{{quote}}`: a person supplies the quote or deletes the paragraph. */
-  | { readonly kind: 'quote-unfilled' };
+  | { readonly kind: 'quote-unfilled' }
+  /** `[^quote]` in a template that carries no quotes. */
+  | { readonly kind: 'quote-not-allowed' };
 
 export interface RenderInput {
   readonly template: string;
@@ -27,6 +34,8 @@ export interface RenderInput {
   readonly mode: RenderMode;
   /** Today in Indiana time, YYYY-MM-DD. */
   readonly today: string;
+  /** True for the press release only: it alone may use `[^quote]`. */
+  readonly allowsQuotes?: boolean;
   /** The footnote registry; MARKETING_SOURCES unless a test passes its own. */
   readonly sources?: Readonly<Record<string, MarketingSource>>;
 }
@@ -64,8 +73,9 @@ export function fillTokens(template: string, figures: MarketingFigures, contact:
 /** Why the reading cannot be published today, or undefined when it can. */
 function readingProblem(figures: MarketingFigures, today: string): string | undefined {
   const { environment, takenOn } = figures.reading;
-  if (environment === 'laptop-copy') {
-    return 'the figures were read from a laptop copy; run figures.sql on the instance that serves the site';
+  if (environment !== 'production') {
+    const readFrom = environment === 'laptop-copy' ? 'a laptop copy' : environment;
+    return `the figures were read from ${readFrom}; run figures.sql on the production instance`;
   }
   return takenOn === today
     ? undefined
@@ -84,8 +94,11 @@ function findProblems(
       .filter((token) => !known.has(token))
       .map((token) => ({ kind: 'unknown-token', token }) as const),
     ...sourceIds
-      .filter((id) => id !== NO_CLAIM_MARK && !Object.hasOwn(sources, id))
+      .filter((id) => id !== NO_CLAIM_MARK && id !== QUOTE_MARK && !Object.hasOwn(sources, id))
       .map((id) => ({ kind: 'unknown-source', id }) as const),
+    ...(sourceIds.includes(QUOTE_MARK) && input.allowsQuotes !== true
+      ? [{ kind: 'quote-not-allowed' } as const]
+      : []),
   ];
   if (input.mode === RENDER_MODES.review) {
     return always;
@@ -123,6 +136,9 @@ function footnoteDefinition(
   source: MarketingSource | undefined,
   figures: MarketingFigures,
 ): string {
+  if (id === QUOTE_MARK) {
+    return `[^${id}]: The words of the person quoted.`;
+  }
   return source === undefined
     ? `[^${id}]: This sentence states no fact.`
     : `[^${id}]: Fact base ${source.factBaseSection}. ${describeEvidence(source, figures)}`;
@@ -157,6 +173,8 @@ export function describeTemplateProblem(problem: TemplateProblem): string {
       return `[^${problem.id}] awaits ${problem.card}; pin its final wording in marketing-sources.ts`;
     case 'reading-not-publishable':
       return problem.reason;
+    case 'quote-not-allowed':
+      return '[^quote] is for the press release only';
     case 'quote-unfilled':
       return 'the {{quote}} placeholder is unfilled; replace it with the quote or delete its paragraph';
   }

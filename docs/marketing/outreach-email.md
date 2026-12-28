@@ -12,7 +12,7 @@ This note is for League of Women Voters chapters in Indiana.[^no-claim] The site
 
 ## Opener: civics teachers
 
-This note is for people who teach civics or government in Indiana.[^no-claim] Students can follow one bill from its official summary to its recorded votes.[^official-record]
+This note is for people who teach civics or government in Indiana.[^no-claim] A bill's page shows its official summary and its recorded votes, when they exist.[^bill-page-summary][^bill-page-votes]
 
 ## Body
 
@@ -24,4 +24,6 @@ The site sends an address to the U.S. Census Bureau to find the districts and do
 
 For a group demonstration, use one public address, such as the Indiana Statehouse at 200 W Washington St, Indianapolis, IN 46204.[^example-address] People who share an internet connection also share a limit on lookups.[^shared-limit]
 
-The site is free of ads and takes no money from anyone but its owner, Dakota Lewallen.[^funding] Questions and corrections are welcome at {{contact}}.[^contact]
+The site is free of ads and takes no money from anyone but its owner, Dakota Lewallen.[^funding] Questions and corrections are welcome at {{contact}}.[^contact] Please share the site with anyone who may find it useful.[^no-claim]
+
+Dakota Lewallen, just-us.fyi[^operator][^domain]

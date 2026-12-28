@@ -1,5 +1,5 @@
--- The counts and first vote dates in figures.json. Read only. Run it on the instance that serves the
--- site, copy the output over the same keys in figures.json, and set `reading` to that day and instance.
+-- The counts and first vote dates in figures.json. Read only. Run it on the production
+-- instance with `psql -At -f figures.sql`, copy the output over the same keys in figures.json, and set `reading` to that day and instance.
 begin transaction read only;
 with live_bills as (select id, level from bills),
 summarised_bills as (

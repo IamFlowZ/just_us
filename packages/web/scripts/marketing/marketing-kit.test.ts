@@ -15,30 +15,33 @@ import {
 } from '../../src/server/methodology/site-operator.js';
 import { SHARE_CARDS, shareImageAlt } from '../../src/server/share/share-cards.js';
 import {
-  BANNED_IDIOMS,
-  BRITISH_SPELLINGS,
-  JUDGEMENT_WORDS,
   MAX_MEAN_WORDS_PER_SENTENCE,
   MAX_WORDS_PER_SENTENCE,
-  STRICT_JUDGEMENT_WORDS,
   wordCount,
 } from '../../src/testing/plain-language.js';
-import { MARKETING_DIRECTORY, TEMPLATE_FILE_NAMES } from '../render-marketing.js';
+import {
+  MARKETING_DIRECTORY,
+  QUOTING_TEMPLATE_FILE_NAME,
+  TEMPLATE_FILE_NAMES,
+} from '../render-marketing.js';
 import { FOOTNOTE_MARK } from './checkable-text.js';
-import { findForbiddenClaims } from './forbidden-claims.js';
 import {
   collapseWhiteSpace,
+  type KitTemplate,
   readKitFigures,
   readKitTemplates,
   readRepositoryFile,
+  toKitTemplate,
 } from './marketing-kit-files.js';
 import {
   MARKETING_SOURCES,
   type MarketingSource,
   NO_CLAIM_MARK,
   PAGE_COUNT_SENTENCES,
+  QUOTE_MARK,
 } from './marketing-sources.js';
 import { QUOTE_PLACEHOLDER_TEXT, renderTemplate } from './render-template.js';
+import { findFirstPersonLines, findWordingProblems } from './wording-problems.js';
 
 const KIT = readKitTemplates();
 const FIGURES = readKitFigures();
@@ -60,6 +63,7 @@ const NO_CLAIM_SENTENCES = [
   'Automated tests do not find every barrier.',
   'Corrections are welcome.',
   'FOR IMMEDIATE RELEASE',
+  'Please share the site with anyone who may find it useful.',
   'This note is for League of Women Voters chapters in Indiana.',
   'This note is for library staff who help people find public information.',
   'This note is for people who teach civics or government in Indiana.',
@@ -78,21 +82,41 @@ const MAX_SHORT_POST_CHARACTERS = 280;
 const MAX_ONE_PAGER_WORDS = 400;
 const ALLOWED_DOMAINS = ['just-us.fyi', 'congress.gov'] as const;
 
+/** The distinct sentences marked `no-claim`, sorted, without the unfilled quote's placeholder. */
+const noClaimSentences = (files: readonly KitTemplate[]): readonly string[] =>
+  [
+    ...new Set(
+      files
+        .flatMap(({ checkable }) => checkable.sentences)
+        .filter(({ sourceIds }) => sourceIds.includes(NO_CLAIM_MARK))
+        .map(({ text }) => text)
+        .filter((text) => text !== QUOTE_PLACEHOLDER_TEXT),
+    ),
+  ].sort();
+
+/** The sentences over the limit, as "count: sentence". */
+const longSentences = ({ checkable }: KitTemplate): readonly string[] =>
+  checkable.sentences
+    .filter(({ text }) => wordCount(text) > MAX_WORDS_PER_SENTENCE)
+    .map(({ text }) => `${wordCount(text)}: ${text}`);
+
 it('the kit is the six templates, and no other Markdown but its README', () => {
   const markdownFiles = readdirSync(MARKETING_DIRECTORY).filter((name) => name.endsWith('.md'));
   expect([...markdownFiles].sort()).toEqual(['README.md', ...TEMPLATE_FILE_NAMES].sort());
 });
 
 describe('sources (AC1)', () => {
-  it.each(KIT)('$name: every sentence has a known source', ({ checkable }) => {
+  it.each(KIT)('$name: every sentence has a known source', ({ name, checkable }) => {
+    const reserved: readonly string[] =
+      name === QUOTING_TEMPLATE_FILE_NAME ? [NO_CLAIM_MARK, QUOTE_MARK] : [NO_CLAIM_MARK];
     expect(checkable.sentences.length).toBeGreaterThan(0);
     for (const { text, sourceIds } of checkable.sentences) {
       expect(sourceIds.length, text).toBeGreaterThan(0);
       for (const id of sourceIds) {
-        expect(id === NO_CLAIM_MARK || Object.hasOwn(MARKETING_SOURCES, id), id).toBe(true);
+        expect(reserved.includes(id) || Object.hasOwn(MARKETING_SOURCES, id), id).toBe(true);
       }
-      if (sourceIds.includes(NO_CLAIM_MARK)) {
-        expect(sourceIds, text).toEqual([NO_CLAIM_MARK]);
+      if (sourceIds.some((id) => reserved.includes(id))) {
+        expect(sourceIds, text).toHaveLength(1);
       }
     }
   });
@@ -111,34 +135,18 @@ describe('sources (AC1)', () => {
   });
 
   it('the sentences marked as stating no fact are exactly the listed ones', () => {
-    const marked = kitSentences
-      .filter(({ sourceIds }) => sourceIds.includes(NO_CLAIM_MARK))
-      .map(({ text }) => text)
-      // Gone once a person fills or deletes {{quote}}; --publish refuses until then.
-      .filter((text) => text !== QUOTE_PLACEHOLDER_TEXT);
-    expect([...new Set(marked)].sort()).toEqual([...NO_CLAIM_SENTENCES]);
+    expect(noClaimSentences(KIT)).toEqual([...NO_CLAIM_SENTENCES]);
   });
 });
 
 describe('neutrality and plain language (AC1, AC2)', () => {
   it.each(KIT)('$name: no forbidden claim, judgement word, idiom or British spelling', (file) => {
-    for (const line of file.checkable.allLines) {
-      expect(findForbiddenClaims(line)).toEqual([]);
-      expect(line).not.toMatch(JUDGEMENT_WORDS);
-      expect(line).not.toMatch(STRICT_JUDGEMENT_WORDS);
-      expect(line).not.toMatch(BRITISH_SPELLINGS);
-      for (const idiom of BANNED_IDIOMS) {
-        expect(line.toLowerCase()).not.toContain(idiom);
-      }
-    }
+    expect(findWordingProblems(file.checkable)).toEqual([]);
   });
 
-  it.each(KIT)('$name: sentences are short', ({ checkable }) => {
-    const counts = checkable.sentences.map(({ text }) => wordCount(text));
-    const tooLong = checkable.sentences.filter(
-      ({ text }) => wordCount(text) > MAX_WORDS_PER_SENTENCE,
-    );
-    expect(tooLong).toEqual([]);
+  it.each(KIT)('$name: sentences are short', (file) => {
+    const counts = file.checkable.sentences.map(({ text }) => wordCount(text));
+    expect(longSentences(file)).toEqual([]);
     const mean = counts.reduce((sum, words) => sum + words, 0) / counts.length;
     expect(mean).toBeLessThanOrEqual(MAX_MEAN_WORDS_PER_SENTENCE);
   });
@@ -202,6 +210,7 @@ describe('strings and figures that would drift', () => {
         figures: FIGURES,
         contact: CORRECTIONS_EMAIL_ADDRESS,
         today: FIGURES.reading.takenOn,
+        allowsQuotes: name === QUOTING_TEMPLATE_FILE_NAME,
       };
       expect(renderTemplate({ ...base, mode: 'review' }).ok, name).toBe(true);
       const published = renderTemplate({ ...base, mode: 'publish' });
@@ -223,16 +232,15 @@ describe('wording decisions', () => {
       for (const line of file.checkable.allLines) {
         expect(line).not.toMatch(/lawmaker/i);
         expect(line).not.toMatch(/just_us|Just Us|Just us|JUST US|e-mail/);
-        const withoutName = line.replaceAll('just us', '').replaceAll('just-us.fyi', '');
-        expect(withoutName).not.toMatch(/\b(?:I|[Ww]e|[Oo]urs?|[Uu]s|[Mm]y|[Mm]ine|[Mm]e)\b/);
       }
+      expect(findFirstPersonLines(file.checkable)).toEqual([]);
     },
   );
 
   it('mentions the email digest once in the whole kit, without a sign-up', () => {
     const mentions = kitSentences.filter(({ text }) => /\bemail digest\b/i.test(text));
     expect(mentions.map(({ text }) => text)).toEqual([
-      `A free email digest is planned for ${FIGURES.dates.digestPlannedFor}.`,
+      `An email digest is planned for ${FIGURES.dates.digestPlannedFor}.`,
     ]);
   });
 
@@ -279,5 +287,44 @@ describe('wording decisions', () => {
       0,
     );
     expect(words).toBeLessThanOrEqual(MAX_ONE_PAGER_WORDS);
+  });
+});
+
+describe('a filled press quote', () => {
+  const press = textOf(QUOTING_TEMPLATE_FILE_NAME).template;
+  const withQuote = (paragraph: string): KitTemplate =>
+    toKitTemplate(
+      QUOTING_TEMPLATE_FILE_NAME,
+      press.replace(/^\{\{quote\}\}.*$/m, () => paragraph),
+    );
+  const FILLED =
+    '“I built this so people can look up a vote.”[^quote] “We all have five legislators in the U.S. Congress and the Statehouse.”[^quote]';
+
+  // Skipped once the placeholder is filled or deleted: the checks above then read the real text.
+  const itWhileUnfilled = it.skipIf(!press.includes('{{quote}}'));
+
+  itWhileUnfilled('may speak in the first person and needs no source', () => {
+    const filled = withQuote(FILLED);
+    const quoted = filled.checkable.sentences.filter((s) => s.sourceIds.includes(QUOTE_MARK));
+    expect(quoted).toHaveLength(2);
+    expect(findFirstPersonLines(filled.checkable)).toEqual([]);
+    expect(findWordingProblems(filled.checkable)).toEqual([]);
+    expect(longSentences(filled)).toEqual([]);
+    const others = KIT.filter(({ name }) => name !== QUOTING_TEMPLATE_FILE_NAME);
+    expect(noClaimSentences([...others, filled])).toEqual([...NO_CLAIM_SENTENCES]);
+  });
+
+  itWhileUnfilled('still faces the word, claim and length checks', () => {
+    const problems = (quote: string): readonly string[] =>
+      findWordingProblems(withQuote(quote).checkable);
+    expect(problems('“This is the best site.”[^quote]')).toHaveLength(1);
+    expect(problems('“I wrote about H.R. 1.”[^quote]')).toHaveLength(1);
+    const words = 'word '.repeat(MAX_WORDS_PER_SENTENCE);
+    expect(longSentences(withQuote(`“I ${words}end.”[^quote]`))).toHaveLength(1);
+  });
+
+  itWhileUnfilled('does not excuse the first person outside the quote', () => {
+    const { checkable } = withQuote(`${FILLED} We said so.[^operator]`);
+    expect(findFirstPersonLines(checkable)).toEqual(['We said so.']);
   });
 });

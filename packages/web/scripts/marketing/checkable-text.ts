@@ -2,7 +2,8 @@
  * Reads a marketing template (M2-28), tokens already filled, as the sentences and lines the
  * plain-language, footnote and claim checks work on. Supported Markdown: `#` to `###` headings,
  * `- ` lists, paragraphs, `[text](https://…)` links, `**strong**`, pipe tables and `[^id]` footnote
- * marks. Anything else throws, so a template cannot take a shape the checks misread. Pure.
+ * marks. Backslash escapes are read as the character they show. Anything else throws, character
+ * references and invisible characters included, so a template cannot take a shape the checks misread. Pure.
  *
  * Separate from readMarkdownPlainText on purpose: that reader guards two legal documents, and its
  * narrower subset stays as it is.
@@ -19,6 +20,8 @@ export interface CheckableSentence {
 export interface CheckableText {
   /** Paragraph and list-item sentences. Feeds the length, mean and footnote checks. */
   readonly sentences: readonly CheckableSentence[];
+  /** Headings and table cells: the lines that are in no sentence. */
+  readonly headingsAndCells: readonly string[];
   /** Every line a reader sees, headings and table cells included. Feeds the word and claim checks. */
   readonly allLines: readonly string[];
 }
@@ -32,13 +35,19 @@ const TABLE_ROW = /^\|(.+)\|$/;
 const TABLE_DIVIDER = /^\|(?: ?:?-+:? ?\|)+$/;
 const LINK = /(?<!!)\[([^\][^]+)\]\(https:\/\/[^)\s]+\)/g;
 const STRONG = /\*\*([^*]+)\*\*/g;
-/** Closing punctuation (inside an optional quote) with the marks that follow it. */
-const PUNCTUATION_THEN_MARKS = /([.!?]["”]?)((?:\[\^[a-z0-9-]+\])+)/g;
+/** Closing punctuation (with closing quotes or brackets) with the marks that follow it. */
+const PUNCTUATION_THEN_MARKS = /([.!?…][)"”’']*)((?:\[\^[a-z0-9-]+\])+)/g;
 /** Block Markdown outside the subset: deeper headings, other lists, quotes, fences, rules, half tables. */
 const UNSUPPORTED_LINE = /^(?:#|\d+[.)]\s|>|[*+]\s|-(?:\s|$)|```|~~~|(?:[-*_]\s*){3,}$|=+$|\|)/;
 /** What is left of inline Markdown outside the subset once links, strong text and marks are read. */
 const UNSUPPORTED_INLINE =
   /[*`[\]]|\{\{|(?:^|[^\w])_[^_\s][^_]*_(?!\w)|__|~~|<\/?[a-z!][^>]*>|<!--|<https?:/i;
+
+/** Text that displays as something else than it reads: character references and invisible characters. */
+const DISGUISED_TEXT =
+  /&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);|[\p{Cf}\p{Default_Ignorable_Code_Point}]/iu;
+/** A backslash escape: `\-` displays as `-`. */
+const BACKSLASH_ESCAPE = /\\([!-/:-@[-`{-~])/g;
 
 function unsupported(line: string): MarketingKitInvalidError {
   return new MarketingKitInvalidError([`unsupported Markdown: ${line}`]);
@@ -46,7 +55,12 @@ function unsupported(line: string): MarketingKitInvalidError {
 
 /** The text with links and strong read as their words; footnote marks stay. Throws on other inline Markdown. */
 function readInline(text: string): string {
-  const read = text.replace(LINK, '$1').replace(STRONG, '$1').replace(/\s+/g, ' ').trim();
+  const read = text
+    .replace(LINK, '$1')
+    .replace(STRONG, '$1')
+    .replace(BACKSLASH_ESCAPE, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (UNSUPPORTED_INLINE.test(read.replace(FOOTNOTE_MARK, ''))) {
     throw unsupported(text);
   }
@@ -68,7 +82,15 @@ function readSentences(prose: string): readonly CheckableSentence[] {
 
 function proseText(lines: readonly string[]): CheckableText {
   const read = lines.map(readInline);
-  return { sentences: read.flatMap(readSentences), allLines: read.map(withoutMarks) };
+  return {
+    sentences: read.flatMap(readSentences),
+    headingsAndCells: [],
+    allLines: read.map(withoutMarks),
+  };
+}
+
+function linesOutsideSentences(lines: readonly string[]): CheckableText {
+  return { sentences: [], headingsAndCells: lines, allLines: lines };
 }
 
 function readTable(lines: readonly string[]): CheckableText {
@@ -83,7 +105,7 @@ function readTable(lines: readonly string[]): CheckableText {
     }
     return (row[1] ?? '').split('|').map((cell) => withoutMarks(readInline(cell)));
   });
-  return { sentences: [], allLines: cells.filter((cell) => cell !== '') };
+  return linesOutsideSentences(cells.filter((cell) => cell !== ''));
 }
 
 function readBlock(block: string): CheckableText {
@@ -98,7 +120,7 @@ function readBlock(block: string): CheckableText {
     if (lines.length > 1) {
       throw unsupported(`${first} (a heading must stand alone)`);
     }
-    return { sentences: [], allLines: [withoutMarks(readInline(heading[1] ?? ''))] };
+    return linesOutsideSentences([withoutMarks(readInline(heading[1] ?? ''))]);
   }
   if (TABLE_ROW.test(first)) {
     return readTable(lines);
@@ -123,6 +145,10 @@ function readBlock(block: string): CheckableText {
 
 /** Pure. Input is a template after tokens are filled. Throws MarketingKitInvalidError on unsupported Markdown. */
 export function toCheckableText(markdown: string): CheckableText {
+  const disguised = markdown.split('\n').find((line) => DISGUISED_TEXT.test(line));
+  if (disguised !== undefined) {
+    throw unsupported(`${disguised} (a character reference or an invisible character)`);
+  }
   const blocks = markdown
     .replaceAll('\r\n', '\n')
     .split(/\n[ \t]*\n/)
@@ -131,6 +157,7 @@ export function toCheckableText(markdown: string): CheckableText {
     .map(readBlock);
   return {
     sentences: blocks.flatMap(({ sentences }) => sentences),
+    headingsAndCells: blocks.flatMap(({ headingsAndCells }) => headingsAndCells),
     allLines: blocks.flatMap(({ allLines }) => allLines),
   };
 }

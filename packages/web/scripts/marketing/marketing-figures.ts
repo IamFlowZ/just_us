@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { formatCalendarDate } from '../../src/server/calendar-dates.js';
 import { MarketingKitInvalidError } from '../../src/server/errors.js';
 
-/** Where the counts were read. A laptop copy lags the site, so it can be reviewed but not published. */
+/** Where the counts were read. Only a production reading can be published. */
 export const READING_ENVIRONMENTS = ['laptop-copy', 'staging', 'production'] as const;
 export type ReadingEnvironment = (typeof READING_ENVIRONMENTS)[number];
 

@@ -22,18 +22,30 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     claim:
       '"Plain-English summaries", "we explain what bills mean", or any rewritten or AI-written summary.',
     patterns: [
-      /\bplain[- ]English\b/i,
-      /\bexplains? what (?:the )?(?:bills?|votes?|laws?)\b/i,
-      /\bAI\b|\bmachine-written\b|\brewritten\b/,
+      /\bplain[- ]English\b|\bplain[- ]language (?:\w+ )?(?:summar(?:y|ies)|digests?)\b/i,
+      /\b(?:explains?|tells?|says?|shows?)(?: \w+)? what (?:the |each |every |an? )?(?:bills?|votes?|laws?)\b/i,
+      /\bAI\b/,
+      /\bartificial intelligence\b|\bmachine-written\b|\brewritten\b/i,
     ],
-    examples: ['Plain-English summaries.', 'It explains what bills mean.', 'AI summaries.'],
+    examples: [
+      'Plain-English summaries.',
+      'Plain-language summaries.',
+      'It explains what bills mean.',
+      'It tells you what each bill means.',
+      'AI summaries.',
+      'Artificial intelligence writes summaries.',
+    ],
     allowedSentences: [],
   },
   {
     id: 2,
     claim: '"Every bill has a summary" (see the coverage counts).',
-    patterns: [/\b(?:every|each) bill has\b/i, /\ball bills have\b/i],
-    examples: ['Every bill has a summary.', 'All bills have a summary.'],
+    patterns: [/\b(?:every|each) (?:\w+ )?bill has\b/i, /\ball (?:\w+ )?bills have\b/i],
+    examples: [
+      'Every bill has a summary.',
+      'Every Indiana bill has a summary.',
+      'All bills have a summary.',
+    ],
     allowedSentences: [],
   },
   {
@@ -51,7 +63,7 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     ],
     allowedSentences: [
       'There are no accounts and no sign-ups.',
-      'A free email digest is planned for later in 2027.',
+      'An email digest is planned for later in 2027.',
     ],
   },
   {
@@ -91,9 +103,18 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     claim:
       '"We never log anything", "anonymous", "no data collected". District codes and timing are logged per lookup.',
     patterns: [
-      /\banonymous(?:ly)?\b|\bno data\b|\b(?:never|not) (?:collects?|logs?)\b|\blogs nothing\b/i,
+      /\banonymous(?:ly)?\b|\bno (?:data|logs?)\b/i,
+      /(?:\bnever|\bnot|n['’]t) (?:collects?|logs?)\b/i,
+      /\b(?:collects|logs|records|stores|keeps|saves) nothing\b/i,
     ],
-    examples: ['It never logs anything.', 'Lookups are anonymous.', 'No data collected.'],
+    examples: [
+      'It never logs anything.',
+      "It doesn't log anything.",
+      'It collects nothing.',
+      'Lookups are anonymous.',
+      'No data collected.',
+      'No logs are kept.',
+    ],
     allowedSentences: [],
   },
   {
@@ -108,15 +129,22 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     claim:
       '"Unbiased", "objective", "trusted", "nonpartisan organization", or any claim about a legislator, bill, party or outcome. The first three are in the banned word list.',
     patterns: [
-      /\bunbiased\b|\bobjective\b|\btrusted\b|\bnon-?partisan\b/i,
-      /\b(?:Republicans?|Democrats?|Democratic|Libertarians?|GOP)\b/,
-      /\b(?:H\.?R\.?|S\.?B\.?|H\.?B\.?) ?\d+\b/,
+      /\bunbiased\b|\bobjective\b|\btrusted\b|\bnon-?partisan\b|\bimpartial\b/i,
+      /\b(?:republicans?|democrats?|democratic|libertarians?|GOP)\b/i,
+      /\b(?:H|S)\.? ?(?:(?:J|C)\.? ?)?(?:[BR]\.? ?)?\d+\b/,
+      /\b(?:House|Senate) (?:Joint |Concurrent )?(?:Bill|Resolution)\b/i,
     ],
     examples: [
       'An unbiased tool.',
+      'It is impartial.',
       'A nonpartisan organization.',
       'Republicans voted yes.',
+      'The republican majority voted.',
+      'The democratic majority voted.',
       'HB 1001 passed.',
+      'H.R. 1 passed.',
+      'S.J.R. 5 passed.',
+      'House Bill 1001 passed.',
     ],
     allowedSentences: [],
   },
@@ -137,9 +165,16 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     claim:
       '"Official", "government", or endorsement by the IGA, Congress, the Census Bureau, a library or the League.',
     patterns: [
-      /\bofficial (?:site|website|app|tool|partner)\b|\bgovernment (?:site|website|app|tool|service)\b|\bendors(?:e|es|ed|ement)\b|\bon behalf of\b/i,
+      /\bofficial (?:\w+ )?(?:site|website|app|tool|partner)\b|\bgovernment (?:site|website|app|tool|service)\b/i,
+      /\bendors(?:e|es|ed|ement)\b|\bon behalf of\b|\brecommend(?:s|ed|ation)?\b|\bapproved by\b/i,
     ],
-    examples: ['The official site.', 'Endorsed by a library.', 'A government website.'],
+    examples: [
+      'The official site.',
+      'The official Indiana website.',
+      'A government website.',
+      'Endorsed by a library.',
+      'The League recommends it.',
+    ],
     allowedSentences: ['This is not a government website.', 'It is not a government website.'],
   },
   {
@@ -207,9 +242,11 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     id: 18,
     claim: 'User numbers, testimonials or partners.',
     patterns: [
-      /\b\d[\d,]* (?:users|visitors|readers|residents|people|lookups)\b|\b(?:thousands|hundreds|millions) of\b|\btestimonials?\b|\bpartner(?:s|ed|ship)?\b|\bused by\b/i,
+      /\b\d[\d,]* (?:users|visitors|readers|residents|people|lookups)\b/i,
+      /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|dozens?|hundreds?|thousands?|millions?)(?: of)? (?:users|visitors|readers|residents|people|lookups)\b/i,
+      /\b(?:thousands|hundreds|millions) of\b|\btestimonials?\b|\bpartner(?:s|ed|ship)?\b|\bused by\b/i,
     ],
-    examples: ['5,000 users.', 'Thousands of residents.', 'Our partners.'],
+    examples: ['5,000 users.', 'Ten thousand users.', 'Thousands of residents.', 'Our partners.'],
     allowedSentences: [],
   },
 ];

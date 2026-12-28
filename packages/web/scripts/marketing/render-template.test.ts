@@ -115,7 +115,8 @@ describe('renderTemplate in publish mode', () => {
       { takenOn: '2027-01-04', environment: 'production' },
       /2027-01-04/,
     ],
-    ['a reading from tomorrow', { takenOn: '2027-01-06', environment: 'staging' }, /2027-01-06/],
+    ['a reading from tomorrow', { takenOn: '2027-01-06', environment: 'production' }, /2027-01-06/],
+    ['a staging reading from today', { takenOn: TODAY, environment: 'staging' }, /staging/],
   ] as const)('refuses %s, even without a figure in the text', (_name, reading, reason) => {
     const rendered = renderTemplate(
       input('Text.[^page]', { mode: 'publish', figures: { ...FIGURES, reading } }),
@@ -123,6 +124,29 @@ describe('renderTemplate in publish mode', () => {
     expect(rendered).toEqual({
       ok: false,
       error: [{ kind: 'reading-not-publishable', reason: expect.stringMatching(reason) }],
+    });
+  });
+});
+
+describe('the quote mark', () => {
+  const template = '“I made it.”[^quote]';
+
+  it.each(['review', 'publish'] as const)(
+    'is refused in %s unless the template may quote',
+    (mode) => {
+      expect(renderTemplate(input(template, { mode }))).toEqual({
+        ok: false,
+        error: [{ kind: 'quote-not-allowed' }],
+      });
+    },
+  );
+
+  it('is explained in review and removed on publish', () => {
+    const review = renderTemplate(input(template, { allowsQuotes: true }));
+    expect(review.ok && review.value).toContain('[^quote]: The words of the person quoted.');
+    expect(renderTemplate(input(template, { allowsQuotes: true, mode: 'publish' }))).toEqual({
+      ok: true,
+      value: '“I made it.”\n',
     });
   });
 });
@@ -141,6 +165,7 @@ describe('describeTemplateProblem', () => {
       'M2-29',
     );
     expect(describeTemplateProblem({ kind: 'reading-not-publishable', reason: 'old' })).toBe('old');
+    expect(describeTemplateProblem({ kind: 'quote-not-allowed' })).toContain('press release');
     expect(describeTemplateProblem({ kind: 'quote-unfilled' })).toContain('{{quote}}');
   });
 });

@@ -25,7 +25,7 @@ just us is a civic tool that shows what Indiana's legislators have done.[^purpos
 - Write the name as two lowercase words: just us.[^name-style]
 - The name belongs to Dakota Lewallen and is not registered.[^name-owner]
 - A copy of the site's code may use the name only if it keeps the privacy and neutrality rules.[^name-policy]
-- Any copy may say plainly where its code came from.[^name-policy]
+- Any copy may say plainly where its code came from.[^name-attribution]
 
 ## Contact
 

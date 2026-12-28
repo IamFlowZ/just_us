@@ -37,15 +37,15 @@ Email {{contact}} with the web address of the page and what looks wrong.[^contac
 
 ## What happens to an address?
 
-The site sends an address to the U.S. Census Bureau to find the districts.[^address-use] It does not save the address.[^address-use] For each lookup, the server logs technical details, such as the time and the districts found.[^lookup-log] That log line never holds the address or the IP address.[^lookup-log]
+The site sends an address to the U.S. Census Bureau to find the districts.[^address-use] It does not save the address.[^address-use] For each lookup, the server logs technical details, such as the time and the districts found.[^lookup-log] That log line never holds the address or the IP address.[^lookup-log-limits]
 
 ## Does the site track visitors?
 
-It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts] There are no accounts and no sign-ups.[^no-accounts]
+It counts page views on its own server.[^page-counts] It also counts which websites send people to it, when a browser shares that.[^referrer-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts] There are no accounts and no sign-ups.[^no-accounts]
 
 ## How is accessibility tested?
 
-The target is the Web Content Accessibility Guidelines, version 2.2, level AA.[^accessibility-target] Automated tests check contrast, page structure, and layout on small screens.[^accessibility-tests] Automated tests do not find every barrier.[^no-claim] Every page works without JavaScript.[^works-without-javascript] Readers can report a barrier to {{contact}}.[^contact]
+The target is the Web Content Accessibility Guidelines, version 2.2, level AA.[^accessibility-target] Automated tests check contrast, page structure, and layout on small screens.[^accessibility-tests] Automated tests do not find every barrier.[^no-claim] Testing by hand with assistive technology is not finished yet.[^hand-testing] Every page works without JavaScript.[^works-without-javascript] Readers can report a barrier to {{contact}}.[^contact]
 
 ## What does the site not do?
 
@@ -54,8 +54,8 @@ The target is the Web Content Accessibility Guidelines, version 2.2, level AA.[^
 - On federal vote pages, it lists only Indiana's members.[^indiana-members-only]
 - It has no app and no text messages.[^out-of-scope]
 
-A free email digest is planned for {{figures.dates.digestPlannedFor}}.[^digest-plan]
+An email digest is planned for {{figures.dates.digestPlannedFor}}.[^digest-plan]
 
 ## What are the rules for the name and the code?
 
-The name is written as two lowercase words: just us.[^name-style] The name belongs to Dakota Lewallen and is not registered.[^name-owner] The code is licensed under the GNU Affero General Public License, version 3.[^code-license] The code is not published yet.[^code-unpublished] A copy of the code may use the name only if it keeps the site's privacy and neutrality rules.[^name-policy] Any copy may say plainly where its code came from.[^name-policy]
+The name is written as two lowercase words: just us.[^name-style] The name belongs to Dakota Lewallen and is not registered.[^name-owner] The code is licensed under the GNU Affero General Public License, version 3.[^code-license] The code is not published yet.[^code-unpublished] A copy of the code may use the name only if it keeps the site's privacy and neutrality rules.[^name-policy] Any copy may say plainly where its code came from.[^name-attribution]
