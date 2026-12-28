@@ -64,6 +64,8 @@ const SITE_HOSTNAME = 'lookup.example.org';
 const PUBLIC_ORIGIN = `https://${SITE_HOSTNAME}`;
 /** A documentation address (RFC 5737), as Caddy would report the visitor. */
 const VISITOR_ADDRESS = '203.0.113.30';
+/** In the Referer's query of every proxied post: logging the Referer would print it (M2-30). */
+const REFERER_MARKER = 'referer-marker-m2-30';
 const LISTENING_LINE = /Server listening on/;
 
 /** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
@@ -189,6 +191,7 @@ function postFormBehindProxy(
           'x-forwarded-host': SITE_HOSTNAME,
           'x-forwarded-proto': 'https',
           'x-forwarded-for': VISITOR_ADDRESS,
+          referer: `${PUBLIC_ORIGIN}/lookup?marker=${REFERER_MARKER}`,
           'content-type': 'application/x-www-form-urlencoded',
           ...browserHeaders,
         },
@@ -214,6 +217,10 @@ function postFormBehindProxy(
     request.end(body);
   });
 }
+
+/** Whether a page's own markup would change the Referrer-Policy header it is served with (M2-30). */
+const overridesReferrerPolicy = (html: string): boolean =>
+  /<meta[^>]*name=["']?referrer|referrerpolicy=|<form[^>]*noreferrer/i.test(html);
 
 const formBody = (address: string): string => new URLSearchParams({ address }).toString();
 
@@ -505,6 +512,18 @@ describe('the lookup route on the built server (M2-09)', () => {
         expect(fullOrigin.status).toBe(200);
         expect(fullOrigin.html).toContain('Test Representative CD-07');
         await expectWellFormedPage(fullOrigin, 'full Origin, no Sec-Fetch-Site');
+        // Astro restricts scripts on this page with a header of its own, which Caddy must add to, not
+        // replace (deploy/caddy/Caddyfile; both values are asserted in caddyfile.container.test.ts).
+        expect(fullOrigin.headers.get('content-security-policy')).toMatch(/script-src /);
+        expect(overridesReferrerPolicy(fullOrigin.html)).toBe(false);
+
+        // A miss page carries the form again, so its policy decides the next post's Origin.
+        const miss = await postFormBehindProxy(server, formBody(NO_MATCH_FIXTURE.input), {
+          origin: PUBLIC_ORIGIN,
+        });
+        expect(miss.status).toBe(200);
+        expect(miss.html).toMatch(/<form method="post" action="\/lookup\/results"/);
+        expect(overridesReferrerPolicy(miss.html)).toBe(false);
 
         // The same browser under the old `no-referrer`: Astro's bare 403, before our code. Under
         // `same-origin` a browser never sends null for a same-origin post (Fetch standard, "append a
@@ -524,10 +543,11 @@ describe('the lookup route on the built server (M2-09)', () => {
         expect((await post({ origin: 'https://other.example.org' })).status).toBe(403);
 
         await server.stop();
-        expectNothingLeaked(server.output(), [VISITOR_ADDRESS]);
+        expectNothingLeaked(server.output(), [VISITOR_ADDRESS, REFERER_MARKER]);
         // The two refused posts never reached the handler.
         expect(requestLines(server.output()).map((record) => record['outcome'])).toEqual([
           'resolved',
+          'no-match',
           'resolved',
         ]);
       } finally {
@@ -541,11 +561,7 @@ describe('the lookup route on the built server (M2-09)', () => {
     const pages = [...site.files].filter(([path]) => path.endsWith('.html'));
     expect(pages.length).toBeGreaterThan(0);
     const overriding = pages
-      .filter(([, bytes]) =>
-        /<meta[^>]*name=["']?referrer|referrerpolicy=|<form[^>]*noreferrer/i.test(
-          new TextDecoder().decode(bytes),
-        ),
-      )
+      .filter(([, bytes]) => overridesReferrerPolicy(new TextDecoder().decode(bytes)))
       .map(([path]) => path);
     expect(overriding).toEqual([]);
   });
