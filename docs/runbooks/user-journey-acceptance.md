@@ -82,8 +82,12 @@ O=https://the-site-you-are-testing
 - **Expect:** One large page heading, a short introduction, the lookup form, a header and a footer, with these words:
 
 ```expect
-source: packages/web/src/pages/index.astro
+source: packages/web/src/server/home-page-copy.ts
 - What your Indiana legislators did
+```
+
+```expect
+source: packages/web/src/pages/index.astro
 - Find out what your state and federal legislators have done: the bills they wrote or supported,
   and how they voted.
 - see every Indiana legislator by chamber
@@ -174,6 +178,20 @@ source: packages/web/src/server/methodology/methodology-copy.ts
   bills and votes. Every address in all of them uses the host of the site you are testing.
 - **Record:** Any wrong host.
 - **Owner:** M2-15
+
+### 1.8 The icon and the link preview image
+
+- **Do:** Look at the browser tab on any page. Then open `/favicon.ico` and `/share/home-v1.png`.
+- **Expect:** The tab shows the site's icon, the letters "ju", and `/favicon.ico` opens it. The share image shows the
+  site's name, the words below, and the host of the site you are testing. (A very long host is left out of the image.)
+
+```expect
+source: packages/web/src/server/share/share-cards.ts
+- What your Indiana legislators did
+```
+
+- **Record:** Pass or fail for each, and any wrong host.
+- **Owner:** M2-29
 
 ## 2 Finding your legislators
 
@@ -1027,7 +1045,7 @@ source: packages/web/src/server/methodology/methodology-copy.ts
 - **Do:** In devtools, open Network and turn off the cache. Open one page of each type (steps 1.1, 1.5, 2.1, 3.1, 3.2,
   4.1, 5.1 and 6.1) and do step 2.2.
 - **Expect:** Every request goes to the site's own host. None goes to the Census Bureau, because our server asks for
-  you. A 404 for `/favicon.ico` is known (Appendix D).
+  you.
 - **Record:** Any other host.
 - **Owner:** M2-04, M2-29
 
@@ -1145,6 +1163,7 @@ orchestrator files a new card that links to it.
 | 1.5 | | | |
 | 1.6 | | | |
 | 1.7 | | | |
+| 1.8 | | | |
 | 2.1 | | | |
 | 2.2 | | | |
 | 2.3 | | | |
@@ -1295,7 +1314,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "$O/lookup/results" -H 'Content-Type: a
 
 Run against a local build of this site, on a developer's machine, with `packages/web/scripts/serve-web.ts` and recorded
 Census answers in place of the live Geocoder. Caddy, the web server in front of the real site, was not part of it. The run was
-made before M2-25 and M2-30 were merged into this branch, and was not repeated after.
+made before M2-25, M2-29 and M2-30 were merged into this branch, and was not repeated after.
 
 | What | Result |
 |---|---|
@@ -1335,6 +1354,7 @@ Files are under `packages/web/src/pages`.
 | `robots.txt.ts` | 1.7 | — | — |
 | `sitemap.xml.ts` | 1.7 | — | — |
 | `sitemap-[group].xml.ts` | 1.7 | — | — |
+| `share/[image].png.ts` | 1.8 | — | — |
 
 ### Lookup outcomes
 
@@ -1364,7 +1384,6 @@ Files are under `packages/web/src/pages`.
 
 ## Appendix D: Known gaps
 
-- The site has no icon, so browsers get a 404 for `/favicon.ico`: M2-29.
 - No screen-reader pass has been recorded yet. M2-06, M2-07, M2-08 and M2-09 still owe one. The first run of this
   runbook records them (steps 7.2, 7.3, 7.5, 7.6 and 7.7), and the orchestrator copies the outcome to those cards.
 - `just check` does not check lookup result pages in a browser: M2-31.
