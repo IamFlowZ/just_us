@@ -91,7 +91,10 @@ install -d -m 0700 -o "$JOBS_UID" -g "$JOBS_UID" "$scratch/out"
 capture() {
   local file="$1"
   shift
-  if "$@" >"$scratch/partial"; then
+  # Through a pipe, never a redirect: `aws` is a snap, and snap-confine's AppArmor profile revokes an inherited
+  # stdout that points at a host file (file_inherit denied), so `aws … >file` writes nothing and exits 0. Reading a
+  # file by path is fine, which is why the upload below and just-us-dump work. Observed on staging 2026-12-28.
+  if "$@" | cat >"$scratch/partial"; then
     install -m 0644 "$scratch/partial" "$scratch/in/$file"
   else
     log "warning: capture $file failed ($1)"
@@ -110,7 +113,7 @@ capture lookups.ndjson "${journal[@]}" "${week_range[@]}" SYSLOG_IDENTIFIER=just
 capture synthetic.ndjson "${journal[@]}" "${week_range[@]}" SYSLOG_IDENTIFIER=just-us-synthetic
 capture releases.ndjson "${journal[@]}" "${week_range[@]}" --unit just-us-site-release.service
 capture alerts.ndjson "${journal[@]}" --since "@$alerts_since" SYSLOG_IDENTIFIER=just-us-alert
-capture failed-units.txt systemctl --failed --no-pager --plain --no-legend 'just-us-*'
+capture failed-units.txt systemctl list-units --failed --no-pager --plain --no-legend 'just-us-*'
 capture dumps.json aws s3api list-objects-v2 --bucket "$DUMPS_BUCKET" --prefix dumps/daily/ \
   --query 'Contents[].{key:Key,size:Size,lastModified:LastModified}' --output json
 capture disk.txt df -B1 --output=size,avail /

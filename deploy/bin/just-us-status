@@ -17,7 +17,7 @@ section "timers"
 systemctl list-timers 'just-us-*' --all --no-pager || true
 
 section "failed units"
-systemctl --failed --no-pager --plain 'just-us-*' || true
+systemctl list-units --failed --no-pager --plain 'just-us-*' || true
 
 section "operational events, last 24 h"
 "$JUST_US_BIN_DIR/just-us-logs" --events --since -24h || true
