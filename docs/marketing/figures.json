@@ -1,0 +1,19 @@
+{
+  "reading": { "takenOn": "2026-12-21", "environment": "laptop-copy" },
+  "seats": { "generalAssembly": 150, "congress": 11 },
+  "counts": {
+    "bills": 3928,
+    "federalBills": 2993,
+    "indianaBills": 935,
+    "federalBillsWithSummary": 1304,
+    "indianaBillsWithSummary": 871,
+    "rollCallVotes": 2280
+  },
+  "dates": {
+    "launchMonth": "2027-01",
+    "sessionYear": "2027",
+    "sessionDeadline": "2027-04-29",
+    "federalVotesFrom": "2025-01-03",
+    "indianaVotesFrom": "2025-11-18"
+  }
+}

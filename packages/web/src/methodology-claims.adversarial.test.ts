@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { LOOKUP_LOG_KEYS } from '@/server/lookup/lookup-log';
 import { listLinks, toPlainText } from '@/server/methodology/methodology-content';
 import { LOOKUP_LOG_DISCLOSURE, METHODOLOGY_SECTIONS } from '@/server/methodology/methodology-copy';
+import { STRICT_JUDGEMENT_WORDS } from '@/testing/plain-language';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(REPO_ROOT, 'packages/web/dist/client');
@@ -57,9 +58,7 @@ describe('copy quality', () => {
     expect(average).toBeLessThanOrEqual(16);
   });
   it('is neutral: no evaluative words', () => {
-    const banned =
-      /\b(corrupt|radical|extreme|extremist|failed|failure|disastrous|shameful|heroic|good|bad|best|worst|wasteful|obstruct\w*|reckless|dangerous|socialist|fascist|woke|pro-?life|pro-?choice|anti-\w+|controversial|landmark|sweeping|bipartisan|partisan|liberal|conservative)\b/i;
-    expect(planText.match(banned)).toBeNull();
+    expect(planText.match(STRICT_JUDGEMENT_WORDS)).toBeNull();
   });
   it('every link is https, a site path or a mailto address, with non-empty text and no bare "click here"', () => {
     for (const { text, href } of listLinks(METHODOLOGY_SECTIONS)) {
