@@ -98,13 +98,26 @@ describe('claims against the repository', () => {
     expect(planText).toContain('once a day');
     expect(planText).toContain('once a week');
   });
-  it('no access log in Caddy and the default log deletes ip and uri', () => {
-    const caddyfile = read('deploy/caddy/Caddyfile');
+  it('the access log deletes the whole request, and is written only under /var/log/caddy', () => {
+    const caddyfile = read('deploy/caddy/Caddyfile').replace(/^\s*#.*$/gm, '');
     for (const field of ['remote_ip', 'client_ip', 'uri', 'headers']) {
-      expect(caddyfile).toContain(`request>${field} delete`);
+      expect(caddyfile).toContain(`request>${field} delete`); // Caddy's own log, unchanged
     }
     const siteBlock = caddyfile.slice(caddyfile.indexOf('{$SITE_ADDRESS'));
-    expect(siteBlock.replace(/#.*$/gm, '')).not.toMatch(/^\s*log\b/m);
+    const logBlocks = [...siteBlock.matchAll(/^\tlog\b[^\n]*\{\n([\s\S]*?)^\t\}/gm)];
+    expect(logBlocks).toHaveLength(1);
+    const block = logBlocks[0]?.[1] ?? '';
+    const deleted = [...block.matchAll(/^\s*(\S+) delete$/gm)].map((match) => match[1]);
+    expect(deleted.toSorted()).toEqual(['bytes_read', 'request', 'resp_headers', 'user_id']);
+    const outputs = [...siteBlock.matchAll(/^\s*output\s+(.+?)\s*\{?$/gm)].map((match) => match[1]);
+    expect(outputs).toEqual(['file {$ACCESS_LOG_FILE:/var/log/caddy/access.log}']);
+    const appended = [...siteBlock.matchAll(/^\s*log_append\s+(?:@\w+\s+)?(\w+) (\S+)$/gm)];
+    expect(appended.map((match) => `${match[1]}=${match[2]}`)).toEqual([
+      'page_type={page_type}',
+      'page_path={page_path}',
+      'method={method_class}',
+      'referrer_host={referrer_host}',
+    ]);
   });
   it('the lookup form posts and the island never contacts the Census', () => {
     const vue = read('packages/web/src/components/lookup/lookup-form.vue');

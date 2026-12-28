@@ -40,6 +40,16 @@ describe('readDataVersion', () => {
     },
   );
 
+  it('ignores a page-view fold that wrote rows: it must not rebuild the site (M2-25)', async () => {
+    await testDatabase.db
+      .insert(ingestRuns)
+      .values([
+        run({ counts: { inserted: 1 } }),
+        run({ source: 'access_log', scope: 'page_views:2026-12-28', counts: { inserted: 40 } }),
+      ]);
+    expect(await readDataVersion(testDatabase.db)).toBe(1);
+  });
+
   it('grows by one per writing run', async () => {
     await testDatabase.db
       .insert(ingestRuns)

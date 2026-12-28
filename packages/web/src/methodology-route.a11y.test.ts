@@ -14,6 +14,7 @@ import {
   METHODOLOGY_NAV_LABEL,
   METHODOLOGY_SECTIONS,
   NO_COOKIES_SENTENCE,
+  PAGE_COUNT_SENTENCES,
 } from '@/server/methodology/methodology-copy';
 import { PLACEHOLDER_MARKER } from '@/server/methodology/methodology-placeholders';
 import { CORRECTIONS_EMAIL_HREF } from '@/server/methodology/site-operator';
@@ -124,7 +125,9 @@ describe('pages/methodology.astro', () => {
     }
     // NO_COOKIES_SENTENCE exists only together with the no-Set-Cookie tests (lookup-response.test.ts,
     // lookup-route.integration.test.ts); see its JSDoc.
-    expect(parse(html).body.textContent?.replace(/\s+/g, ' ')).toContain(NO_COOKIES_SENTENCE);
+    const pageText = parse(html).body.textContent?.replace(/\s+/g, ' ');
+    expect(pageText).toContain(NO_COOKIES_SENTENCE);
+    expect(pageText).toContain(PAGE_COUNT_SENTENCES);
   });
 
   it('links the footer to this page (T13)', async () => {
