@@ -495,6 +495,16 @@ STUB
         expect(output).toContain('just-us-job fold-page-views');
       });
 
+      // The job folds (and deletes) only Caddy's stamped names, so any other access-*.log stays staged for good.
+      it('files the job will never fold do not use up the ten places', () => {
+        const { output } = inContainer(`${directories}
+        for n in 1 2 3 4 5 6 7 8 9 10; do : > "/tmp/jr/state/page-view-logs/access-copy-$n.log"; done
+        echo one > "$(rolled caddy 29)"
+        ${run(`bash ${fold}`)}
+        report; ${listing}`);
+        expect(output).toContain('caddy=access.log');
+      });
+
       it('retries files an earlier run left waiting, and propagates a failing job', () => {
         const { output } = inContainer(`${directories}
         : > "$(rolled jr/state/page-view-logs 27)"
