@@ -37,10 +37,14 @@ describe('the share image endpoint', () => {
     expect(Buffer.compare(png, new Uint8Array(await otherHost.arrayBuffer()))).not.toBe(0);
   });
 
-  it('stops the build, naming the code, when the host does not fit the card', async () => {
-    await expect(
-      imageEndpoint.GET(context('bill-v1', `https://${'w'.repeat(60)}.example`)),
-    ).rejects.toThrow(/^WEB_SHARE_IMAGE_TEXT_INVALID: /);
+  it('still answers a card when the host does not fit it', async () => {
+    const response = await imageEndpoint.GET(
+      context('bill-v1', `https://${'w'.repeat(60)}.example`),
+    );
+    expect(readPngSize(new Uint8Array(await response.arrayBuffer()))).toEqual({
+      width: 1200,
+      height: 630,
+    });
   });
 
   it('treats an unknown image as a programmer error', async () => {

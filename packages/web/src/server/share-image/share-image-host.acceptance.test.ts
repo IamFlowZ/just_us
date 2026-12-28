@@ -1,7 +1,7 @@
 /**
  * M2-29 tester: the site's host is drawn on every card, so long or odd SITE_ORIGIN values must either
- * be refused (WEB_SITE_ORIGIN_INVALID) or stop the build (WEB_SHARE_IMAGE_TEXT_INVALID, design §5),
- * never draw off the card or as tofu. Also: the same input gives the same bytes.
+ * be refused (WEB_SITE_ORIGIN_INVALID), be left off the card when too wide, or stop the build when a
+ * character has no glyph (WEB_SHARE_IMAGE_TEXT_INVALID); never draw off the card or as tofu. Also: the same input gives the same bytes.
  */
 import { describe, expect, it } from 'vitest';
 import { ShareImageTextError } from '../errors.js';
@@ -58,16 +58,11 @@ describe('SITE_ORIGIN hosts (M2-29)', () => {
     `${'a'.repeat(63)}.example`,
     `${'m'.repeat(63)}.org`,
     `${'sub.'.repeat(20)}example.org`,
-  ])('%s is a valid origin that stops the build with the typed error', (host) => {
+  ])('%s is a valid origin that is left off the card, with nothing drawn past its edge', (host) => {
     expect(resolveSiteConfiguration(`https://${host}`).kind).toBe('configured');
-    let thrown: unknown;
-    try {
-      draw(host);
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(ShareImageTextError);
-    expect((thrown as ShareImageTextError).code).toBe('WEB_SHARE_IMAGE_TEXT_INVALID');
+    const svg = draw(host);
+    expect(svg.match(/<path /g)).toHaveLength(2);
+    expect(largestX(svg)).toBeLessThanOrEqual(1120);
   });
 
   it('a character the font lacks stops the build instead of drawing tofu', () => {

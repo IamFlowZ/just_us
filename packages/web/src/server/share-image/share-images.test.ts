@@ -11,13 +11,14 @@ import { WEB_ERROR_CODES } from '../errors.js';
 import { PAGE_TYPE_NAMES } from '../page-types.js';
 import {
   SHARE_CARDS,
+  SHARE_COLOURS,
   SHARE_IMAGE_MAX_BYTES,
   SHARE_IMAGE_REVISION,
   SHARE_IMAGE_SIZE,
 } from '../share/share-cards.js';
 import { loadBodyFontOutliner, loadGlyphOutliner } from './glyph-outlines.js';
 import { renderShareImage } from './render-share-image.js';
-import { renderShareImageSvg } from './share-image-svg.js';
+import { MAX_SHARE_LINE_WIDTH, renderShareImageSvg } from './share-image-svg.js';
 
 const recorded = z
   .object({
@@ -32,6 +33,8 @@ const recorded = z
   );
 /** The staging box's name before it had a domain: the longest host the site has been served on. */
 const EC2_HOST = 'ec2-54-123-123-123.compute-1.amazonaws.com';
+/** An EC2 public name 1,043 px wide: just past the card's 1,040 px. */
+const WIDE_EC2_HOST = 'ec2-200-200-200-200.sa-east-1.compute.amazonaws.com';
 
 const outliner = loadBodyFontOutliner();
 const render = (label: string, siteHost: string = recorded.siteHost) =>
@@ -83,10 +86,32 @@ describe('renderShareImageSvg', () => {
     ).not.toThrow();
   });
 
+  it('leaves out a host too wide for the card instead of stopping the build', async () => {
+    const { widthPixels } = outliner.outline({
+      text: WIDE_EC2_HOST,
+      fontSizePixels: 40,
+      x: 0,
+      baselineY: 0,
+      fill: '#000000',
+    });
+    expect(widthPixels).toBeGreaterThan(MAX_SHARE_LINE_WIDTH);
+    expect(widthPixels).toBeLessThan(MAX_SHARE_LINE_WIDTH + 10);
+    const svg = renderShareImageSvg(outliner, { label: 'A bill', siteHost: WIDE_EC2_HOST });
+    expect(svg.match(/<path /g)).toHaveLength(2);
+    expect(svg).not.toContain(SHARE_COLOURS.mutedInk);
+    const png = await render('A bill', WIDE_EC2_HOST);
+    expect(readPngSize(png)).toEqual(SHARE_IMAGE_SIZE);
+    expect(Buffer.compare(png, await render('A bill'))).not.toBe(0);
+  });
+
   it.each([
     ['a character the font lacks', { label: 'A 法案', siteHost: 'just-us.fyi' }, 'no glyph'],
     ['a label too wide', { label: 'W'.repeat(40), siteHost: 'just-us.fyi' }, 'px wide'],
-    ['a host too wide', { label: 'A bill', siteHost: `${'w'.repeat(60)}.org` }, 'px wide'],
+    [
+      'a host with a character the font lacks',
+      { label: 'A bill', siteHost: '漢字.org' },
+      'no glyph',
+    ],
   ])('stops the build on %s', (_case, content, problem) => {
     expect(() => renderShareImageSvg(outliner, content)).toThrow(
       expect.objectContaining({

@@ -21,14 +21,17 @@ export interface ShareImageContent {
   readonly siteHost: string;
 }
 
-/** Pure. Throws ShareImageTextError when a line is wider than MAX_SHARE_LINE_WIDTH or has no glyph. */
+/**
+ * Pure. A host wider than MAX_SHARE_LINE_WIDTH (a cloud provider's long machine name) is left off the
+ * card: `og:url` still carries it, and it must not stop a release. Throws ShareImageTextError when a
+ * character has no glyph, or when the wordmark or label, which are our own copy, is too wide.
+ */
 export function renderShareImageSvg(outliner: GlyphOutliner, content: ShareImageContent): string {
-  const lines: readonly PositionedText[] = [
+  const ownLines: readonly PositionedText[] = [
     { ...WORDMARK_LINE, x: LEFT_EDGE, text: SITE_NAME },
     { ...LABEL_LINE, x: LEFT_EDGE, text: content.label },
-    { ...HOST_LINE, x: LEFT_EDGE, text: content.siteHost },
   ];
-  const paths = lines.map((line) => {
+  const ownPaths = ownLines.map((line) => {
     const { svgPath, widthPixels } = outliner.outline(line);
     if (widthPixels > MAX_SHARE_LINE_WIDTH) {
       throw new ShareImageTextError(
@@ -38,11 +41,14 @@ export function renderShareImageSvg(outliner: GlyphOutliner, content: ShareImage
     }
     return svgPath;
   });
+  const host = outliner.outline({ ...HOST_LINE, x: LEFT_EDGE, text: content.siteHost });
+  const hostPaths = host.widthPixels > MAX_SHARE_LINE_WIDTH ? [] : [host.svgPath];
   const { width, height } = SHARE_IMAGE_SIZE;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `<rect width="${width}" height="${height}" fill="${SHARE_COLOURS.paper}"/>`,
-    ...paths,
+    ...ownPaths,
+    ...hostPaths,
     '</svg>',
   ].join('');
 }

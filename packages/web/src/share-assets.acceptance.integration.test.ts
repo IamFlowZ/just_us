@@ -387,11 +387,6 @@ describe('M2-29 acceptance over a real build', () => {
 
   describe('builds that SITE_ORIGIN must stop', () => {
     it.each([
-      [
-        'a 63-character label',
-        `https://${'a'.repeat(63)}.example.org`,
-        'WEB_SHARE_IMAGE_TEXT_INVALID',
-      ],
       ['a port', 'https://preview.example.org:8443', 'WEB_SITE_ORIGIN_INVALID'],
       ['an unencoded IDN host', 'https://bücher.example.org', 'WEB_SITE_ORIGIN_INVALID'],
     ])(

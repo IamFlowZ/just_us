@@ -299,7 +299,7 @@ export class WebUnknownBillTypeError extends JustUsError<
 
 /**
  * Text that cannot be drawn on a card image or icon: a character the site font lacks (it would show as
- * an empty box) or a line wider than the card. The build stops. The text is a label or the site's host.
+ * an empty box) or a label wider than the card. The build stops. The text is a label or the site's host.
  */
 export class ShareImageTextError extends JustUsError<
   typeof WEB_ERROR_CODES.WEB_SHARE_IMAGE_TEXT_INVALID
