@@ -2,7 +2,7 @@
 id: M2-29
 title: "Share assets: Open Graph and Twitter card per page type, favicon set, home meta description"
 milestone: M2
-status: research
+status: design
 depends_on: []
 branch: null
 approvals:
@@ -28,3 +28,4 @@ colours or imagery that judges). Alt text for every image. Project voice.
 
 ## Log
 - 2026-12-28 filed from Dakota's request. Research started.
+- 2026-12-28 research done (`docs/research/M2-29-share-assets.md`): no page has canonical/OG/Twitter/favicon/manifest tags and there is no `public/`; the jobs image has no fonts (SVG text renders tofu; glyph outlines via fontkitten → SVG paths → sharp render identically on macOS and in the container, 15 KiB); sharp and fontkitten are transitive deps of astro; per-page renders would cost 9–17 min on the box, per-type a few seconds; nine page types, not six. Decisions: per-type images (nine) plus the page name in `og:title`/alt only; regular weight only; one light theme, neutral ink/paper colours, no blue link colour; favicon mark = lowercase "ju" monogram in the body font, no logo yet; `og:type`, `og:url` added to the AC; vote meta description capped at 160 chars; home meta "Plain-English summaries" corrected here. Moved to design.
