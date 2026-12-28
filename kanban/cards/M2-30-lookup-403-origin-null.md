@@ -2,7 +2,7 @@
 id: M2-30
 title: "Lookup POST gets a bare 403 on browsers without Sec-Fetch-Site: Referrer-Policy no-referrer makes Origin null"
 milestone: M2
-status: testing
+status: done
 depends_on: [M2-10]
 branch: card/M2-30-referrer-policy-same-origin
 approvals:
@@ -10,7 +10,11 @@ approvals:
     by: Dakota
     date: 2026-12-28
     note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator (defect found by M2-27 research, confirmed on staging)."
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer APPROVE, review fixes applied (Referer leak test, meta-referrer on POSTed pages, +Content-Security-Policy)."
+
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -34,10 +38,11 @@ test that boots the Astro server with `allowedDomains` set and asserts `Origin: 
 for same-origin). Also assert the page's `<meta name="referrer">`, if any, agrees with the header.
 
 ## Acceptance criteria
-- [ ] Header value `same-origin` on every response; caddyfile test and smoke assert the value.
-- [ ] Web integration test: lookup POST accepted with the full Origin; design F3 amended.
-- [ ] No referrer is sent cross-origin (header semantics documented; test on the Caddy header value).
+- [x] Header value `same-origin` on every response; caddyfile test and smoke assert the value.
+- [x] Web integration test: lookup POST accepted with the full Origin; design F3 amended.
+- [x] No referrer is sent cross-origin (header semantics documented; test on the Caddy header value).
 
 ## Log
 - 2026-12-28 found by M2-27 research, confirmed with curl on staging (403 / 200 / 200 / 200 for null / full origin / no headers / Sec-Fetch-Site). Implementation started.
 - 2026-12-28 implemented (f4ca652..634f102): Referrer-Policy same-origin; `(security_headers)` snippet imported by the site block and all handle_errors blocks (error responses previously had no security headers and exposed Server: Caddy); smoke asserts the set on / and a 404; container test over 200/303/308/404/405/503; web integration test Origin full 200 / null 403. just check green on d017c71. To testing + review.
+- 2026-12-28 review APPROVE; fixes c439aef (site CSP added with `+` beside Astro's hashed per-page CSP, which Caddy had been replacing) and 0f11587. just check green at 0f11587. Design amendments applied to M2-09 F3/§7.3 and M2-10. Follow-ups noted: port-80 redirect still sends Server: Caddy and proxied responses Via: 1.1 Caddy (low); smoke does not assert two CSP headers on a lookup response (check after deploy). Merged.
