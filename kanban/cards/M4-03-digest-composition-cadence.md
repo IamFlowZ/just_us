@@ -2,7 +2,7 @@
 id: M4-03
 title: "Digest composition and cadence: everything that happened, in date order, skipped when nothing happened"
 milestone: M4
-status: research
+status: design
 depends_on: [M4-01, M4-02]
 branch: null
 approvals:
@@ -30,3 +30,4 @@ methodology page explains exactly what the digest contains and when it is skippe
 
 ## Log
 - 2026-12-28 filed from the M4 discussion. Research started.
+- 2026-12-28 research done (`docs/research/M4-03-digest-composition.md`): no created_at on actions/sponsorships/positions (late data rule needed); Feb 2026 volume per legislator-week median 74 items, p90 211, max 553 → five legislators median ≈221, max 908 (10–13 KB median, 91 KB max; Gmail clips ~102 KB); legislator read model lacks action lines; seeded 2027 session 2026-11-17..04-29; a digest `ingest_runs` row would move "Data last updated"; "summary excerpt" contradicts the methodology promise never to shorten summaries. Questions for Dakota batched (shape at volume, summaries, cadence). Design waits on answers.

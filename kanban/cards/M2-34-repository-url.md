@@ -1,0 +1,28 @@
+---
+id: M2-34
+title: "Set REPOSITORY_URL to the public GitHub repository and update every pinned sentence"
+milestone: M2
+status: backlog
+depends_on: [M2-03]
+branch: null
+approvals:
+  design: null
+  final: null
+created: 2026-12-28
+updated: 2026-12-28
+---
+## Goal
+Dakota supplied the public repository URL on 2026-12-28: https://github.com/IamFlowZ/just_us.git (web URL
+https://github.com/IamFlowZ/just_us). Set `REPOSITORY_URL` in `methodology-copy.ts` (typed `https://${string}`), which
+switches the open-source section to the published wording (M2-03 design §"Repository sentence"); update the pins that
+quote "The code is not published yet": the user-journey runbook expect blocks, the marketing kit source
+`marketing-sources.ts:228` and its test, the M2-28 fact base's "claims not to make" (the code IS published now), and
+the README/trademark policy if they reference an unpublished repo. Waits until the repository is actually public
+(first push), or the page would link to a 404.
+
+## Acceptance criteria
+- [ ] Methodology page links the repository; drift, kit and methodology tests green.
+- [ ] No claim anywhere that the code is unpublished.
+
+## Log
+- 2026-12-28 filed; blocked on the first public push (Dakota to confirm).
