@@ -2,7 +2,7 @@
 id: M2-35
 title: "senate.gov answers 403 Access Denied to the staging box intermittently"
 milestone: M2
-status: research
+status: design
 depends_on: [M2-10]
 branch: null
 approvals:
@@ -30,3 +30,4 @@ in 24 h" alert in `just-us-status` and the digest is the right response. No prox
 ## Log
 - 2026-12-28 filed from the M2-26 dry run on staging.
 - 2026-12-28 research started.
+- 2026-12-28 research done (`docs/research/M2-35-senate-gov-403.md` + box SQL results): senate.gov is behind Akamai Bot Manager; we send `user-agent: node` (DEFAULT_USER_AGENT is undefined); 403s are load-independent (only in low-traffic hours, often on the first request) and clear within an hour; a 403 fails the whole run and skips that hour's site release; congress.gov cosponsored-legislation pages can exceed our 30 s timeout. To design.
