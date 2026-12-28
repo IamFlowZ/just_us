@@ -114,9 +114,17 @@ describe('findMessageByTag', () => {
     expect(await api.findMessageByTag(TAG)).toBeNull();
   });
 
+  it.each([
+    ['counts messages but lists none', { TotalCount: 3, Messages: [] }],
+    ['has no total', { Messages: [] }],
+  ])('is no evidence of absence when the reply %s', async (_name, body) => {
+    const { api } = scriptPostmark([{ status: 200, body }]);
+    await expect(api.findMessageByTag(TAG)).rejects.toBeInstanceOf(MailProviderContractError);
+  });
+
   it('refuses a message with another tag: the filter was ignored', async () => {
     const { api } = scriptPostmark([
-      { status: 200, body: { Messages: [{ MessageID: 'm-2', Tag: 'other' }] } },
+      { status: 200, body: { TotalCount: 1, Messages: [{ MessageID: 'm-2', Tag: 'other' }] } },
     ]);
     await expect(api.findMessageByTag(TAG)).rejects.toBeInstanceOf(MailProviderContractError);
   });

@@ -60,7 +60,10 @@ export interface PostmarkApi {
     stream: MessageStream,
     addresses: readonly EmailAddress[],
   ) => Promise<void>;
-  /** The broadcast message carrying `tag`, or null. [unverified] path and reply shape (M4-02 §3.5). */
+  /**
+   * The broadcast message carrying `tag`; null only when Postmark answered 200 with a total of zero.
+   * Anything else throws. [unverified] path and reply shape (M4-02 §3.5).
+   */
   readonly findMessageByTag: (
     tag: string,
   ) => Promise<{ readonly providerMessageId: string } | null>;
@@ -72,8 +75,17 @@ const TOKEN_HEADER = 'X-Postmark-Server-Token';
 export const SUPPRESSION_DELETE_CHUNK_SIZE = 50;
 /** Deleting a suppression twice is the same as once. */
 const IDEMPOTENT_POST_MAX_ATTEMPTS = 4;
-/** Two would show that a tag is not unique; the search needs no more. */
-const MESSAGE_SEARCH_COUNT = '2';
+/**
+ * The message search: unverified until rollout step 5. It is not in the research document, and a search
+ * that wrongly finds nothing would call a delivered digest failed; see POSTMARK_SEARCH_VERIFIED. Two
+ * results would show that a tag is not unique; the search needs no more.
+ */
+const MESSAGE_SEARCH = {
+  path: '/messages/outbound',
+  fixedParameters: { count: '2', offset: '0' },
+  tagParameter: 'tag',
+  streamParameter: 'messagestream',
+} as const;
 
 function chunk<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
@@ -204,18 +216,26 @@ export function createPostmarkApi(options: PostmarkApiOptions): PostmarkApi {
     },
 
     findMessageByTag: async (tag: string) => {
-      const url = new URL('/messages/outbound', POSTMARK_ORIGIN);
-      url.searchParams.set('count', MESSAGE_SEARCH_COUNT);
-      url.searchParams.set('offset', '0');
-      url.searchParams.set('tag', tag);
-      url.searchParams.set('messagestream', streamIds.broadcast);
-      const { Messages: messages } = await getKnownShape(
+      const { path, fixedParameters, tagParameter, streamParameter } = MESSAGE_SEARCH;
+      const url = new URL(path, POSTMARK_ORIGIN);
+      url.search = new URLSearchParams({
+        ...fixedParameters,
+        [tagParameter]: tag,
+        [streamParameter]: streamIds.broadcast,
+      }).toString();
+      const { TotalCount: totalCount, Messages: messages } = await getKnownShape(
         'find a message by tag',
         url,
         postmarkMessageSearchSchema,
       );
       const [first] = messages;
       if (first === undefined) {
+        if (totalCount > 0) {
+          throw new MailProviderContractError(
+            'find a message by tag',
+            'it counted messages but listed none',
+          );
+        }
         return null;
       }
       // A filter Postmark ignored would return any message, and we would record the wrong one.

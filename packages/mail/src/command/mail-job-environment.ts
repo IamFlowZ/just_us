@@ -36,6 +36,14 @@ export const mailJobEnvironmentSchema = z.object({
       .regex(STREAM_ID_PATTERN, 'must be a Postmark stream id')
       .default(POSTMARK_BROADCAST_STREAM_DEFAULT),
   ),
+  /** `true` once rollout step 5 has checked the message search; until then reconcile fails no send. */
+  POSTMARK_SEARCH_VERIFIED: z.preprocess(
+    blankToUndefined,
+    z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+  ),
   LOG_LEVEL: z.preprocess(blankToUndefined, z.enum(LOG_LEVELS).default('info')),
 });
 export type MailJobEnvironment = Readonly<z.output<typeof mailJobEnvironmentSchema>>;

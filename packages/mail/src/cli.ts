@@ -65,6 +65,7 @@ async function main(argv: readonly string[]): Promise<MailExitCode> {
               serverToken,
               streamIds: toPostmarkStreamIds(environment.POSTMARK_BROADCAST_STREAM),
             }),
+      isMessageSearchVerified: environment.POSTMARK_SEARCH_VERIFIED,
       clock: systemClock,
       logger,
       readAddressLine,

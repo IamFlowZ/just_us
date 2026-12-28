@@ -3,7 +3,7 @@ import { useTestDatabase } from '@just-us/db/testing';
 import { createLogger, systemClock } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
 import { createFakePostmarkApi } from '../testing/fake-postmark-api.js';
-import { insertTestSubscriber } from '../testing/subscriber-rows.js';
+import { insertTestSend, insertTestSubscriber, readSend } from '../testing/subscriber-rows.js';
 import { type MailCommandDependencies, runMailCommand } from './run-mail-command.js';
 
 const EMAIL = 'resident@example.invalid';
@@ -16,6 +16,7 @@ describe('runMailCommand', () => {
     const deps: MailCommandDependencies = {
       db: testDatabase.db,
       api: createFakePostmarkApi(),
+      isMessageSearchVerified: false,
       clock: systemClock,
       logger: createLogger({
         level: 'trace',
@@ -42,6 +43,22 @@ describe('runMailCommand', () => {
     expect(await runMailCommand('sends-reconcile', tracking.deps)).toBe(3);
     expect(tracking.output.join('')).toContain('tracking-on');
     expect([...clean.output, ...tracking.output].join('')).not.toContain(EMAIL);
+  });
+
+  it('reconcile passes on whether the message search is verified', async () => {
+    const twoHoursAgo = new Date(systemClock.now() - 2 * 3_600_000);
+    const sendId = await insertTestSend(
+      testDatabase.db,
+      await insertTestSubscriber(testDatabase.db),
+      { status: 'unknown', queuedAt: twoHoursAgo },
+    );
+    const unverified = harness();
+    expect(await runMailCommand('sends-reconcile', unverified.deps)).toBe(3);
+    expect(unverified.output.join('')).toContain('sends-not-found');
+    expect((await readSend(testDatabase.db, sendId)).status).toBe('unknown');
+    const verified = harness({ isMessageSearchVerified: true });
+    expect(await runMailCommand('sends-reconcile', verified.deps)).toBe(3);
+    expect((await readSend(testDatabase.db, sendId)).status).toBe('failed');
   });
 
   it('reconcile without a token does nothing and succeeds', async () => {

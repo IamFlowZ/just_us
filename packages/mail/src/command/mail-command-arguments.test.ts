@@ -53,6 +53,25 @@ describe('mailJobEnvironmentSchema', () => {
     expect(environment.POSTMARK_BROADCAST_STREAM).toBe('broadcast');
   });
 
+  it.each([
+    [undefined, false],
+    ['', false],
+    ['false', false],
+    ['true', true],
+  ])('POSTMARK_SEARCH_VERIFIED %j means %s', (value, isVerified) => {
+    const environment = loadEnvironment(mailJobEnvironmentSchema, {
+      DATABASE_URL,
+      POSTMARK_SEARCH_VERIFIED: value,
+    });
+    expect(environment.POSTMARK_SEARCH_VERIFIED).toBe(isVerified);
+  });
+
+  it('refuses another word for POSTMARK_SEARCH_VERIFIED', () => {
+    expect(() =>
+      loadEnvironment(mailJobEnvironmentSchema, { DATABASE_URL, POSTMARK_SEARCH_VERIFIED: 'yes' }),
+    ).toThrow(EnvValidationError);
+  });
+
   it('refuses a token with a line break, without quoting it', () => {
     const load = () =>
       loadEnvironment(mailJobEnvironmentSchema, {

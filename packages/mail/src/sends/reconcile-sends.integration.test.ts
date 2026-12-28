@@ -104,12 +104,13 @@ describe('reconcileSends', () => {
     expect(listReconcileFindings(report)).toEqual([]);
   });
 
-  it('settles unknown sends older than an hour, and only those', async () => {
+  it('settles unknown sends claimed over an hour ago, however long ago they were queued', async () => {
     const subscriberId = await insertTestSubscriber(testDatabase.db);
     const unknownSend = async (minutesAgo: number): Promise<string> =>
       insertTestSend(testDatabase.db, await insertTestSubscriber(testDatabase.db), {
         status: 'unknown',
-        queuedAt: new Date(NOW - minutesAgo * MINUTE_MS),
+        queuedAt: new Date(NOW - 5 * 60 * MINUTE_MS),
+        claimedAt: new Date(NOW - minutesAgo * MINUTE_MS),
       });
     const found = await unknownSend(62);
     const lost = await unknownSend(61);
@@ -131,5 +132,28 @@ describe('reconcileSends', () => {
     });
     expect((await readSend(testDatabase.db, recent)).status).toBe('unknown');
     expect((await readSend(testDatabase.db, queued)).status).toBe('queued');
+  });
+
+  it('while the search is unverified: records what it finds, reports the rest, and fails nothing', async () => {
+    const unknownSend = async (): Promise<string> =>
+      insertTestSend(testDatabase.db, await insertTestSubscriber(testDatabase.db), {
+        status: 'unknown',
+        claimedAt: new Date(NOW - 90 * MINUTE_MS),
+      });
+    const found = await unknownSend();
+    const lost = await unknownSend();
+    const report = await reconcileSends({
+      db: testDatabase.db,
+      api: createFakePostmarkApi({ messagesByTag: { [found]: 'message-1' } }),
+      clock: { now: () => NOW },
+      isMessageSearchVerified: false,
+    });
+    expect(report).toMatchObject({
+      isMessageSearchVerified: false,
+      unknownSends: { foundSent: 1, notFound: 1 },
+    });
+    expect(listReconcileFindings(report)).toEqual(['sends-not-found']);
+    expect((await readSend(testDatabase.db, found)).status).toBe('sent');
+    expect(await readSend(testDatabase.db, lost)).toMatchObject({ status: 'unknown', error: null });
   });
 });

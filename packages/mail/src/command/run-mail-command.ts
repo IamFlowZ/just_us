@@ -29,6 +29,8 @@ export interface MailCommandDependencies {
   readonly db: Database;
   /** Null when POSTMARK_SERVER_TOKEN is unset: mail is off. */
   readonly api: PostmarkApi | null;
+  /** POSTMARK_SEARCH_VERIFIED. */
+  readonly isMessageSearchVerified: boolean;
   readonly clock: Pick<Clock, 'now'>;
   readonly logger: Logger;
   /** Prompts and reads one line. */
@@ -37,12 +39,12 @@ export interface MailCommandDependencies {
 }
 
 async function runReconcile(deps: MailCommandDependencies): Promise<MailExitCode> {
-  const { db, api, clock, logger } = deps;
+  const { db, api, clock, logger, isMessageSearchVerified } = deps;
   if (api === null) {
     logger.info('mail is not configured; nothing to reconcile');
     return MAIL_EXIT_CODES.ok;
   }
-  const report = await reconcileSends({ db, api, clock });
+  const report = await reconcileSends({ db, api, clock, isMessageSearchVerified });
   const findings = listReconcileFindings(report);
   if (findings.length > 0) {
     logger.warn({ ...report, findings }, 'sends reconciled with findings');

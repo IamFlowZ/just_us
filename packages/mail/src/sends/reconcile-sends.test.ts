@@ -11,6 +11,7 @@ const CLEAN: ReconcileReport = {
     lifted: 1,
     notLifted: 0,
   },
+  isMessageSearchVerified: true,
   unknownSends: { foundSent: 1, notFound: 0 },
 };
 
@@ -22,6 +23,7 @@ describe('listReconcileFindings', () => {
   it('lists everything an operator has to look at', () => {
     expect(
       listReconcileFindings({
+        ...CLEAN,
         trackingOn: true,
         suppressions: { ...CLEAN.suppressions, notLifted: 1 },
         unknownSends: { foundSent: 0, notFound: 1 },

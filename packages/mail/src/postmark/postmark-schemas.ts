@@ -62,10 +62,11 @@ export const postmarkSuppressionDeleteSchema = z.object({
 export const SUPPRESSION_DELETED_STATUS = 'Deleted';
 
 /**
- * GET /messages/outbound?tag=…, from the designer's memory, not from the documentation: rollout step 5
- * settles it. A message with another tag means the filter does not work as we think.
+ * The reply to MESSAGE_SEARCH (postmark-api.ts), unverified until rollout step 5: from the designer's
+ * memory, not from the documentation. TotalCount counts every match, Messages is one page of them. A message with another tag means the filter does not work as we think.
  */
 export const postmarkMessageSearchSchema = z.object({
+  TotalCount: z.number().int().nonnegative(),
   Messages: z.array(z.object({ MessageID: z.string().min(1), Tag: z.string().nullish() })),
 });
 
