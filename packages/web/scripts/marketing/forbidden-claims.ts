@@ -63,7 +63,7 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
     ],
     allowedSentences: [
       'There are no accounts and no sign-ups.',
-      'An email digest is planned for later in 2027.',
+      'An email digest is planned but is not available yet.',
     ],
   },
   {

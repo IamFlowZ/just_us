@@ -98,7 +98,7 @@ https://just-us.fyi[^domain]
 
 just us.[^card-image] What your Indiana legislators did.[^card-image]
 
-## Session start 1: the session
+## Session start, post 1: the session
 
 ### X, Bluesky, Mastodon
 
@@ -124,7 +124,7 @@ This post is from the person who runs the site.[^operator] Corrections are welco
 
 just us.[^card-image] What your Indiana legislators did.[^card-image]
 
-## Session start 2: when votes appear
+## Session start, post 2: when votes appear
 
 ### X, Bluesky, Mastodon
 
@@ -142,7 +142,7 @@ https://just-us.fyi[^domain]
 
 just us.[^card-image] A vote.[^card-image]
 
-## Session start 3: following one bill
+## Session start, post 3: following one bill
 
 ### X, Bluesky, Mastodon
 

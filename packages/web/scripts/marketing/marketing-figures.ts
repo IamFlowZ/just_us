@@ -29,7 +29,6 @@ export const marketingFiguresSchema = z
       launchMonth: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/),
       sessionYear: z.string().regex(/^\d{4}$/),
       sessionDeadline: z.iso.date(),
-      digestPlannedFor: z.string().min(1),
       federalVotesFrom: z.iso.date(),
       indianaVotesFrom: z.iso.date(),
     }),
@@ -62,7 +61,6 @@ export const FIGURE_PATHS = [
   'dates.launchMonth',
   'dates.sessionYear',
   'dates.sessionDeadline',
-  'dates.digestPlannedFor',
   'dates.federalVotesFrom',
   'dates.indianaVotesFrom',
 ] as const;
@@ -108,7 +106,6 @@ export function displayFigures(figures: MarketingFigures): Readonly<Record<Figur
     'dates.launchMonth': MONTH_FORMAT.format(new Date(`${dates.launchMonth}-01T00:00:00.000Z`)),
     'dates.sessionYear': dates.sessionYear,
     'dates.sessionDeadline': formatCalendarDate(dates.sessionDeadline),
-    'dates.digestPlannedFor': dates.digestPlannedFor,
     'dates.federalVotesFrom': formatCalendarDate(dates.federalVotesFrom),
     'dates.indianaVotesFrom': formatCalendarDate(dates.indianaVotesFrom),
   };

@@ -54,7 +54,7 @@ The target is the Web Content Accessibility Guidelines, version 2.2, level AA.[^
 - On federal vote pages, it lists only Indiana's members.[^indiana-members-only]
 - It has no app and no text messages.[^out-of-scope]
 
-An email digest is planned for {{figures.dates.digestPlannedFor}}.[^digest-plan]
+An email digest is planned but is not available yet.[^digest-plan]
 
 ## What are the rules for the name and the code?
 

@@ -237,10 +237,10 @@ describe('wording decisions', () => {
     },
   );
 
-  it('mentions the email digest once in the whole kit, without a sign-up', () => {
+  it('mentions the email digest once in the whole kit, without a sign-up or a date', () => {
     const mentions = kitSentences.filter(({ text }) => /\bemail digest\b/i.test(text));
     expect(mentions.map(({ text }) => text)).toEqual([
-      `An email digest is planned for ${FIGURES.dates.digestPlannedFor}.`,
+      'An email digest is planned but is not available yet.',
     ]);
   });
 

@@ -25,7 +25,6 @@ const FIGURES: MarketingFigures = {
     launchMonth: '2027-01',
     sessionYear: '2027',
     sessionDeadline: '2027-04-29',
-    digestPlannedFor: 'later in 2027',
     federalVotesFrom: '2025-01-03',
     indianaVotesFrom: '2025-11-18',
   },

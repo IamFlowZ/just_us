@@ -391,13 +391,13 @@ export const MARKETING_SOURCES = {
       quote: 'Any copy may say plainly where its code came from',
     },
   },
-  // The decision's record; no public page mentions the digest yet.
+  // The plan gives no date, so the kit gives none.
   'digest-plan': {
     factBaseSection: '§2',
     evidence: {
       kind: 'file',
-      path: 'kanban/cards/M2-28-marketing-copy-kit.md',
-      quote: 'digest mentioned only as "later in 2027", no sign-up',
+      path: 'docs/plan/milestone-2.md',
+      quote: '**M4 digest** — subscribe with a magic link',
     },
   },
   'page-types': {

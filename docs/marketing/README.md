@@ -51,7 +51,7 @@ the picture and the alt text match.
 | Launch week, post 2 | `https://just-us.fyi/share/lookup-v1.png` |
 | Launch week, post 3 | `https://just-us.fyi/share/bill-v1.png` |
 | Launch week, post 4 | `https://just-us.fyi/share/methodology-v1.png` |
-| Session start 2 | `https://just-us.fyi/share/vote-v1.png` |
-| Session start 3 | `https://just-us.fyi/share/bill-v1.png` |
+| Session start, post 2 | `https://just-us.fyi/share/vote-v1.png` |
+| Session start, post 3 | `https://just-us.fyi/share/bill-v1.png` |
 
 The other posts use the home card, which the link preview already shows.
