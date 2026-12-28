@@ -29,7 +29,7 @@ state representative) and email a digest. Public pages per legislator, bill, and
 TypeScript (strict) on Node 24 · npm workspaces · Postgres 17 in Docker · Drizzle ORM + drizzle-kit ·
 Biome (lint + format) · Vitest · tsx (run sources, no build step) · `just` as the command runner.
 M2 (in progress): Astro static pages + Vue islands + shadcn-vue + Tailwind in `packages/web`; one small EC2 instance.
-Later: email provider TBD (M4, Postmark or Resend).
+Email: Postmark (M4; `packages/mail`).
 
 ## Repo map
 
@@ -38,6 +38,7 @@ packages/shared   env config (zod), pino logger, HTTP client (rate limit + retry
 packages/db       Drizzle schema, migrations, client, loader primitives, district seed
 packages/ingest   source clients, pure mappers, loaders, `ingest` CLI, `qa` report
 packages/geo      Census Geocoder client, district resolution, legislator lookup, `lookup` CLI
+packages/mail     Postmark sender, subscriber status rules, sends ledger, subscriber jobs (M4)
 packages/web      Astro site: static legislator/bill/vote pages, address lookup route (M2)
 tools/            repo tooling (kanban board renderer)
 kanban/           the board: one Markdown card per unit of work (orchestrator-owned)
@@ -67,12 +68,14 @@ just dump-production       pg_dump -Fc of justus_production into .claude/dumps/ 
 just digest [week]         print the newest (or one) weekly operator digest from S3 (M2-26; Monday after 07:00 Indianapolis)
 just web-dev | web-build | web-check   Astro dev server; static build; a11y/HTML/weight checks over the build (in check)
 just web-role              create/update the read-only `justus_web` login named in WEB_DATABASE_URL
+just subscribe-role        create/update the login named in SUBSCRIBE_DATABASE_URL and check its rights (M4-02)
 just web-icons             rewrite packages/web/public (favicon set, web manifest) from the site's font
 just board | just card M1-04
 ```
 
 Copy `.env.example` to `.env`; `just` loads it. Keys: `CONGRESS_API_KEY` (api.data.gov; also
-GovInfo), `OPENSTATES_API_KEY`, `ANTHROPIC_API_KEY`, `WEB_DATABASE_URL` (read-only login the web build uses).
+GovInfo), `OPENSTATES_API_KEY`, `ANTHROPIC_API_KEY`, `WEB_DATABASE_URL` (read-only login the web build uses). On the box, `web.env` mail keys come all or none: `POSTMARK_SERVER_TOKEN`, `POSTMARK_WEBHOOK_USERNAME`,
+`POSTMARK_WEBHOOK_PASSWORD`, `SUBSCRIBE_DATABASE_URL`, `SUBSCRIBE_FORM_SECRET` (M4-02).
 
 ## Data sources (verified live 2026-09-26; details in docs/research/)
 
@@ -115,7 +118,8 @@ the last successful watermark minus a one-day overlap. Rate limits are enforced 
 **Deletion.** Never hard-delete ingested or user data where keeping it is an option. Rows that
 vanish from a source or a set are marked `removed_at` and filtered by readers; rows that reappear are
 restored. Readers filter with `notRemoved(table)` from `@just-us/db`. Permitted hard deletes: expired
-magic-link tokens, account-deletion requests, test databases, raw access-log files once folded (M2-25).
+magic-link tokens, subscribers who never confirmed (after 7 days), account-deletion requests, test databases, raw
+access-log files once folded (M2-25).
 
 **Tests.** Colocated. `*.test.ts` = unit, no I/O, always runnable. `*.integration.test.ts` = needs
 `TEST_DATABASE_URL`, fails fast if the database is unreachable. Fixtures are recorded real responses
