@@ -2,11 +2,15 @@
 id: M2-34
 title: "Set REPOSITORY_URL to the public GitHub repository and update every pinned sentence"
 milestone: M2
-status: backlog
+status: implementation
 depends_on: [M2-03]
-branch: null
+branch: card/M2-34-repository-url
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; Dakota chose 'Push now' 2026-12-28; main pushed to github.com/IamFlowZ/just_us."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -26,3 +30,4 @@ the README/trademark policy if they reference an unpublished repo. Waits until t
 
 ## Log
 - 2026-12-28 filed; blocked on the first public push (Dakota to confirm).
+- 2026-12-28 main pushed to origin (SSH). Implementation started.
