@@ -20,8 +20,9 @@ import { renderAstroComponent } from '@/testing/render-astro';
 import { LOADED } from '@/testing/representative-data';
 import { launchChromium, MEASURE_IN_PAGE } from '@/testing/table-reflow-in-browser';
 
-/** 320 px is 1280 px at 400 % zoom (WCAG 1.4.10); 390 px is a common phone. */
-const PHONE_WIDTHS = [320, 390] as const;
+/** 320 px is 1280 px at 400 % zoom (WCAG 1.4.10); 390 px is a common phone; 481 px is just past the
+ * stylesheet's 30rem phone rules. */
+const VIEWPORT_WIDTHS = [320, 390, 481] as const;
 /** Requests are answered in memory by page.route; this host is never contacted. */
 const PAGE_ORIGIN = 'http://reflow.invalid';
 const AS_OF = '2026-12-19';
@@ -31,6 +32,8 @@ const WIDEST_MONTH_LABEL = 'September 30, 2026';
 const LONG_LABEL =
   'Telecommunications, transportation and environmental commissions; considerations for homeowners and organizations';
 const UNBROKEN_LABEL = 'S'.repeat(200);
+/** Votes for Speaker record a name as the position; the last is one 30-letter word. */
+const OTHER_POSITIONS = ['Wasserman Schultz', 'Krishnamoorthi', 'W'.repeat(30)] as const;
 
 const measurementSchema = z.object({
   documentScrollWidth: z.number(),
@@ -41,6 +44,7 @@ const tableSchema = z.object({
   right: z.number(),
   fontFamilyLoaded: z.boolean(),
   columnWidths: z.array(z.number()),
+  positionLineCounts: z.array(z.number()),
 });
 const MEASURE_TABLE = `(() => {
   const table = document.querySelector('.recent-votes-table');
@@ -48,6 +52,13 @@ const MEASURE_TABLE = `(() => {
     right: table.getBoundingClientRect().right,
     fontFamilyLoaded: [...document.fonts].some((font) => font.status === 'loaded'),
     columnWidths: [...table.rows[1].cells].map((cell) => cell.getBoundingClientRect().width),
+    positionLineCounts: [...table.querySelectorAll('tbody td:last-child')]
+      .filter((cell) => cell.textContent === 'Excused')
+      .map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      }),
   };
 })()`;
 
@@ -125,7 +136,7 @@ describe('Recent votes table on phones (M2-33)', () => {
     return page;
   }
 
-  it.each(PHONE_WIDTHS)(
+  it.each(VIEWPORT_WIDTHS)(
     '%ipx: "September 30, 2026" wraps between words only, in the table, Details and bill lists; nothing scrolls sideways',
     async (width) => {
       const page = await openPage(phoneWorstCase(LONG_LABEL), width);
@@ -144,11 +155,44 @@ describe('Recent votes table on phones (M2-33)', () => {
       expect(table.fontFamilyLoaded).toBe(true);
       expect(table.columnWidths).toHaveLength(3);
       expect(table.right).toBeLessThanOrEqual(width);
+      // "Excused" is one word, so one line means it is whole.
+      expect(table.positionLineCounts.length).toBeGreaterThan(0);
+      expect(new Set(table.positionLineCounts)).toEqual(new Set([1]));
       await page.close();
     },
   );
 
-  it.each(PHONE_WIDTHS)(
+  it.each(
+    VIEWPORT_WIDTHS.flatMap((width) => OTHER_POSITIONS.map((name) => [width, name] as const)),
+  )(
+    '%ipx: the position "Other: %s" never widens the page or splits a date',
+    async (width, rawOption) => {
+      const worstCase = phoneWorstCase(LONG_LABEL);
+      const page = await openPage(
+        {
+          ...worstCase,
+          recentVotes: worstCase.recentVotes.map((vote) => ({
+            ...vote,
+            option: 'other' as const,
+            rawOption,
+          })),
+        },
+        width,
+      );
+      expect(await page.locator('tbody td:last-child').first().textContent()).toBe(
+        `Other: ${rawOption}`,
+      );
+      const measured = measurementSchema.parse(await page.evaluate(MEASURE_IN_PAGE));
+      expect(measured.documentScrollWidth).toBeLessThanOrEqual(width);
+      expect(measured.splitDateWords).toEqual([]);
+      expect(measured.splitRowHeaderWords).toEqual([]);
+      const table = tableSchema.parse(await page.evaluate(MEASURE_TABLE));
+      expect(table.right).toBeLessThanOrEqual(width);
+      await page.close();
+    },
+  );
+
+  it.each(VIEWPORT_WIDTHS)(
     '%ipx: a roll-call label with no spaces is split as a last resort instead of widening the page',
     async (width) => {
       const page = await openPage(phoneWorstCase(UNBROKEN_LABEL), width);
