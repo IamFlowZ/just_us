@@ -1,0 +1,11 @@
+# M2-26 §7.2. After Sunday's page views are folded (00:20 UTC Monday) and Monday's dump.
+[Unit]
+Description=Weekly operator digest
+
+[Timer]
+OnCalendar=Mon *-*-* 07:00:00 America/Indiana/Indianapolis
+Persistent=true
+
+
+[Install]
+WantedBy=timers.target

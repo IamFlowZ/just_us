@@ -18,8 +18,9 @@ const binScripts = new Set(listRepositoryDirectory('deploy/bin'));
 const INDIANAPOLIS = 'America/Indiana/Indianapolis';
 
 describe('systemd units (M2-10 §7.4)', () => {
-  it('has the seven approved timers', () => {
+  it('has the eight approved timers', () => {
     expect(timers).toEqual([
+      'just-us-digest.timer',
       'just-us-dump.timer',
       'just-us-fold-page-views.timer',
       'just-us-ingest-federal.timer',
@@ -82,6 +83,8 @@ describe('systemd units (M2-10 §7.4)', () => {
     // After Caddy's roll at 00:00 UTC, so a file holds one whole UTC day (M2-25).
     expect(calendar('just-us-fold-page-views.timer')).toBe('*-*-* 00:20:00 UTC');
     expect(readRepositoryFile('deploy/caddy/Caddyfile')).toMatch(/^\s*roll_at 00:00$/m);
+    // After Sunday's page views are folded and Monday's dump (M2-26).
+    expect(calendar('just-us-digest.timer')).toBe(`Mon *-*-* 07:00:00 ${INDIANAPOLIS}`);
     expect(calendar('just-us-dump.timer')).toBe(`*-*-* 03:15:00 ${INDIANAPOLIS}`);
   });
 

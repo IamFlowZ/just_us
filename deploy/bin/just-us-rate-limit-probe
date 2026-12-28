@@ -41,4 +41,5 @@ while [[ "$attempt" -lt "$count" ]]; do
     --data-urlencode "address=$NO_MATCH_ADDRESS" ${extra[@]+"${extra[@]}"} "$base_url/lookup/results" || echo 000)")
   attempt=$((attempt + 1))
 done
+record_synthetic_lookups "${statuses[@]}"
 printf '%s\n' "${statuses[*]}"

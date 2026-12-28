@@ -73,7 +73,7 @@ Resources:
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
-      # Versioned: a PutObject onto an existing key (the role may write dumps/*) keeps the old object
+      # Versioned: a PutObject onto an existing key (the role may write dumps/* and digests/*) keeps the old object
       # as a noncurrent version, so the box can overwrite a dump's name but never its contents.
       VersioningConfiguration:
         Status: Enabled
@@ -94,6 +94,11 @@ Resources:
           - Id: monthly-dumps
             Status: Enabled
             Prefix: dumps/monthly/
+            ExpirationInDays: 400
+          # M2-26: the operator's weekly digests (counts only), one object per ISO week.
+          - Id: operator-digests
+            Status: Enabled
+            Prefix: digests/
             ExpirationInDays: 400
           - Id: seed-dumps
             Status: Enabled
@@ -135,7 +140,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub "${Bucket.Arn}/dumps/*"
+                Resource:
+                  - !Sub "${Bucket.Arn}/dumps/*"
+                  - !Sub "${Bucket.Arn}/digests/*"
               - Effect: Allow
                 Action: s3:GetObject
                 Resource:
@@ -147,7 +154,7 @@ Resources:
                 Resource: !GetAtt Bucket.Arn
                 Condition:
                   StringLike:
-                    s3:prefix: [dumps/*, seed/*, source/*]
+                    s3:prefix: [dumps/*, seed/*, source/*, digests/*]
 
   InstanceProfile:
     Type: AWS::IAM::InstanceProfile
