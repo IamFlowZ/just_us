@@ -38,6 +38,7 @@ import {
   METHODOLOGY_SECTIONS,
   NO_ACCOUNTS_SENTENCE,
   NO_COOKIES_SENTENCE,
+  PAGE_COUNT_SENTENCES,
   REPOSITORY_NOT_PUBLISHED_SENTENCE,
   REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE,
   REPOSITORY_RIGHTS_SENTENCE,
@@ -219,6 +220,13 @@ describe('methodology copy: privacy claims (T4)', () => {
     // NO_COOKIES_SENTENCE stays only while lookup-response.test.ts and
     // lookup-route.integration.test.ts prove that nothing sets a cookie.
     expect(privacy).toContain(NO_COOKIES_SENTENCE);
+  });
+
+  it('describes the page counts, and makes none of the claims they replaced (M2-25)', () => {
+    expect(privacy).toContain(PAGE_COUNT_SENTENCES);
+    expect(PAGE_TEXT).not.toMatch(/does not log visits|no analytics/i);
+    // Bots cannot be told apart, so the page never says it counts visitors.
+    expect(PAGE_TEXT).not.toMatch(/visitors/i);
   });
 });
 

@@ -2,11 +2,15 @@
 id: M2-29
 title: "Share assets: Open Graph and Twitter card per page type, favicon set, home meta description"
 milestone: M2
-status: design
+status: testing
 depends_on: []
-branch: null
+branch: card/M2-29-share-assets
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; labels and home description confirmed at gate 2 (public copy)."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -29,3 +33,6 @@ colours or imagery that judges). Alt text for every image. Project voice.
 ## Log
 - 2026-12-28 filed from Dakota's request. Research started.
 - 2026-12-28 research done (`docs/research/M2-29-share-assets.md`): no page has canonical/OG/Twitter/favicon/manifest tags and there is no `public/`; the jobs image has no fonts (SVG text renders tofu; glyph outlines via fontkitten → SVG paths → sharp render identically on macOS and in the container, 15 KiB); sharp and fontkitten are transitive deps of astro; per-page renders would cost 9–17 min on the box, per-type a few seconds; nine page types, not six. Decisions: per-type images (nine) plus the page name in `og:title`/alt only; regular weight only; one light theme, neutral ink/paper colours, no blue link colour; favicon mark = lowercase "ju" monogram in the body font, no logo yet; `og:type`, `og:url` added to the AC; vote meta description capped at 160 chars; home meta "Plain-English summaries" corrected here. Moved to design.
+- 2026-12-28 design done (`docs/design/M2-29-share-assets-and-meta.md`): required `share` prop on base layout, pure `buildShareHead`, prerendered endpoint for nine greyscale card images at `/share/<type>-v1.png` (greyscale PNGs byte-identical across macOS/container; palette ones were not), `just web-icons` writes the committed "ju" icon set + maskable 512, vote description capped at 160 via `truncateAtWord`, new web-check step `check-share-assets`, Caddy header rule for `.webmanifest`. New dev dependencies: sharp 0.35.6 and fontkitten 1.0.3 (already transitive; lockfile gains two lines). Orchestrator picks: legislator label "An Indiana legislator"; other labels as proposed. Gate 1 recorded; implementation queued behind the running cards (≤3 agents).
+- 2026-12-28 implementation started.
+- 2026-12-28 implemented (30b767b..6d8ee6a): share prop + buildShareHead, nine greyscale cards at /share/<type>-v1.png (≤16.3 KiB, byte-identical macOS/container), `just web-icons` icon set + manifest, vote description cap (524 cut), home title/description constants, `check-share-assets`, Caddy manifest type + asset map rows. Build +0.4 s. just check green (node 8,707 / web 2,803 / build 74). New dev deps sharp 0.35.6, fontkitten 1.0.3. To testing + review.

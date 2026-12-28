@@ -69,7 +69,7 @@ by any process using the same key.
 7. SSM session: `sudo just-us-deploy <sha> --restore-from seed/<file>.dump`. It converges, builds both images, restores
    (`just-us-restore`: reader role first, refuses an existing database, `pg_restore --exit-on-error
    --single-transaction`), migrates, creates the web role from a SCRAM verifier, forces a release, smoke-checks and
-   enables the six timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
+   enables the seven timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
 8. Acceptance: section 5.
 
 ## 4. TLS
@@ -107,6 +107,7 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
 | S12 | `sudo just-us-site-rollback`, then `sudo just-us-site-release` | previous release served; the timer run logs `skip held`; `sudo just-us-deploy <same sha>` clears it | |
 | S13 | Sizing: `release-site`'s `durationMs`; `docker stats --no-stream` during a forced build; `free -m` | recorded (decides t4g.small vs medium for production) | |
 | S14 | IMDS guard: `sudo docker compose … --profile jobs run --rm --entrypoint node jobs -e "fetch('http://169.254.169.254/latest/api/token',{method:'PUT'}).then(()=>process.exit(1),()=>process.exit(0))"`; as root `aws sts get-caller-identity` | container refused (exit 0); host call succeeds | |
+| S15 | Access-log privacy (M2-25). S1's smoke check, run with `sudo` and `JUST_US_DATABASE` set (`set -a; . /etc/just-us/host.env`), ends with it. Then `sudo tail -n 3 /var/log/caddy/access.log`; `sudo ls -la /var/log/caddy /srv/just-us/state/page-view-logs`; after the next 00:20 UTC, `sudo just-us-status` | three S15 passes: the log grew, holds no address, IP or request field, and `page_views_daily` holds none; lines have only Caddy's own fields plus `page_type`, `page_path`, `method`, `referrer_host`; directories `caddy:caddy` 0750 and uid 1000 0700; `page_views:<day>` succeeded and no `access-*` file is left | |
 
 ## 6. Daily operation
 
@@ -123,9 +124,12 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
 | ingest-indiana(-full) | 75 | Open States daily quota stop | wait for the UTC day; check nothing else uses the key |
 | qa | 3 | data-quality findings | read `just-us-job qa` |
 | site-release | 1 | build failed, sanity check refused the release, or web unhealthy after 60 s | current release stays; read the unit log |
+| fold-page-views | 1 | a rolled log could not be folded (`INGEST_ACCESS_LOG_FORMAT`: the Caddyfile and `PAGE_TYPES` disagree) or the database failed; files stay in `/srv/just-us/state/page-view-logs` and the next run retries them | read `just-us-logs --unit fold-page-views`; rerun `sudo systemctl start just-us-fold-page-views.service` |
 | dump | 1 | upload failed or size mismatch; the local file is kept | rerun `sudo systemctl start just-us-dump.service` |
 
 ## 7. Deploy a new revision, roll back, restore drill
+
+> **Timers added by a revision are enabled only on the next deploy.** `just-us-deploy` reads its `TIMERS` list when it starts, before converge installs the new script, so a timer that first appears in a revision is not enabled by that revision's deploy. Enable it by hand (`sudo systemctl enable --now <timer>`) or deploy again. Observed 2026-12-28 with `just-us-fold-page-views.timer`.
 
 - Deploy: laptop `just deploy-publish <ref>` → box `sudo just-us-deploy <sha>`. If a timer's site release holds the
   lock, the deploy's forced release (and a rollback) waits up to 10 minutes and fails loudly rather than reporting the

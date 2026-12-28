@@ -1,0 +1,11 @@
+# M2-25 §7.2. After Caddy's roll at 00:00 UTC.
+[Unit]
+Description=Daily page-view counts from the access log
+
+[Timer]
+OnCalendar=*-*-* 00:20:00 UTC
+Persistent=true
+
+
+[Install]
+WantedBy=timers.target

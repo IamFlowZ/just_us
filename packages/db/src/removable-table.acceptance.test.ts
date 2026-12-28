@@ -23,6 +23,7 @@ import {
   sponsorships,
 } from './schema/legislation.js';
 import { ingestRuns } from './schema/operations.js';
+import { pageViewLogFiles, pageViewsDaily } from './schema/page-views.js';
 import { districts, legislatorIdentifiers, legislators, terms } from './schema/people.js';
 import {
   digestIssues,
@@ -98,6 +99,8 @@ describe('isRemovableTable (AC 1 amendment: terms in, legislator_identifiers out
     ['sends', sends],
     ['magic_link_tokens', magicLinkTokens],
     ['ingest_runs', ingestRuns],
+    ['page_views_daily', pageViewsDaily],
+    ['page_view_log_files', pageViewLogFiles],
   ] as const)(
     '%s is not removable (no design-rule-6 writer takes rows out of it)',
     (_name, table) => {

@@ -41,13 +41,13 @@ const execFileAsync = promisify(execFile);
 /** `packages/db`, resolved from this file's own location (`packages/db/src/`) so it works from any cwd. */
 const PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** Every table docs/design/schema.md documents (cross-checked in schema-conformance.*.test.ts). */
-const EXPECTED_TABLE_COUNT = 18;
+const EXPECTED_TABLE_COUNT = 20;
 /**
  * Committed migrations: 0000_initial_schema (M1-02), 0001_soft_deletes (M1-10),
- * 0002_ingest_runs_source_modified_at (M1-08), 0003_summary_generator_lsa (M2-11), 0004_web_reader_role (M2-04)
- * and 0005_term_date_sources (M2-17).
+ * 0002_ingest_runs_source_modified_at (M1-08), 0003_summary_generator_lsa (M2-11), 0004_web_reader_role (M2-04),
+ * 0005_term_date_sources (M2-17) and 0006_page_views (M2-25).
  */
-const EXPECTED_MIGRATION_COUNT = 6;
+const EXPECTED_MIGRATION_COUNT = 7;
 
 /** The `tag` of every entry in the committed migration journal, in journal order. */
 async function readJournalTags(): Promise<ReadonlyArray<string>> {

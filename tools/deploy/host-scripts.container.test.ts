@@ -454,6 +454,109 @@ STUB
       });
     });
 
+    describe('just-us-fold-page-views (M2-25)', () => {
+      const fold = '/repo/deploy/bin/just-us-fold-page-views';
+      const directories = `
+        export JUST_US_CADDY_LOG_DIR=/tmp/caddy JUST_US_PAGE_VIEW_LOGS_DIR=/tmp/jr/state/page-view-logs
+        mkdir -p /tmp/caddy /tmp/jr/state/page-view-logs
+        rolled() { printf '/tmp/%s/access-2026-12-%02dT00-00-00.000-time.log' "$1" "$2"; }
+        echo live > /tmp/caddy/access.log`;
+      const listing = `
+        echo "caddy=$(ls /tmp/caddy | tr '\\n' ' ')"
+        echo "staged=$(ls /tmp/jr/state/page-view-logs | wc -l)"`;
+
+      it('moves rolled files, owned by the jobs uid, keeps the live log, and runs the job', () => {
+        const { output } = inContainer(`${directories}
+        echo one > "$(rolled caddy 28)"; echo two > "$(rolled caddy 29)"
+        ln -s /etc/passwd "$(rolled caddy 30)"
+        ${run(`bash ${fold}`)}
+        report; ${listing}
+        stat -c 'owner=%u:%g' /tmp/jr/state/page-view-logs/*.log`);
+        expect(output).toContain('code=0');
+        expect(output).toContain('just-us-job fold-page-views /app/page-view-logs');
+        expect(output).toMatch(/^staged=\s*2$/m);
+        // The symlink is not a rolled file; the live log stays.
+        expect(output).toContain('caddy=access-2026-12-30T00-00-00.000-time.log access.log');
+        expect(output.match(/^owner=1000:1000$/gm)).toHaveLength(2);
+      });
+
+      it('stages at most ten files, oldest first, and leaves the rest for Caddy to prune', () => {
+        const { output } = inContainer(`${directories}
+        for n in 1 2 3 4 5 6 7 8 9; do : > "$(rolled jr/state/page-view-logs $n)"; done
+        : > "$(rolled caddy 12)"; : > "$(rolled caddy 11)"; : > "$(rolled caddy 13)"
+        ${run(`bash ${fold}`)}
+        report; ${listing}`);
+        expect(output).toContain('code=0');
+        expect(output).toMatch(/10 files are already waiting/);
+        expect(output).toMatch(/^staged=\s*10$/m);
+        expect(output).toContain(
+          'caddy=access-2026-12-12T00-00-00.000-time.log access-2026-12-13T00-00-00.000-time.log access.log',
+        );
+        expect(output).toContain('just-us-job fold-page-views');
+      });
+
+      // The job folds (and deletes) only Caddy's stamped names, so any other access-*.log stays staged for good.
+      it('files the job will never fold do not use up the ten places', () => {
+        const { output } = inContainer(`${directories}
+        for n in 1 2 3 4 5 6 7 8 9 10; do : > "/tmp/jr/state/page-view-logs/access-copy-$n.log"; done
+        echo one > "$(rolled caddy 29)"
+        ${run(`bash ${fold}`)}
+        report; ${listing}`);
+        expect(output).toContain('caddy=access.log');
+      });
+
+      it('sets strays aside with a warning, and leaves unknown names in the caddy directory', () => {
+        const { output } = inContainer(`${directories}
+        echo a > /tmp/jr/state/page-view-logs/access-copy.log
+        mkdir -p /tmp/jr/state/page-view-logs-rejected; echo earlier > /tmp/jr/state/page-view-logs-rejected/access-copy.log
+        echo b > /tmp/caddy/access-copy.log
+        ${run(`bash ${fold}`)}
+        report; ${listing}
+        echo "rejected=$(ls /tmp/jr/state/page-view-logs-rejected | tr '\\n' ' ')"`);
+        expect(output).toContain('code=0');
+        expect(output).toMatch(/^staged=\s*0$/m);
+        expect(output).toContain('caddy=access-copy.log access.log');
+        expect(output).toContain('rejected=access-copy.log access-copy.log.~1~');
+        expect(output).toContain('warning: 1 file(s) without a rolled-log name moved to');
+        expect(output).toContain('warning: 1 file(s) in /tmp/caddy without a rolled-log name');
+        expect(output).toContain('no rolled log to fold');
+      });
+
+      it('retries files an earlier run left waiting, and propagates a failing job', () => {
+        const { output } = inContainer(`${directories}
+        : > "$(rolled jr/state/page-view-logs 27)"
+        export STUB_JUST_US_JOB_STATUS=1
+        ${run(`bash ${fold}`)}
+        report; ${listing}`);
+        expect(output).toContain('code=1');
+        expect(output).toContain('just-us-job fold-page-views');
+        expect(output).toMatch(/^staged=\s*1$/m);
+      });
+
+      it('nothing rolled: says so, exits 0 and starts no container', () => {
+        const { output } = inContainer(`${directories}\n${run(`bash ${fold}`)}\nreport`);
+        expect(output).toContain('code=0');
+        expect(output).toContain('no rolled log to fold');
+        expect(output).not.toContain('just-us-job fold-page-views');
+      });
+
+      it('a held lock fails, and an argument is a usage error; neither moves a file', () => {
+        const { output } = inContainer(`${directories}
+        : > "$(rolled caddy 28)"
+        ${run(`bash ${fold} --now`)}
+        report
+        ( flock -n 9 || exit 1; sleep 30 ) 9>/tmp/run/fold-page-views.lock &
+        sleep 1
+        ${run(`bash ${fold}`)}
+        report; ${listing}
+        kill %1 2>/dev/null`);
+        expect(output).toContain('code=2');
+        expect(output).toContain('code=1');
+        expect(output).toContain('another fold is running');
+        expect(output).toMatch(/^staged=\s*0$/m);
+      });
+    });
+
     describe('just-us-write-secrets', () => {
       const writeSecrets = '/repo/deploy/bin/just-us-write-secrets';
       const stubOpenssl = `
@@ -558,6 +661,32 @@ STUB
         expect(output).toContain('same=yes');
       });
 
+      it('creates the log directories for caddy and for the jobs uid, and repairs a root-owned access.log (M2-25)', () => {
+        const { output } = inContainer(`
+        sed -n '/^ensure_directories() {/,/^}/p' /repo/deploy/install/install.sh > /tmp/extract.sh
+        . /tmp/extract.sh
+        groupadd --system caddy; useradd --system --gid caddy --no-create-home caddy
+        ROOT=/tmp/root CONFIG=/tmp/etc-just-us CADDY_LOG_DIR=/tmp/caddy-logs SITE_UID=1000
+        ( set -euo pipefail; ensure_directories ); echo "first=$?"
+        : > /tmp/caddy-logs/access.log
+        stat -c 'before=%U:%G' /tmp/caddy-logs/access.log
+        ( set -euo pipefail; ensure_directories ); echo "second=$?"
+        stat -c 'after=%U:%G' /tmp/caddy-logs/access.log
+        stat -c 'dir=%a %U:%G' /tmp/caddy-logs
+        stat -c 'staging=%a %u:%g' /tmp/root/state/page-view-logs
+        echo target > /tmp/target; ln -sf /tmp/target /tmp/caddy-logs/access.log
+        ( set -euo pipefail; ensure_directories ); echo "third=$?"
+        stat -c 'target=%U:%G' /tmp/target`);
+        expect(output).toContain('third=0');
+        expect(output).toContain('target=root:root');
+        expect(output).toContain('first=0');
+        expect(output).toContain('before=root:root');
+        expect(output).toContain('second=0');
+        expect(output).toContain('after=caddy:caddy');
+        expect(output).toContain('dir=750 caddy:caddy');
+        expect(output).toContain('staging=700 1000:1000');
+      });
+
       describe('verify_and_reload: restart for the caddy drop-in, reload for the Caddyfile (M2-24)', () => {
         // systemctl, systemd-analyze and caddy are recording stubs; the drop-in goes through the
         // real install_if_changed, so "newly installed" is the first-boot case on the box.
@@ -579,6 +708,18 @@ STUB
           ( set -euo pipefail; verify_and_reload ) 2>/tmp/err; echo "code=$?"
           grep '^systemctl' "$STUB_LOG" | sed 's/ enable --now .*/ enable/' | tr '\n' ';'; echo
         }`;
+
+        it('caddy validate gets a scratch ACCESS_LOG_FILE, removed afterwards (M2-25)', () => {
+          const { output } = inContainer(`${reloadPrelude}
+          printf '#!/bin/bash\\necho "caddy $1 log=[$ACCESS_LOG_FILE]" >> "$STUB_LOG"\\n' > /stub/caddy
+          converge "" ""
+          cat "$STUB_LOG"
+          scratch="$(sed -n 's/^caddy validate log=\\[\\(.*\\)\\]$/\\1/p' "$STUB_LOG")"
+          test -d "$(dirname "$scratch")" && echo LEFT || echo removed`);
+          expect(output).toContain('code=0');
+          expect(output).toMatch(/^caddy validate log=\[\/tmp\/[^\]]+\/access\.log\]$/m);
+          expect(output).toMatch(/^removed$/m);
+        });
 
         it('a newly installed drop-in: daemon-reload, then restart (never only a reload)', () => {
           const { output } = inContainer(`${reloadPrelude}

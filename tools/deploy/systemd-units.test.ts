@@ -18,9 +18,10 @@ const binScripts = new Set(listRepositoryDirectory('deploy/bin'));
 const INDIANAPOLIS = 'America/Indiana/Indianapolis';
 
 describe('systemd units (M2-10 §7.4)', () => {
-  it('has the six approved timers', () => {
+  it('has the seven approved timers', () => {
     expect(timers).toEqual([
       'just-us-dump.timer',
+      'just-us-fold-page-views.timer',
       'just-us-ingest-federal.timer',
       'just-us-ingest-indiana-full.timer',
       'just-us-ingest-indiana.timer',
@@ -63,7 +64,13 @@ describe('systemd units (M2-10 §7.4)', () => {
     }
   });
 
-  it('schedules: federal hourly in UTC, the rest in Indianapolis time', () => {
+  it('just-us-deploy enables every timer', () => {
+    const deploy = readRepositoryFile('deploy/bin/just-us-deploy');
+    const enabled = /readonly TIMERS=\(([^)]*)\)/.exec(deploy)?.[1]?.trim().split(/\s+/) ?? [];
+    expect(enabled.toSorted()).toEqual(timers);
+  });
+
+  it('schedules: federal hourly and the page-view fold in UTC, the rest in Indianapolis time', () => {
     const calendar = (timer: string) => unitValues(unit(timer), 'Timer', 'OnCalendar')[0];
     expect(calendar('just-us-ingest-federal.timer')).toBe('*-*-* *:17:00 UTC');
     expect(calendar('just-us-ingest-indiana.timer')).toBe(`*-*-* 06:30:00 ${INDIANAPOLIS}`);
@@ -72,6 +79,9 @@ describe('systemd units (M2-10 §7.4)', () => {
     );
     expect(calendar('just-us-qa.timer')).toBe(`*-*-* 08:00:00 ${INDIANAPOLIS}`);
     expect(calendar('just-us-site-release.timer')).toBe(`*-*-* 04:00:00 ${INDIANAPOLIS}`);
+    // After Caddy's roll at 00:00 UTC, so a file holds one whole UTC day (M2-25).
+    expect(calendar('just-us-fold-page-views.timer')).toBe('*-*-* 00:20:00 UTC');
+    expect(readRepositoryFile('deploy/caddy/Caddyfile')).toMatch(/^\s*roll_at 00:00$/m);
     expect(calendar('just-us-dump.timer')).toBe(`*-*-* 03:15:00 ${INDIANAPOLIS}`);
   });
 

@@ -21,6 +21,8 @@ export const SOURCE_SYSTEMS = [
   'openstates',
   'congress_legislators',
   'census_geocoder',
+  // Our own web server's filtered access log (M2-25): page views, never legislative data.
+  'access_log',
   'manual',
 ] as const;
 export type SourceSystem = (typeof SOURCE_SYSTEMS)[number];

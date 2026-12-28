@@ -18,6 +18,8 @@ const EXPECTED_TABLES = [
   'legislator_identifiers',
   'legislators',
   'magic_link_tokens',
+  'page_view_log_files',
+  'page_views_daily',
   'sends',
   'sponsorships',
   'subscriber_districts',
@@ -233,8 +235,8 @@ describe('migrations', () => {
       );
 
       // 0000_initial_schema, 0001_soft_deletes, 0002_ingest_runs_source_modified_at,
-      // 0003_summary_generator_lsa, 0004_web_reader_role and 0005_term_date_sources.
-      expect(COMMITTED_MIGRATIONS).toHaveLength(6);
+      // 0003_summary_generator_lsa, 0004_web_reader_role, 0005_term_date_sources and 0006_page_views.
+      expect(COMMITTED_MIGRATIONS).toHaveLength(7);
       const appliedBefore = await handle.pool.query<{ count: number }>(
         'select count(*)::int as count from drizzle.__drizzle_migrations',
       );

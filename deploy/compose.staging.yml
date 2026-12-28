@@ -10,3 +10,10 @@ services:
       HOST: 127.0.0.1
   jobs:
     network_mode: host
+    # M2-25: fold-page-views drops this site's own hosts from the referrers. Both come from host.env.
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:-}"
+      WWW_SITE_ADDRESS: "${WWW_SITE_ADDRESS:-}"
+    # Rolled access-log files, moved here by just-us-fold-page-views. Staging only: the laptop never folds.
+    volumes:
+      - "${JUST_US_PAGE_VIEW_LOGS_DIR:-/srv/just-us/state/page-view-logs}:/app/page-view-logs"

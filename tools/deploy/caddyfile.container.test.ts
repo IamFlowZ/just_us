@@ -33,13 +33,16 @@ function docker(args: readonly string[], input?: string) {
   });
 }
 
+/** The shape of the CSP header Astro sends with an on-demand page (M2-30). */
+const UPSTREAM_CSP = "script-src 'self' 'sha256-c3R1Yg=='; style-src 'self';";
+
 const UPSTREAM_SCRIPT = `
 const http = require('http');
 let hits = [];
 http.createServer((req, res) => {
   if (req.url === '/__hits') { res.end(JSON.stringify(hits)); return; }
-  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null });
-  res.writeHead(200, { 'content-type': 'text/plain' });
+  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null, origin: req.headers['origin'] ?? null, secFetchSite: req.headers['sec-fetch-site'] ?? null });
+  res.writeHead(200, { 'content-type': 'text/plain', 'content-security-policy': ${JSON.stringify(UPSTREAM_CSP)} });
   res.end('from-upstream');
 }).listen(4321, '0.0.0.0');
 `;
@@ -60,26 +63,26 @@ const specs = JSON.parse(process.argv[1]);
 })().catch((e) => { console.log(JSON.stringify({ error: String(e) })); process.exit(1); });
 `;
 
-/** fetch refuses TRACE/TRACK, so these go through node:https. Prints one JSON array of statuses. */
+/** fetch refuses TRACE/TRACK, so these go through node:https. Prints one JSON object: answers and upstream hits. */
 const RAW_METHOD_SCRIPT = `
 const https = require('https');
 const specs = JSON.parse(process.argv[1]);
 (async () => {
-  const statuses = [];
+  const answers = [];
   for (const spec of specs) {
-    statuses.push(await new Promise((resolve) => {
-      const req = https.request({ host: '${HOST_NAME}', port: 443, path: spec.path, method: spec.method, rejectUnauthorized: false }, (res) => { res.resume(); resolve(res.statusCode); });
-      req.on('error', (e) => resolve(String(e)));
+    answers.push(await new Promise((resolve) => {
+      const req = https.request({ host: '${HOST_NAME}', port: 443, path: spec.path, method: spec.method, rejectUnauthorized: false }, (res) => { let body = ''; res.on('data', (part) => { body += part; }); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body })); });
+      req.on('error', (e) => resolve({ status: 0, headers: {}, body: String(e) }));
       req.end();
     }));
   }
   const hits = await (await fetch('http://${UPSTREAM}:4321/__hits')).json();
-  console.log(JSON.stringify({ statuses, hits }));
+  console.log(JSON.stringify({ answers, hits }));
 })();
 `;
 
 function askRawMethods(probes: readonly { path: string; method: string }[]): {
-  readonly statuses: readonly (number | string)[];
+  readonly answers: readonly Answer[];
   readonly hits: readonly unknown[];
 } {
   const result = docker([
@@ -94,7 +97,7 @@ function askRawMethods(probes: readonly { path: string; method: string }[]): {
     JSON.stringify(probes),
   ]);
   return JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}') as {
-    statuses: (number | string)[];
+    answers: Answer[];
     hits: unknown[];
   };
 }
@@ -119,6 +122,8 @@ interface Outcome {
     url: string;
     xff: string | null;
     proto: string | null;
+    origin: string | null;
+    secFetchSite: string | null;
   }[];
 }
 
@@ -136,6 +141,36 @@ function ask(probes: readonly Probe[], skipHits = false): Outcome {
     ...(skipHits ? ['nohits'] : []),
   ]);
   return JSON.parse(result.stdout.trim().split('\n').at(-1) ?? '{}') as Outcome;
+}
+
+/** The Caddyfile's security_headers snippet plus the staging noindex, as a visitor receives them. */
+const EXPECTED_SECURITY_HEADERS = {
+  'strict-transport-security': 'max-age=86400',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+  'x-frame-options': 'DENY',
+  'content-security-policy':
+    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+  'permissions-policy':
+    'geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()',
+  'cross-origin-opener-policy': 'same-origin',
+  'x-robots-tag': 'noindex, nofollow',
+} as const;
+
+function expectSecurityHeaders(
+  label: string | number,
+  headers: Readonly<Record<string, string>>,
+  upstreamPolicies: readonly string[] = [],
+): void {
+  // Repeated headers arrive joined with ', ', so an exact match also proves how many were sent.
+  expect(headers, String(label)).toMatchObject({
+    ...EXPECTED_SECURITY_HEADERS,
+    'content-security-policy': [
+      ...upstreamPolicies,
+      EXPECTED_SECURITY_HEADERS['content-security-policy'],
+    ].join(', '),
+  });
+  expect(headers['server'], String(label)).toBeUndefined();
 }
 
 describe.skipIf(!hasImage(CADDY_IMAGE))(
@@ -357,13 +392,13 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
 
   it('answers TRACE and TRACK with 405 before any redirect or proxy', () => {
     const before = askRawMethods([]).hits.length;
-    const { statuses, hits } = askRawMethods([
+    const { answers, hits } = askRawMethods([
       { path: '/lookup/results', method: 'TRACE' },
       { path: '/lookup/results?x=PROBE', method: 'TRACE' },
       { path: '/bills/us/119/hr/1/', method: 'TRACE' },
       { path: '/lookup/results', method: 'TRACK' },
     ]);
-    expect(statuses).toEqual([405, 405, 405, 405]);
+    expect(answers.map((answer) => answer.status)).toEqual([405, 405, 405, 405]);
     expect(hits.length).toBe(before);
   });
 
@@ -405,6 +440,59 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits[0]?.xff).not.toContain('6.6.6.6');
   });
 
+  it('sends the full security header set, and no Server, on every kind of response (M2-30)', () => {
+    const { out } = ask([
+      { path: '/' },
+      { path: '/_astro/app.abc123.js' },
+      { path: '/nope/missing' },
+      { path: '/lookup/' },
+      { path: '/lookup/results?x=1' },
+      { path: '/lookup/results', method: 'POST', body: 'a=b' },
+    ]);
+    expect(out.map((answer) => answer.status)).toEqual([200, 200, 404, 308, 303, 200]);
+    for (const answer of out) {
+      const proxied = answer.body === 'from-upstream';
+      expectSecurityHeaders(answer.status, answer.headers, proxied ? [UPSTREAM_CSP] : []);
+    }
+  });
+
+  it("keeps the upstream's own CSP beside the site's on a proxied page; a static page gets exactly one (M2-30)", () => {
+    const { out } = ask([{ path: '/lookup/results', method: 'POST', body: 'a=b' }, { path: '/' }]);
+    const policies = out.map((answer) => answer.headers['content-security-policy']?.split(', '));
+    const sitePolicy = EXPECTED_SECURITY_HEADERS['content-security-policy'];
+    expect(policies).toEqual([[UPSTREAM_CSP, sitePolicy], [sitePolicy]]);
+  });
+
+  it('sends the same headers with the 405 for TRACE and TRACK, whose body stays empty (M2-30)', () => {
+    const { answers } = askRawMethods([
+      { path: '/', method: 'TRACE' },
+      { path: '/lookup/results', method: 'TRACK' },
+    ]);
+    expect(answers.map((answer) => answer.status)).toEqual([405, 405]);
+    for (const answer of answers) {
+      expect(answer.body).toBe('');
+      expectSecurityHeaders(answer.status, answer.headers);
+    }
+  });
+
+  it("passes the browser's Origin to Node unchanged, so only the page's policy can keep it from being null (M2-30)", () => {
+    // Caddy cannot tell a same-site `Origin: null` from a forged one, so it must not repair it: the
+    // fix is the Referrer-Policy the form page is served with, which decides what the browser sends.
+    const seen = ask([]).hits.length;
+    const origins = ['null', `https://${HOST_NAME}`];
+    const { hits } = ask(
+      origins.map((origin) => ({
+        path: '/lookup/results',
+        method: 'POST',
+        body: 'a=b',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+      })),
+    );
+    expect(hits.slice(seen)).toEqual(
+      origins.map((origin) => expect.objectContaining({ origin, secFetchSite: null })),
+    );
+  });
+
   it('writes no access log and no visitor address or path to its own log', () => {
     ask([{ path: '/secret-marker-path-4821' }, { path: '/bills/us/119/hr/1?marker=9931' }]);
     const logs = docker(['logs', CADDY]);
@@ -422,6 +510,7 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     );
     expect(out[0]?.status).toBe(503);
     expect(out[0]?.headers['retry-after']).toBe('60');
+    expectSecurityHeaders('503', out[0]?.headers ?? {});
     expect(out[0]?.body).toContain('Address lookup is restarting');
     expect(out[1]).toMatchObject({ status: 200, body: 'HOME' });
   });

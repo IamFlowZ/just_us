@@ -40,10 +40,12 @@ describe('TABLE_ACCESS classifies every table (M2-04)', () => {
     expect(sorted(Object.keys(TABLE_ACCESS))).toEqual(sorted(listSchemaTableNames()));
   });
 
-  it('keeps subscriber data private and ingest output public', () => {
+  it('keeps subscriber data and page-view statistics private and ingest output public', () => {
     expect(sorted(listTablesWithAccess(TABLE_ACCESS_LEVEL.private))).toEqual([
       'digest_issues',
       'magic_link_tokens',
+      'page_view_log_files',
+      'page_views_daily',
       'sends',
       'subscriber_districts',
       'subscribers',

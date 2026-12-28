@@ -4,6 +4,7 @@
  */
 import { Command } from 'commander';
 import { registerFederalCommand } from './commands/federal.js';
+import { registerFoldPageViewsCommand } from './commands/fold-page-views.js';
 import { registerIndianaCommand } from './commands/indiana.js';
 import { registerIndianaTermHistoryCommand } from './commands/indiana-term-history.js';
 import { registerQaCommand } from './commands/qa.js';
@@ -14,6 +15,7 @@ export function buildProgram(): Command {
     'Ingest legislative data from Congress.gov, senate.gov, and Open States into Postgres.',
   );
   registerFederalCommand(program);
+  registerFoldPageViewsCommand(program);
   registerIndianaCommand(program);
   registerIndianaTermHistoryCommand(program);
   registerQaCommand(program);

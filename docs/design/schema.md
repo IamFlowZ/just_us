@@ -38,7 +38,7 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
 create type government_level as enum ('federal', 'state');
 create type chamber          as enum ('house', 'senate');
 create type source_system    as enum ('congress_gov', 'house_clerk', 'senate_gov', 'openstates',
-                                      'congress_legislators', 'census_geocoder', 'manual');
+                                      'congress_legislators', 'census_geocoder', 'access_log', 'manual');  -- access_log: M2-25 page-view folds
 create type vote_option      as enum ('yes', 'no', 'present', 'not_voting', 'excused', 'other');
 create type summary_generator as enum ('llm', 'crs', 'lsa', 'human');
 create type review_status    as enum ('unreviewed', 'auto_approved', 'pending_review', 'approved', 'rejected');
@@ -464,11 +464,18 @@ create table ingest_runs (
 create index ingest_runs_scope_idx on ingest_runs (scope, started_at desc);
 ```
 
+### Page views (M2-25)
+
+`page_views_daily (day date, page_type, page_path, status_class, referrer_host, view_count)` keyed on the first five
+columns, and `page_view_log_files (file_name, line_count, folded_at)` as the per-file fold ledger. Both private (no web
+grant). Filled by the daily fold of the filtered Caddy access log; `ingest_runs.source = 'access_log'`, which the
+freshness, rebuild and QA readers skip. Full DDL in `docs/design/M2-25-page-view-counts-from-filtered-access-log.md`.
+
 ## Roles (M2-04)
 
 Two Postgres roles besides the owner. `justus_web_reader` is a `NOLOGIN` group role created by migration 0004 with
 `USAGE` on `public`, `SELECT` on every public table (default privileges cover tables added later) and an explicit `REVOKE`
-on the private ones: `subscribers`, `subscriber_districts`, `magic_link_tokens`, `digest_issues`, `sends`. The
+on the private ones: `subscribers`, `subscriber_districts`, `magic_link_tokens`, `digest_issues`, `sends`, `page_views_daily`, `page_view_log_files` (M2-25). The
 public/private classification lives in `packages/db/src/schema/table-access.ts` (`TABLE_ACCESS`); a unit test fails
 when a schema table is unclassified, and the migration's REVOKE list must match the private keys. `justus_web` is the
 login role the web build connects through (`WEB_DATABASE_URL`); `just web-role` creates or updates it as a member of the
