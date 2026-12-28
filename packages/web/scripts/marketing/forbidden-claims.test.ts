@@ -13,11 +13,21 @@ function factBaseClaims(): readonly string[] {
 }
 
 describe('FORBIDDEN_CLAIM_RULES', () => {
-  it('has the 18 claims of the fact base, in its words and order', () => {
+  it('has the 18 claims of the fact base, in its words and order, and replaces only rule 4', () => {
     expect(FORBIDDEN_CLAIM_RULES.map(({ id }) => id)).toEqual(
       Array.from({ length: 18 }, (_unused, index) => index + 1),
     );
-    expect(FORBIDDEN_CLAIM_RULES.map(({ claim }) => claim)).toEqual(factBaseClaims());
+    expect(
+      FORBIDDEN_CLAIM_RULES.map(
+        ({ claim, replacedFactBaseClaim }) => replacedFactBaseClaim ?? claim,
+      ),
+    ).toEqual(factBaseClaims());
+    // The code is public since 2026-12-28 (M2-34), so the fact base's item 4 is out of date.
+    expect(
+      FORBIDDEN_CLAIM_RULES.filter(
+        ({ replacedFactBaseClaim }) => replacedFactBaseClaim !== undefined,
+      ).map(({ id }) => id),
+    ).toEqual([4]);
   });
 
   it.each(FORBIDDEN_CLAIM_RULES)('rule $id catches each of its examples', (rule) => {
@@ -63,6 +73,11 @@ describe('findForbiddenClaims', () => {
     expect(findForbiddenClaims('It is a company.')).toEqual([
       { ruleId: 10, sentence: 'It is a company.' },
     ]);
+  });
+
+  it('allows saying where the code is', () => {
+    expect(findForbiddenClaims('The code is at https://github.com/IamFlowZ/just_us.')).toEqual([]);
+    expect(findForbiddenClaims('The code is public.')).toEqual([]);
   });
 
   it('checks each sentence of a line', () => {

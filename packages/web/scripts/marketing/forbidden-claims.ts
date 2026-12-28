@@ -1,5 +1,6 @@
 /**
  * The 18 claims the marketing kit must not make (fact base §10 of M2-28), as rules over its sentences.
+ * Rule 4 is reversed since the fact base was written: the code was published on 2026-12-28 (M2-34).
  * Patterns cannot cover every phrasing: a reviewer still reads for legislators' names, user numbers in
  * words, and new wordings of rules 1, 7 and 11. Pure.
  */
@@ -7,8 +8,10 @@ import { sentencesOf } from '../../src/testing/plain-language.js';
 
 export interface ForbiddenClaimRule {
   readonly id: number;
-  /** The item's exact text in FB§10. A test compares the two. */
+  /** The item's exact text in FB§10, unless `replacedFactBaseClaim` is set. A test compares the two. */
   readonly claim: string;
+  /** The item's exact text in FB§10, when a later fact made it out of date and `claim` replaces it. */
+  readonly replacedFactBaseClaim?: string;
   readonly patterns: readonly RegExp[];
   /** Sentences each rule must catch, so a pattern cannot go dead. */
   readonly examples: readonly string[];
@@ -68,12 +71,26 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
   },
   {
     id: 4,
-    claim: '"Open source on GitHub", "read the code today", or any repository link.',
+    claim:
+      '"The code is not published yet", "private repository", "closed source", or "the code will be published". The code is public.',
+    replacedFactBaseClaim:
+      '"Open source on GitHub", "read the code today", or any repository link.',
     patterns: [
-      /\bGitHub\b|\bgit(?:lab|hub)\.com\b|\brepository\b|\bread the code\b/i,
-      /\bcode is (?:now )?(?:available|public|published|open)\b/i,
+      /\b(?:code|repository)\b.*(?:\bnot|n['’]t)(?: \w+)? (?:published|public|available|open)\b/i,
+      /\b(?:code|repository) (?:is|stays|remains)(?: \w+)? (?:unpublished|private|closed|secret)\b/i,
+      /\bprivate (?:code|repository)\b|\bunpublished (?:source )?code\b|\bclosed[- ]source\b/i,
+      /\b(?:code|repository)\b.*\bwill (?:\w+ ){0,2}(?:published|public|available|open)\b/i,
+      /\bonce (?:it|the (?:source )?code|the repository) is (?:published|public)\b/i,
     ],
-    examples: ['Open source on GitHub.', 'Read the code today.', 'The code is public.'],
+    examples: [
+      'The code is not published yet.',
+      "The source code isn't public.",
+      'The code is still private.',
+      'It has a private repository.',
+      'The site is closed source.',
+      'The code will be published soon.',
+      'Once it is published, anyone may read it.',
+    ],
     allowedSentences: [],
   },
   {

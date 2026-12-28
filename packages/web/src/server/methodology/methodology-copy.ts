@@ -30,12 +30,12 @@ export const AGPL_URL = 'https://www.gnu.org/licenses/agpl-3.0.html' as const;
 export type RepositoryUrl = `https://${string}`;
 
 /**
- * The public URL of the code repository, or null while it is not published (2026-12-21: the
- * repository is private and its address waits on the domain). Setting it is the whole follow-up:
- * the open-source section then says anyone may read the code and links it, instead of saying the
- * code is not published yet.
+ * The public URL of the code repository (public since 2026-12-28), or null if it is ever withdrawn.
+ * While it is set, the open-source section says anyone may read the code and links it; with null it
+ * says the code is not published yet. The marketing kit's FAQ states the same URL, and its tests
+ * compare the two.
  */
-export const REPOSITORY_URL: RepositoryUrl | null = null;
+export const REPOSITORY_URL: RepositoryUrl | null = 'https://github.com/IamFlowZ/just_us';
 
 /** What anyone may do with the code, as a present fact once it is published. */
 export const REPOSITORY_RIGHTS_SENTENCE = 'Anyone may read it, copy it, and run their own version.';

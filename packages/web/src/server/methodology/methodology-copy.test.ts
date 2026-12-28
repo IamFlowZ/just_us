@@ -122,7 +122,7 @@ describe('methodology copy: plain language (T2)', () => {
         sentence.includes(OPERATOR_NAME) ||
         sentence.includes(CORRECTIONS_EMAIL_ADDRESS) ||
         sentence.includes(CORRECTIONS_REPLY_AIM) ||
-        sentence.includes('not published yet') ||
+        sentence.includes('The code is at') ||
         /contributor license agreement|trademark and fork policy/.test(sentence),
     );
     expect(filled.length).toBeGreaterThan(0);
@@ -334,20 +334,19 @@ describe('methodology copy: M2-23 design 3.3 verbatim', () => {
 });
 
 describe('methodology copy: the repository sentence', () => {
-  it('says the code is not published while REPOSITORY_URL is null, and links it once set', () => {
+  it('says where the code is and links it (public since 2026-12-28)', () => {
+    expect(REPOSITORY_URL).toBe('https://github.com/IamFlowZ/just_us');
     const openSource = sectionText('open-source');
-    if (REPOSITORY_URL === null) {
-      expect(openSource).toContain(REPOSITORY_NOT_PUBLISHED_SENTENCE);
-      // The rights are a condition while the code is unpublished, never a present fact (review M1).
-      expect(openSource).toContain(REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE);
-      expect(sentencesOf(openSource)).not.toContain(REPOSITORY_RIGHTS_SENTENCE);
-    } else {
-      // Fails if REPOSITORY_URL is set but the "not published yet" sentence survived.
-      expect(openSource).not.toContain('not published yet');
-      expect(openSource).not.toContain('Once it is published');
-      expect(sentencesOf(openSource)).toContain(REPOSITORY_RIGHTS_SENTENCE);
-      expect(listLinks(METHODOLOGY_SECTIONS).map(({ href }) => href)).toContain(REPOSITORY_URL);
-    }
+    expect(openSource).toContain(
+      `${REPOSITORY_RIGHTS_SENTENCE} The code is at https://github.com/IamFlowZ/just_us.`,
+    );
+    expect(listLinks(METHODOLOGY_SECTIONS)).toContainEqual({
+      kind: 'link',
+      text: REPOSITORY_URL,
+      href: REPOSITORY_URL,
+    });
+    expect(PAGE_TEXT).not.toContain(REPOSITORY_NOT_PUBLISHED_SENTENCE);
+    expect(PAGE_TEXT).not.toContain(REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE);
   });
 
   it('builds both forms of the paragraph (repositoryParagraph)', () => {

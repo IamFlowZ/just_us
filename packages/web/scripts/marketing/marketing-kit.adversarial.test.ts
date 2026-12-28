@@ -32,6 +32,8 @@ import { renderTemplate } from './render-template.js';
 /** 10 p.m. on January 5 in Indiana, already January 6 in UTC. */
 const PUBLISH_NOW = new Date('2027-01-06T03:00:00.000Z');
 const PUBLISH_DAY = '2027-01-05';
+/** The one place "just_us" may appear: the repository's URL (M2-34). */
+const REPOSITORY_ADDRESS = 'https://github.com/IamFlowZ/just_us';
 const EXAMPLE_ADDRESS = '200 W Washington St, Indianapolis, IN 46204';
 
 const isFlagged = (line: string): boolean =>
@@ -129,7 +131,7 @@ describe('the rendered kit', () => {
     }
   });
 
-  it('names only the published address, the Statehouse and the site', () => {
+  it('names only the published address, the Statehouse, the site and the repository', () => {
     for (const [name, text] of [...review, ...published]) {
       const body = text
         .split('\n')
@@ -143,7 +145,9 @@ describe('the rendered kit', () => {
       expect(body.replaceAll(EXAMPLE_ADDRESS, ''), name).not.toMatch(
         /\b\d+ (?:[NSEW]\.? )?[A-Z][a-z]+ (?:St|Street|Ave|Avenue|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd)\b/,
       );
-      expect(body, name).not.toMatch(/just_us|lawmaker|plain-english|justus\.|just-us\.(?!fyi)/i);
+      expect(body.replaceAll(REPOSITORY_ADDRESS, ''), name).not.toMatch(
+        /just_us|lawmaker|plain-english|justus\.|just-us\.(?!fyi)/i,
+      );
     }
   });
 });
@@ -267,6 +271,10 @@ describe('new phrasings of forbidden claims', () => {
     [1, 'Artificial intelligence writes summaries.'],
     [1, 'It tells you what each bill means.'],
     [2, 'Every Indiana bill has a summary.'],
+    [4, 'The code is not published yet.'],
+    [4, "The source code isn't available."],
+    [4, 'The repository is still private.'],
+    [4, 'The code will be made public later.'],
     [7, 'No logs are kept.'],
     [7, "It doesn't log anything."],
     [7, 'It collects nothing.'],
