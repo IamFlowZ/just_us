@@ -37,6 +37,8 @@ export * as schema from './schema/index.js';
 export {
   type ClassifiedTableName,
   listTablesWithAccess,
+  SUBSCRIBER_WRITER_ROLE,
+  SUBSCRIBER_WRITER_TABLES,
   TABLE_ACCESS,
   TABLE_ACCESS_LEVEL,
   type TableAccessLevel,

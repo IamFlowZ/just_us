@@ -42,6 +42,16 @@ export type ClassifiedTableName = keyof typeof TABLE_ACCESS;
 /** The NOLOGIN group role the web site reads through (migration 0004). */
 export const WEB_READER_ROLE = 'justus_web_reader';
 
+/** The NOLOGIN group role that writes subscribers (migration 0007). No DELETE: the purge runs as the owner. */
+export const SUBSCRIBER_WRITER_ROLE = 'justus_subscriber_writer';
+
+/** Exactly the tables {@link SUBSCRIBER_WRITER_ROLE} may SELECT, INSERT and UPDATE. */
+export const SUBSCRIBER_WRITER_TABLES = [
+  'subscribers',
+  'subscriber_districts',
+  'magic_link_tokens',
+] as const satisfies readonly ClassifiedTableName[];
+
 /** Table names at one access level, in {@link TABLE_ACCESS} order. */
 export function listTablesWithAccess(level: TableAccessLevel): readonly ClassifiedTableName[] {
   return (Object.keys(TABLE_ACCESS) as ClassifiedTableName[]).filter(

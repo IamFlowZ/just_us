@@ -108,6 +108,7 @@ describe('the journal orders 0001 strictly after 0000 (design §1.2: "Journal or
       '0004_web_reader_role',
       '0005_term_date_sources',
       '0006_page_views',
+      '0007_subscriber_suppression',
     ]);
   });
 
