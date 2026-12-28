@@ -981,3 +981,18 @@ Sources without a quote:
 | `record-counts` | §6 | `figures` |
 | `page-counts` | §3 | `awaiting` M2-25: page views counted on our own server; no cookies, ads or outside scripts; no IP addresses kept |
 | `card-image` | §8.1 | `awaiting` M2-29: the words on each card image and its `og:image:alt` |
+
+## Amendments at review (orchestrator, 2026-12-28)
+
+`[^quote]` marks each quoted sentence, in the press release only. It is exempt from the source and first-person checks,
+but not from the word, length and claim checks; Dakota may write a first-person quote. `--publish` needs a `production`
+reading taken today, repeats the word and claim checks, and clears `dist/publish` first. The local marker is
+`environment: "laptop-copy"`. The digest sentence is "An email digest is planned but is not available yet."
+(`digest-plan` pins `docs/plan/milestone-2.md`; `dates.digestPlannedFor` is removed; nothing in the kit pins `kanban/`).
+The FAQ also states referrer counting (`referrer-counts`) and unfinished hand testing (`hand-testing`, pinned to the
+runbook line "No screen-reader pass has been recorded yet." so the sentence is removed when the passes are recorded).
+`sentencesOf` keeps bill-number, month and `U.S.` abbreviations whole (`CONTINUES_AFTER_US` lists the federal bodies; an
+unlisted capitalised word after `U.S.` splits the sentence and fails the source test loudly). The checker throws on HTML
+entities and invisible characters and decodes backslash escapes. Headings read "Launch week, post N:" and "Session
+start, post N:"; the README lists the card image to attach to each post. Gate-2 defaults: dateline INDIANAPOLIS, dated
+coverage numbers in the FAQ, two r/Indiana posts, marked `{{quote}}` placeholder.
