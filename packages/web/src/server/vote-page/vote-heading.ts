@@ -239,12 +239,15 @@ function whoVoted(view: VotePageView): string {
 
 /** Search results and link previews cut longer descriptions; ours is cut where it keeps the result. */
 export const VOTE_META_DESCRIPTION_MAX_CHARACTERS = 160;
-/** Below this many characters for the question, the whole description is shortened instead. */
+/** Below this many characters for a question without a bill, the whole description is shortened instead. */
 const MINIMUM_DESCRIPTION_QUESTION_CHARACTERS = 20;
+/** The same when a bill follows: naming the bill matters more than a long piece of the question. */
+const MINIMUM_DESCRIPTION_QUESTION_CHARACTERS_BEFORE_BILL = 8;
 
 /**
  * 'How Indiana's members of the U.S. House voted on roll call 100, March 25, 2026: On Motion to Recommit, H.R. 5103. Result: Failed.'
- * At most VOTE_META_DESCRIPTION_MAX_CHARACTERS: a long question is cut at a word and the result kept.
+ * At most VOTE_META_DESCRIPTION_MAX_CHARACTERS: a long question is cut at a word, and the
+ * result and the bill it was on are kept whole.
  */
 export function buildVoteDescription(view: VotePageView, resultText: string): string {
   const officialQuestion = view.question.trim();
@@ -259,17 +262,25 @@ export function buildVoteDescription(view: VotePageView, resultText: string): st
     view.routeKey.rollCallNumber === null
       ? 'a roll call'
       : `roll call ${view.routeKey.rollCallNumber}`;
+  // A federal bill's citation ends the text about the vote, so it is kept apart from the question that
+  // may be cut. An Indiana heading starts with the bill, and a nominee's long title may itself be cut.
+  const billSuffix = view.bill === null || subject === null ? '' : `, ${subject}.`;
   const lead = `How ${whoVoted(view)} voted on ${rollCall}, ${formatCalendarDate(view.votedOn)}: `;
-  const question = endSentence(about);
+  const wholeQuestion = endSentence(about);
   const result = ` Result: ${endSentence(resultText)}`;
-  const description = `${lead}${question}${result}`;
+  const description = `${lead}${wholeQuestion}${result}`;
   if (description.length <= VOTE_META_DESCRIPTION_MAX_CHARACTERS) {
     return description;
   }
-  const questionRoom = VOTE_META_DESCRIPTION_MAX_CHARACTERS - lead.length - result.length;
-  return questionRoom < MINIMUM_DESCRIPTION_QUESTION_CHARACTERS
+  const [cuttableQuestion, minimumRoom] =
+    billSuffix === ''
+      ? [wholeQuestion, MINIMUM_DESCRIPTION_QUESTION_CHARACTERS]
+      : [officialQuestion, MINIMUM_DESCRIPTION_QUESTION_CHARACTERS_BEFORE_BILL];
+  const questionRoom =
+    VOTE_META_DESCRIPTION_MAX_CHARACTERS - lead.length - billSuffix.length - result.length;
+  return questionRoom < minimumRoom
     ? truncateAtWord(description, VOTE_META_DESCRIPTION_MAX_CHARACTERS)
-    : `${lead}${truncateAtWord(question, questionRoom)}${result}`;
+    : `${lead}${truncateAtWord(cuttableQuestion, questionRoom)}${billSuffix}${result}`;
 }
 
 /** "What was voted on" (§5.6). */

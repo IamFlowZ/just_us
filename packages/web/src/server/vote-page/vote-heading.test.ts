@@ -170,6 +170,21 @@ describe('buildVoteDescription length (M2-29)', () => {
     expect(description.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
   });
 
+  it('cuts only the question when the vote was on a bill, never the bill (roll call 557 of 2025)', () => {
+    const view = loadVoteFixture('us-senate-119-1-00557');
+    const description = buildVoteDescription(view, 'Cloture on the Motion to Proceed Rejected');
+    expect(description).toBe(
+      "How Indiana's U.S. senators voted on roll call 557, October 9, 2025: On Cloture on the Motion to…, S. 2882. Result: Cloture on the Motion to Proceed Rejected.",
+    );
+    expect(description.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+    const amendment = buildVoteDescription(
+      { ...view, amendmentNumber: 'S.Amdt. 6776' },
+      'Cloture Motion Rejected',
+    );
+    expect(amendment).toContain('…, S.Amdt. 6776 to S. 2882. Result: Cloture Motion Rejected.');
+    expect(amendment.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+  });
+
   const withQuestion = (question: string): VotePageView => ({
     ...loadVoteFixture('us-house-119-1-2'),
     question,

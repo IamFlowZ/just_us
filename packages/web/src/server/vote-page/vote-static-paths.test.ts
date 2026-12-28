@@ -19,6 +19,7 @@ describe('toVoteStaticPaths', () => {
       'us/119/2/senate/241',
       'us/119/1/senate/546',
       'us/119/1/senate/531',
+      'us/119/1/senate/557',
       'us/119/2/senate/9',
       'in/2026/house/403',
       'in/2026/senate/12',
