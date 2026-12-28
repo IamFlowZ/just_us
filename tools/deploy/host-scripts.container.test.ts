@@ -657,6 +657,61 @@ STUB
       });
     });
 
+    describe('just-us-write-secrets: mail and rotation, repeated (M4-02 tester)', () => {
+      const writeSecrets = '/repo/deploy/bin/just-us-write-secrets';
+      const setup = `
+        printf '#!/bin/bash\\nhead -c 24 /dev/urandom | od -An -tx1 | tr -d " \\\\n"\\n' > /stub/openssl; chmod +x /stub/openssl
+        printf 'OLDCONGRESS\\nOLDSTATES\\n' | bash ${writeSecrets} >/dev/null 2>&1`;
+      const addMail = `printf 'synthetic-token-0000-2222\\n' | bash ${writeSecrets} --add-mail`;
+      const rotate = `printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys`;
+
+      it('two rotations after --add-mail keep every mail value once, and web.env byte for byte', () => {
+        const { output } = inContainer(`${setup}
+        ${addMail} >/dev/null 2>&1
+        cp /tmp/cfg/web.env /tmp/web.before
+        grep -E '^(POSTMARK|SUBSCRIBE)_' /tmp/cfg/jobs.env > /tmp/mail.before
+        ${rotate} >/tmp/out 2>&1; ${rotate} >>/tmp/out 2>&1; echo "rotate=$?"
+        grep -E '^(POSTMARK|SUBSCRIBE)_' /tmp/cfg/jobs.env > /tmp/mail.after
+        cmp /tmp/mail.before /tmp/mail.after && echo mail-same
+        cmp /tmp/web.before /tmp/cfg/web.env && echo web-same
+        echo "mail-lines=$(wc -l < /tmp/mail.after)"
+        echo "secrets-printed=$(grep -c 'synthetic-token\\|postgres://' /tmp/out)"
+        stat -c '%a %n' /tmp/cfg/*
+        ${addMail} >/dev/null 2>&1; echo "again=$?"`);
+        expect(output).toContain('rotate=0');
+        expect(output).toContain('mail-same');
+        expect(output).toContain('web-same');
+        expect(output).toContain('mail-lines=3');
+        expect(output).toContain('secrets-printed=0');
+        expect(output).toContain('600 /tmp/cfg/jobs.env');
+        expect(output).toContain('again=1');
+      });
+
+      it('rotation on a box without mail adds no mail line, and --add-mail still works after it', () => {
+        const { output } = inContainer(`${setup}
+        ${rotate} >/dev/null 2>&1; echo "rotate=$?"
+        echo "before=$(cat /tmp/cfg/*.env | grep -cE '^(POSTMARK|SUBSCRIBE)_|^$')"
+        ${addMail} >/dev/null 2>&1; echo "add=$?"
+        echo "rotated-key=$(grep -c '^CONGRESS_API_KEY=NEWCONGRESS$' /tmp/cfg/jobs.env)"`);
+        expect(output).toContain('rotate=0');
+        expect(output).toContain('before=0');
+        expect(output).toContain('add=0');
+        expect(output).toContain('rotated-key=1');
+      });
+
+      it('blank mail lines copied from the examples are replaced, not duplicated', () => {
+        const { output } = inContainer(`${setup}
+        echo 'POSTMARK_SERVER_TOKEN=' >> /tmp/cfg/web.env
+        echo 'POSTMARK_SERVER_TOKEN=' >> /tmp/cfg/jobs.env
+        ${addMail} >/dev/null 2>&1; echo "add=$?"
+        echo "web=$(grep -c '^POSTMARK_SERVER_TOKEN=' /tmp/cfg/web.env)"
+        echo "jobs=$(grep -c '^POSTMARK_SERVER_TOKEN=' /tmp/cfg/jobs.env)"`);
+        expect(output).toContain('add=0');
+        expect(output).toContain('web=1');
+        expect(output).toContain('jobs=1');
+      });
+    });
+
     describe('subscribe_role_is_configured (M4-02)', () => {
       it.each([
         ['', 'no'],
