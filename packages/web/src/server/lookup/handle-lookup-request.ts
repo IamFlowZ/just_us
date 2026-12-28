@@ -3,12 +3,23 @@
  * services. It never throws (the Node adapter prints the request URL and the error to the console
  * for anything that escapes) and writes exactly one log line per request.
  */
-import { checkZipCorrection, lookupLegislatorsForAddress, parseAddressInput } from '@just-us/geo';
+import {
+  checkZipCorrection,
+  type LegislatorLookup,
+  lookupLegislatorsForAddress,
+  parseAddressInput,
+} from '@just-us/geo';
 import { readDataFreshness } from '../data-freshness.js';
-import { declaresOversizedBody, isBodyLimitError } from '../oversized-body.js';
+import { readFormRequest } from '../forms/read-form-request.js';
+import { type DistrictSelection, toDistrictSelection } from '../subscribe/district-selection.js';
+import { writeSubscriptionOfferFailure } from '../subscribe/subscribe-log.js';
 import { parseLookupForm } from './lookup-form-schema.js';
 import { toLookupLogRecord, writeLookupLog, writeServicesUnavailable } from './lookup-log.js';
-import { classifyLookupFailure, type LookupOutcome } from './lookup-outcome.js';
+import {
+  classifyLookupFailure,
+  type LookupOutcome,
+  type SubscriptionOffer,
+} from './lookup-outcome.js';
 import { type LookupResponsePlan, planLookupResponse } from './lookup-response.js';
 import type { LookupServices } from './lookup-services.js';
 import { LOOKUP_SETTINGS } from './lookup-settings.js';
@@ -18,18 +29,27 @@ export interface LookupRequestInput {
   readonly request: Request;
   /** Astro.clientAddress. */
   readonly clientAddress: string;
+  /**
+   * Signs the digest form's hidden field, or answers null when mail is off (M4-01 §4.1). Without it the
+   * result has no form.
+   */
+  readonly offerSubscription?: (selection: DistrictSelection, now: number) => string | null;
 }
 
-const REDIRECTED_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
-const ACCEPTED_METHOD = 'POST';
-const FORM_CONTENT_TYPES: ReadonlySet<string> = new Set([
-  'application/x-www-form-urlencoded',
-  'multipart/form-data',
-]);
-
-/** The media type of a Content-Type header, lower-cased, without parameters. */
-function mediaTypeOf(contentType: string | null): string {
-  return (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+/** The digest form's hidden field, or null for no form. A lookup never fails because of it. */
+function subscriptionOfferFor(
+  { logger, clock }: LookupServices,
+  { offerSubscription }: LookupRequestInput,
+  legislators: LegislatorLookup,
+): SubscriptionOffer | null {
+  try {
+    const selectionValue =
+      offerSubscription?.(toDistrictSelection(legislators), clock.now()) ?? null;
+    return selectionValue === null ? null : { selectionValue };
+  } catch (error) {
+    writeSubscriptionOfferFailure(logger, error);
+    return null;
+  }
 }
 
 /** Steps 1–8 of design §4.2: the outcome of one request. Every thrown value becomes an outcome. */
@@ -38,31 +58,12 @@ async function decideOutcome(
   input: LookupRequestInput,
 ): Promise<LookupOutcome> {
   const { request, clientAddress } = input;
-  // 1. URL, then method. The query is only tested for emptiness, never read or logged.
-  if (new URL(request.url).search !== '') {
-    return { kind: 'query-rejected' };
+  // 1–3. URL, method, content type, body.
+  const read = await readFormRequest(request, LOOKUP_SETTINGS.requestBodyLimitBytes);
+  if (read.kind !== 'form') {
+    return read;
   }
-  if (REDIRECTED_METHODS.has(request.method)) {
-    return { kind: 'method-redirect' };
-  }
-  if (request.method !== ACCEPTED_METHOD) {
-    return { kind: 'method-not-allowed' };
-  }
-  // 2. Content type.
-  if (!FORM_CONTENT_TYPES.has(mediaTypeOf(request.headers.get('content-type')))) {
-    return { kind: 'unsupported-content-type' };
-  }
-  // 3. Body.
-  if (declaresOversizedBody(request, LOOKUP_SETTINGS.requestBodyLimitBytes)) {
-    return { kind: 'body-too-large' };
-  }
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch (error) {
-    return { kind: isBodyLimitError(error) ? 'body-too-large' : 'malformed-form' };
-  }
-  const form = parseLookupForm(formData);
+  const form = parseLookupForm(read.formData);
   if (form.kind === 'malformed') {
     return { kind: 'malformed-form' };
   }
@@ -96,7 +97,8 @@ async function decideOutcome(
     }
     const zipCheck = checkZipCorrection(address.value, result.value.resolution.matchedAddress);
     const freshness = await readDataFreshness(await services.database());
-    return { kind: 'resolved', lookup: result.value, zipCheck, freshness };
+    const subscriptionOffer = subscriptionOfferFor(services, input, result.value.legislators);
+    return { kind: 'resolved', lookup: result.value, zipCheck, freshness, subscriptionOffer };
   } catch (error) {
     return { kind: classifyLookupFailure(error, request.signal.aborted), error };
   } finally {

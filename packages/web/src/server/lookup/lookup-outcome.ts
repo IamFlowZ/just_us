@@ -58,6 +58,11 @@ export type LookupBareOutcomeKind =
   | 'method-not-allowed'
   | 'busy';
 
+/** What the digest form after a result needs (M4-01 §4.1): the four districts, signed. */
+export interface SubscriptionOffer {
+  readonly selectionValue: string;
+}
+
 export type LookupOutcome =
   | {
       readonly kind: 'resolved';
@@ -65,6 +70,8 @@ export type LookupOutcome =
       readonly lookup: AddressLookup;
       readonly zipCheck: ZipCheck;
       readonly freshness: DataFreshness;
+      /** Null: mail is off, or signing failed. */
+      readonly subscriptionOffer: SubscriptionOffer | null;
     }
   | { readonly kind: 'miss'; readonly miss: ResolutionMiss }
   | { readonly kind: 'invalid-address'; readonly reason: InvalidAddressReason }

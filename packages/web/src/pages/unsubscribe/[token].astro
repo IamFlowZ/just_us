@@ -1,0 +1,22 @@
+---
+/**
+ * /unsubscribe/<token>, the stop link in every mail and the target of a mail program's one-click POST (RFC 8058).
+ * Wiring only: GET shows one button, POST acts (M4-01 §3.4).
+ */
+export const prerender = false;
+
+import SubscribePage from '@/components/subscribe/subscribe-page.astro';
+import { siteOriginOf } from '@/server/astro-site-origin';
+import { applyPagePlan } from '@/server/subscribe/apply-page-plan';
+import { handleLinkRequest } from '@/server/subscribe/handle-link-request';
+import { getSubscribeServices } from '@/server/subscribe/subscribe-services';
+
+const plan = await handleLinkRequest(() => getSubscribeServices(siteOriginOf(Astro)), {
+  action: 'unsubscribe',
+  method: Astro.request.method,
+  rawToken: Astro.params['token'],
+});
+applyPagePlan(Astro.response, plan);
+---
+
+<SubscribePage view={plan.view} />

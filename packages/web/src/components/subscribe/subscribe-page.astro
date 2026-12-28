@@ -1,0 +1,58 @@
+---
+/**
+ * Every page of the digest sign-up: a message, one button, or the form with its problem (M4-01 §7.2).
+ * The button's form has no action, so it posts to the page's own URL and the token is not repeated.
+ */
+import MethodologyInline from '@/components/methodology/methodology-inline.astro';
+import { Button } from '@/components/ui/button';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { SUBSCRIBE_COPY } from '@/server/subscribe/subscribe-copy';
+import { type SubscribePageView, subscribeHeadingOf } from '@/server/subscribe/subscribe-response';
+import SubscribeForm from './subscribe-form.astro';
+
+export interface Props {
+  readonly view: SubscribePageView;
+}
+
+const { view } = Astro.props;
+---
+
+<BaseLayout
+  pageTitle={view.title}
+  heading={subscribeHeadingOf(view)}
+  description={SUBSCRIBE_COPY.description}
+  share={null}
+  robots="noindex"
+>
+  {
+    view.kind === 'message' && (
+      <div class="flex flex-col gap-3">
+        {view.paragraphs.map((parts) => (
+          <p>
+            <MethodologyInline parts={parts} />
+          </p>
+        ))}
+        {view.nextStep !== null && (
+          <p>
+            <a href={view.nextStep.href}>{view.nextStep.text}</a>
+          </p>
+        )}
+      </div>
+    )
+  }
+  {
+    view.kind === 'button' && (
+      <form method="post" class="flex flex-col gap-4">
+        <p>{view.text}</p>
+        <div>
+          <Button type="submit">{view.buttonLabel}</Button>
+        </div>
+      </form>
+    )
+  }
+  {
+    view.kind === 'form' && (
+      <SubscribeForm selectionValue={view.selectionValue} problem={view.problem} />
+    )
+  }
+</BaseLayout>

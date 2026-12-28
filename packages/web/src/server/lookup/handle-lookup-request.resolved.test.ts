@@ -14,11 +14,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createLookupHandlerHarness,
   formPost,
+  HARNESS_NOW,
   TEST_CLIENT_ADDRESS,
   untouchableAwaitableDatabase,
 } from '../../testing/lookup-handler-harness.js';
-import { LOADED_FRESHNESS } from '../../testing/lookup-test-data.js';
-import { handleLookupRequest } from './handle-lookup-request.js';
+import { LOADED_FRESHNESS, STATEHOUSE_LEGISLATORS } from '../../testing/lookup-test-data.js';
+import { toDistrictSelection } from '../subscribe/district-selection.js';
+import { SUBSCRIPTION_OFFER_FAILED_MESSAGE } from '../subscribe/subscribe-log.js';
+import { handleLookupRequest, type LookupRequestInput } from './handle-lookup-request.js';
 import type { LookupResponsePlan } from './lookup-response.js';
 import type { ResolvedView } from './lookup-view-model.js';
 
@@ -71,7 +74,10 @@ afterEach(() => {
   state.slugThrows = false;
 });
 
-async function lookUp(address: string) {
+async function lookUp(
+  address: string,
+  offerSubscription?: LookupRequestInput['offerSubscription'],
+) {
   const subject = createLookupHandlerHarness({
     fetch: UNUSED_FETCH,
     database: async () => untouchableAwaitableDatabase(),
@@ -79,6 +85,7 @@ async function lookUp(address: string) {
   const plan = await handleLookupRequest(subject.services, {
     request: formPost({ address }),
     clientAddress: TEST_CLIENT_ADDRESS,
+    ...(offerSubscription === undefined ? {} : { offerSubscription }),
   });
   return { subject, plan };
 }
@@ -119,6 +126,30 @@ describe('handleLookupRequest: resolved', () => {
     expect(findLocationLogKeys(subject.logRecords())).toEqual([]);
     // The ZIP check's word is never logged.
     expect(logText).not.toMatch(/zip-(?:changed|unchanged)|no-zip/);
+  });
+
+  it('offers the digest form for the four districts, and for nothing that names the address', async () => {
+    const offered = vi.fn<NonNullable<LookupRequestInput['offerSubscription']>>(() => 'v1.signed');
+    const { plan } = await lookUp(STATEHOUSE_FIXTURE.input, offered);
+    expect(resolvedOf(plan).subscriptionOffer).toEqual({ selectionValue: 'v1.signed' });
+    expect(offered.mock.calls).toEqual([
+      [toDistrictSelection(STATEHOUSE_LEGISLATORS), HARNESS_NOW],
+    ]);
+  });
+
+  it('answers without the form when mail is off, or when signing fails (with one error line)', async () => {
+    const off = await lookUp(STATEHOUSE_FIXTURE.input, () => null);
+    expect(resolvedOf(off.plan).subscriptionOffer).toBeNull();
+    const failing = await lookUp(STATEHOUSE_FIXTURE.input, () => {
+      throw new TypeError(`canary ${STATEHOUSE_FIXTURE.input}`);
+    });
+    expect(failing.plan).toMatchObject({ status: 200 });
+    expect(resolvedOf(failing.plan).subscriptionOffer).toBeNull();
+    const errorLines = failing.subject.logRecords().filter((record) => record['level'] === 50);
+    expect(errorLines).toMatchObject([
+      { msg: SUBSCRIPTION_OFFER_FAILED_MESSAGE, errorName: 'TypeError', errorCode: null },
+    ]);
+    expect(failing.subject.rawLog()).not.toContain('canary');
   });
 
   it('shows the ZIP notice when the typed ZIP differs from the match', async () => {

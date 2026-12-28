@@ -15,7 +15,7 @@ import { assertNever } from '@just-us/shared';
 import { type DataFreshness, formatDisplayDate } from '../data-freshness.js';
 import { isPageTypeBuilt, legislatorPath } from './legislator-links.js';
 import { LOOKUP_COPY, LOOKUP_FORM_COPY } from './lookup-copy.js';
-import type { LookupOutcomeKind, LookupPageOutcome } from './lookup-outcome.js';
+import type { LookupOutcomeKind, LookupPageOutcome, SubscriptionOffer } from './lookup-outcome.js';
 
 export interface LegislatorHolderView {
   readonly name: string;
@@ -52,6 +52,8 @@ export interface ResolvedView {
   /** Congress, then the General Assembly. */
   readonly groups: readonly [LegislatorGroupView, LegislatorGroupView];
   readonly freshness: DataFreshness;
+  /** The digest form after the list, or null for no form. */
+  readonly subscriptionOffer: SubscriptionOffer | null;
 }
 
 export interface MissView {
@@ -132,6 +134,7 @@ function resolvedView(
     asOfSentence: LOOKUP_COPY.resolved.asOf(formatDisplayDate(new Date(now))),
     groups: [groupView('congress'), groupView('generalAssembly')],
     freshness: outcome.freshness,
+    subscriptionOffer: outcome.subscriptionOffer,
   };
 }
 
