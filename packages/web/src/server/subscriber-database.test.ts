@@ -1,9 +1,11 @@
 import { SUBSCRIBER_WRITER_TABLES } from '@just-us/db';
 import { describe, expect, it } from 'vitest';
-import type { RolePrivilegeReport } from './read-only-role.js';
-import { findSubscriberWriterViolations } from './subscriber-database.js';
+import {
+  findSubscriberWriterViolations,
+  type SubscriberWriterReport,
+} from './subscriber-database.js';
 
-const WRITER: RolePrivilegeReport = {
+const WRITER: SubscriberWriterReport = {
   roleName: 'justus_subscriber',
   isSuperuser: false,
   ownsObjects: false,
@@ -11,6 +13,7 @@ const WRITER: RolePrivilegeReport = {
   deletableTables: [],
   writableSequences: [],
   readablePrivateTables: SUBSCRIBER_WRITER_TABLES,
+  missingPrivileges: [],
 };
 
 describe('findSubscriberWriterViolations', () => {
@@ -21,9 +24,9 @@ describe('findSubscriberWriterViolations', () => {
   it.each([
     [{ isSuperuser: true }, 'justus_subscriber is a superuser'],
     [{ ownsObjects: true }, 'justus_subscriber owns database objects'],
-    [{ writableTables: SUBSCRIBER_WRITER_TABLES.slice(1) }, 'cannot write subscribers'],
+    [{ missingPrivileges: ['UPDATE on subscribers'] }, 'lacks UPDATE on subscribers'],
     [{ writableTables: [...SUBSCRIBER_WRITER_TABLES, 'sends'] }, 'can write sends'],
-    [{ deletableTables: ['subscribers'] }, 'can delete from subscribers'],
+    [{ deletableTables: ['subscribers'] }, 'can delete from or truncate subscribers'],
     [{ writableSequences: ['a_seq'] }, 'can advance or set the sequence a_seq'],
     [
       { readablePrivateTables: [...SUBSCRIBER_WRITER_TABLES, 'sends'] },

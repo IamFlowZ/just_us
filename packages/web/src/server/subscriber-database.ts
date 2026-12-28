@@ -11,6 +11,8 @@ import {
   SUBSCRIBER_WRITER_TABLES,
 } from '@just-us/db';
 import type { Secret } from '@just-us/shared';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { WebSubscriberDatabaseUnavailableError, WebSubscriberRoleInvalidError } from './errors.js';
 import { type RolePrivilegeReport, readRolePrivilegeReport } from './read-only-role.js';
 import { attachPoolErrorListener, type PoolErrorListener } from './server-database.js';
@@ -19,19 +21,38 @@ export const SUBSCRIBER_DATABASE_MAX_CONNECTIONS = 2;
 
 const WRITER_TABLES: readonly string[] = SUBSCRIBER_WRITER_TABLES;
 
+/** Each is needed on every writer table, and each is checked: one of them does not imply another. */
+export const SUBSCRIBER_WRITER_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE'] as const;
+
+export interface SubscriberWriterReport extends RolePrivilegeReport {
+  /** `<privilege> on <table>` for each one the role lacks on a whole writer table. */
+  readonly missingPrivileges: readonly string[];
+}
+
+const missingPrivilegeRowsSchema = z.array(z.object({ missing: z.string() }));
+
+async function readMissingPrivileges(executor: DatabaseExecutor): Promise<readonly string[]> {
+  const result = await executor.execute(sql`
+    select p.name || ' on ' || t.name as missing
+    from unnest(${sql.param(WRITER_TABLES)}::text[]) with ordinality as t(name, position)
+    cross join unnest(${sql.param(SUBSCRIBER_WRITER_PRIVILEGES)}::text[]) with ordinality as p(name, position)
+    where not has_table_privilege(format('public.%I', t.name), p.name)
+    order by t.position, p.position
+  `);
+  return missingPrivilegeRowsSchema.parse(result.rows).map((row) => row.missing);
+}
+
 /** Pure: one sentence per problem; an empty list means the role is the subscriber writer and no more. */
-export function findSubscriberWriterViolations(report: RolePrivilegeReport): readonly string[] {
+export function findSubscriberWriterViolations(report: SubscriberWriterReport): readonly string[] {
   const isWriterTable = (table: string): boolean => WRITER_TABLES.includes(table);
   return [
     ...(report.isSuperuser ? [`${report.roleName} is a superuser`] : []),
     ...(report.ownsObjects ? [`${report.roleName} owns database objects`] : []),
-    ...WRITER_TABLES.filter((table) => !report.writableTables.includes(table)).map(
-      (table) => `cannot write ${table}`,
-    ),
+    ...report.missingPrivileges.map((missing) => `lacks ${missing}`),
     ...report.writableTables
       .filter((table) => !isWriterTable(table))
       .map((table) => `can write ${table}`),
-    ...report.deletableTables.map((table) => `can delete from ${table}`),
+    ...report.deletableTables.map((table) => `can delete from or truncate ${table}`),
     ...report.writableSequences.map((sequence) => `can advance or set the sequence ${sequence}`),
     ...report.readablePrivateTables
       .filter((table) => !isWriterTable(table))
@@ -42,8 +63,11 @@ export function findSubscriberWriterViolations(report: RolePrivilegeReport): rea
 /** Throws WebSubscriberRoleInvalidError unless the current role is exactly the subscriber writer. */
 export async function assertSubscriberWriterRole(
   executor: DatabaseExecutor,
-): Promise<RolePrivilegeReport> {
-  const report = await readRolePrivilegeReport(executor);
+): Promise<SubscriberWriterReport> {
+  const report: SubscriberWriterReport = {
+    ...(await readRolePrivilegeReport(executor)),
+    missingPrivileges: await readMissingPrivileges(executor),
+  };
   const violations = findSubscriberWriterViolations(report);
   if (violations.length > 0) {
     throw new WebSubscriberRoleInvalidError(report.roleName, violations);

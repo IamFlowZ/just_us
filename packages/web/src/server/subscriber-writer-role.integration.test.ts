@@ -105,7 +105,7 @@ describe('the subscriber writer role', () => {
       ignorePoolError,
     );
     await expect(asOwner).rejects.toBeInstanceOf(WebSubscriberRoleInvalidError);
-    await expect(connect(READER)).rejects.toThrow(/cannot write subscribers/);
+    await expect(connect(READER)).rejects.toThrow(/lacks INSERT on subscribers/);
   });
 
   it('refuses one grant too many', async () => {
@@ -115,6 +115,33 @@ describe('the subscriber writer role', () => {
       await expect(connect(WRITER)).rejects.toThrow(/can read the private table sends/);
     } finally {
       await testDatabase.pool.query(`revoke select on sends from ${role}`);
+    }
+  });
+
+  it.each(['SELECT', 'INSERT', 'UPDATE'])(
+    'refuses a role without %s on one writer table, even with it on a column',
+    async (privilege) => {
+      const query = (statement: string) => testDatabase.pool.query(statement);
+      const group = 'justus_subscriber_writer';
+      await query(`revoke ${privilege} on magic_link_tokens from ${group}`);
+      await query(`grant ${privilege} (id) on magic_link_tokens to ${group}`);
+      try {
+        await expect(connect(WRITER)).rejects.toThrow(`lacks ${privilege} on magic_link_tokens`);
+      } finally {
+        await query(`revoke ${privilege} (id) on magic_link_tokens from ${group}`);
+        await query(`grant ${privilege} on magic_link_tokens to ${group}`);
+      }
+      await (await connect(WRITER)).close();
+    },
+  );
+
+  it.each(['DELETE', 'TRUNCATE'])('refuses a role with %s on a writer table', async (privilege) => {
+    const role = quotePostgresIdentifier(WRITER.roleName);
+    await testDatabase.pool.query(`grant ${privilege} on subscribers to ${role}`);
+    try {
+      await expect(connect(WRITER)).rejects.toThrow(/can delete from or truncate subscribers/);
+    } finally {
+      await testDatabase.pool.query(`revoke ${privilege} on subscribers from ${role}`);
     }
   });
 
