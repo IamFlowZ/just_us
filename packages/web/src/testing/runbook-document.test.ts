@@ -115,6 +115,13 @@ describe('quotes', () => {
     expect(document).toEqual(EMPTY_DOCUMENT);
   });
 
+  it('accepts a partial quote of 12 characters, and a short whole one', () => {
+    const document = parseRunbookDocument(
+      markdown('```expect', 'source: a.ts', '- …We aim to re…', '- Home', '```'),
+    );
+    expect(document.quotes.map((quote) => quote.text)).toEqual(['…We aim to re…', 'Home']);
+  });
+
   it('ignores other tilde fences, and closes a fence only with its own marker', () => {
     const document = parseRunbookDocument(
       markdown('~~~text', '```', '### 9.9 Not a step', '~~~', '### 1.1 Home'),
@@ -140,6 +147,16 @@ describe('quotes', () => {
       'a quote that is only a placeholder',
       ['```expect', 'source: a.ts', '- <name>', '```'],
       'line 3: this quote has no words of its own',
+    ],
+    [
+      'a partial quote of 11 characters',
+      ['```expect', 'source: a.ts', '- …We aim to r…', '```'],
+      'line 3: a quote with "…" needs at least 12 characters',
+    ],
+    [
+      'a partial quote that is long only through its placeholder',
+      ['```expect', 'source: a.ts', '- We aim <some long name>…', '```'],
+      'line 3: a quote with "…" needs at least 12 characters',
     ],
     ['an unclosed fence', ['', '```expect', 'source: a.ts', '- Home'], 'line 2: this code fence'],
     ['an indented block', ['  ```expect', 'source: a.ts', '- Home', '```'], 'line 1: write an'],

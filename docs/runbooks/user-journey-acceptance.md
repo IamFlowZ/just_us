@@ -1432,9 +1432,12 @@ source: packages/web/src/server/lookup/lookup-copy.ts
 - `source:` is one path from the top of the repository. A step that quotes two files has two blocks.
 - A quote is the whole text between two quotation marks, tags or braces in the source. A long quote may wrap.
 - `<date>` stands for exactly one `${…}` in the source.
-- `…` at the start or the end means that the source text goes on there.
-- In a configuration file such as the Caddyfile, a quote may also be one whole line.
-- Whole-line comments and `{/* … */}` comments in the source do not count. A `//` comment after code on the same line
+- `…` at the start or the end means that the source text goes on there. Such a quote needs at least 12 characters of the
+  source's own text.
+- In a configuration file such as the Caddyfile, a quote may also be one whole line, or the quoted value after its first
+  word.
+- An apostrophe, or a quotation inside a sentence, does not end a quote: write the sentence to its end.
+- Block, markup and template comments in the source do not count, and neither do whole `//` lines. A `//` comment after code on the same line
   does count, because the test cannot tell it from the `//` in a web address. In a `.md` source, `#` lines count,
   because they are headings.
 - A quote that occurs twice in its file is a weak pin: if one copy changes, the other still matches. The role headings
@@ -1442,6 +1445,13 @@ source: packages/web/src/server/lookup/lookup-copy.ts
   sentence where there is one.
 - Text that is not ours, such as names, dates, Census answers and a browser's own messages, goes in the sentence after
   **Expect**, marked "data, may differ" where it can change.
+
+**When you add or remove a quote,** set `QUOTE_COUNT` in the test to the new number. The count is exact, so that a quote
+lost by accident is noticed.
+
+**Known limit: a longer neighbour.** The test compares text and does not read code. It cannot see that a sentence was
+made longer by something next to it: a second string (`'Too many lookups' + ' today'`), another tag, or a `{value}`. If
+you change copy that way, check its step here yourself.
 
 The test proves that the words are in the file, not that the page shows them. The page tests check that.
 

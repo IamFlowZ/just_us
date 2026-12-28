@@ -8,6 +8,12 @@
  * kept, because telling it from the `//` in 'https://…' needs a real parser. A `#` line in a .md file
  * is kept, because there it is a heading, which a runbook may want to quote.
  *
+ * This reads text, not syntax, so three things are out of reach. A sentence lengthened by a neighbour
+ * (`'…' + ' more'`, a second tag, a `{value}`) still matches. A quotation mark inside a sentence is told
+ * from the end of a string by what stands next to it, so an inner quotation between two commas still
+ * counts as a run. And a comment opener inside a string is taken for a comment, which can only make a
+ * quote fail, never pass.
+ *
  * Limit: this proves the words are in the file, not that a page shows them. The page tests own that.
  */
 
@@ -17,15 +23,22 @@ const ELLIPSIS = '…';
 const PLACEHOLDER = /<[a-z][a-z ]*>/;
 /** The one `${…}` a placeholder stands for. */
 const INTERPOLATION = '\\$\\{[^{}]*\\}';
-const RUN_START = '(?:[\'"`>}]\\s?)';
-const RUN_END = '(?:\\s?[\'"`<{])';
+/**
+ * A quotation mark that opens a string: code stands before it. An apostrophe (`Indiana's`) or an inner
+ * quotation (`the "Data last updated" line`) follows a word instead.
+ */
+const OPENING_MARK = '(?<=(?:^|[(\\[{,:=?|&+>]|\\b(?:return|case))\\s?)[\'"`]';
+/** A quotation mark that closes a string: code or the next attribute stands after it, not a word. */
+const CLOSING_MARK = '[\'"`](?=\\s?(?:$|[,;:)\\]}?+>|&]|/>|(?:as const|satisfies)\\b|[\\w:@.-]+=))';
+const RUN_START = `(?:(?:${OPENING_MARK}|[>}])\\s?)`;
+const RUN_END = `(?:\\s?(?:${CLOSING_MARK}|[<{]))`;
 
 const CODE_FILE = /\.(?:ts|astro|vue)$/;
 const MARKDOWN_FILE = /\.md$/;
 /** An Astro template comment. It becomes `{}`, so the text on either side stays two runs. */
 const TEMPLATE_COMMENT = /\{\s*\/\*[\s\S]*?\*\/\s*\}/g;
-const BLOCK_COMMENT = /^[ \t]*\/\*[\s\S]*?\*\//gm;
-const MARKUP_COMMENT = /^[ \t]*<!--[\s\S]*?-->/gm;
+const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
+const MARKUP_COMMENT = /<!--[\s\S]*?-->/g;
 const LINE_COMMENT = /^[ \t]*\/\/.*$/gm;
 const HASH_COMMENT = /^[ \t]*#.*$/gm;
 
@@ -44,8 +57,8 @@ export function isLineBasedSource(sourcePath: string): boolean {
 }
 
 /**
- * Drops whole-line comments: block, // and <!-- --> in .ts/.astro/.vue, and there also template
- * comments; # lines in configuration files. A .md file is returned as it is. Pure.
+ * Drops comments. In .ts/.astro/.vue: block, markup and template comments wherever they stand, and
+ * whole-line // comments. In configuration files: whole # lines. A .md file is returned as it is. Pure.
  */
 export function removeWholeLineComments(source: string, sourcePath: string): string {
   if (isLineBasedSource(sourcePath)) {
@@ -55,16 +68,16 @@ export function removeWholeLineComments(source: string, sourcePath: string): str
     return source;
   }
   return source
+    .replace(LINE_COMMENT, '')
     .replace(TEMPLATE_COMMENT, '{}')
     .replace(BLOCK_COMMENT, '')
-    .replace(MARKUP_COMMENT, '')
-    .replace(LINE_COMMENT, '');
+    .replace(MARKUP_COMMENT, '');
 }
 
 /**
  * True when `source` (comments removed) holds the quote: the whole text run, `<name>` for one
  * interpolation, and a leading or trailing `…` where the source's text goes on. With `lineIsRun`
- * (isLineBasedSource) a whole line counts as a run too. Pure.
+ * (isLineBasedSource) a whole line, or the quoted value after its first word, is a run too. Pure.
  */
 export function sourceContainsQuote(source: string, quoteText: string, lineIsRun = false): boolean {
   const quote = quoteText.replace(WHITESPACE_RUN, ' ').trim();
@@ -81,7 +94,7 @@ export function sourceContainsQuote(source: string, quoteText: string, lineIsRun
   if (new RegExp(wholePattern).test(source.replace(WHITESPACE_RUN, ' '))) {
     return true;
   }
-  const wholeLine = new RegExp(`^${pattern}$`);
+  const wholeLine = new RegExp(`^(?:${pattern}|\\S+ "${pattern}")$`);
   return (
     lineIsRun &&
     source.split('\n').some((line) => wholeLine.test(line.replace(WHITESPACE_RUN, ' ').trim()))

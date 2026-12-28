@@ -62,6 +62,53 @@ describe('sourceContainsQuote', () => {
     );
   });
 
+  it('does not end or start a run at an apostrophe', () => {
+    const source = 'note: "We list Indiana\'s members.",';
+    expect(sourceContainsQuote(source, "We list Indiana's members.")).toBe(true);
+    expect(sourceContainsQuote(source, 'We list Indiana')).toBe(false);
+    expect(sourceContainsQuote(source, 's members.')).toBe(false);
+    expect(sourceContainsQuote("note: 'We list Indiana’s members.',", 'We list Indiana')).toBe(
+      false,
+    );
+    expect(sourceContainsQuote('note: "How the members\' votes count",', 'How the members')).toBe(
+      false,
+    );
+  });
+
+  it('does not take an inner quotation for a run', () => {
+    const source = `text: 'The "Data last updated" line. It says "as is"',`;
+    expect(sourceContainsQuote(source, 'Data last updated')).toBe(false);
+    expect(sourceContainsQuote(source, 'The')).toBe(false);
+    expect(sourceContainsQuote(source, 'as is')).toBe(false);
+    expect(sourceContainsQuote(source, 'The "Data last updated" line. It says "as is"')).toBe(true);
+  });
+
+  it.each([
+    ['a call', "paragraph('Too many lookups')"],
+    ['a conditional', "limited ? 'Too many lookups' : ''"],
+    ['a constant', "const title = 'Too many lookups' as const;"],
+    ['a return', 'return `Too many lookups`;'],
+    ['an attribute before another', '<Page title="Too many lookups" heading="x" />'],
+    ['a last attribute', '<Page title="Too many lookups" />'],
+  ])('finds a string in %s', (_name, source) => {
+    expect(sourceContainsQuote(source, 'Too many lookups')).toBe(true);
+  });
+
+  it('cannot see a sentence lengthened by its neighbour (documented limit)', () => {
+    expect(sourceContainsQuote("title: 'Too many lookups' + ' today',", 'Too many lookups')).toBe(
+      true,
+    );
+    expect(sourceContainsQuote('<p>Too many lookups<b> today</b></p>', 'Too many lookups')).toBe(
+      true,
+    );
+  });
+
+  it('takes the quoted value of a configuration line as a run', () => {
+    const line = `\t+Content-Security-Policy "object-src 'none'"`;
+    expect(sourceContainsQuote(line, "object-src 'none'", true)).toBe(true);
+    expect(sourceContainsQuote(line, "object-src 'none", true)).toBe(false);
+  });
+
   it('takes a whole line as a run only when told to, and never part of a line', () => {
     const quote = 'Referrer-Policy same-origin';
     const source = '\theader {\n\t\tReferrer-Policy  same-origin\n\t}';
@@ -83,13 +130,19 @@ describe('removeWholeLineComments', () => {
   const quote = 'Too many lookups';
 
   it.each([
-    ['a one-line doc comment', "/** 'Too many lookups' */\nconst a = 1;", 'copy.ts'],
-    ['an indented doc block', "  /**\n   * 'Too many lookups'\n   */\n  a: 1,", 'copy.ts'],
-    ['a // line', "  // 'Too many lookups'\n", 'copy.ts'],
-    ['a markup comment', '<!-- "Too many lookups" -->\n<p>x</p>', 'page.astro'],
-    ['a template comment', '<li>\n  {/* "Too many lookups" */}\n  <b>x</b></li>', 'page.astro'],
-    ['a template comment after code', '<li>{/* "Too many lookups" */}</li>', 'page.astro'],
-    ['a # line', "# 'Too many lookups'\nrespond 503", 'Caddyfile'],
+    ['a one-line doc comment', "/** title: 'Too many lookups', */\nconst a = 1;", 'copy.ts'],
+    ['an indented doc block', "  /**\n   * title: 'Too many lookups',\n   */\n  a: 1,", 'copy.ts'],
+    ['a // line', "  // title: 'Too many lookups',\n", 'copy.ts'],
+    ['a markup comment', '<!-- <p>Too many lookups</p> -->\n<p>x</p>', 'page.astro'],
+    [
+      'a template comment',
+      '<li>\n  {/* <p>Too many lookups</p> */}\n  <b>x</b></li>',
+      'page.astro',
+    ],
+    ['a template comment after code', '<li>{/* <p>Too many lookups</p> */}</li>', 'page.astro'],
+    ['an inline block comment', "const a = 1; /* was: 'Too many lookups', */", 'copy.ts'],
+    ['a mid-line markup comment', '<p>x</p> <!-- <b>Too many lookups</b> --> <p>y</p>', 'a.astro'],
+    ['a # line', "# title: 'Too many lookups',\nrespond 503", 'Caddyfile'],
   ])('a sentence only in %s does not count', (_name, source, path) => {
     expect(sourceContainsQuote(source, quote)).toBe(true);
     expect(sourceContainsQuote(removeWholeLineComments(source, path), quote)).toBe(false);
@@ -100,6 +153,16 @@ describe('removeWholeLineComments', () => {
     expect(removeWholeLineComments(source, 'copy.ts')).toBe(
       "const url = 'https://www.congress.gov/';\n\nconst b = 2;",
     );
+  });
+
+  it('joins the text around a markup comment, as a browser does', () => {
+    const source = removeWholeLineComments('<p>Too many<!-- note --> lookups</p>', 'page.astro');
+    expect(sourceContainsQuote(source, 'Too many lookups')).toBe(true);
+  });
+
+  it('is not misled by a comment opener inside a // line', () => {
+    const source = "// globs like src/*\ntitle: 'Too many lookups', /* note */";
+    expect(sourceContainsQuote(removeWholeLineComments(source, 'copy.ts'), quote)).toBe(true);
   });
 
   it('keeps the text on either side of a template comment as two runs', () => {

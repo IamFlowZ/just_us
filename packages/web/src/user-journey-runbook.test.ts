@@ -28,8 +28,8 @@ const CARDS_DIRECTORY = join(REPOSITORY_ROOT, 'kanban/cards');
 
 /** Outcomes the lookup's title maps do not name: the 303 to /lookup, and Caddy's own 503 page. */
 const OUTCOMES_WITHOUT_A_TITLE = ['redirect', 'restarting'] as const;
-/** Far below the real counts; a parser that finds nothing must not pass. */
-const FEWEST_QUOTES = 80;
+/** Exact, so a quote dropped by accident is noticed. Change it when you add or remove a quote. */
+const QUOTE_COUNT = 168;
 const FEWEST_SOURCES = 15;
 const CHECKLIST_TEXT_LIMIT = 45;
 const ACCESSIBILITY_STEP_IDS = ['7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '7.9'];
@@ -91,7 +91,10 @@ describe('user-journey acceptance runbook (M2-27)', () => {
       ),
     );
     expect(failures).toEqual([]);
-    expect(runbook.quotes.length).toBeGreaterThanOrEqual(FEWEST_QUOTES);
+    expect(
+      runbook.quotes.length,
+      `the runbook's expect blocks no longer hold ${QUOTE_COUNT} quotes. If you added or removed some on purpose, set QUOTE_COUNT in user-journey-runbook.test.ts to the new number.`,
+    ).toBe(QUOTE_COUNT);
     expect(sourcePaths.length).toBeGreaterThanOrEqual(FEWEST_SOURCES);
   });
 

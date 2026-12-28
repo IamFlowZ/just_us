@@ -52,6 +52,9 @@ export const RUNBOOK_HEADINGS = {
 } as const;
 
 const EXPECT_INFO = 'expect';
+const ELLIPSIS = '…';
+/** A shorter part of a sentence could match almost anywhere. Placeholders and the `…` do not count. */
+const FEWEST_PARTIAL_QUOTE_CHARACTERS = 12;
 /** Backtick or tilde fences; as in CommonMark, only a tilde fence's info string may hold a backtick. */
 const FENCE = /^(\s*)(`{3,}(?!.*`)|~{3,})(.*)$/;
 const EXPECT_LIKE_INFO = /^expect/i;
@@ -157,8 +160,16 @@ function readExpectBlock(
     fail(blockLine, 'this expect block has no quotes');
   }
   for (const quote of quotes) {
-    if (!LETTER.test(quote.text.replace(PLACEHOLDERS, ''))) {
+    const ownText = quote.text.replace(PLACEHOLDERS, '').replaceAll(ELLIPSIS, '').trim();
+    if (!LETTER.test(ownText)) {
       fail(quote.line, 'this quote has no words of its own');
+    }
+    const isPartial = quote.text.startsWith(ELLIPSIS) || quote.text.endsWith(ELLIPSIS);
+    if (isPartial && ownText.length < FEWEST_PARTIAL_QUOTE_CHARACTERS) {
+      fail(
+        quote.line,
+        `a quote with "${ELLIPSIS}" needs at least ${FEWEST_PARTIAL_QUOTE_CHARACTERS} characters of the source's text`,
+      );
     }
   }
   return quotes;
