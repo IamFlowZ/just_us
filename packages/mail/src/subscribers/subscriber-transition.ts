@@ -17,6 +17,7 @@ export interface SubscriberState {
   readonly status: SubscriberStatus;
   readonly confirmedAt: Date | null;
   readonly suppressionReason: string | null;
+  /** When the stop in `suppressionReason` happened. Without a reason: when the recipient lifted the last one. */
   readonly suppressedAt: Date | null;
 }
 
@@ -36,6 +37,14 @@ function canReactivate(current: SubscriberState, occurredAt: Date): boolean {
     current.suppressionReason === RECIPIENT_UNSUBSCRIBE_REASON &&
     !isBefore(occurredAt, current.suppressedAt)
   );
+}
+
+/**
+ * An unsubscribe the recipient has since taken back at Postmark. Webhooks are not ordered: the retry of an
+ * old unsubscribe can arrive after the reactivation that undid it.
+ */
+function isOlderThanReactivation(current: SubscriberState, occurredAt: Date): boolean {
+  return current.suppressionReason === null && isBefore(occurredAt, current.suppressedAt);
 }
 
 /**
@@ -62,7 +71,11 @@ export function nextSubscriberStatus(
     case 'unsubscribed-by-link':
       return status === 'pending' || status === 'active' ? 'unsubscribed' : null;
     case 'unsubscribed':
-      return !isStale && (status === 'pending' || status === 'active') ? 'unsubscribed' : null;
+      return !isStale &&
+        !isOlderThanReactivation(current, occurredAt) &&
+        (status === 'pending' || status === 'active')
+        ? 'unsubscribed'
+        : null;
     case 'bounced':
       return !isStale && status !== 'bounced' ? 'bounced' : null;
     case 'reactivated-by-recipient':

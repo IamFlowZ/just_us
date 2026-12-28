@@ -10,10 +10,10 @@ export type ApplyDeliveryEventOutcome = 'applied' | 'unchanged' | 'no-subscriber
 
 type SubscriberChange = Partial<typeof subscribers.$inferInsert>;
 
-/** The columns besides `status`: why and when delivery stopped, or that it no longer has. */
+/** The columns besides `status`: why and when delivery stopped, or when the recipient lifted that. */
 function suppressionColumns(event: DeliveryEvent): SubscriberChange {
   if (event.kind === 'reactivated-by-recipient') {
-    return { unsubscribedAt: null, suppressionReason: null, suppressedAt: null };
+    return { unsubscribedAt: null, suppressionReason: null, suppressedAt: event.occurredAt };
   }
   return {
     suppressionReason: event.reason,

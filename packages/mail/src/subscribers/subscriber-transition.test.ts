@@ -113,6 +113,16 @@ describe('nextSubscriberStatus', () => {
     expect(nextSubscriberStatus(never, 'reactivated-by-recipient', AFTER)).toBeNull();
   });
 
+  it('after a reactivation, ignores only an older unsubscribe, never an older bounce or complaint', () => {
+    const reactivated = stateOf('active', { suppressedAt: AFTER });
+    const older = new Date(AFTER.getTime() - 1);
+    expect(nextSubscriberStatus(reactivated, 'unsubscribed', older)).toBeNull();
+    expect(nextSubscriberStatus(reactivated, 'unsubscribed', AFTER)).toBe('unsubscribed');
+    expect(nextSubscriberStatus(reactivated, 'unsubscribed-by-link', older)).toBe('unsubscribed');
+    expect(nextSubscriberStatus(reactivated, 'bounced', older)).toBe('bounced');
+    expect(nextSubscriberStatus(reactivated, 'complained', older)).toBe('complained');
+  });
+
   it('ignores a reactivation that is older than the stop (a late retry)', () => {
     const stoppedLater = stateOf('unsubscribed', {
       suppressedAt: new Date(AFTER.getTime() + 60_000),

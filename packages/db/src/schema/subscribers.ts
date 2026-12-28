@@ -51,7 +51,10 @@ export const subscribers = pgTable(
      * 'ManualSuppression', …); null when nothing at Postmark stopped it (M4-02).
      */
     suppressionReason: text('suppression_reason'),
-    /** When that happened, by Postmark's clock. */
+    /**
+     * When that happened, by Postmark's clock. With no reason: when the recipient lifted the last one, so
+     * that a late retry of the unsubscribe before it can be told from a new one.
+     */
     suppressedAt: timestamptzColumn('suppressed_at'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),

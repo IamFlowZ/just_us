@@ -65,9 +65,19 @@ describe('applyDeliveryEvent', () => {
     expect(await readSubscriber(testDatabase.db, id)).toMatchObject({
       status: 'active',
       suppressionReason: null,
-      suppressedAt: null,
+      suppressedAt: NOW,
       unsubscribedAt: null,
     });
+    // Webhooks are not ordered: a late retry of the undone unsubscribe changes nothing, a new one does.
+    const unsubscribedAt = (occurredAt: Date): DeliveryEvent =>
+      eventOf({ kind: 'unsubscribed', reason: 'ManualSuppression', occurredAt });
+    expect(await applyDeliveryEvent(testDatabase.db, unsubscribedAt(OCCURRED_AT), NOW)).toBe(
+      'unchanged',
+    );
+    expect((await readSubscriber(testDatabase.db, id)).status).toBe('active');
+    const later = new Date(NOW.getTime() + 1);
+    expect(await applyDeliveryEvent(testDatabase.db, unsubscribedAt(later), later)).toBe('applied');
+    expect((await readSubscriber(testDatabase.db, id)).status).toBe('unsubscribed');
   });
 
   it('changes only the subscriber it names', async () => {
