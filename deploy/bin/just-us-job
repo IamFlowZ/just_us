@@ -2,13 +2,15 @@
 # One-shot job in the jobs image (M2-10 §3.9):
 #   just-us-job ingest federal --rate 2000 [--hydrate] | ingest indiana [--full] | qa | migrate | web-role | release-site [--force] [--allow-fallback-origin]
 #   just-us-job fold-page-views <container directory>   (run by just-us-fold-page-views)
+#   just-us-job subscribe-role | sends-reconcile | subscriber-purge   (M4-02; the last two run every night)
+#   just-us-job subscriber-delete   (asks for the address; never pass it as an argument)
 #   just-us-job --mount $JUST_US_RUN_DIR/<name>:/app/digest/<name>[:ro] ... digest <args>   (run by just-us-digest)
-# Runs attached (-T: no TTY, so pino stays JSON); exit codes pass through (federal 3, Indiana 75).
+# Runs attached (-T: no TTY, so pino stays JSON); exit codes pass through (federal 3, Indiana 75, sends-reconcile 3 = findings).
 set -euo pipefail
 # shellcheck source=just-us-lib.sh
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
 
-readonly USAGE="[--mount <host dir>:<container dir>[:ro]]... ingest <args> | qa <args> | migrate | web-role | release-site <args> | fold-page-views <directory> | digest <args>"
+readonly USAGE="[--mount <host dir>:<container dir>[:ro]]... ingest <args> | qa <args> | migrate | web-role | subscribe-role | release-site <args> | fold-page-views <directory> | digest <args> | sends-reconcile | subscriber-purge | subscriber-delete"
 readonly MOUNT_TARGET=/app/digest
 
 # is_allowed_mount <spec>: only a directory below $JUST_US_RUN_DIR, only below /app/digest. Every path segment starts

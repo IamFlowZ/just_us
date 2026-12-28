@@ -241,6 +241,8 @@ export const OUR_UNIT_NAMES = [
   'just-us-qa.timer',
   'just-us-site-release.service',
   'just-us-site-release.timer',
+  'just-us-subscribers.service',
+  'just-us-subscribers.timer',
 ] as const;
 /** With the instances of `just-us-unit-failed@.service` that `OnFailure=just-us-unit-failed@%n.service` starts. */
 const PRINTABLE_UNIT_NAMES: ReadonlySet<string> = new Set(

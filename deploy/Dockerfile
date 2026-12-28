@@ -17,6 +17,7 @@ COPY package.json package-lock.json ./
 COPY packages/db/package.json packages/db/package.json
 COPY packages/geo/package.json packages/geo/package.json
 COPY packages/ingest/package.json packages/ingest/package.json
+COPY packages/mail/package.json packages/mail/package.json
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/web/package.json packages/web/package.json
 

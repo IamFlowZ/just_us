@@ -92,9 +92,11 @@ describe('deploy scripts (M2-10 §3.9)', () => {
       'qa',
       'migrate',
       'web-role',
+      'subscribe-role',
       'release-site',
       'fold-page-views',
       'digest',
+      'sends-reconcile \\| subscriber-purge \\| subscriber-delete',
     ];
     for (const word of words) {
       expect(entrypoint).toMatch(new RegExp(`^  ${word}\\)\\n(.*\\n)*?    exec `, 'm'));
@@ -114,13 +116,15 @@ describe('deploy scripts (M2-10 §3.9)', () => {
     expect(dump).toMatch(/if \[\[ -f "[^"]*\.uploaded" \]\]; then\n\s*rm -f/);
   });
 
-  it('just-us-restore creates the reader role first, refuses an existing database, restores atomically, never drops', () => {
+  it('just-us-restore creates both group roles first, refuses an existing database, restores atomically, never drops', () => {
     const restore = readRepositoryFile('deploy/bin/just-us-restore');
     const roleAt = restore.indexOf('CREATE ROLE justus_web_reader NOLOGIN');
     const refuseAt = restore.indexOf('if database_exists "$target_database"; then');
     expect(refuseAt).toBeGreaterThan(-1);
     expect(roleAt).toBeGreaterThan(refuseAt);
-    expect(restore.indexOf('createdb -U justus')).toBeGreaterThan(roleAt);
+    const writerRoleAt = restore.indexOf('CREATE ROLE justus_subscriber_writer NOLOGIN');
+    expect(writerRoleAt).toBeGreaterThan(roleAt);
+    expect(restore.indexOf('createdb -U justus')).toBeGreaterThan(writerRoleAt);
     expect(restore).toContain('--exit-on-error');
     expect(restore).toContain('--single-transaction');
     // dropdb appears only inside the message telling the operator what to run.
@@ -129,10 +133,11 @@ describe('deploy scripts (M2-10 §3.9)', () => {
 
   it('just-us-write-secrets reads keys without echo and never prints them', () => {
     const secrets = readRepositoryFile('deploy/bin/just-us-write-secrets');
-    expect(secrets.match(/read -r -s -p/g)).toHaveLength(2);
+    expect(secrets.match(/read -r -s -p/g)).toHaveLength(3);
+    expect(secrets).not.toMatch(/read (?!-r -s -p)/);
     expect(secrets).toContain('umask 077');
     expect(secrets).not.toMatch(
-      /log "[^"]*\$(congress_key|openstates_key|owner_password|web_password)/,
+      /log "[^"]*\$(congress_key|openstates_key|owner_password|web_password|token|webhook_password|subscribe_password|subscribe_url|form_secret|mail_lines)/,
     );
   });
 

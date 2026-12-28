@@ -1,0 +1,22 @@
+{
+  "kind": "documentation example",
+  "source": "https://postmarkapp.com/developer/webhooks/subscription-change-webhook",
+  "fetchedOn": "2026-12-28",
+  "note": "Addresses in the documentation were replaced with resident@example.invalid.",
+  "body": {
+    "RecordType": "SubscriptionChange",
+    "MessageID": "883953f4-6105-42a2-a16a-77a8eac79483",
+    "ServerID": 23,
+    "MessageStream": "outbound",
+    "ChangedAt": "2026-11-05T16:33:54.9070259Z",
+    "Recipient": "resident@example.invalid",
+    "Origin": "Recipient",
+    "SuppressSending": true,
+    "SuppressionReason": "HardBounce",
+    "Tag": "welcome-email",
+    "Metadata": {
+      "PropA": "some value",
+      "PropB": "some value"
+    }
+  }
+}

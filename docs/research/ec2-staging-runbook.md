@@ -69,7 +69,7 @@ by any process using the same key.
 7. SSM session: `sudo just-us-deploy <sha> --restore-from seed/<file>.dump`. It converges, builds both images, restores
    (`just-us-restore`: reader role first, refuses an existing database, `pg_restore --exit-on-error
    --single-transaction`), migrates, creates the web role from a SCRAM verifier, forces a release, smoke-checks and
-   enables the eight timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
+   enables the nine timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
 8. Acceptance: section 5.
 
 ## 4. TLS

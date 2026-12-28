@@ -14,5 +14,10 @@
     "scripts/**/*.ts",
     "src/components/lookup/lookup-form-validation.ts"
   ],
-  "references": [{ "path": "../shared" }, { "path": "../db" }, { "path": "../geo" }]
+  "references": [
+    { "path": "../shared" },
+    { "path": "../db" },
+    { "path": "../geo" },
+    { "path": "../mail" }
+  ]
 }

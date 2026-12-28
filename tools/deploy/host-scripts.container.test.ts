@@ -596,6 +596,184 @@ STUB
         expect(output).toMatch(/both keys are required/);
         expect(output).not.toMatch(/jobs\.env/);
       });
+
+      const TOKEN = 'synthetic-token-0000-1111';
+      const firstRun = `${stubOpenssl}
+        printf 'OLDCONGRESS\\nOLDSTATES\\n' | bash ${writeSecrets} >/dev/null 2>&1`;
+
+      it('--add-mail: adds the lines to both files, 0600, and prints only the webhook login (M4-02)', () => {
+        const { output } = inContainer(`${firstRun}
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/tmp/out 2>/tmp/err; echo "add=$?"
+        value() { sed -n "s/^$2=//p" "/tmp/cfg/$1.env"; }
+        cat /tmp/out /tmp/err > /tmp/all
+        echo "token-printed=$(grep -c '${TOKEN}' /tmp/all)"
+        echo "form-secret-printed=$(grep -c "$(value web SUBSCRIBE_FORM_SECRET)" /tmp/all)"
+        echo "database-url-printed=$(grep -c 'postgres://' /tmp/all)"
+        echo "webhook-password-printed=$(grep -c "$(value web POSTMARK_WEBHOOK_PASSWORD)" /tmp/out)"
+        [ "$(value web SUBSCRIBE_DATABASE_URL)" = "$(value jobs SUBSCRIBE_DATABASE_URL)" ] && echo same-url
+        echo "web=$(cut -d= -f1 /tmp/cfg/web.env | tr '\\n' ' ')"
+        echo "jobs=$(cut -d= -f1 /tmp/cfg/jobs.env | tr '\\n' ' ')"
+        stat -c '%a %n' /tmp/cfg/*
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "again=$?"; cat /tmp/err
+        printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys >/dev/null 2>&1; echo "rotate=$?"
+        echo "rotated=$(cut -d= -f1 /tmp/cfg/jobs.env | tr '\\n' ' ')"
+        echo "token-kept=$(grep -c '^POSTMARK_SERVER_TOKEN=${TOKEN}$' /tmp/cfg/jobs.env)"`);
+        expect(output).toContain('add=0');
+        expect(output).toContain('token-printed=0');
+        expect(output).toContain('form-secret-printed=0');
+        expect(output).toContain('database-url-printed=0');
+        expect(output).toContain('webhook-password-printed=1');
+        expect(output).toContain('same-url');
+        expect(output).toContain(
+          'web=WEB_DATABASE_URL LOG_LEVEL POSTMARK_SERVER_TOKEN POSTMARK_WEBHOOK_USERNAME POSTMARK_WEBHOOK_PASSWORD SUBSCRIBE_DATABASE_URL SUBSCRIBE_FORM_SECRET ',
+        );
+        const jobsNames =
+          'DATABASE_URL WEB_DATABASE_URL CONGRESS_API_KEY OPENSTATES_API_KEY ANTHROPIC_API_KEY LOG_LEVEL POSTMARK_SERVER_TOKEN SUBSCRIBE_DATABASE_URL POSTMARK_BROADCAST_STREAM ';
+        expect(output).toContain(`jobs=${jobsNames}`);
+        // Exactly the three files, all private: no candidate file is left behind.
+        expect(output.match(/^\d+ \/tmp\/cfg\/.*$/gm)).toEqual([
+          '600 /tmp/cfg/jobs.env',
+          '600 /tmp/cfg/postgres.env',
+          '600 /tmp/cfg/web.env',
+        ]);
+        expect(output).toContain('again=1');
+        expect(output).toMatch(/already has mail settings/);
+        expect(output).toContain('rotate=0');
+        expect(output).toContain(`rotated=${jobsNames}`);
+        expect(output).toContain('token-kept=1');
+      });
+
+      it.each(['web', 'jobs'])(
+        '--add-mail: when %s.env cannot be replaced, no login is shown and the same command finishes the job',
+        (failing) => {
+          const { output } = inContainer(`${firstRun}
+        printf '#!/bin/bash\\nfor last; do :; done\\ncase "$last" in */${failing}.env) exit 1 ;; esac\\nexec /bin/mv "$@"\\n' > /stub/mv; chmod +x /stub/mv
+        cp /tmp/cfg/jobs.env /tmp/jobs.before
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/tmp/out 2>&1; echo "failed=$?"
+        echo "login-shown=$(grep -c '^password:' /tmp/out)"
+        cmp /tmp/jobs.before /tmp/cfg/jobs.env && echo jobs-untouched
+        echo "files=$(ls /tmp/cfg | tr '\\n' ' ')"
+        rm /stub/mv
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/tmp/out 2>&1; echo "rerun=$?"
+        value() { sed -n "s/^$2=//p" "/tmp/cfg/$1.env"; }
+        echo "login-shown-after=$(grep -c "^password:  $(value web POSTMARK_WEBHOOK_PASSWORD)$" /tmp/out)"
+        [ "$(value web SUBSCRIBE_DATABASE_URL)" = "$(value jobs SUBSCRIBE_DATABASE_URL)" ] && echo same-url
+        echo "tokens=$(cat /tmp/cfg/web.env /tmp/cfg/jobs.env | grep -c '^POSTMARK_SERVER_TOKEN=')"
+        stat -c '%a %n' /tmp/cfg/*`);
+          expect(output).toContain('failed=1');
+          expect(output).toContain('login-shown=0');
+          expect(output).toContain('jobs-untouched');
+          expect(output).toContain('files=jobs.env postgres.env web.env ');
+          expect(output).toContain('rerun=0');
+          expect(output).toContain('login-shown-after=1');
+          expect(output).toContain('same-url');
+          expect(output).toContain('tokens=2');
+          expect(output.match(/^600 /gm)).toHaveLength(3);
+        },
+      );
+
+      it('--rotate-keys: when jobs.env cannot be replaced, it is untouched and nothing is left behind', () => {
+        const { output } = inContainer(`${firstRun}
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>&1
+        cp /tmp/cfg/jobs.env /tmp/jobs.before
+        printf '#!/bin/bash\\nexit 1\\n' > /stub/mv; chmod +x /stub/mv
+        printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys >/dev/null 2>&1; echo "failed=$?"
+        cmp /tmp/jobs.before /tmp/cfg/jobs.env && echo jobs-untouched
+        echo "files=$(ls /tmp/cfg | tr '\\n' ' ')"
+        rm /stub/mv
+        printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys >/dev/null 2>&1; echo "rerun=$?"
+        echo "rotated=$(grep -c '^CONGRESS_API_KEY=NEWCONGRESS$' /tmp/cfg/jobs.env)"
+        echo "token-kept=$(grep -c '^POSTMARK_SERVER_TOKEN=${TOKEN}$' /tmp/cfg/jobs.env)"
+        stat -c '%a %n' /tmp/cfg/jobs.env`);
+        expect(output).toContain('failed=1');
+        expect(output).toContain('jobs-untouched');
+        expect(output).toContain('files=jobs.env postgres.env web.env ');
+        expect(output).toContain('rerun=0');
+        expect(output).toContain('rotated=1');
+        expect(output).toContain('token-kept=1');
+        expect(output).toContain('600 /tmp/cfg/jobs.env');
+      });
+
+      it('--add-mail refuses what is not a token, or a box without env files, and writes nothing', () => {
+        const { output } = inContainer(`${stubOpenssl}
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "missing=$?"; cat /tmp/err
+        printf 'A\\nB\\n' | bash ${writeSecrets} >/dev/null 2>&1
+        printf 'not a token\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "bad=$?"; cat /tmp/err
+        echo "lines=$(cat /tmp/cfg/*.env | grep -c '^POSTMARK')"`);
+        expect(output).toContain('missing=1');
+        expect(output).toContain('is missing');
+        expect(output).toContain('bad=1');
+        expect(output).not.toContain('not a token');
+        expect(output).toContain('lines=0');
+      });
+    });
+
+    describe('just-us-write-secrets: mail and rotation, repeated (M4-02 tester)', () => {
+      const writeSecrets = '/repo/deploy/bin/just-us-write-secrets';
+      const setup = `
+        printf '#!/bin/bash\\nhead -c 24 /dev/urandom | od -An -tx1 | tr -d " \\\\n"\\n' > /stub/openssl; chmod +x /stub/openssl
+        printf 'OLDCONGRESS\\nOLDSTATES\\n' | bash ${writeSecrets} >/dev/null 2>&1`;
+      const addMail = `printf 'synthetic-token-0000-2222\\n' | bash ${writeSecrets} --add-mail`;
+      const rotate = `printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys`;
+
+      it('two rotations after --add-mail keep every mail value once, and web.env byte for byte', () => {
+        const { output } = inContainer(`${setup}
+        ${addMail} >/dev/null 2>&1
+        cp /tmp/cfg/web.env /tmp/web.before
+        grep -E '^(POSTMARK|SUBSCRIBE)_' /tmp/cfg/jobs.env > /tmp/mail.before
+        ${rotate} >/tmp/out 2>&1; ${rotate} >>/tmp/out 2>&1; echo "rotate=$?"
+        grep -E '^(POSTMARK|SUBSCRIBE)_' /tmp/cfg/jobs.env > /tmp/mail.after
+        cmp /tmp/mail.before /tmp/mail.after && echo mail-same
+        cmp /tmp/web.before /tmp/cfg/web.env && echo web-same
+        echo "mail-lines=$(wc -l < /tmp/mail.after)"
+        echo "secrets-printed=$(grep -c 'synthetic-token\\|postgres://' /tmp/out)"
+        stat -c '%a %n' /tmp/cfg/*
+        ${addMail} >/dev/null 2>&1; echo "again=$?"`);
+        expect(output).toContain('rotate=0');
+        expect(output).toContain('mail-same');
+        expect(output).toContain('web-same');
+        expect(output).toContain('mail-lines=3');
+        expect(output).toContain('secrets-printed=0');
+        expect(output).toContain('600 /tmp/cfg/jobs.env');
+        expect(output).toContain('again=1');
+      });
+
+      it('rotation on a box without mail adds no mail line, and --add-mail still works after it', () => {
+        const { output } = inContainer(`${setup}
+        ${rotate} >/dev/null 2>&1; echo "rotate=$?"
+        echo "before=$(cat /tmp/cfg/*.env | grep -cE '^(POSTMARK|SUBSCRIBE)_|^$')"
+        ${addMail} >/dev/null 2>&1; echo "add=$?"
+        echo "rotated-key=$(grep -c '^CONGRESS_API_KEY=NEWCONGRESS$' /tmp/cfg/jobs.env)"`);
+        expect(output).toContain('rotate=0');
+        expect(output).toContain('before=0');
+        expect(output).toContain('add=0');
+        expect(output).toContain('rotated-key=1');
+      });
+
+      it('blank mail lines copied from the examples are replaced, not duplicated', () => {
+        const { output } = inContainer(`${setup}
+        echo 'POSTMARK_SERVER_TOKEN=' >> /tmp/cfg/web.env
+        echo 'POSTMARK_SERVER_TOKEN=' >> /tmp/cfg/jobs.env
+        ${addMail} >/dev/null 2>&1; echo "add=$?"
+        echo "web=$(grep -c '^POSTMARK_SERVER_TOKEN=' /tmp/cfg/web.env)"
+        echo "jobs=$(grep -c '^POSTMARK_SERVER_TOKEN=' /tmp/cfg/jobs.env)"`);
+        expect(output).toContain('add=0');
+        expect(output).toContain('web=1');
+        expect(output).toContain('jobs=1');
+      });
+    });
+
+    describe('subscribe_role_is_configured (M4-02)', () => {
+      it.each([
+        ['', 'no'],
+        ['SUBSCRIBE_DATABASE_URL=', 'no'],
+        ['SUBSCRIBE_DATABASE_URL=postgres://x', 'yes'],
+      ])('jobs.env with "%s": %s', (line, answer) => {
+        const { output } = inContainer(`
+        echo '${line}' > /tmp/cfg/jobs.env
+        ( . /repo/deploy/bin/just-us-lib.sh; if subscribe_role_is_configured; then echo answer=yes; else echo answer=no; fi )`);
+        expect(output).toContain(`answer=${answer}`);
+      });
     });
 
     describe('install.sh', () => {

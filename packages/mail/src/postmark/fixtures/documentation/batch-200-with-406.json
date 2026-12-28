@@ -1,0 +1,19 @@
+{
+  "kind": "documentation example",
+  "source": "https://postmarkapp.com/developer/api/email-api",
+  "fetchedOn": "2026-12-28",
+  "note": "Addresses in the documentation were replaced with resident@example.invalid.",
+  "body": [
+    {
+      "ErrorCode": 0,
+      "Message": "OK",
+      "MessageID": "b7bc2f4a-e38e-4336-af7d-e6c392c2f817",
+      "SubmittedAt": "2010-11-26T12:01:05.1794748-05:00",
+      "To": "resident@example.invalid"
+    },
+    {
+      "ErrorCode": 406,
+      "Message": "You tried to send to a recipient that has been marked as inactive. Found inactive addresses: resident@example.invalid. Inactive recipients are ones that have generated a hard bounce, a spam complaint, or a manual suppression. "
+    }
+  ]
+}

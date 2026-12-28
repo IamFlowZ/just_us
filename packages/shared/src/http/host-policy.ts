@@ -96,6 +96,8 @@ export const KNOWN_HOSTS = {
   gitHubApi: 'api.github.com',
   /** Raw files of a GitHub repository at a pinned commit (M2-17). */
   gitHubRaw: 'raw.githubusercontent.com',
+  /** Outgoing mail (M4-02). */
+  postmark: 'api.postmarkapp.com',
 } as const;
 
 /** One of the {@link KNOWN_HOSTS} hostnames. */
@@ -114,6 +116,9 @@ export const GITHUB_ANONYMOUS_REQUESTS_PER_HOUR = 60;
 /** For hosts without a published limit (senate.gov, clerk.house.gov, Census, GitHub Pages, S3). */
 export const POLITE_REQUESTS_PER_SECOND = 2;
 
+/** Postmark documents no limit. Five a second sends 1,000 digests in under four minutes (M4-02). */
+export const POSTMARK_REQUESTS_PER_SECOND = 5;
+
 const API_DATA_GOV_BURST = 10;
 /**
  * 1, not 2 (M1-12, adopting M1-13 R1): Open States counts in fixed minutes of its own clock, and a
@@ -124,6 +129,8 @@ const OPENSTATES_BURST = 1;
 const POLITE_BURST = 2;
 /** The two directory listings of one term-history run may go out back to back. */
 const GITHUB_API_BURST = 2;
+const POSTMARK_BURST = 5;
+const POSTMARK_TIMEOUT_MS = 15 * MILLISECONDS_PER_SECOND;
 const DEFAULT_TIMEOUT_MS = 30 * MILLISECONDS_PER_SECOND;
 const OPENSTATES_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // per_page 20 → multi-MB pages
 const LARGE_FILE_TIMEOUT_MS = 60 * MILLISECONDS_PER_SECOND; // legislators-current.json is 1.4 MB
@@ -222,6 +229,14 @@ export const DEFAULT_HOST_POLICIES: Readonly<Record<KnownHost, HostPolicy>> = Ob
     rateLimit: POLITE_RATE_LIMIT,
     logQueryString: true,
     captureBodyPreview: true,
+  }),
+  // Requests and refusals carry subscribers' e-mail addresses: never log a query or a body (M4-02).
+  [KNOWN_HOSTS.postmark]: Object.freeze({
+    ...DEFAULT_HOST_POLICY,
+    rateLimit: perSecond(POSTMARK_REQUESTS_PER_SECOND, POSTMARK_BURST),
+    timeoutMs: POSTMARK_TIMEOUT_MS,
+    logQueryString: false,
+    captureBodyPreview: false,
   }),
 });
 

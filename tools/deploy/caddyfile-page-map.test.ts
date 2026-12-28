@@ -98,6 +98,8 @@ describe('the Caddyfile page map (M2-25)', () => {
     ['/robots.txt', 'robots', ''],
     ['/legislators/Andre Carson', 'other', ''],
     ['//', 'other', ''],
+    // The webhook has no type of its own: it is counted as `other`, without its path (M4-02).
+    ['/hooks/postmark', 'other', ''],
   ])('%s is %s', (path, type, pagePath) => {
     expect(classify(path)).toEqual({ type, path: pagePath });
   });

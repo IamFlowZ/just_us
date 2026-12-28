@@ -4,7 +4,16 @@
  * its own card and consent copy.
  */
 import { sql } from 'drizzle-orm';
-import { date, pgTable, primaryKey, text, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  pgTable,
+  primaryKey,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import {
   createdAtColumn,
   removedAtColumn,
@@ -37,6 +46,16 @@ export const subscribers = pgTable(
     districtCycle: text('district_cycle'),
     /** 'exact' | 'non_exact': a quality signal, not a location. */
     geocodeMatchType: text('geocode_match_type'),
+    /**
+     * Postmark's word for why it stopped delivering ('HardBounce', 'SpamComplaint',
+     * 'ManualSuppression', …); null when nothing at Postmark stopped it (M4-02).
+     */
+    suppressionReason: text('suppression_reason'),
+    /**
+     * When that happened, by Postmark's clock. With no reason: when the recipient lifted the last one, so
+     * that a late retry of the unsubscribe before it can be told from a new one.
+     */
+    suppressedAt: timestamptzColumn('suppressed_at'),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },
@@ -71,19 +90,36 @@ export const subscriberDistricts = pgTable(
 export type SubscriberDistrict = typeof subscriberDistricts.$inferSelect;
 export type SubscriberDistrictInsert = typeof subscriberDistricts.$inferInsert;
 
+/** `districts` rows of one Indiana subscriber: both US senators share one district. */
+export const DISTRICTS_PER_SUBSCRIBER = 4;
+
 /** A hashed, expiring magic-link token that confirms or manages a subscription. */
-export const magicLinkTokens = pgTable('magic_link_tokens', {
-  id: surrogateKeyColumn(),
-  subscriberId: uuid('subscriber_id')
-    .notNull()
-    .references(() => subscribers.id, { onDelete: 'cascade' }),
-  /** sha256 of the token; the token itself exists only in the email. */
-  tokenHash: text('token_hash').notNull().unique(),
-  purpose: tokenPurposeEnum('purpose').notNull(),
-  expiresAt: timestamptzColumn('expires_at').notNull(),
-  usedAt: timestamptzColumn('used_at'),
-  createdAt: createdAtColumn(),
-});
+export const magicLinkTokens = pgTable(
+  'magic_link_tokens',
+  {
+    id: surrogateKeyColumn(),
+    subscriberId: uuid('subscriber_id')
+      .notNull()
+      .references(() => subscribers.id, { onDelete: 'cascade' }),
+    /** sha256 of the token; the token itself exists only in the email. */
+    tokenHash: text('token_hash').notNull().unique(),
+    purpose: tokenPurposeEnum('purpose').notNull(),
+    expiresAt: timestamptzColumn('expires_at').notNull(),
+    usedAt: timestamptzColumn('used_at'),
+    /** What confirming subscribes to: exactly four districts.id values for 'confirm' (M4-01). */
+    districtIds: uuid('district_ids').array(),
+    /** The map cycle of those districts. */
+    districtCycle: text('district_cycle'),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    // cardinality(NULL) is NULL and a CHECK passes on NULL, hence the explicit IS NOT NULL.
+    check(
+      'magic_link_tokens_confirm_has_districts',
+      sql`${table.purpose} <> 'confirm' or (${table.districtIds} is not null and cardinality(${table.districtIds}) = ${sql.raw(String(DISTRICTS_PER_SUBSCRIBER))} and ${table.districtCycle} is not null)`,
+    ),
+  ],
+);
 
 export type MagicLinkToken = typeof magicLinkTokens.$inferSelect;
 export type MagicLinkTokenInsert = typeof magicLinkTokens.$inferInsert;
@@ -120,13 +156,15 @@ export const sends = pgTable(
       .notNull()
       .references(() => subscribers.id, { onDelete: 'cascade' }),
     status: sendStatusEnum('status').notNull().default('queued'),
-    /** 'nothing_significant' | 'unconfirmed' | ... */
+    /** 'nothing_significant' | 'not_active' | ... */
     skipReason: text('skip_reason'),
     /** 'postmark' | 'resend' */
     provider: text('provider'),
     providerMessageId: text('provider_message_id'),
     contentSha256: text('content_sha256'),
     queuedAt: timestamptzColumn('queued_at').notNull().defaultNow(),
+    /** When a run last took the row to send it. Set on every `unknown` row: the reconcile waits from here. */
+    claimedAt: timestamptzColumn('claimed_at'),
     sentAt: timestamptzColumn('sent_at'),
     deliveredAt: timestamptzColumn('delivered_at'),
     error: text('error'),

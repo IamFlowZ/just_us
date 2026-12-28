@@ -53,6 +53,8 @@ describe('assertReadOnlyRole', () => {
       writableTables: [],
       writableSequences: [],
       readablePrivateTables: [],
+      deletableTables: [],
+      ownsObjects: false,
     });
     expect(findReadOnlyViolations(report)).toEqual([]);
   });

@@ -592,6 +592,11 @@ first visitor. The lookup keeps its read-only pool and `assertReadOnlyRole` unch
 5. Settle the unverified points with `mailtest@` and Postmark's bounce-testing address: the real 200 and 406, a real
    Bounce webhook, the message search by tag, whether suppressions are per stream, `pm:unsubscribe` in a text body,
    and that DKIM's `h=` covers `List-Unsubscribe` and `List-Unsubscribe-Post`. Record the fixtures (§8.2).
+   Once `GET /messages/outbound` filtered by a real send's tag has returned exactly that message, and the same search
+   with a tag that was never used has returned 200 with `TotalCount` 0, set `POSTMARK_SEARCH_VERIFIED=true` in
+   `/etc/just-us/jobs.env`; until then `sends-reconcile` reports the sends it cannot find (exit 3) and marks none of
+   them failed. The search must use the parameters in `MESSAGE_SEARCH` (`packages/mail/src/postmark/postmark-api.ts`);
+   if the real path or reply differs, change the code before setting the flag.
 6. Run `sudo just-us-job sends-reconcile` and expect exit 0.
 
 Rollback: remove the mail lines from `web.env` and restart web. Migration 0007 only adds, so it stays.
@@ -599,3 +604,23 @@ Rollback: remove the mail lines from `web.env` and restart web. Migration 0007 o
 ### 11.3 For the orchestrator
 
 CLAUDE.md: stack line "Email: Postmark"; repo map `packages/mail`; commands `just subscribe-role`; `web.env` keys.
+
+## Amendments at review (2026-12-28)
+
+- §3.1/§4.1/§4.2: `sends.claimed_at` set by `claimSend`; the settle window and the settling UPDATE both use it, so a row
+  re-claimed during a reconcile is never settled by that run.
+- §4.2 evidence rule: `failed` only when the search answered 200 with `TotalCount === 0` after the window;
+  `TotalCount > 0` with an empty page is `MailProviderContractError`; 4xx/5xx/timeouts leave `unknown`. The search
+  endpoint is unverified until rollout step 5: `isMessageSearchVerified` is a required parameter, the job passes
+  `POSTMARK_SEARCH_VERIFIED` (default false), and while false unfound rows stay `unknown` and the job exits 3.
+- §4.3: 422 logs at warn; no application rate limit on the webhook (allowlist + password); `MAIL_ENV_PARTIAL` names
+  missing keys, never values; unknown `RecordType` is logged when it matches `^[A-Za-z]{1,32}$`, else `other`.
+- §5: a recipient-initiated reactivation stores its time on the active row (`suppressed_at`, null reason); an older
+  unsubscribe arriving later is ignored; older bounces and complaints still apply; `complained` stays terminal.
+- §7.2: the writer-role check runs at deploy and first use (SELECT, INSERT, UPDATE separately; no DELETE/TRUNCATE).
+- `magic_link_tokens.district_ids` is exactly 4 (both senators share a district).
+- Purge of never-confirmed rows and `subscriber-delete` (stdin) ship here, not in M4-01.
+- `just-us-write-secrets --add-mail` and `--rotate-keys` build candidates and rename; `jobs.env` is the "mail set up"
+  marker.
+- Fixtures: documentation examples and labelled synthetic cases; recorded ones after rollout step 5 (AC1 stays open).
+- The operator digest's unit allowlist gains `just-us-subscribers.{service,timer}`; nine timers.

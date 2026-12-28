@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6, M2-25 S15): every check prints PASS or
+# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6, M2-25 S15, M4-02 webhook): every check prints PASS or
 # FAIL; exit 1 if any failed. Runs on the box and on laptops (bash 3.2, BSD tools).
 # Page URLs come from the release directory itself: the first legislator, bill and vote page built.
 set -euo pipefail
@@ -251,6 +251,14 @@ if [[ "$status" == "200" && "$cache" == *no-store* ]]; then
   pass "lookup (no-match address): 200 no-store"
 else
   fail "lookup (no-match address): status $status, cache-control '$cache'"
+fi
+
+# M4-02: the webhook answers Postmark's addresses only. This host is not one, so Caddy answers 404, mail or no mail.
+status="$(request webhook -X POST -H 'Content-Type: application/json' --data '{}' "$base_url/hooks/postmark")"
+if [[ "$status" == "404" ]]; then
+  pass "POST /hooks/postmark from another address: 404"
+else
+  fail "POST /hooks/postmark from another address: status $status"
 fi
 
 # S15 (M2-25): text typed into a path, or sent with another Host, reaches neither a log nor page_views_daily.

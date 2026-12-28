@@ -5,7 +5,7 @@ set -euo pipefail
 readonly NODE_TS=(node --conditions=development --import tsx)
 
 usage() {
-  echo "usage: entrypoint.sh ingest <args> | qa <args> | migrate | web-role | release-site <args> | fold-page-views <directory> | digest <args>" >&2
+  echo "usage: entrypoint.sh ingest <args> | qa <args> | migrate | web-role | subscribe-role | release-site <args> | fold-page-views <directory> | digest <args> | sends-reconcile | subscriber-purge | subscriber-delete" >&2
   exit 2
 }
 
@@ -29,6 +29,10 @@ case "$word" in
     [[ $# -eq 0 ]] || usage
     exec "${NODE_TS[@]}" packages/web/scripts/create-web-role.ts
     ;;
+  subscribe-role)
+    [[ $# -eq 0 ]] || usage
+    exec "${NODE_TS[@]}" packages/web/scripts/create-subscribe-role.ts
+    ;;
   release-site)
     exec "${NODE_TS[@]}" packages/web/scripts/release-site.ts "$@"
     ;;
@@ -37,6 +41,12 @@ case "$word" in
     ;;
   digest)
     exec "${NODE_TS[@]}" packages/ingest/src/cli.ts digest "$@"
+    ;;
+  # No arguments: subscriber-delete reads the address from standard input, so that it is in no process list
+  # or shell history (M4-01 §4.5).
+  sends-reconcile | subscriber-purge | subscriber-delete)
+    [[ $# -eq 0 ]] || usage
+    exec "${NODE_TS[@]}" packages/mail/src/cli.ts "$word"
     ;;
   *)
     usage

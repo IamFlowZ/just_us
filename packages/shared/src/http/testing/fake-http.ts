@@ -61,6 +61,8 @@ export interface RecordedCall {
   readonly method: string;
   readonly headers: Headers;
   readonly redirect: RequestInit['redirect'];
+  /** The request body as passed to fetch; null when none was sent. */
+  readonly body: RequestInit['body'];
   /** Date.now() when the call was made (fake timers make this deterministic). */
   readonly at: number;
 }
@@ -81,6 +83,7 @@ export function scriptedFetch(steps: readonly FetchStep[]): ScriptedFetch {
       method: init.method ?? 'GET',
       headers: new Headers(init.headers),
       redirect: init.redirect,
+      body: init.body ?? null,
       at: Date.now(),
     });
     if (step === undefined) {

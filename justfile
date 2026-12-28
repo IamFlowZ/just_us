@@ -225,6 +225,10 @@ web-build:
 web-role:
     {{node_ts}} packages/web/scripts/create-web-role.ts
 
+# Create or update the login role named in SUBSCRIBE_DATABASE_URL and check its rights (runs as DATABASE_URL's owner)
+subscribe-role:
+    {{node_ts}} packages/web/scripts/create-subscribe-role.ts
+
 # Regenerate packages/web/src/styles/tokens.css from design-tokens.ts
 web-tokens:
     {{node_ts}} packages/web/scripts/write-tokens-css.ts

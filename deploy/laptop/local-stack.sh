@@ -33,14 +33,15 @@ write_local_config() {
       SITE_ORIGIN=https://example.invalid DUMPS_BUCKET= >"$JUST_US_HOST_ENV"
   fi
   if [[ ! -f "$JUST_US_CONFIG_DIR/jobs.env" ]]; then
-    local owner_password web_password
+    local owner_password web_password subscribe_password
     owner_password="$(openssl rand -hex 24)"
     web_password="$(openssl rand -hex 24)"
+    subscribe_password="$(openssl rand -hex 24)"
     (
       umask 077
       printf 'POSTGRES_PASSWORD=%s\n' "$owner_password" >"$JUST_US_CONFIG_DIR/postgres.env"
-      printf 'DATABASE_URL=postgres://justus:%s@postgres:5432/justus_production\nWEB_DATABASE_URL=postgres://justus_web:%s@postgres:5432/justus_production\nCONGRESS_API_KEY=\nOPENSTATES_API_KEY=\nANTHROPIC_API_KEY=\nLOG_LEVEL=info\n' \
-        "$owner_password" "$web_password" >"$JUST_US_CONFIG_DIR/jobs.env"
+      printf 'DATABASE_URL=postgres://justus:%s@postgres:5432/justus_production\nWEB_DATABASE_URL=postgres://justus_web:%s@postgres:5432/justus_production\nCONGRESS_API_KEY=\nOPENSTATES_API_KEY=\nANTHROPIC_API_KEY=\nLOG_LEVEL=info\nSUBSCRIBE_DATABASE_URL=postgres://justus_subscriber:%s@postgres:5432/justus_production\n' \
+        "$owner_password" "$web_password" "$subscribe_password" >"$JUST_US_CONFIG_DIR/jobs.env"
       printf 'WEB_DATABASE_URL=postgres://justus_web:%s@postgres:5432/justus_production\nLOG_LEVEL=info\n' \
         "$web_password" >"$JUST_US_CONFIG_DIR/web.env"
     )
@@ -78,6 +79,11 @@ up() {
     "$JUST_US_BIN_DIR/just-us-job" web-role
   else
     "$JUST_US_BIN_DIR/just-us-restore" "$dump"
+  fi
+  # The login only, as a rehearsal: without a Postmark token mail stays off here. A jobs.env from before M4-02
+  # has no URL for it.
+  if subscribe_role_is_configured; then
+    "$JUST_US_BIN_DIR/just-us-job" subscribe-role
   fi
   local restore_done=$SECONDS
   # The laptop has no public origin (host.env sets SITE_ORIGIN to the example.invalid fallback).

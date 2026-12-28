@@ -1,0 +1,28 @@
+{
+  "name": "@just-us/mail",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mail sender (Postmark), subscriber status rules, the sends ledger, and the subscriber jobs.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "development": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@just-us/db": "0.0.0",
+    "@just-us/shared": "0.0.0",
+    "drizzle-orm": "^0.45.3",
+    "zod": "^4.6.5"
+  }
+}

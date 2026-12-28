@@ -75,6 +75,8 @@ export const SEND_STATUSES = [
   'bounced',
   'complained',
   'failed',
+  // The request left and no answer came back: Postmark may have accepted it. Never sent again (M4-02).
+  'unknown',
   'skipped',
 ] as const;
 export type SendStatus = (typeof SEND_STATUSES)[number];

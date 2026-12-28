@@ -1,0 +1,17 @@
+# M4-02 §4.2. Installed by deploy/install/install.sh.
+[Unit]
+Description=just us: purge unconfirmed subscribers, then reconcile sends with Postmark
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+OnFailure=just-us-unit-failed@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/just-us/host.env
+# The purge first: it must not depend on Postmark answering. Both do nothing while mail is not set up.
+ExecStart=/srv/just-us/bin/just-us-job subscriber-purge
+ExecStart=/srv/just-us/bin/just-us-job sends-reconcile
+TimeoutStartSec=30min
+TimeoutStopSec=90
+# 3 = findings: fails the unit, so OnFailure records it.

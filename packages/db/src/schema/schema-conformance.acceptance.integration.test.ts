@@ -538,6 +538,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'districts_resolved_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'district_cycle', dataType: 'text', nullable: true },
       { name: 'geocode_match_type', dataType: 'text', nullable: true },
+      { name: 'suppression_reason', dataType: 'text', nullable: true },
+      { name: 'suppressed_at', dataType: 'timestamp with time zone', nullable: true },
       {
         name: 'created_at',
         dataType: 'timestamp with time zone',
@@ -570,6 +572,8 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
       { name: 'purpose', dataType: 'USER-DEFINED', udtName: 'token_purpose', nullable: false },
       { name: 'expires_at', dataType: 'timestamp with time zone', nullable: false },
       { name: 'used_at', dataType: 'timestamp with time zone', nullable: true },
+      { name: 'district_ids', dataType: 'ARRAY', nullable: true },
+      { name: 'district_cycle', dataType: 'text', nullable: true },
       {
         name: 'created_at',
         dataType: 'timestamp with time zone',
@@ -629,6 +633,7 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
         nullable: false,
         defaultContains: 'now()',
       },
+      { name: 'claimed_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'sent_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'delivered_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'error', dataType: 'text', nullable: true },
@@ -725,7 +730,16 @@ const ENUM_SPECS: ReadonlyArray<EnumSpec> = [
   { name: 'issue_status', values: ['draft', 'sending', 'sent', 'skipped'] },
   {
     name: 'send_status',
-    values: ['queued', 'sent', 'delivered', 'bounced', 'complained', 'failed', 'skipped'],
+    values: [
+      'queued',
+      'sent',
+      'delivered',
+      'bounced',
+      'complained',
+      'failed',
+      'unknown',
+      'skipped',
+    ],
   },
   { name: 'run_status', values: ['running', 'succeeded', 'failed'] },
   { name: 'term_date_source', values: ['derived', 'published'] },
