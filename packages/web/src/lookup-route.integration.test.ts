@@ -13,7 +13,7 @@ import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { seedAll } from '@just-us/db';
+import { seedAll, subscribers } from '@just-us/db';
 import { truncateAllTables, useFreshTestDatabase } from '@just-us/db/testing';
 import {
   ALLEN_COUNTY_COURTHOUSE_FIXTURE,
@@ -30,11 +30,13 @@ import {
   STATEHOUSE_FIXTURE,
   WEST_OHIO_STREET_FIXTURE,
 } from '@just-us/geo/testing';
+import { readPostmarkFixture } from '@just-us/mail/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditPage, formatAuditFailures } from '../scripts/audit-dist.js';
 import { type BuiltSite, readBuiltSite } from '../scripts/built-site.js';
 import { measurePageWeight, type PageWeight } from '../scripts/check-page-weight.js';
+import { ensureLoginRole, SUBSCRIBER_WRITER_LOGIN } from '../scripts/web-login-role.js';
 import { LOOKUP_REQUEST_FINISHED_MESSAGE } from './server/lookup/lookup-log.js';
 import { BYTES_PER_KIBIBYTE, PAGE_TYPES } from './server/page-types.js';
 import type { LookupFixtureScenario } from './testing/fixture-lookup-services.js';
@@ -74,6 +76,13 @@ const ROUTE_TEST_ROLE = perProcessTestWebLoginRole(
   'integration-only-password-4be7',
 );
 
+/** The subscriber-writer login of the webhook test, and the password it sends (M4-02). */
+const WEBHOOK_TEST_ROLE = perProcessTestWebLoginRole(
+  'justus_sub_m4_02_route',
+  'integration-only-password-m402',
+);
+const WEBHOOK_PASSWORD = 'webhook-password-of-this-test';
+
 /** One character over the Census's 100, as the form would send it. */
 const ONE_HUNDRED_ONE_CHARACTERS = `${'9'.repeat(4)} Long Street ${'x'.repeat(84)}`;
 
@@ -111,6 +120,7 @@ async function startServer(
   outDirectory: string,
   scenario: LookupFixtureScenario,
   webDatabaseUrl: string,
+  extraEnvironment: Readonly<Record<string, string>> = {},
 ): Promise<RunningServer> {
   const port = await freePort();
   const chunks: string[] = [];
@@ -124,6 +134,7 @@ async function startServer(
       PORT: String(port),
       WEB_DATABASE_URL: webDatabaseUrl,
       LOOKUP_FIXTURE_SCENARIO: scenario,
+      ...extraEnvironment,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -313,6 +324,79 @@ describe('the lookup route on the built server (M2-09)', () => {
     await seedAll(testDatabase.db);
     await insertStatehouseRoster(testDatabase.db);
   });
+
+  // Here, and not in a suite of its own, because this is the only real build with a running server (M4-02).
+  it(
+    'the Postmark webhook on the built server: 401, 413, 200 and 404, and no address in the output',
+    async () => {
+      const bounce = JSON.stringify(readPostmarkFixture('documentation/webhook-bounce'));
+      const post = async (
+        server: RunningServer,
+        body: string,
+        password: string | null,
+      ): Promise<number> => {
+        const response = await fetch(`${server.origin}/hooks/postmark`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            ...(password === null
+              ? {}
+              : { authorization: `Basic ${btoa(`postmark:${password}`)}` }),
+          },
+          body,
+        });
+        expect(await response.text()).toBe('');
+        return response.status;
+      };
+      const client = await testDatabase.pool.connect();
+      try {
+        await ensureLoginRole(client, WEBHOOK_TEST_ROLE, SUBSCRIBER_WRITER_LOGIN);
+      } finally {
+        client.release();
+      }
+      const subscribeUrl = new URL(testDatabase.connectionString);
+      subscribeUrl.username = WEBHOOK_TEST_ROLE.roleName;
+      subscribeUrl.password = WEBHOOK_TEST_ROLE.password;
+      await testDatabase.db.insert(subscribers).values({
+        email: 'resident@example.invalid',
+        unsubscribeToken: 'webhook-test-token',
+        status: 'active',
+        confirmedAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      const configured = await startServer(outDirectory, 'normal', webDatabaseUrl, {
+        POSTMARK_SERVER_TOKEN: 'synthetic-server-token',
+        POSTMARK_WEBHOOK_USERNAME: 'postmark',
+        POSTMARK_WEBHOOK_PASSWORD: WEBHOOK_PASSWORD,
+        SUBSCRIBE_DATABASE_URL: subscribeUrl.toString(),
+        SUBSCRIBE_FORM_SECRET: 'f'.repeat(32),
+      });
+      try {
+        expect(await post(configured, bounce, null)).toBe(401);
+        expect(await post(configured, bounce, 'wrong')).toBe(401);
+        expect(await post(configured, 'x'.repeat(17 * BYTES_PER_KIBIBYTE), WEBHOOK_PASSWORD)).toBe(
+          413,
+        );
+        expect(await post(configured, bounce, WEBHOOK_PASSWORD)).toBe(200);
+        expect(configured.output()).toContain('"outcome":"applied"');
+        expect(configured.output()).not.toContain('resident@example.invalid');
+        expect(configured.output()).not.toContain(WEBHOOK_PASSWORD);
+      } finally {
+        await configured.stop();
+        await dropTestWebLoginRole(testDatabase.pool, WEBHOOK_TEST_ROLE);
+      }
+      expect(
+        await testDatabase.db.select({ status: subscribers.status }).from(subscribers),
+      ).toEqual([{ status: 'bounced' }]);
+      await testDatabase.db.delete(subscribers);
+      const unconfigured = await startServer(outDirectory, 'normal', webDatabaseUrl);
+      try {
+        expect(await post(unconfigured, bounce, WEBHOOK_PASSWORD)).toBe(404);
+      } finally {
+        await unconfigured.stop();
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS,
+  );
 
   /** Weight within the lookup budget, valid HTML, and the audit's page checks. */
   async function expectWellFormedPage(page: PostedPage, label: string): Promise<void> {

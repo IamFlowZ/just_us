@@ -596,6 +596,78 @@ STUB
         expect(output).toMatch(/both keys are required/);
         expect(output).not.toMatch(/jobs\.env/);
       });
+
+      const TOKEN = 'synthetic-token-0000-1111';
+      const firstRun = `${stubOpenssl}
+        printf 'OLDCONGRESS\\nOLDSTATES\\n' | bash ${writeSecrets} >/dev/null 2>&1`;
+
+      it('--add-mail: adds the lines to both files, 0600, and prints only the webhook login (M4-02)', () => {
+        const { output } = inContainer(`${firstRun}
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/tmp/out 2>/tmp/err; echo "add=$?"
+        value() { sed -n "s/^$2=//p" "/tmp/cfg/$1.env"; }
+        cat /tmp/out /tmp/err > /tmp/all
+        echo "token-printed=$(grep -c '${TOKEN}' /tmp/all)"
+        echo "form-secret-printed=$(grep -c "$(value web SUBSCRIBE_FORM_SECRET)" /tmp/all)"
+        echo "database-url-printed=$(grep -c 'postgres://' /tmp/all)"
+        echo "webhook-password-printed=$(grep -c "$(value web POSTMARK_WEBHOOK_PASSWORD)" /tmp/out)"
+        [ "$(value web SUBSCRIBE_DATABASE_URL)" = "$(value jobs SUBSCRIBE_DATABASE_URL)" ] && echo same-url
+        echo "web=$(cut -d= -f1 /tmp/cfg/web.env | tr '\\n' ' ')"
+        echo "jobs=$(cut -d= -f1 /tmp/cfg/jobs.env | tr '\\n' ' ')"
+        stat -c '%a %n' /tmp/cfg/*
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "again=$?"; cat /tmp/err
+        printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys >/dev/null 2>&1; echo "rotate=$?"
+        echo "rotated=$(cut -d= -f1 /tmp/cfg/jobs.env | tr '\\n' ' ')"
+        echo "token-kept=$(grep -c '^POSTMARK_SERVER_TOKEN=${TOKEN}$' /tmp/cfg/jobs.env)"`);
+        expect(output).toContain('add=0');
+        expect(output).toContain('token-printed=0');
+        expect(output).toContain('form-secret-printed=0');
+        expect(output).toContain('database-url-printed=0');
+        expect(output).toContain('webhook-password-printed=1');
+        expect(output).toContain('same-url');
+        expect(output).toContain(
+          'web=WEB_DATABASE_URL LOG_LEVEL POSTMARK_SERVER_TOKEN POSTMARK_WEBHOOK_USERNAME POSTMARK_WEBHOOK_PASSWORD SUBSCRIBE_DATABASE_URL SUBSCRIBE_FORM_SECRET ',
+        );
+        const jobsNames =
+          'DATABASE_URL WEB_DATABASE_URL CONGRESS_API_KEY OPENSTATES_API_KEY ANTHROPIC_API_KEY LOG_LEVEL POSTMARK_SERVER_TOKEN SUBSCRIBE_DATABASE_URL POSTMARK_BROADCAST_STREAM ';
+        expect(output).toContain(`jobs=${jobsNames}`);
+        // Exactly the three files, all private: no candidate file is left behind.
+        expect(output.match(/^\d+ \/tmp\/cfg\/.*$/gm)).toEqual([
+          '600 /tmp/cfg/jobs.env',
+          '600 /tmp/cfg/postgres.env',
+          '600 /tmp/cfg/web.env',
+        ]);
+        expect(output).toContain('again=1');
+        expect(output).toMatch(/already has mail settings/);
+        expect(output).toContain('rotate=0');
+        expect(output).toContain(`rotated=${jobsNames}`);
+        expect(output).toContain('token-kept=1');
+      });
+
+      it('--add-mail refuses what is not a token, or a box without env files, and writes nothing', () => {
+        const { output } = inContainer(`${stubOpenssl}
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "missing=$?"; cat /tmp/err
+        printf 'A\\nB\\n' | bash ${writeSecrets} >/dev/null 2>&1
+        printf 'not a token\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "bad=$?"; cat /tmp/err
+        echo "lines=$(cat /tmp/cfg/*.env | grep -c '^POSTMARK')"`);
+        expect(output).toContain('missing=1');
+        expect(output).toContain('is missing');
+        expect(output).toContain('bad=1');
+        expect(output).not.toContain('not a token');
+        expect(output).toContain('lines=0');
+      });
+    });
+
+    describe('subscribe_role_is_configured (M4-02)', () => {
+      it.each([
+        ['', 'no'],
+        ['SUBSCRIBE_DATABASE_URL=', 'no'],
+        ['SUBSCRIBE_DATABASE_URL=postgres://x', 'yes'],
+      ])('jobs.env with "%s": %s', (line, answer) => {
+        const { output } = inContainer(`
+        echo '${line}' > /tmp/cfg/jobs.env
+        ( . /repo/deploy/bin/just-us-lib.sh; if subscribe_role_is_configured; then echo answer=yes; else echo answer=no; fi )`);
+        expect(output).toContain(`answer=${answer}`);
+      });
     });
 
     describe('install.sh', () => {

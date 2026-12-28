@@ -18,7 +18,7 @@ const binScripts = new Set(listRepositoryDirectory('deploy/bin'));
 const INDIANAPOLIS = 'America/Indiana/Indianapolis';
 
 describe('systemd units (M2-10 §7.4)', () => {
-  it('has the seven approved timers', () => {
+  it('has the eight approved timers', () => {
     expect(timers).toEqual([
       'just-us-dump.timer',
       'just-us-fold-page-views.timer',
@@ -27,6 +27,7 @@ describe('systemd units (M2-10 §7.4)', () => {
       'just-us-ingest-indiana.timer',
       'just-us-qa.timer',
       'just-us-site-release.timer',
+      'just-us-subscribers.timer',
     ]);
   });
 
@@ -83,6 +84,14 @@ describe('systemd units (M2-10 §7.4)', () => {
     expect(calendar('just-us-fold-page-views.timer')).toBe('*-*-* 00:20:00 UTC');
     expect(readRepositoryFile('deploy/caddy/Caddyfile')).toMatch(/^\s*roll_at 00:00$/m);
     expect(calendar('just-us-dump.timer')).toBe(`*-*-* 03:15:00 ${INDIANAPOLIS}`);
+    expect(calendar('just-us-subscribers.timer')).toBe(`*-*-* 03:30:00 ${INDIANAPOLIS}`);
+  });
+
+  it('the subscriber job purges before it asks Postmark anything (M4-02)', () => {
+    expect(unitValues(unit('just-us-subscribers.service'), 'Service', 'ExecStart')).toEqual([
+      '/srv/just-us/bin/just-us-job subscriber-purge',
+      '/srv/just-us/bin/just-us-job sends-reconcile',
+    ]);
   });
 
   it('federal uses the shared-key rate from host.env and hydrates with the default budget (M2-18)', () => {

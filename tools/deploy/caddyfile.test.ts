@@ -58,14 +58,12 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     }
   });
 
-  it('reverse_proxy appears only inside handle /lookup/results', () => {
-    const proxies = [...withoutComments.matchAll(/reverse_proxy/g)];
-    expect(proxies).toHaveLength(1);
-    const handleStart = withoutComments.indexOf('handle /lookup/results {');
-    const proxyAt = proxies[0]?.index ?? -1;
-    expect(handleStart).toBeGreaterThan(-1);
-    expect(proxyAt).toBeGreaterThan(handleStart);
-    expect(withoutComments.slice(handleStart, proxyAt)).not.toContain('}');
+  it('reverse_proxy appears only inside the lookup results and the Postmark webhook handles', () => {
+    const proxiedHandles = [
+      ...withoutComments.matchAll(/handle ([^\s{]+) \{\s*reverse_proxy /g),
+    ].map((match) => match[1]);
+    expect(proxiedHandles).toEqual(['/lookup/results', '@postmarkWebhook']);
+    expect([...withoutComments.matchAll(/reverse_proxy/g)]).toHaveLength(proxiedHandles.length);
   });
 
   it('redirects a query on the results route with 303 before it can reach Node', () => {

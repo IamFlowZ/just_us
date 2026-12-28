@@ -185,6 +185,24 @@
 		}
 	}
 
+	# Postmark's published webhook addresses (M4-02). remote_ip is the TCP peer, and this server trusts no proxy,
+	# so a header cannot forge it. Anyone else gets the site's 404. The route also asks for a password.
+	# POSTMARK_WEBHOOK_IPS exists for the container test only; never set it in host.env.
+	@postmarkWebhook {
+		path /hooks/postmark
+		method POST
+		remote_ip {$POSTMARK_WEBHOOK_IPS:3.134.147.250 50.31.156.6 50.31.156.77 18.217.206.57}
+	}
+	handle @postmarkWebhook {
+		reverse_proxy {$WEB_UPSTREAM:127.0.0.1:4321} {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}
+	}
+	handle /hooks/* {
+		error 404
+	}
+
 	handle {
 		root * {$SITE_DIR:/srv/just-us/site}/current/client
 		@hashedAsset path /_astro/*

@@ -1,0 +1,10 @@
+# M4-02 §4.2.
+[Unit]
+Description=Nightly subscriber purge and Postmark reconcile, after the dump
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 America/Indiana/Indianapolis
+Persistent=true
+
+[Install]
+WantedBy=timers.target

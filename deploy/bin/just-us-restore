@@ -44,12 +44,15 @@ if database_exists "$target_database"; then
   die "database $target_database already exists; restore never overwrites. Deploy without --restore-from, or restore into a new name with --database."
 fi
 
-# 4. The reader group role first: roles are cluster-wide, and the dump's GRANTs need it (R§3.3).
-#    Same guarded statement as migration 0004.
+# 4. The two group roles first: roles are cluster-wide, and the dump's GRANTs need them (R§3.3).
+#    Same guarded statements as migrations 0004 and 0007.
 postgres_psql -d postgres <<'SQL'
 DO $$ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'justus_web_reader') THEN
     CREATE ROLE justus_web_reader NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'justus_subscriber_writer') THEN
+    CREATE ROLE justus_subscriber_writer NOLOGIN;
   END IF;
 END $$;
 SQL

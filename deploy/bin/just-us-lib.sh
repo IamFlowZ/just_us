@@ -82,6 +82,11 @@ postgres_psql() {
   docker exec -i "$POSTGRES_CONTAINER_NAME" psql -U justus -v ON_ERROR_STOP=1 "$@"
 }
 
+# True when jobs.env names a login for the subscriber tables, so mail is set up on this box (M4-02).
+subscribe_role_is_configured() {
+  grep -q '^SUBSCRIBE_DATABASE_URL=.' "$JUST_US_CONFIG_DIR/jobs.env"
+}
+
 valid_database_name() {
   [[ "$1" =~ ^[a-z_][a-z0-9_]{0,62}$ ]]
 }

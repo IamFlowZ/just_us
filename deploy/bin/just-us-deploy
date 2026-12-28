@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # just-us-deploy <sha> [--restore-from <s3-key|path>] (M2-10 §4.6):
-#   source → converge → images → (restore) → predeploy dump → migrate → web-role → release → smoke → timers
+#   source → converge → images → (restore) → predeploy dump → migrate → web-role (→ subscribe-role) → release → smoke → timers
 set -euo pipefail
 # shellcheck source=just-us-lib.sh
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
@@ -10,7 +10,7 @@ readonly IMAGES_KEPT=3
 readonly TIMERS=(
   just-us-ingest-federal.timer just-us-ingest-indiana.timer just-us-ingest-indiana-full.timer
   just-us-qa.timer just-us-site-release.timer just-us-dump.timer
-  just-us-fold-page-views.timer
+  just-us-fold-page-views.timer just-us-subscribers.timer
 )
 [[ $# -eq 1 || $# -eq 3 ]] || usage_exit "$USAGE"
 sha="$1"
@@ -65,9 +65,12 @@ if [[ "$restored" == false ]]; then
   "$JUST_US_BIN_DIR/just-us-dump" --prefix predeploy
 fi
 
-# 7. Schema and login role.
+# 7. Schema and login roles; the second one only once just-us-write-secrets --add-mail has run.
 "$JUST_US_BIN_DIR/just-us-job" migrate
 "$JUST_US_BIN_DIR/just-us-job" web-role
+if subscribe_role_is_configured; then
+  "$JUST_US_BIN_DIR/just-us-job" subscribe-role
+fi
 
 # 8. A fresh release on the new image; clears a rollback hold.
 rm -f -- "${JUST_US_SITE_DIR:?}/HOLD"
