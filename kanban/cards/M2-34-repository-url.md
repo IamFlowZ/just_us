@@ -36,3 +36,4 @@ the README/trademark policy if they reference an unpublished repo. Waits until t
 - 2026-12-28 filed; blocked on the first public push (Dakota to confirm).
 - 2026-12-28 main pushed to origin (SSH). Implementation started.
 - 2026-12-28 implemented (9b726c8): methodology open-source section "Anyone may read it, copy it, and run their own version. The code is at https://github.com/IamFlowZ/just_us."; FAQ sentence replaced; forbidden claim 4 inverted (no claim that the code is unpublished). Merged; main check + staging deploy follow with M2-33.
+- 2026-12-28 deployed to staging (54066b3); /methodology links https://github.com/IamFlowZ/just_us.
