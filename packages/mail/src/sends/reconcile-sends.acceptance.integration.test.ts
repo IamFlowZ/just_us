@@ -45,7 +45,12 @@ describe('reconcile: attacks', () => {
     const scripted = scriptPostmark([...NO_SUPPRESSIONS, ...replies]);
     return {
       scripted,
-      report: reconcileSends({ db: testDatabase.db, api: scripted.api, clock: systemClock }),
+      report: reconcileSends({
+        db: testDatabase.db,
+        api: scripted.api,
+        clock: systemClock,
+        isMessageSearchVerified: true,
+      }),
     };
   };
 
@@ -109,6 +114,7 @@ describe('reconcile: attacks', () => {
       db: testDatabase.db,
       api: scripted.api,
       clock: instantClock(Date.now()),
+      isMessageSearchVerified: true,
     }).then(
       () => null,
       (error: unknown) => error,
@@ -121,7 +127,13 @@ describe('reconcile: attacks', () => {
   it('is a no-op the second time', async () => {
     const sendId = await queue(hoursAgo(2));
     const api = createFakePostmarkApi({ messagesByTag: { [sendId]: 'm-2' } });
-    const run = () => reconcileSends({ db: testDatabase.db, api, clock: systemClock });
+    const run = () =>
+      reconcileSends({
+        db: testDatabase.db,
+        api,
+        clock: systemClock,
+        isMessageSearchVerified: true,
+      });
     expect((await run()).unknownSends.foundSent).toBe(1);
     expect((await run()).unknownSends).toEqual({ foundSent: 0, notFound: 0 });
     expect(api.searchedTags).toEqual([sendId]);
@@ -137,6 +149,7 @@ describe('reconcile: attacks', () => {
             db: testDatabase.db,
             api: createFakePostmarkApi(),
             clock: systemClock,
+            isMessageSearchVerified: true,
           });
           return inner.send(message);
         },
@@ -172,6 +185,7 @@ describe('reconcile: attacks', () => {
         db: testDatabase.db,
         api: createFakePostmarkApi(),
         clock: systemClock,
+        isMessageSearchVerified: true,
       });
       expect(sender.attempted).toHaveLength(1);
       expect(outcomes.filter((outcome) => outcome.kind === 'sent')).toHaveLength(1);

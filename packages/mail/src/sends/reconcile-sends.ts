@@ -56,9 +56,9 @@ export interface ReconcileDependencies {
   readonly clock: Pick<Clock, 'now'>;
   /**
    * Whether "Postmark has no such message" may be believed. The job passes POSTMARK_SEARCH_VERIFIED,
-   * false until rollout step 5 has checked the search against a real account. Default: true.
+   * false until rollout step 5 has checked the search against a real account.
    */
-  readonly isMessageSearchVerified?: boolean;
+  readonly isMessageSearchVerified: boolean;
 }
 
 const LINK_TRACKING_OFF = 'None';
@@ -179,27 +179,26 @@ const NO_SUPPRESSIONS: SuppressionCounts = {
 /**
  * Found → `sent`. Not found → `failed` when the search is verified, otherwise only counted. Never back to
  * `queued`: the person misses one digest. A lookup that throws leaves its row `unknown`.
+ * A row claimed again during the lookup belongs to that claim: it is not changed, nor counted as settled.
  */
 async function settleUnknownSends(
   deps: ReconcileDependencies,
-  isMessageSearchVerified: boolean,
 ): Promise<ReconcileReport['unknownSends']> {
-  const { db, api, clock } = deps;
+  const { db, api, clock, isMessageSearchVerified } = deps;
   const claimedBefore = new Date(clock.now() - UNKNOWN_SEND_SETTLE_AFTER_MS);
+  const isSettleable = and(eq(sends.status, 'unknown'), lt(sends.claimedAt, claimedBefore));
   const unknown = await withSubscriberStoreErrors('list unknown sends', () =>
-    db
-      .select({ id: sends.id })
-      .from(sends)
-      .where(and(eq(sends.status, 'unknown'), lt(sends.claimedAt, claimedBefore)))
-      .orderBy(sends.claimedAt),
+    db.select({ id: sends.id }).from(sends).where(isSettleable).orderBy(sends.claimedAt),
   );
   let foundSent = 0;
+  let notFound = 0;
   for (const { id } of unknown) {
     const message = await api.findMessageByTag(id);
     if (message === null && !isMessageSearchVerified) {
+      notFound += 1;
       continue;
     }
-    await withSubscriberStoreErrors('settle unknown send', () =>
+    const settled = await withSubscriberStoreErrors('settle unknown send', () =>
       db
         .update(sends)
         .set(
@@ -207,16 +206,20 @@ async function settleUnknownSends(
             ? { status: 'failed', error: NOT_FOUND_AT_PROVIDER_ERROR }
             : { status: 'sent', providerMessageId: message.providerMessageId, error: null },
         )
-        .where(and(eq(sends.id, id), eq(sends.status, 'unknown'))),
+        .where(and(eq(sends.id, id), isSettleable))
+        .returning({ id: sends.id }),
     );
-    foundSent += message === null ? 0 : 1;
+    if (message === null) {
+      notFound += settled.length;
+    } else {
+      foundSent += settled.length;
+    }
   }
-  return { foundSent, notFound: unknown.length - foundSent };
+  return { foundSent, notFound };
 }
 
 /** Safe to run at any time and to repeat. Throws when Postmark or the database cannot be read. */
 export async function reconcileSends(deps: ReconcileDependencies): Promise<ReconcileReport> {
-  const { isMessageSearchVerified = true } = deps;
   const trackingOn = await readTrackingOn(deps.api);
   let suppressions = NO_SUPPRESSIONS;
   for (const stream of MESSAGE_STREAMS) {
@@ -225,7 +228,7 @@ export async function reconcileSends(deps: ReconcileDependencies): Promise<Recon
   return {
     trackingOn,
     suppressions,
-    isMessageSearchVerified,
-    unknownSends: await settleUnknownSends(deps, isMessageSearchVerified),
+    isMessageSearchVerified: deps.isMessageSearchVerified,
+    unknownSends: await settleUnknownSends(deps),
   };
 }

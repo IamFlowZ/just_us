@@ -1,4 +1,6 @@
+import { sends } from '@just-us/db';
 import { useTestDatabase } from '@just-us/db/testing';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
   createFakePostmarkApi,
@@ -34,7 +36,12 @@ describe('reconcileSends', () => {
   const testDatabase = useTestDatabase();
   const reconcile = async (state: FakePostmarkState) => {
     const api = createFakePostmarkApi(state);
-    const report = await reconcileSends({ db: testDatabase.db, api, clock: { now: () => NOW } });
+    const report = await reconcileSends({
+      db: testDatabase.db,
+      api,
+      clock: { now: () => NOW },
+      isMessageSearchVerified: true,
+    });
     return { api, report };
   };
 
@@ -133,6 +140,43 @@ describe('reconcileSends', () => {
     expect((await readSend(testDatabase.db, recent)).status).toBe('unknown');
     expect((await readSend(testDatabase.db, queued)).status).toBe('queued');
   });
+
+  it.each([
+    ['not found', null],
+    ['found', { providerMessageId: 'message-1' }],
+  ])(
+    'leaves and does not count a row claimed again during its lookup (%s)',
+    async (_name, message) => {
+      const sendId = await insertTestSend(
+        testDatabase.db,
+        await insertTestSubscriber(testDatabase.db),
+        { status: 'unknown', claimedAt: new Date(NOW - 90 * MINUTE_MS) },
+      );
+      const claimedAgainAt = new Date(NOW - MINUTE_MS);
+      const report = await reconcileSends({
+        db: testDatabase.db,
+        api: {
+          ...createFakePostmarkApi(),
+          findMessageByTag: async () => {
+            await testDatabase.db
+              .update(sends)
+              .set({ claimedAt: claimedAgainAt })
+              .where(eq(sends.id, sendId));
+            return message;
+          },
+        },
+        clock: { now: () => NOW },
+        isMessageSearchVerified: true,
+      });
+      expect(report.unknownSends).toEqual({ foundSent: 0, notFound: 0 });
+      expect(await readSend(testDatabase.db, sendId)).toMatchObject({
+        status: 'unknown',
+        claimedAt: claimedAgainAt,
+        providerMessageId: null,
+        error: null,
+      });
+    },
+  );
 
   it('while the search is unverified: records what it finds, reports the rest, and fails nothing', async () => {
     const unknownSend = async (): Promise<string> =>
