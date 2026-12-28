@@ -30,6 +30,11 @@ describe('parseDigestWindow', () => {
     expect(isInWindow(new Date('2026-12-28T00:00:00.000Z'), window)).toBe(false);
   });
 
+  it('reads that the alert cursor was reset', () => {
+    const window = parseDigestWindow(windowText('2026-12-21', { alertCursorWasReset: true }));
+    expect(window.alertCursorWasReset).toBe(true);
+  });
+
   it.each([
     ['absent', null],
     ['not JSON', '{'],

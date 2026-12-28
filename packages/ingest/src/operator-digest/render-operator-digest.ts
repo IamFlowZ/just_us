@@ -360,6 +360,9 @@ function headline(digest: OperatorDigest): string {
   return `JUST US, WEEK ${isoWeekOf(digest.window)}: ${dayLabel(start, 'UTC')} TO ${dayLabel(sunday, 'UTC')}, ${year}`.toUpperCase();
 }
 
+const ALERT_CURSOR_WARNING =
+  'Warning: the previous digest was stamped later than now (a clock jump?), so alerts are listed from one week before this run. Some may be repeated or missing.';
+
 /** Pure. The whole digest, ending in a line break. */
 export function renderOperatorDigest(digest: OperatorDigest): string {
   const concerns = concernsOf(digest);
@@ -367,6 +370,7 @@ export function renderOperatorDigest(digest: OperatorDigest): string {
     headline(digest),
     ...wrap(`Needs a look: ${concerns.length === 0 ? 'nothing' : concerns.join(', ')}`, '', '  '),
     'The week is seven UTC days. Clock times are Indianapolis time.',
+    ...(digest.window.alertCursorWasReset === true ? wrap(ALERT_CURSOR_WARNING, '', '  ') : []),
     ...section('LOOKUPS', digest.lookups, renderLookups),
     ...section('PAGES', digest.pageViews, renderPageViews),
     ...section('INGEST RUNS', digest.ingest, renderIngest),

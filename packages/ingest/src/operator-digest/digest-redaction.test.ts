@@ -26,8 +26,11 @@ const PLANTED: readonly string[] = [
   '[2001:db8::7]:443',
   `api_key=${FAKE_KEY}`,
   `X-API-KEY: ${FAKE_KEY}`,
+  `postgres://someone:${FAKE_KEY}@db.example.com/x`,
+  `1 Nonexistent Fixture W\u0430y`,
   FAKE_KEY,
-  '46999',
+  'zip=46999',
+  'IN 46999',
   '46999-1234',
   'someone@example.com',
   ADDRESS,
@@ -122,10 +125,13 @@ function digestHolding(text: string): OperatorDigest {
       ]),
     ),
     qa: ok(
-      summarizeQa([
-        check(`${text} at 03:15:11`, text),
-        check(`see /bills/us/119/hr/10545 and ${text}.`, `(${text})`),
-      ]),
+      summarizeQa(
+        [
+          check(`${text} at 03:15:11`, text),
+          check(`see /bills/us/119/hr/10545 and ${text}.`, `(${text})`),
+        ],
+        [],
+      ),
     ),
     releases,
     dumps: parseDumps(
@@ -167,10 +173,10 @@ describe('the rendered digest', () => {
   });
 
   it('keeps published paths, plain hosts and times (control)', () => {
-    const body = renderOperatorDigest(digestHolding('46999'));
+    const body = renderOperatorDigest(digestHolding('zip=46999'));
     expect(body).toMatch(/^ +1 {2}\/bills\/us\/119\/hr\/10545$/m);
     expect(body).toMatch(/^ +100 {2}news\.example\.com$/m);
     expect(body).toContain('03:15:11');
-    expect(body).toContain('see /bills/us/119/hr/10545 and [removed].');
+    expect(body).toContain('see /bills/us/119/hr/10545 and zip=[removed].');
   });
 });

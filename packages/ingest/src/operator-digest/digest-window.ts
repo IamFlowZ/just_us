@@ -20,6 +20,8 @@ export interface DigestWindow {
   /** Alerts are read from here (when the previous digest was collected) to collectedAt. */
   readonly alertsSinceAt: string;
   readonly collectedAt: string;
+  /** The stored cursor was later than collectedAt, so the host script went back one week instead. */
+  readonly alertCursorWasReset?: true;
 }
 
 const epochSeconds = z.number().int().positive().max(253_402_300_799);
@@ -29,6 +31,7 @@ const windowSchema = z
     endAt: epochSeconds,
     alertsSinceAt: epochSeconds,
     collectedAt: epochSeconds,
+    alertCursorWasReset: z.literal(true).optional(),
   })
   .refine(({ startAt, endAt }) => endAt - startAt === DAYS_PER_WEEK * SECONDS_PER_DAY, {
     message: 'the window is not seven days',
@@ -73,6 +76,7 @@ export function parseDigestWindow(text: string | null): DigestWindow {
     endAt: toInstant(parsed.data.endAt),
     alertsSinceAt: toInstant(parsed.data.alertsSinceAt),
     collectedAt: toInstant(parsed.data.collectedAt),
+    ...(parsed.data.alertCursorWasReset === true ? { alertCursorWasReset: true } : {}),
   };
 }
 

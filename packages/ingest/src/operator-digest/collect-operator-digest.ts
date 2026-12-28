@@ -28,7 +28,7 @@ import { parseDumps, parseHost, summarizeAlerts } from './sections/host-captures
 import { readIngestScopeRows, summarizeIngestRuns } from './sections/ingest-runs.js';
 import { summarizeLookups } from './sections/lookups.js';
 import { pagePathCandidates, readPageViewRows, summarizePageViews } from './sections/page-views.js';
-import { summarizeQa } from './sections/qa.js';
+import { readFailedLatestRuns, summarizeQa } from './sections/qa.js';
 import { type ReleaseDirectoryState, summarizeReleases } from './sections/releases.js';
 
 /** What {@link collectOperatorDigest} works with. */
@@ -114,8 +114,10 @@ async function collectIngest(
 }
 
 async function collectQa(deps: OperatorDigestDependencies): Promise<DigestSection<QaSection>> {
-  const report = await contained(deps, 'qa', 'database-error', () => collectQaReport(deps));
-  return report.ok ? ok(summarizeQa(report.value.checks)) : report;
+  return contained(deps, 'qa', 'database-error', async () => {
+    const report = await collectQaReport(deps);
+    return summarizeQa(report.checks, await readFailedLatestRuns(deps.db));
+  });
 }
 
 async function collectReleases(

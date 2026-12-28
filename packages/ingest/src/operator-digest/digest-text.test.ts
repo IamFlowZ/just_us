@@ -28,6 +28,25 @@ describe('toDigestText', () => {
     ['a ZIP code', 'near 46999.', 'near [removed].'],
     ['a ZIP+4', 'near 46999-1234', 'near [removed]'],
     ['a ZIP after a comma', 'Nowhere,46999', 'Nowhere,[removed]'],
+    ['a labelled ZIP', 'zip=46999&x=1', 'zip=[removed]&x=1'],
+    ['a ZIP after the state', 'Nowhere, IN 46999', 'Nowhere, [removed]'],
+    ['a ZIP after a scrubbed street', '1 N. Fixture Way, Nowhere 46999', '[removed]'],
+    ['an AWS access key id', 'as AKIAABCDEFGHIJKLMNOP now', 'as [removed] now'],
+    ['a temporary AWS key id', 'as ASIAABCDEFGHIJKLMNOP now', 'as [removed] now'],
+    ['a secret with slashes', `x ${'aB3/'.repeat(10)} y`, 'x [removed] y'],
+    ['a secret with plus signs', `x ${'aB3+'.repeat(10)} y`, 'x [removed] y'],
+    ['an escaped secret', `x ${'aB3%2F'.repeat(10)} y`, 'x [removed] y'],
+    ['a short bearer value', 'sent Bearer abc today', 'sent Bearer [removed] today'],
+    ['a short token value', 'sent Token abc today', 'sent Token [removed] today'],
+    ['another scheme', 'Authorization: Token abc sent', 'Authorization=[removed] sent'],
+    ['a URL password', 'to postgres://u:p@db.internal/x', 'to postgres:[removed]'],
+    ['an escaped URL password', 'to postgres%3A%2F%2Fu%3Ap%40x@db/x', 'to postgres:[removed]'],
+    ['a URL password with a space', 'to redis%3A%2F%2Fu%3Aa%20b%40h ok', 'to redis:[removed] ok'],
+    ['a coordinate pair', 'at 39.12345,-86.12345 now', 'at [removed] now'],
+    ['a coordinate pair in degrees', 'at 39.1234° N, 86.1234° W', 'at [removed]'],
+    ['labelled coordinates', 'lat=39.1&lon=-86.2', 'lat=[removed]&lon=[removed]'],
+    ['a Greek look-alike', '1 N\u03bfnexistent Fixture W\u03b1y', '[removed]'],
+    ['a letter with no Latin twin', '1 N\u05e1nexistent Fixture Way', '[removed]'],
   ])('removes %s', (_name, raw, expected) => {
     expect(clean(raw)).toBe(expected);
   });
@@ -58,6 +77,11 @@ describe('toDigestText', () => {
     'just-us-ingest-federal.service failed (timeout 15); see just-us-logs --unit ingest-federal',
     '2026-12-28T08:15:11.000Z',
     'votes 119-2-00244',
+    '12345 of 46999 bills',
+    'skipped 46999, 12345 updated',
+    'failed: 46999',
+    'no failed items in 46999 rows',
+    '0.116, 0.5 and 1.25 seconds',
   ])('keeps %j', (raw) => {
     expect(clean(raw)).toBe(raw);
   });
@@ -106,6 +130,8 @@ describe('toUnitName', () => {
     'just-us-someone@example.com.service',
     'just-us-203.0.113.7.service',
     'just-us-46999.service',
+    'just-us-nonexistent-fixture-way.service',
+    'just-us-unit-failed@just-us-nonexistent.service.service',
   ])('does not print %s', (unit) => {
     expect(toUnitName(unit, 60)).toBe('[removed]');
   });
@@ -133,6 +159,23 @@ describe('visitor text', () => {
     expect(toReferrerHost('203.0.113.7', new Set())).toBeNull();
     expect(toReferrerHost('1-nonexistent.example.com', new Set())).toBeNull();
   });
+
+  it.each([
+    '1.nonexistent.fixture.way',
+    '1.nonexistent-fixture.way.example.com',
+    '1nonexistent.fixture.way',
+    '1.nonexistent.fixture.example',
+    'fixture.1.nonexistent.example',
+  ])('refuses %s, which could be a house number and a street', (host) => {
+    expect(toReferrerHost(host, new Set())).toBeNull();
+  });
+
+  it.each(['163.com', 'news.example.com', 'way.example.com', 'web2.example.org'])(
+    'prints %s',
+    (host) => {
+      expect(toReferrerHost(host, new Set())).toBe(host);
+    },
+  );
 });
 
 it('accepts release names only', () => {

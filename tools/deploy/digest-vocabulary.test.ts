@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DIGEST_EXIT_CODES, DIGEST_FILE_NAME } from '../../packages/ingest/src/commands/digest.js';
 import { DIGEST_CAPTURES } from '../../packages/ingest/src/operator-digest/captures.js';
 import {
+  OUR_UNIT_NAMES,
   toReleaseName,
   toUnitName,
 } from '../../packages/ingest/src/operator-digest/digest-text.js';
@@ -75,12 +76,11 @@ describe('words shared with the host scripts', () => {
     const units = listRepositoryDirectory('deploy/systemd').filter((name) =>
       /^just-us-[^@]*\.(?:service|timer)$/.test(name),
     );
-    expect(units.length).toBeGreaterThan(0);
+    expect(units.toSorted()).toEqual([...OUR_UNIT_NAMES].toSorted());
     for (const unit of units) {
       expect(toUnitName(unit, 100)).toBe(unit);
-      expect(toUnitName(`just-us-unit-failed@${unit}.service`, 100)).toMatch(
-        unit.endsWith('.service') ? /^just-us-/ : /./,
-      );
+      const failureUnit = `just-us-unit-failed@${unit}.service`;
+      expect(toUnitName(failureUnit, 100)).toBe(failureUnit);
     }
   });
 });

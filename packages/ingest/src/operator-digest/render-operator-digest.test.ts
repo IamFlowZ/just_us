@@ -85,7 +85,7 @@ async function fixtureDigest(): Promise<OperatorDigest> {
         scopeRow({ source: 'access_log', scope: 'page_views:2026-12-27', succeeded: 0, failed: 1 }),
       ]),
     ),
-    qa: ok(summarizeQa(CHECKS)),
+    qa: ok(summarizeQa(CHECKS, [])),
     releases: summarizeReleases(
       await fixtureRecords(DIGEST_CAPTURES.releases),
       {
@@ -213,13 +213,29 @@ describe('renderOperatorDigest', () => {
     `);
   });
 
+  it('warns when the alert cursor was reset', async () => {
+    const digest = await fixtureDigest();
+    const body = renderOperatorDigest({
+      ...digest,
+      window: { ...digest.window, alertCursorWasReset: true },
+    });
+    expectPlainText(body);
+    expect(body).toContain('\nWarning: the previous digest was stamped later than now');
+    expect(renderOperatorDigest(digest)).not.toContain('Warning:');
+  });
+
   it('says so when nothing needs a look', async () => {
     const digest = await fixtureDigest();
     const quiet: OperatorDigest = {
       ...digest,
       pageViews: ok({ kind: 'no-data' }),
       ingest: ok(summarizeIngestRuns([])),
-      qa: ok(summarizeQa(CHECKS.filter(({ status }) => status === 'pass'))),
+      qa: ok(
+        summarizeQa(
+          CHECKS.filter(({ status }) => status === 'pass'),
+          [],
+        ),
+      ),
       releases: ok({ built: 1, failed: 0, current: null, held: false }),
       alerts: ok({ alerts: [], failedUnitsNow: [] }),
     };
@@ -324,6 +340,11 @@ describe('renderOperatorDigest', () => {
             status: 'fail',
             observed: 'w'.repeat(300),
             expectation: 'some words '.repeat(30),
+          })),
+          Array.from({ length: 9 }, () => ({
+            id: '3f2b8c1e-9d4a-4c7b-8e21-5a6d7c8b9f01',
+            source: 'congress_gov' as const,
+            status: 'failed' as const,
           })),
         ),
       ),

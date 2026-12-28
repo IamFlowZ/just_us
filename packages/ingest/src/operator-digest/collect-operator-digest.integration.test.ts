@@ -171,6 +171,47 @@ describe('collectOperatorDigest', () => {
     });
   });
 
+  it('prints a referrer only from the week stored in page_views_daily', async () => {
+    await database.db
+      .insert(pageViewsDaily)
+      .values([
+        views({ referrerHost: 'inside.example.org' }),
+        views({ day: '2026-12-20', referrerHost: 'before.example.org' }),
+        views({ day: '2026-12-28', referrerHost: 'after.example.org' }),
+      ]);
+    const captures = fixtureCaptures();
+    const digest = await collect({
+      ...captures,
+      [DIGEST_CAPTURES.lookups]: captures[DIGEST_CAPTURES.lookups].replaceAll(
+        'address lookup request finished',
+        'address lookup request finished journal.example.org',
+      ),
+    });
+    expect(digest.pageViews).toMatchObject({
+      value: { topReferrers: [{ text: 'inside.example.org', count: 4 }] },
+    });
+    expect(JSON.stringify(digest)).not.toMatch(/(?:before|after|journal)\.example/);
+  });
+
+  it('names the failed latest runs as QA picks them, without their errors', async () => {
+    await database.db
+      .insert(ingestRuns)
+      .values([
+        run({ status: 'failed', error: 'zebra one' }),
+        run({ scope: 'federal:members:119', status: 'failed', error: 'zebra two' }),
+        run({ scope: 'federal:members:119', startedAt: new Date('2026-12-24T12:00:00.000Z') }),
+        run({ source: 'access_log', scope: 'page_views:2026-12-22', status: 'failed' }),
+      ]);
+    const digest = await collect();
+    const check =
+      digest.qa.ok && digest.qa.value.checks.find(({ id }) => id === 'latest-runs-succeeded');
+    expect(check).toMatchObject({
+      status: 'fail',
+      detail: { observed: expect.stringMatching(/^run [0-9a-f-]{36} congress_gov failed$/) },
+    });
+    expect(JSON.stringify(digest)).not.toContain('zebra');
+  });
+
   it('page views: partial week, Sunday not folded', async () => {
     await database.db.insert(pageViewsDaily).values([views(), views({ day: '2026-12-22' })]);
     // Rolled by size during Sunday: Sunday's last lines are still to come.
