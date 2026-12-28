@@ -110,7 +110,7 @@ capture lookups.ndjson "${journal[@]}" "${week_range[@]}" SYSLOG_IDENTIFIER=just
 capture synthetic.ndjson "${journal[@]}" "${week_range[@]}" SYSLOG_IDENTIFIER=just-us-synthetic
 capture releases.ndjson "${journal[@]}" "${week_range[@]}" --unit just-us-site-release.service
 capture alerts.ndjson "${journal[@]}" --since "@$alerts_since" SYSLOG_IDENTIFIER=just-us-alert
-capture failed-units.txt systemctl --failed --no-pager --plain --no-legend 'just-us-*'
+capture failed-units.txt systemctl list-units --failed --no-pager --plain --no-legend 'just-us-*'
 capture dumps.json aws s3api list-objects-v2 --bucket "$DUMPS_BUCKET" --prefix dumps/daily/ \
   --query 'Contents[].{key:Key,size:Size,lastModified:LastModified}' --output json
 capture disk.txt df -B1 --output=size,avail /
