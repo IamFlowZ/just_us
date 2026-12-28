@@ -46,7 +46,8 @@ create type subscriber_status as enum ('pending', 'active', 'unsubscribed', 'bou
 create type token_purpose    as enum ('confirm', 'manage');
 create type digest_cadence   as enum ('weekly', 'monthly');
 create type issue_status     as enum ('draft', 'sending', 'sent', 'skipped');
-create type send_status      as enum ('queued', 'sent', 'delivered', 'bounced', 'complained', 'failed', 'skipped');
+create type send_status      as enum ('queued', 'sent', 'delivered', 'bounced', 'complained', 'failed', 'unknown', 'skipped');
+                                      -- 'unknown' (M4-02): claimed, and no certain answer from the provider; never sent again
 create type run_status       as enum ('running', 'succeeded', 'failed');
 create type term_date_source as enum ('derived', 'published');   -- M2-17
 ```
@@ -378,6 +379,10 @@ create table subscribers (
   districts_resolved_at timestamptz,
   district_cycle        text,                     -- which map the resolution used; mismatch ⇒ ask to re-enter address
   geocode_match_type    text,                     -- 'exact' | 'non_exact' — quality signal, not location
+  suppression_reason    text,                     -- M4-02: Postmark's word for why it stopped delivering ('HardBounce', …);
+                                                  -- null: nothing at Postmark stopped it (or our own link did)
+  suppressed_at         timestamptz,              -- M4-02: when, by Postmark's clock; with a null reason, when the recipient
+                                                  -- lifted the last one: an older unsubscribe webhook is then ignored
   created_at            timestamptz not null default now(),
   updated_at            timestamptz not null default now()
 );
@@ -399,7 +404,12 @@ create table magic_link_tokens (
   purpose       token_purpose not null,
   expires_at    timestamptz not null,
   used_at       timestamptz,
-  created_at    timestamptz not null default now()
+  district_ids   uuid[],                          -- M4-02: the districts a confirmation will subscribe to; no foreign key
+  district_cycle text,                            -- M4-02: the map they were resolved on
+  created_at    timestamptz not null default now(),
+  constraint magic_link_tokens_confirm_has_districts check (   -- a 'confirm' token carries exactly four districts
+    purpose <> 'confirm'
+    or (district_ids is not null and cardinality(district_ids) = 4 and district_cycle is not null))
 );
 
 create table digest_issues (
@@ -423,6 +433,8 @@ create table sends (
   provider_message_id text,
   content_sha256      text,
   queued_at           timestamptz not null default now(),
+  claimed_at          timestamptz,                -- M4-02: when a run last took the row to send it; set on every 'unknown' row,
+                                                  -- and what the daily reconcile measures its settle window from
   sent_at             timestamptz,
   delivered_at        timestamptz,
   error               text,
@@ -473,7 +485,7 @@ freshness, rebuild and QA readers skip. Full DDL in `docs/design/M2-25-page-view
 
 ## Roles (M2-04)
 
-Two Postgres roles besides the owner. `justus_web_reader` is a `NOLOGIN` group role created by migration 0004 with
+Two Postgres group roles besides the owner, each with one login role. `justus_web_reader` is a `NOLOGIN` group role created by migration 0004 with
 `USAGE` on `public`, `SELECT` on every public table (default privileges cover tables added later) and an explicit `REVOKE`
 on the private ones: `subscribers`, `subscriber_districts`, `magic_link_tokens`, `digest_issues`, `sends`, `page_views_daily`, `page_view_log_files` (M2-25). The
 public/private classification lives in `packages/db/src/schema/table-access.ts` (`TABLE_ACCESS`); a unit test fails
@@ -482,6 +494,13 @@ login role the web build connects through (`WEB_DATABASE_URL`); `just web-role` 
 group, never in a migration, so no password lives in the repo. The build asserts at startup that its role cannot write.
 Roles are cluster-wide; grants are per database, so every database the web reads is migrated and gets its own
 `just web-role` run.
+
+`justus_subscriber_writer` (M4-02) is a `NOLOGIN` group role created by migration 0007 with `USAGE` on `public` and
+`SELECT`, `INSERT` and `UPDATE` on `subscribers`, `subscriber_districts` and `magic_link_tokens`, and nothing else
+(`SUBSCRIBER_WRITER_TABLES` in `table-access.ts`; a test compares them). It has no `DELETE`: the purge and the account
+deletion run as the owner. `justus_subscriber` is the login role the web server's webhook and subscribe routes connect
+through (`SUBSCRIBE_DATABASE_URL`); `just subscribe-role` creates or updates it. The server checks each right separately
+when it first connects, and refuses a role with one too few or one too many.
 
 ## Loader contract (settled in the M1-02 review, 2026-09-27)
 
