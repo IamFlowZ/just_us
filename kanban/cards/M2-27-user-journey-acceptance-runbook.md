@@ -2,11 +2,15 @@
 id: M2-27
 title: "User-journey acceptance runbook: everything a resident can do, checked end to end by hand"
 milestone: M2
-status: design
+status: implementation
 depends_on: [M2-10]
-branch: null
+branch: card/M2-27-user-journey-runbook
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; AC1/AC2 relaxed per research (see log)."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -16,7 +20,7 @@ Dakota (2026-12-28): "a run-book to perform a full e2e analysis of the system fr
 they can do". A document in `docs/runbooks/` that a person (Dakota, a friend, a future reviewer) follows against the
 live site with a browser, a phone and a screen reader, covering every reachable journey: arriving (home, search result,
 direct link, www, http, trailing slash), the address lookup in every outcome (match, no match, corrected ZIP, Census 2020
-fallback with the matching-address list, invalid input, rate limit, no JavaScript), the five legislator pages and their
+fallback, where the page names which Census address list matched, invalid input, rate limit, no JavaScript), the five legislator pages and their
 sections, bill pages (federal and Indiana, with and without official summary), vote pages (House, Senate, Indiana, en
 bloc, no-bill votes), the methodology, CLA, trademark and 404 pages, the sitemap and robots, accessibility passes
 (keyboard only, VoiceOver, 400% zoom, reduced motion, contrast), privacy checks a user can see (no cookies, no outside
@@ -25,12 +29,13 @@ staging). Each step: what to do, what must be seen, what to record, which card o
 design docs, not from memory; every expected text quoted from the source constants.
 
 ## Acceptance criteria
-- [ ] Every route in `packages/web/src/pages` and every lookup outcome in the geo resolver has at least one step.
-- [ ] Expected copy is quoted from the constants (`legislator-copy.ts`, `methodology-copy.ts`, lookup copy) and a test
-      pins that the runbook's quotes still match the constants (so the document cannot drift silently).
+- [ ] Every route in `packages/web/src/pages` and every lookup outcome has at least one step, or a "verified by test only" entry naming the test (outcomes that cannot be produced by hand); 405/413/415 via curl recipes in an appendix.
+- [ ] Every expected text is quoted from its source file (constant or literal markup) in a fenced `expect` block and a
+      drift test pins each quote to that file (whole text run, source comments ignored).
 - [ ] An accessibility section per page type with the WCAG 2.2 AA checks reviewers already record.
 - [ ] A one-page checklist at the end that fits on a phone, and a results template.
 
 ## Log
 - 2026-12-28 filed from Dakota's request. Research (route and outcome inventory) started.
 - 2026-12-28 research done (`docs/research/M2-27-user-journey-inventory.md`): Caddy answers 404/308/303/405/503 itself; 429 copy fixed at "about a minute"; public inputs: Statehouse (match), wrong ZIP 46201, "200 W Washington St, IN" (ambiguous), "1 Nonexistent Fixture Way" (no match); much copy is literal markup, not constants (AC2 to be relaxed to "quoted from source files, pinned by test"); several outcomes cannot be produced by hand (list them as "observed in tests only"); defect found: Origin null → 403 (M2-30). Moved to design.
+- 2026-12-28 design done (`docs/design/M2-27-user-journey-acceptance-runbook.md`): 66 steps, expect-block syntax, drift test in packages/web (prototype matched all 119 quotes in 20 files). Gate 1 recorded; ACs amended. Follow-up to file: browser check of lookup results in `just check`. Open for Dakota: an iOS 15 device for step 0.2. Implementation started.
