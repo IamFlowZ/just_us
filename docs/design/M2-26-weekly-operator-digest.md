@@ -878,3 +878,29 @@ this amendment where the two disagree:
   one line ("page-view folds: N succeeded, M failed").
 - Sunday is folded at 00:20 UTC Monday, before the 07:00 Indianapolis send; if the Sunday ledger row is missing the
   section says "Sunday not yet folded".
+
+## Amendment at gate 1, second (Dakota, 2026-12-28): pull from S3, no e-mail
+
+Dakota decided (2026-12-28, "go on the s3 digest") that the digest is **pulled, not e-mailed**. This replaces the SES
+sender, the SNS fallback, the IAM change, the DKIM steps, the recipient scripts and `DIGEST_TO`/`DIGEST_FROM`. The
+implementer follows this amendment where it disagrees with the sections above; the M4 resident-digest provider decision
+stays untouched.
+
+- **Send step → S3 put.** `just-us-digest` (host, root) still captures inputs and has the jobs container render
+  `digest.txt`; the send step becomes `aws s3 cp digest.txt s3://$DUMPS_BUCKET/digests/<ISO week, e.g. 2026-W52>.txt`
+  with the instance role already allowed on the bucket (verify the existing IAM statement covers the `digests/` prefix;
+  if the policy is prefix-scoped to dumps, extend the resource to `digests/*` in the stack template with a test, not a
+  new action). The `just-us-operator-mail` script and its tests are not built. A sent week is a week whose object
+  exists; `--force` overwrites.
+- **Retention.** A bucket lifecycle rule keeps `digests/` for 400 days (the dumps rule must not expire them sooner):
+  add it to the CloudFormation template with a test.
+- **Laptop recipe.** `just digest [week]` in the root `justfile`: lists `digests/` (newest first) when given no week,
+  prints the chosen or latest digest to stdout (`aws s3 cp ... -`), needs `AWS_DEFAULT_REGION=us-east-2` and the
+  bucket name from `deploy/inputs.env` or a `DUMPS_BUCKET` env; no credentials or addresses stored. A unit test over
+  the recipe body (pattern of `tools/justfile-recipes*`) checks the command shape.
+- **Failure visibility.** A failed render or put fails the unit → `OnFailure=just-us-unit-failed@%n.service` (journal
+  only, as before). The digest's own "alerts since last digest" section stays. The runbook §6 gains "Monday: run
+  `just digest`" and what a missing week means (check `systemctl status just-us-digest.service` over SSM).
+- **Privacy unchanged.** The digest text holds no address, IP or key (redaction test as designed); the object is private
+  to the bucket (no public ACL, bucket already blocks public access: assert in the stack test).
+- **Timer** stays Monday 07:00 America/Indiana/Indianapolis; "days are UTC" note from the first amendment stands.
