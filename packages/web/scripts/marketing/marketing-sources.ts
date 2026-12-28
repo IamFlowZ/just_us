@@ -223,9 +223,13 @@ export const MARKETING_SOURCES = {
         'The code that runs this site is open source under the GNU Affero General Public License, version 3.',
     },
   },
-  'code-unpublished': {
+  /** Newer than the fact base, whose §8.4 still says "not published yet": public since 2026-12-28 (M2-34). */
+  'code-published': {
     factBaseSection: '§8.4',
-    evidence: { kind: 'methodology', quote: 'The code is not published yet.' },
+    evidence: {
+      kind: 'methodology',
+      quote: 'The code is at https://github.com/IamFlowZ/just_us.',
+    },
   },
   'neutrality-rule': {
     factBaseSection: '§4',

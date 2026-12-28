@@ -82,6 +82,10 @@ const MAX_SHORT_POST_CHARACTERS = 280;
 const MAX_ONE_PAGER_WORDS = 400;
 const ALLOWED_DOMAINS = ['just-us.fyi', 'congress.gov'] as const;
 
+/** The text without the repository's URL, the one place github.com and "just_us" may appear. */
+const withoutRepositoryUrl = (text: string): string =>
+  REPOSITORY_URL === null ? text : text.replaceAll(REPOSITORY_URL, '');
+
 /** The distinct sentences marked `no-claim`, sorted, without the unfilled quote's placeholder. */
 const noClaimSentences = (files: readonly KitTemplate[]): readonly string[] =>
   [
@@ -161,15 +165,18 @@ describe('contact and domain (AC3)', () => {
     );
   });
 
-  it.each(KIT)('$name: names no domain but the site and Congress.gov', ({ filled }) => {
-    const domains = filled
-      .replaceAll(CORRECTIONS_EMAIL_ADDRESS, '')
-      .match(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi);
-    const other = (domains ?? []).filter(
-      (domain) => !ALLOWED_DOMAINS.some((allowed) => allowed === domain.toLowerCase()),
-    );
-    expect(other).toEqual([]);
-  });
+  it.each(KIT)(
+    '$name: names no domain but the site, Congress.gov and the repository',
+    ({ filled }) => {
+      const domains = withoutRepositoryUrl(filled)
+        .replaceAll(CORRECTIONS_EMAIL_ADDRESS, '')
+        .match(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi);
+      const other = (domains ?? []).filter(
+        (domain) => !ALLOWED_DOMAINS.some((allowed) => allowed === domain.toLowerCase()),
+      );
+      expect(other).toEqual([]);
+    },
+  );
 
   it('the reply time is the methodology page’s', () => {
     expect(kitSentences.map(({ text }) => text)).toContain(
@@ -198,9 +205,9 @@ describe('strings and figures that would drift', () => {
     expect(METHODOLOGY_TEXT).toContain(`Indiana's ${congress} members of Congress`);
   });
 
-  it('says the code is unpublished exactly while the site does', () => {
-    const says = kitSentences.some(({ text }) => text === 'The code is not published yet.');
-    expect(says).toBe(REPOSITORY_URL === null);
+  it('says where the code is, at the URL the methodology page links', () => {
+    expect(REPOSITORY_URL).not.toBeNull();
+    expect(kitSentences.map(({ text }) => text)).toContain(`The code is at ${REPOSITORY_URL}.`);
   });
 
   it('every file renders for review, and publishing is never blocked by an unknown mark', () => {
@@ -231,7 +238,7 @@ describe('wording decisions', () => {
     (file) => {
       for (const line of file.checkable.allLines) {
         expect(line).not.toMatch(/lawmaker/i);
-        expect(line).not.toMatch(/just_us|Just Us|Just us|JUST US|e-mail/);
+        expect(withoutRepositoryUrl(line)).not.toMatch(/just_us|Just Us|Just us|JUST US|e-mail/);
       }
       expect(findFirstPersonLines(file.checkable)).toEqual([]);
     },
