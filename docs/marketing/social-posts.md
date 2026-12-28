@@ -24,7 +24,7 @@ This post is from the person who runs the site.[^operator] Corrections are welco
 
 ### Image alt text: home card
 
-Text card that reads: just us, what your Indiana legislators did.[^card-image]
+just us.[^card-image] What your Indiana legislators did.[^card-image]
 
 ## Launch week 2: one address, five legislators
 
@@ -42,7 +42,7 @@ https://just-us.fyi[^domain]
 
 ### Image alt text: lookup card
 
-Text card that reads: just us, find your legislators.[^card-image]
+just us.[^card-image] Find your legislators.[^card-image]
 
 ## Launch week 3: official summaries
 
@@ -60,7 +60,7 @@ https://just-us.fyi[^domain]
 
 ### Image alt text: bill card
 
-Text card that reads: just us, bill.[^card-image]
+just us.[^card-image] A bill.[^card-image]
 
 ## Launch week 4: sources and corrections
 
@@ -78,17 +78,17 @@ https://just-us.fyi[^domain]
 
 ### Image alt text: methodology card
 
-Text card that reads: just us, how this site works.[^card-image]
+just us.[^card-image] How this site works.[^card-image]
 
 ## Launch week 5: how the site is built
 
 ### X, Bluesky, Mastodon
 
-just us uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^page-counts] It counts page views on its own server.[^page-counts] Every page works without JavaScript.[^works-without-javascript] https://just-us.fyi[^domain]
+just us uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts] It counts page views on its own server.[^page-counts] Every page works without JavaScript.[^works-without-javascript] https://just-us.fyi[^domain]
 
 ### LinkedIn and Facebook
 
-just us uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^page-counts] It counts page views on its own server.[^page-counts] Every page works without JavaScript.[^works-without-javascript]
+just us uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts] It counts page views on its own server.[^page-counts] Every page works without JavaScript.[^works-without-javascript]
 
 The accessibility target is the Web Content Accessibility Guidelines, version 2.2, level AA.[^accessibility-target] Automated tests check contrast, page structure, and layout on small screens.[^accessibility-tests]
 
@@ -96,7 +96,7 @@ https://just-us.fyi[^domain]
 
 ### Image alt text: home card
 
-Text card that reads: just us, what your Indiana legislators did.[^card-image]
+just us.[^card-image] What your Indiana legislators did.[^card-image]
 
 ## Session start 1: the session
 
@@ -122,7 +122,7 @@ This post is from the person who runs the site.[^operator] Corrections are welco
 
 ### Image alt text: home card
 
-Text card that reads: just us, what your Indiana legislators did.[^card-image]
+just us.[^card-image] What your Indiana legislators did.[^card-image]
 
 ## Session start 2: when votes appear
 
@@ -140,7 +140,7 @@ https://just-us.fyi[^domain]
 
 ### Image alt text: vote card
 
-Text card that reads: just us, vote.[^card-image]
+just us.[^card-image] A vote.[^card-image]
 
 ## Session start 3: following one bill
 
@@ -158,4 +158,4 @@ https://just-us.fyi[^domain]
 
 ### Image alt text: bill card
 
-Text card that reads: just us, bill.[^card-image]
+just us.[^card-image] A bill.[^card-image]

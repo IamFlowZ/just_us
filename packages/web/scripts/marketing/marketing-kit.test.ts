@@ -13,6 +13,7 @@ import {
   CORRECTIONS_EMAIL_ADDRESS,
   CORRECTIONS_REPLY_AIM,
 } from '../../src/server/methodology/site-operator.js';
+import { SHARE_CARDS, shareImageAlt } from '../../src/server/share/share-cards.js';
 import {
   BANNED_IDIOMS,
   BRITISH_SPELLINGS,
@@ -71,6 +72,8 @@ const TYPED_DIGITS = [
   '200 W Washington St, Indianapolis, IN 46204',
 ] as const;
 
+/** The cards the social posts attach, by the name their alt-text heading uses. */
+const ALT_TEXT_PAGE_TYPES = ['home', 'lookup', 'bill', 'vote', 'methodology'] as const;
 const MAX_SHORT_POST_CHARACTERS = 280;
 const MAX_ONE_PAGER_WORDS = 400;
 const ALLOWED_DOMAINS = ['just-us.fyi', 'congress.gov'] as const;
@@ -243,6 +246,20 @@ describe('wording decisions', () => {
         )
         .map(({ text }) => inPinnedForm(text));
       expect([...new Set(about)].sort(), name).toEqual([...PAGE_COUNT_SENTENCES].sort());
+    }
+  });
+
+  it('each image alt text is what the site gives that card', () => {
+    const altTexts = [
+      ...textOf('social-posts.md').filled.matchAll(/^### Image alt text: (.+) card\n\n(.+)$/gm),
+    ].map((match) => [match[1], (match[2] ?? '').replace(FOOTNOTE_MARK, '')]);
+    expect(altTexts).toHaveLength(8);
+    for (const [cardName, altText] of altTexts) {
+      const pageType = ALT_TEXT_PAGE_TYPES.find((candidate) => candidate === cardName);
+      if (pageType === undefined) {
+        throw new Error(`no share card named ${cardName}`);
+      }
+      expect(altText).toBe(shareImageAlt(pageType, SHARE_CARDS[pageType].label));
     }
   });
 

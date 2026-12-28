@@ -20,7 +20,7 @@ just us is a civic tool that shows what Indiana's legislators have done.[^purpos
 
 Bill summaries are official summaries, word for word, from the Congressional Research Service and the Legislative Services Agency.[^summary-authors] The site is not connected to any political party, campaign, or legislator.[^independence]
 
-The site sends an address to the U.S. Census Bureau to find the districts and does not save it.[^address-use] It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^page-counts]
+The site sends an address to the U.S. Census Bureau to find the districts and does not save it.[^address-use] It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts]
 
 For a group demonstration, use one public address, such as the Indiana Statehouse at 200 W Washington St, Indianapolis, IN 46204.[^example-address] People who share an internet connection also share a limit on lookups.[^shared-limit]
 

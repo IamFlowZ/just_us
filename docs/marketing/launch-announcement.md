@@ -16,7 +16,7 @@ On {{figures.reading.takenOn}}, the site listed {{figures.counts.bills}} bills a
 
 ## Privacy
 
-The site sends an address to the U.S. Census Bureau to find the districts.[^address-use] It does not save the address.[^address-use] It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^page-counts]
+The site sends an address to the U.S. Census Bureau to find the districts.[^address-use] It does not save the address.[^address-use] It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts]
 
 ## Who makes it
 

@@ -25,8 +25,7 @@ else is an error. A quote is held to the same checks as the rest of the kit: neu
 ## Publication checklist
 
 1. M5 is done, and `https://just-us.fyi/` no longer sends `X-Robots-Tag: noindex`.
-2. M2-25 and M2-29 are merged, and no source in `marketing-sources.ts` is `awaiting`. Replace each one with a pinned quote, and
-   correct the copy if the final wording differs.
+2. No source in `marketing-sources.ts` is `awaiting` another card.
 3. Run `figures.sql` on the instance that serves the site. Update `counts`, the two vote dates and `reading` in `figures.json`.
 4. Check `launchMonth`. If the launch moved, change it in `figures.json`.
 5. Replace `{{quote}}` in `press-release.md`, or delete its paragraph.

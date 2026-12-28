@@ -10,7 +10,7 @@ Bill summaries on the site are official summaries, word for word.[^summaries] Th
 
 The site covers the {{figures.seats.generalAssembly}} seats in the Indiana General Assembly and Indiana's {{figures.seats.congress}} seats in Congress.[^coverage] The General Assembly's {{figures.dates.sessionYear}} session has an adjournment deadline of {{figures.dates.sessionDeadline}}.[^session-deadline]
 
-The site sends an address to the U.S. Census Bureau to find the districts and does not save it.[^address-use] It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^page-counts]
+The site sends an address to the U.S. Census Bureau to find the districts and does not save it.[^address-use] It counts page views on its own server.[^page-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts]
 
 Dakota Lewallen, a software engineer, built the site and runs it as a personal project.[^operator] Lewallen pays for the site personally.[^funding] The site is not connected to any political party, campaign, or legislator.[^independence]
 

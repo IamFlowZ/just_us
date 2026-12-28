@@ -25,9 +25,9 @@ export interface MarketingSource {
 export const NO_CLAIM_MARK = 'no-claim';
 
 /**
- * True of the site once M2-25 merges. Every template that mentions page views carries both sentences
- * word for word ("just us" may stand for "It"). Their source `page-counts` awaits M2-25: when that
- * card merges, compare these with its methodology text and replace `awaiting` with a pinned quote.
+ * The kit's page-view and cookie statements. Every template that mentions page views carries both
+ * word for word ("just us" may stand for "It"). They shorten the methodology page's sentences, which
+ * the sources `page-counts` and `no-cookies` pin.
  */
 export const PAGE_COUNT_SENTENCES = [
   'It counts page views on its own server.',
@@ -362,17 +362,27 @@ export const MARKETING_SOURCES = {
   'page-counts': {
     factBaseSection: '§3',
     evidence: {
-      kind: 'awaiting',
-      card: 'M2-25',
-      note: 'page views counted on our own server; no cookies, ads or outside scripts; no IP addresses kept',
+      kind: 'methodology',
+      quote:
+        'Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details or which pages one person viewed.',
+    },
+  },
+  'no-cookies': {
+    factBaseSection: '§3',
+    evidence: {
+      kind: 'methodology',
+      quote:
+        'The site uses no cookies, no ads, no outside scripts or fonts, and no third-party analytics.',
     },
   },
   'card-image': {
     factBaseSection: '§8.1',
     evidence: {
-      kind: 'awaiting',
-      card: 'M2-29',
-      note: 'the words on each card image and its `og:image:alt`',
+      kind: 'file',
+      path: 'packages/web/src/server/share/share-cards.ts',
+      // The alt-text pattern; marketing-kit.test.ts compares each alt text with shareImageAlt.
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a quote of source code, not a template.
+      quote: 'const card = `${endSentence(SITE_NAME)} ${endSentence(label)}`;',
     },
   },
 } as const satisfies Readonly<Record<string, MarketingSource>>;
