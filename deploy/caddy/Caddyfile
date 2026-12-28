@@ -20,7 +20,10 @@
 	log default {
 		output stderr
 		# Never store a visitor IP or request URI (CLAUDE.md privacy). http.stdlib's TLS-handshake lines embed the IP in text.
-		exclude http.stdlib
+		# http.log.access: the site's `log` block below turns access logging on for the whole server, and a request
+		# for any other host (an IP, another name, a trailing dot) lands here with its Host, method and redirect
+		# Location, query included. Those requests are not logged at all (M2-25).
+		exclude http.stdlib http.log.access
 		format filter {
 			request>remote_ip delete
 			request>remote_port delete
@@ -63,8 +66,6 @@
 {$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip
-	# The filtered `log access` block below (M2-25) replaced this older rule, kept for its reference:
-	# No `log` directive: no access log (M2-09 §7.3).
 	import security_headers
 	# Decided at adapt time ({$VAR}), never at request time ({env.VAR}): on the box the adapt runs in
 	# `caddy reload` (ExecReload, which gets host.env) but requests are served by the main process, whose

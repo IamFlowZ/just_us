@@ -31,7 +31,7 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
       'method={method_class}',
       'referrer_host={referrer_host}',
     ]);
-    expect(withoutComments).toContain('exclude http.stdlib');
+    expect(withoutComments).toMatch(/^\s*exclude http\.stdlib http\.log\.access$/m);
   });
 
   it('classifies from the original path and drops our own hosts as referrers, apex and www (M2-25, M2-30)', () => {
