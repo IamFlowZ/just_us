@@ -2,7 +2,7 @@
 id: M2-26
 title: "Weekly operator digest e-mail: lookups by outcome, page views, ingest health, QA"
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-25]
 branch: card/M2-26-weekly-operator-digest
 approvals:
@@ -34,3 +34,4 @@ the alternatives and the sandbox limits). The recipient address lives in host.en
 - 2026-12-28 research done (`docs/research/M2-26-weekly-operator-digest.md`): only root host processes can use the instance role (IMDS guard), the jobs container cannot read the journal, host has no Node; role has S3+SSM only; SES us-east-2 in sandbox, no identities; Gmail From cannot pass DMARC via SES, just-us.fyi can (3 DKIM CNAMEs); `just-us-alert` is journal-only. Orchestrator direction: SES from the just-us.fyi domain identity (operator recipient verified in the sandbox), host collects inputs + container renders, SNS as the designed fallback. Moved to design.
 - 2026-12-28 design done (`docs/design/M2-26-weekly-operator-digest.md`): host captures journal/S3/df/free into a directory, jobs container renders, host `just-us-operator-mail` sends (SES on the domain identity; SNS fallback is a script swap); week Mon–Sun sent Monday 07:00 Indianapolis; sent weeks not resent without --force; smoke/probe traffic subtracted via a journal marker; IAM test becomes a closed four-action list; no schema change. Gate 1 recorded. Implementation waits for the M2-25 design (table shape) so the two do not diverge.
 - 2026-12-28 Dakota: "go on the s3 digest" → design amended (S3 put + `just digest` pull; SES/SNS/IAM/DKIM/recipient dropped). Implementation started.
+- 2026-12-28 implemented (f6fb46e, 9d6876b, b45e76f, 6ecfb9d): `packages/ingest/src/operator-digest/`, `just-us-digest` + timer, `just digest [week]`, IAM write/list `digests/*`; deviations: command named `digest`, whole digest UTC Mon–Sun, state file only for the alert cursor, foreign unit names `[removed]`. just check green on run 3 (runs 1–2 failed only in web tests under parallel load). To testing + review.
