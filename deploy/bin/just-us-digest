@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# just-us-digest [--dry-run] [--force] (M2-26): the operator's weekly digest. Captures what only host root can
+# read (journal, S3 listing, disk, memory), has the jobs container render the text, and puts it at
+# s3://$DUMPS_BUCKET/digests/<ISO week>.txt. Read it on a laptop with `just digest`.
+#   --dry-run  print the digest; upload nothing, remember nothing
+#   --force    replace the week's object if there is one
+# The week is the last seven whole UTC days from Monday to Sunday, so a late run reports the same week.
+# This script never interprets a capture: parsing, counting and redaction are TypeScript (packages/ingest).
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly USAGE="[--dry-run] [--force]"
+readonly SECONDS_PER_DAY=86400
+readonly MAX_DIGEST_BYTES=65536
+# The uid of the jobs container (USER node).
+readonly JOBS_UID=1000
+# The renderer's exit code for "written, but a section could not be read" (DIGEST_EXIT_CODES.incomplete).
+readonly INCOMPLETE_STATUS=4
+# "<week end> <alerts read from> <collected at>" of the last uploaded digest, in epoch seconds.
+readonly STATE_FILE="$JUST_US_STATE_DIR/operator-digest"
+
+dry_run=false
+force=false
+for argument in "$@"; do
+  case "$argument" in
+    --dry-run) dry_run=true ;;
+    --force) force=true ;;
+    *) usage_exit "$USAGE" ;;
+  esac
+done
+
+require_root
+load_host_env
+: "${DUMPS_BUCKET:?DUMPS_BUCKET must be set in host.env}"
+require_command aws
+take_lock digest || die "another digest is running"
+
+collected_at="$(date -u +%s)"
+today=$((collected_at / SECONDS_PER_DAY))
+# Day 0 of the epoch was a Thursday, so (day + 3) mod 7 counts from Monday = 0.
+week_end=$(((today - (today + 3) % 7) * SECONDS_PER_DAY))
+week_start=$((week_end - 7 * SECONDS_PER_DAY))
+week="$(date -u -d "@$week_start" +%G-W%V)"
+readonly collected_at week_end week_start week
+readonly key="digests/$week.txt"
+
+if [[ "$dry_run" == false && "$force" == false ]]; then
+  # A week whose object exists is done. A failing listing ends the run here: the upload would fail too.
+  existing="$(aws s3api list-objects-v2 --bucket "$DUMPS_BUCKET" --prefix "$key" \
+    --query "Contents[?Key=='$key'].Key" --output text)"
+  if [[ "$existing" == "$key" ]]; then
+    log "s3://$DUMPS_BUCKET/$key exists; --force replaces it"
+    exit 0
+  fi
+fi
+
+# Alerts are read from where the previous digest stopped, so a week without a digest is not lost. Replacing a
+# week's digest reads from where that digest started.
+alerts_since="$week_start"
+if [[ -f "$STATE_FILE" ]]; then
+  state="$(cat "$STATE_FILE")"
+  if [[ "$state" =~ ^([0-9]+)\ ([0-9]+)\ ([0-9]+)$ ]]; then
+    if [[ "${BASH_REMATCH[1]}" == "$week_end" ]]; then
+      alerts_since="${BASH_REMATCH[2]}"
+    else
+      alerts_since="${BASH_REMATCH[3]}"
+    fi
+  else
+    log "warning: $STATE_FILE is unreadable; alerts are read from the start of the week"
+  fi
+fi
+
+scratch="$(mktemp -d "$JUST_US_RUN_DIR/digest.XXXXXX")"
+trap 'rm -rf -- "${scratch:?}"' EXIT
+# The container reads in/ and writes out/ as uid 1000. scratch itself stays 0700 root.
+install -d -m 0755 "$scratch/in"
+install -d -m 0700 -o "$JOBS_UID" -g "$JOBS_UID" "$scratch/out"
+
+# capture <file> <command...>: the command's output as in/<file>; no file when it fails, which the digest reports
+# as a missing section.
+capture() {
+  local file="$1"
+  shift
+  if "$@" >"$scratch/partial"; then
+    install -m 0644 "$scratch/partial" "$scratch/in/$file"
+  else
+    log "warning: capture $file failed ($1)"
+  fi
+}
+
+printf '{"startAt":%s,"endAt":%s,"alertsSinceAt":%s,"collectedAt":%s}\n' \
+  "$week_start" "$week_end" "$alerts_since" "$collected_at" >"$scratch/in/window.json"
+chmod 0644 "$scratch/in/window.json"
+
+# --all: without it a line over 4,096 bytes (a failed lookup's stack) becomes null.
+# --quiet: no "-- No entries --" among the JSON.
+journal=(journalctl --no-pager --quiet -o json --all --output-fields=MESSAGE)
+week_range=(--since "@$week_start" --until "@$week_end")
+capture lookups.ndjson "${journal[@]}" "${week_range[@]}" SYSLOG_IDENTIFIER=just-us-web
+capture synthetic.ndjson "${journal[@]}" "${week_range[@]}" SYSLOG_IDENTIFIER=just-us-synthetic
+capture releases.ndjson "${journal[@]}" "${week_range[@]}" --unit just-us-site-release.service
+capture alerts.ndjson "${journal[@]}" --since "@$alerts_since" SYSLOG_IDENTIFIER=just-us-alert
+capture failed-units.txt systemctl --failed --no-pager --plain --no-legend 'just-us-*'
+capture dumps.json aws s3api list-objects-v2 --bucket "$DUMPS_BUCKET" --prefix dumps/daily/ \
+  --query 'Contents[].{key:Key,size:Size,lastModified:LastModified}' --output json
+capture disk.txt df -B1 --output=size,avail /
+capture memory.txt free -b
+
+render_status=0
+"$JUST_US_BIN_DIR/just-us-job" --mount "$scratch/in:/app/digest/in:ro" --mount "$scratch/out:/app/digest/out" \
+  digest --input /app/digest/in --output /app/digest/out || render_status=$?
+[[ "$render_status" -eq 0 || "$render_status" -eq "$INCOMPLETE_STATUS" ]] ||
+  die "rendering failed with exit $render_status; nothing uploaded"
+
+# Root is about to upload a file uid 1000 wrote: a link to a secrets file must not be followed.
+digest="$scratch/out/digest.txt"
+[[ ! -L "$digest" && -f "$digest" ]] || die "the renderer left no regular digest.txt; nothing uploaded"
+bytes="$(wc -c <"$digest" | tr -d ' ')"
+((bytes > 0 && bytes <= MAX_DIGEST_BYTES)) || die "digest.txt is $bytes bytes; nothing uploaded"
+
+if [[ "$dry_run" == true ]]; then
+  cat "$digest"
+else
+  aws s3 cp "$digest" "s3://$DUMPS_BUCKET/$key" --sse AES256 --content-type 'text/plain; charset=utf-8' \
+    --only-show-errors
+  log "uploaded s3://$DUMPS_BUCKET/$key ($bytes bytes)"
+  printf '%s %s %s\n' "$week_end" "$alerts_since" "$collected_at" >"$STATE_FILE.partial"
+  mv -f "$STATE_FILE.partial" "$STATE_FILE"
+fi
+# After the upload: a digest with a hole is worth reading, and the unit failure says there is one.
+[[ "$render_status" -eq 0 ]] || die "the digest is missing at least one section (see its text)"

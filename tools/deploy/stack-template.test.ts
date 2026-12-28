@@ -68,6 +68,7 @@ describe('CloudFormation staging stack (M2-10 §7.7)', () => {
       'dumps/daily/': 35,
       'dumps/predeploy/': 35,
       'dumps/monthly/': 400,
+      'digests/': 400,
       'seed/': 30,
       'source/': 90,
     });

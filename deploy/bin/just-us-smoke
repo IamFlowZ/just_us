@@ -245,6 +245,7 @@ check_security_headers missing "404"
 
 # S6: one lookup with the invented no-match address.
 status="$(request lookup -X POST --data-urlencode "address=$NO_MATCH_ADDRESS" "$base_url/lookup/results")"
+record_synthetic_lookups "$status"
 cache="$(header lookup Cache-Control)"
 if [[ "$status" == "200" && "$cache" == *no-store* ]]; then
   pass "lookup (no-match address): 200 no-store"
