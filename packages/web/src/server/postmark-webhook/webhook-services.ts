@@ -21,7 +21,7 @@ export interface WebhookServices {
   readonly mail: WebhookMailServices | null;
 }
 
-/** Throws EnvValidationError on a bad or half-set environment. */
+/** Throws MailEnvironmentPartialError on a half-set environment, EnvValidationError on a bad one. */
 export function createWebhookServices(
   source: Readonly<Record<string, string | undefined>> = process.env,
 ): WebhookServices {

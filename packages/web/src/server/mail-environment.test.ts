@@ -1,5 +1,6 @@
 import { EnvValidationError } from '@just-us/shared';
 import { describe, expect, it } from 'vitest';
+import { MailEnvironmentPartialError } from './errors.js';
 import { loadMailEnvironment, MAIL_ENVIRONMENT_VARIABLES } from './mail-environment.js';
 
 const COMPLETE = {
@@ -35,7 +36,15 @@ describe('loadMailEnvironment', () => {
   });
 
   it.each(MAIL_ENVIRONMENT_VARIABLES)('everything but %s: an error naming it', (name) => {
-    expect(problemOf({ ...COMPLETE, [name]: '' })).toContain(name);
+    let problem: unknown;
+    try {
+      loadMailEnvironment({ ...COMPLETE, [name]: '' });
+    } catch (error) {
+      problem = error;
+    }
+    expect(problem).toBeInstanceOf(MailEnvironmentPartialError);
+    expect(problem).toMatchObject({ code: 'MAIL_ENV_PARTIAL', missingVariables: [name] });
+    expect(String(problem)).toContain(name);
   });
 
   it.each([

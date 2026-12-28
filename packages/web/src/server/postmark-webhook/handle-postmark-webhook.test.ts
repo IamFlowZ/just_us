@@ -2,7 +2,9 @@
 import { readPostmarkFixture } from '@just-us/mail/testing';
 import { createLogger, createSecret } from '@just-us/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { MailEnvironmentPartialError } from '../errors.js';
 import { handlePostmarkWebhook, WEBHOOK_BODY_LIMIT_BYTES } from './handle-postmark-webhook.js';
+import { describeWebhookError } from './webhook-log.js';
 import type { WebhookMailServices, WebhookServices } from './webhook-services.js';
 
 const USERNAME = 'postmark';
@@ -106,7 +108,8 @@ describe('handlePostmarkWebhook', () => {
 
   it.each([
     ['a soft bounce', { ...BOUNCE, Type: 'SoftBounce', Inactive: false }, 'Bounce'],
-    ['a delivery', { RecordType: 'Delivery', Recipient: ADDRESS }, null],
+    ['a delivery', { RecordType: 'Delivery', Recipient: ADDRESS }, 'Delivery'],
+    ['an address as the type', { RecordType: ADDRESS }, 'other'],
   ])('%s: 200, and no database', async (_name, payload, recordType) => {
     const { status, databaseCalls, log } = await post(JSON.stringify(payload));
     expect(status).toBe(200);
@@ -130,6 +133,16 @@ describe('handlePostmarkWebhook', () => {
   it('404 when mail is not configured, and for a GET', async () => {
     expect((await post('{}', { isConfigured: false })).status).toBe(404);
     expect((await post('', { method: 'GET' })).status).toBe(404);
+  });
+
+  it('a half-set environment is logged by its code and the missing names', () => {
+    expect(
+      describeWebhookError(new MailEnvironmentPartialError(['SUBSCRIBE_FORM_SECRET'])),
+    ).toEqual({
+      errorName: 'MailEnvironmentPartialError',
+      errorCode: 'MAIL_ENV_PARTIAL',
+      missingVariables: ['SUBSCRIBE_FORM_SECRET'],
+    });
   });
 
   it('503 when the environment is half set, without throwing', async () => {

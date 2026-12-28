@@ -15,10 +15,19 @@ describe('parsePostmarkWebhook', () => {
     expect(parsePostmarkWebhook(json)).toEqual({ ok: false, error: { kind: 'not-an-event' } });
   });
 
-  it.each(['Delivery', 'Open', 'Click', 'Something new'])('%s is not used', (RecordType) => {
+  it.each([
+    ['Delivery', 'Delivery'],
+    ['Open', 'Open'],
+    ['x'.repeat(32), 'x'.repeat(32)],
+    ['x'.repeat(33), 'other'],
+    ['', 'other'],
+    ['Something new', 'other'],
+    ['Open\n', 'other'],
+    ['resident@example.invalid', 'other'],
+  ])('%j is not used, and is called %s', (RecordType, recordTypeLabel) => {
     expect(parsePostmarkWebhook({ RecordType })).toEqual({
       ok: false,
-      error: { kind: 'unused-event' },
+      error: { kind: 'unused-event', recordTypeLabel },
     });
   });
 

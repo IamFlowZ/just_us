@@ -105,10 +105,14 @@ export type PostmarkWebhookRecordType = (typeof POSTMARK_WEBHOOK_RECORD_TYPES)[n
 export type PostmarkWebhookProblem =
   /** Not an object with a RecordType word. */
   | { readonly kind: 'not-an-event' }
-  /** Another event (Delivery, Open, …): nothing to do. */
-  | { readonly kind: 'unused-event' }
+  /** Another event (Delivery, Open, …): nothing to do. The label is safe to log. */
+  | { readonly kind: 'unused-event'; readonly recordTypeLabel: string }
   /** One of our three events in a shape we do not know: the contract changed. */
   | { readonly kind: 'unexpected-shape'; readonly recordType: PostmarkWebhookRecordType };
+
+/** Postmark's event names are one word. Anything else could be text from a message, so it is not repeated. */
+const LOGGABLE_RECORD_TYPE = /^[A-Za-z]{1,32}$/;
+const OTHER_RECORD_TYPE_LABEL = 'other';
 
 const webhookEnvelopeSchema = z.object({ RecordType: z.string() });
 
@@ -120,11 +124,15 @@ export function parsePostmarkWebhook(
   if (!envelope.success) {
     return err({ kind: 'not-an-event' });
   }
-  const recordType = POSTMARK_WEBHOOK_RECORD_TYPES.find(
-    (known) => known === envelope.data.RecordType,
-  );
+  const sentRecordType = envelope.data.RecordType;
+  const recordType = POSTMARK_WEBHOOK_RECORD_TYPES.find((known) => known === sentRecordType);
   if (recordType === undefined) {
-    return err({ kind: 'unused-event' });
+    return err({
+      kind: 'unused-event',
+      recordTypeLabel: LOGGABLE_RECORD_TYPE.test(sentRecordType)
+        ? sentRecordType
+        : OTHER_RECORD_TYPE_LABEL,
+    });
   }
   const parsed = postmarkWebhookSchema.safeParse(json);
   return parsed.success ? ok(parsed.data) : err({ kind: 'unexpected-shape', recordType });

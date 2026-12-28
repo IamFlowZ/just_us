@@ -3,13 +3,8 @@
  * The status decides what Postmark does: it drops an event after a 4xx and retries after a 5xx for
  * about 51 minutes. The daily reconcile finds whatever was dropped.
  */
-import {
-  applyDeliveryEvent,
-  type PostmarkWebhookRecordType,
-  parsePostmarkWebhook,
-  toDeliveryEvent,
-} from '@just-us/mail';
-import { createLogger } from '@just-us/shared';
+import { applyDeliveryEvent, parsePostmarkWebhook, toDeliveryEvent } from '@just-us/mail';
+import { assertNever, createLogger } from '@just-us/shared';
 import { declaresOversizedBody, isBodyLimitError } from '../oversized-body.js';
 import { hasWebhookCredentials } from './webhook-credentials.js';
 import { describeWebhookError, type WebhookOutcome, writeWebhookLog } from './webhook-log.js';
@@ -34,7 +29,7 @@ const STATUS_BY_OUTCOME = {
 
 interface WebhookResult {
   readonly outcome: WebhookOutcome;
-  readonly recordType: PostmarkWebhookRecordType | null;
+  readonly recordType: string | null;
 }
 
 const withoutRecordType = (outcome: WebhookOutcome): WebhookResult => ({
@@ -85,10 +80,16 @@ async function decideOutcome(services: WebhookServices, request: Request): Promi
   const parsed = parsePostmarkWebhook(parseJson(body));
   if (!parsed.ok) {
     const problem = parsed.error;
-    if (problem.kind === 'unexpected-shape') {
-      return { outcome: 'unexpected-shape', recordType: problem.recordType };
+    switch (problem.kind) {
+      case 'not-an-event':
+        return withoutRecordType('not-an-event');
+      case 'unused-event':
+        return { outcome: 'ignored', recordType: problem.recordTypeLabel };
+      case 'unexpected-shape':
+        return { outcome: 'unexpected-shape', recordType: problem.recordType };
+      default:
+        return assertNever(problem, 'Unhandled webhook problem');
     }
-    return withoutRecordType(problem.kind === 'unused-event' ? 'ignored' : 'not-an-event');
   }
   const recordType = parsed.value.RecordType;
   const event = toDeliveryEvent(parsed.value);

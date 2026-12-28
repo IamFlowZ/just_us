@@ -11,6 +11,7 @@ import {
   type Secret,
 } from '@just-us/shared';
 import { z } from 'zod';
+import { MailEnvironmentPartialError } from './errors.js';
 
 /** Shortest accepted webhook password and form secret. just-us-write-secrets makes 64 characters. */
 const MIN_WEBHOOK_PASSWORD_CHARACTERS = 16;
@@ -55,8 +56,8 @@ export const MAIL_ENVIRONMENT_VARIABLES = Object.keys(
 ) as readonly (keyof MailEnvironment)[];
 
 /**
- * Null when none of the variables is set (blank counts as unset). Throws EnvValidationError, naming the
- * variables and never a value, when some are missing or one is invalid.
+ * Null when none of the variables is set (blank counts as unset). Throws MailEnvironmentPartialError when
+ * only some are, and EnvValidationError when one is invalid. Both name the variables and never a value.
  */
 export function loadMailEnvironment(
   source: Readonly<Record<string, string | undefined>> = process.env,
@@ -64,7 +65,12 @@ export function loadMailEnvironment(
   const values = Object.fromEntries(
     MAIL_ENVIRONMENT_VARIABLES.map((name) => [name, blankToUndefined(source[name])] as const),
   ) as Readonly<Record<string, string | undefined>>;
-  return Object.values(values).every((value) => value === undefined)
-    ? null
-    : loadEnvironment(mailEnvironmentSchema, values);
+  const missing = MAIL_ENVIRONMENT_VARIABLES.filter((name) => values[name] === undefined);
+  if (missing.length === MAIL_ENVIRONMENT_VARIABLES.length) {
+    return null;
+  }
+  if (missing.length > 0) {
+    throw new MailEnvironmentPartialError(missing);
+  }
+  return loadEnvironment(mailEnvironmentSchema, values);
 }

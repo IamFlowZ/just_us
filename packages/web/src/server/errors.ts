@@ -9,6 +9,7 @@ import type { LinkablePageType } from './site-routes.js';
 export const WEB_ERROR_CODES = {
   WEB_DATABASE_ROLE_NOT_READ_ONLY: 'WEB_DATABASE_ROLE_NOT_READ_ONLY',
   WEB_DATABASE_UNAVAILABLE: 'WEB_DATABASE_UNAVAILABLE',
+  MAIL_ENV_PARTIAL: 'MAIL_ENV_PARTIAL',
   WEB_SUBSCRIBER_ROLE_INVALID: 'WEB_SUBSCRIBER_ROLE_INVALID',
   WEB_SUBSCRIBER_DATABASE_UNAVAILABLE: 'WEB_SUBSCRIBER_DATABASE_UNAVAILABLE',
   WEB_PAGE_UNCLASSIFIED: 'WEB_PAGE_UNCLASSIFIED',
@@ -68,6 +69,22 @@ export class WebDatabaseUnavailableError extends JustUsError<
       cause,
       context: { database: databaseDescription },
     });
+  }
+}
+
+/** Some of the mail variables are set and some are not (M4-02 §7.1). Names only, never a value. */
+export class MailEnvironmentPartialError extends JustUsError<
+  typeof WEB_ERROR_CODES.MAIL_ENV_PARTIAL
+> {
+  readonly missingVariables: readonly string[];
+
+  constructor(missingVariables: readonly string[]) {
+    super({
+      code: WEB_ERROR_CODES.MAIL_ENV_PARTIAL,
+      message: `The mail settings are only partly set. Set all of them or none. Missing: ${missingVariables.join(', ')}.`,
+      context: { missingVariables },
+    });
+    this.missingVariables = Object.freeze([...missingVariables]);
   }
 }
 
