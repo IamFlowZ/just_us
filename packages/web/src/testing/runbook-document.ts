@@ -52,7 +52,9 @@ export const RUNBOOK_HEADINGS = {
 } as const;
 
 const EXPECT_INFO = 'expect';
-const FENCE = /^(\s*)(`{3,})([^`]*)$/;
+/** Backtick or tilde fences; as in CommonMark, only a tilde fence's info string may hold a backtick. */
+const FENCE = /^(\s*)(`{3,}(?!.*`)|~{3,})(.*)$/;
+const EXPECT_LIKE_INFO = /^expect/i;
 const HEADING = /^#{1,6} (.+)$/;
 const STEP_HEADING = /^### (\d+\.\d+) (\S.*)$/;
 const STEP_LIKE_HEADING = /^#{1,6} \d+\.\d+/;
@@ -85,7 +87,8 @@ type Block =
       readonly heading: string;
       readonly line: number;
       readonly info: string;
-      readonly indented: boolean;
+      /** Not three or more backticks at the start of the line. */
+      readonly misplaced: boolean;
       readonly body: readonly NumberedLine[];
     };
 
@@ -111,15 +114,15 @@ function readBlocks(markdown: string): readonly Block[] {
       index += 1;
       continue;
     }
-    const [, indent = '', ticks = '', info = ''] = fence;
-    const closingFence = new RegExp(`^\\s*\`{${ticks.length},}\\s*$`);
+    const [, indent = '', marker = '', info = ''] = fence;
+    const closingFence = new RegExp(`^\\s*${marker.charAt(0)}{${marker.length},}\\s*$`);
     const closingOffset = lines.slice(index + 1).findIndex(({ text }) => closingFence.test(text));
     if (closingOffset === -1) {
       fail(current.line, 'this code fence is never closed');
     }
     const body = lines.slice(index + 1, index + 1 + closingOffset);
-    const indented = indent !== '';
-    blocks.push({ kind: 'fence', heading, line: current.line, info: info.trim(), indented, body });
+    const misplaced = indent !== '' || !marker.startsWith('`');
+    blocks.push({ kind: 'fence', heading, line: current.line, info: info.trim(), misplaced, body });
     index += closingOffset + 2;
   }
   return blocks;
@@ -163,10 +166,10 @@ function readExpectBlock(
 
 function readQuotes(blocks: readonly Block[]): readonly RunbookQuote[] {
   return blocks.flatMap((block) => {
-    if (block.kind !== 'fence' || !/^expect\b/i.test(block.info)) {
+    if (block.kind !== 'fence' || !EXPECT_LIKE_INFO.test(block.info)) {
       return [];
     }
-    if (block.info !== EXPECT_INFO || block.indented) {
+    if (block.info !== EXPECT_INFO || block.misplaced) {
       fail(block.line, 'write an expect block as ```expect at the start of the line');
     }
     return readExpectBlock(block.line, block.body);
@@ -206,6 +209,9 @@ function readSteps(blocks: readonly Block[]): readonly RunbookStep[] {
     const labels = steps.at(-1)?.labels;
     const [, label, value = ''] = LABEL_LINE.exec(text) ?? [];
     if (label !== undefined) {
+      if (labels?.has(label)) {
+        fail(line, `step ${steps.at(-1)?.id} already has the label "${label}"`);
+      }
       currentLabel = label;
       labels?.set(label, value.trim());
     } else if (text.trim() === '') {

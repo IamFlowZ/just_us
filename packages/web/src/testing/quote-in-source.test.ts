@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { removeWholeLineComments, sourceContainsQuote } from './quote-in-source.js';
+import {
+  isLineBasedSource,
+  removeWholeLineComments,
+  sourceContainsQuote,
+} from './quote-in-source.js';
 
 describe('sourceContainsQuote', () => {
   it.each([
@@ -58,6 +62,17 @@ describe('sourceContainsQuote', () => {
     );
   });
 
+  it('takes a whole line as a run only when told to, and never part of a line', () => {
+    const quote = 'Referrer-Policy same-origin';
+    const source = '\theader {\n\t\tReferrer-Policy  same-origin\n\t}';
+    expect(sourceContainsQuote(source, quote)).toBe(false);
+    expect(sourceContainsQuote(source, quote, true)).toBe(true);
+    expect(sourceContainsQuote('Referrer-Policy same-origin-when-cross-origin', quote, true)).toBe(
+      false,
+    );
+    expect(sourceContainsQuote('+Referrer-Policy same-origin', quote, true)).toBe(false);
+  });
+
   it('never matches an empty quote', () => {
     expect(sourceContainsQuote("'anything'", '')).toBe(false);
     expect(sourceContainsQuote("'anything'", '…')).toBe(false);
@@ -72,6 +87,8 @@ describe('removeWholeLineComments', () => {
     ['an indented doc block', "  /**\n   * 'Too many lookups'\n   */\n  a: 1,", 'copy.ts'],
     ['a // line', "  // 'Too many lookups'\n", 'copy.ts'],
     ['a markup comment', '<!-- "Too many lookups" -->\n<p>x</p>', 'page.astro'],
+    ['a template comment', '<li>\n  {/* "Too many lookups" */}\n  <b>x</b></li>', 'page.astro'],
+    ['a template comment after code', '<li>{/* "Too many lookups" */}</li>', 'page.astro'],
     ['a # line', "# 'Too many lookups'\nrespond 503", 'Caddyfile'],
   ])('a sentence only in %s does not count', (_name, source, path) => {
     expect(sourceContainsQuote(source, quote)).toBe(true);
@@ -83,6 +100,24 @@ describe('removeWholeLineComments', () => {
     expect(removeWholeLineComments(source, 'copy.ts')).toBe(
       "const url = 'https://www.congress.gov/';\n\nconst b = 2;",
     );
+  });
+
+  it('keeps the text on either side of a template comment as two runs', () => {
+    const source = removeWholeLineComments('<p>One{/* note */} two</p>', 'page.astro');
+    expect(sourceContainsQuote(source, 'One')).toBe(true);
+    expect(sourceContainsQuote(source, 'One two')).toBe(false);
+  });
+
+  it('keeps a // comment after code, and # headings in Markdown (documented limits)', () => {
+    const trailing = "const a = 1; // 'Too many lookups'";
+    expect(removeWholeLineComments(trailing, 'copy.ts')).toBe(trailing);
+    expect(removeWholeLineComments('# Too many lookups', 'policy.md')).toBe('# Too many lookups');
+  });
+
+  it('calls only configuration files line-based', () => {
+    expect(['Caddyfile', 'a.ts', 'a.astro', 'a.vue', 'a.md'].filter(isLineBasedSource)).toEqual([
+      'Caddyfile',
+    ]);
   });
 
   it('keeps # lines in code files, where they are not comments', () => {

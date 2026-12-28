@@ -10,7 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { LOOKUP_COPY } from './server/lookup/lookup-copy.js';
 import { CORRECTIONS_EMAIL_ADDRESS } from './server/methodology/site-operator.js';
-import { removeWholeLineComments, sourceContainsQuote } from './testing/quote-in-source.js';
+import {
+  isLineBasedSource,
+  removeWholeLineComments,
+  sourceContainsQuote,
+} from './testing/quote-in-source.js';
 import {
   type CoverageRow,
   parseRunbookDocument,
@@ -58,8 +62,9 @@ function quoteFailures(sourcePath: string, quotes: readonly RunbookQuote[]): rea
   if ('problem' in read) {
     return [`runbook line ${quotes[0]?.line}: the source ${sourcePath} ${read.problem}.`];
   }
+  const lineIsRun = isLineBasedSource(sourcePath);
   return quotes
-    .filter((quote) => !sourceContainsQuote(read.source, quote.text))
+    .filter((quote) => !sourceContainsQuote(read.source, quote.text, lineIsRun))
     .map(
       (quote) =>
         `runbook line ${quote.line}: "${quote.text}" is not in ${sourcePath}. If the copy changed on purpose, update the runbook.`,

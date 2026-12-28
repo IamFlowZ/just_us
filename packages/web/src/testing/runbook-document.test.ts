@@ -45,6 +45,12 @@ describe('steps', () => {
     expect(document.steps[0]?.missingLabels).toEqual(['Expect', 'Record']);
   });
 
+  it('throws on a repeated label instead of overwriting it', () => {
+    expect(() =>
+      parseRunbookDocument(markdown('### 1.1 Home', '- **Do:** open it.', '- **Do:** close it.')),
+    ).toThrow('runbook line 3: step 1.1 already has the label "Do"');
+  });
+
   it('does not read labels past the next heading', () => {
     const document = parseRunbookDocument(
       markdown('### 1.1 Home', '- **Do:** open it.', '## Notes', '- **Record:** not a step.'),
@@ -109,6 +115,13 @@ describe('quotes', () => {
     expect(document).toEqual(EMPTY_DOCUMENT);
   });
 
+  it('ignores other tilde fences, and closes a fence only with its own marker', () => {
+    const document = parseRunbookDocument(
+      markdown('~~~text', '```', '### 9.9 Not a step', '~~~', '### 1.1 Home'),
+    );
+    expect(document.steps.map((step) => step.id)).toEqual(['1.1']);
+  });
+
   it.each([
     ['no source', ['```expect', '- Home', '```'], 'line 1: an expect block must start with'],
     ['an empty block', ['```expect', '```'], 'line 1: an expect block must start with'],
@@ -130,6 +143,9 @@ describe('quotes', () => {
     ],
     ['an unclosed fence', ['', '```expect', 'source: a.ts', '- Home'], 'line 2: this code fence'],
     ['an indented block', ['  ```expect', 'source: a.ts', '- Home', '```'], 'line 1: write an'],
+    ['a tilde fence', ['~~~expect', 'source: a.ts', '- Home', '~~~'], 'line 1: write an'],
+    ['a longer word', ['```expected', 'source: a.ts', '- Home', '```'], 'line 1: write an'],
+    ['a second word', ['```expect ts', 'source: a.ts', '- Home', '```'], 'line 1: write an'],
     ['a mistyped info string', ['```Expect', 'source: a.ts', '- Home', '```'], 'line 1: write an'],
   ])('throws on %s', (_name, lines, message) => {
     expect(() => parseRunbookDocument(markdown(...lines))).toThrow(message);

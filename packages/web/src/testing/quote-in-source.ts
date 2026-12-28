@@ -4,6 +4,10 @@
  * one), so a sentence that was lengthened no longer matches. Comments are removed first, because
  * several copy files repeat their sentences in doc comments. Test-only; pure.
  *
+ * Two kinds of comment-like text stay in, on purpose. A `//` comment after code on the same line is
+ * kept, because telling it from the `//` in 'https://…' needs a real parser. A `#` line in a .md file
+ * is kept, because there it is a heading, which a runbook may want to quote.
+ *
  * Limit: this proves the words are in the file, not that a page shows them. The page tests own that.
  */
 
@@ -17,6 +21,9 @@ const RUN_START = '(?:[\'"`>}]\\s?)';
 const RUN_END = '(?:\\s?[\'"`<{])';
 
 const CODE_FILE = /\.(?:ts|astro|vue)$/;
+const MARKDOWN_FILE = /\.md$/;
+/** An Astro template comment. It becomes `{}`, so the text on either side stays two runs. */
+const TEMPLATE_COMMENT = /\{\s*\/\*[\s\S]*?\*\/\s*\}/g;
 const BLOCK_COMMENT = /^[ \t]*\/\*[\s\S]*?\*\//gm;
 const MARKUP_COMMENT = /^[ \t]*<!--[\s\S]*?-->/gm;
 const LINE_COMMENT = /^[ \t]*\/\/.*$/gm;
@@ -28,19 +35,38 @@ function escapeForRegExp(text: string): string {
   return text.replace(REGEXP_SPECIAL_CHARACTER, '\\$&');
 }
 
-/** Drops whole-line comments: block, //, <!-- --> in .ts/.astro/.vue; # lines in any other file. Pure. */
+/**
+ * True for configuration files such as the Caddyfile, where one line is one setting, so a quote may
+ * be a whole line without quotation marks. In code and Markdown a line can be part of a sentence.
+ */
+export function isLineBasedSource(sourcePath: string): boolean {
+  return !CODE_FILE.test(sourcePath) && !MARKDOWN_FILE.test(sourcePath);
+}
+
+/**
+ * Drops whole-line comments: block, // and <!-- --> in .ts/.astro/.vue, and there also template
+ * comments; # lines in configuration files. A .md file is returned as it is. Pure.
+ */
 export function removeWholeLineComments(source: string, sourcePath: string): string {
-  if (!CODE_FILE.test(sourcePath)) {
+  if (isLineBasedSource(sourcePath)) {
     return source.replace(HASH_COMMENT, '');
   }
-  return source.replace(BLOCK_COMMENT, '').replace(MARKUP_COMMENT, '').replace(LINE_COMMENT, '');
+  if (MARKDOWN_FILE.test(sourcePath)) {
+    return source;
+  }
+  return source
+    .replace(TEMPLATE_COMMENT, '{}')
+    .replace(BLOCK_COMMENT, '')
+    .replace(MARKUP_COMMENT, '')
+    .replace(LINE_COMMENT, '');
 }
 
 /**
  * True when `source` (comments removed) holds the quote: the whole text run, `<name>` for one
- * interpolation, and a leading or trailing `…` where the source's text goes on. Pure.
+ * interpolation, and a leading or trailing `…` where the source's text goes on. With `lineIsRun`
+ * (isLineBasedSource) a whole line counts as a run too. Pure.
  */
-export function sourceContainsQuote(source: string, quoteText: string): boolean {
+export function sourceContainsQuote(source: string, quoteText: string, lineIsRun = false): boolean {
   const quote = quoteText.replace(WHITESPACE_RUN, ' ').trim();
   const continuesBefore = quote.startsWith(ELLIPSIS);
   const continuesAfter = quote.endsWith(ELLIPSIS);
@@ -52,5 +78,12 @@ export function sourceContainsQuote(source: string, quoteText: string): boolean 
   }
   const pattern = words.split(PLACEHOLDER).map(escapeForRegExp).join(INTERPOLATION);
   const wholePattern = `${continuesBefore ? '' : RUN_START}${pattern}${continuesAfter ? '' : RUN_END}`;
-  return new RegExp(wholePattern).test(source.replace(WHITESPACE_RUN, ' '));
+  if (new RegExp(wholePattern).test(source.replace(WHITESPACE_RUN, ' '))) {
+    return true;
+  }
+  const wholeLine = new RegExp(`^${pattern}$`);
+  return (
+    lineIsRun &&
+    source.split('\n').some((line) => wholeLine.test(line.replace(WHITESPACE_RUN, ' ').trim()))
+  );
 }
