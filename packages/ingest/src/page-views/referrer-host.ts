@@ -1,6 +1,6 @@
 /**
  * Which referring hostnames may be stored (M2-25 §3.3). The Referer is text a visitor controls, so a
- * host that could spell an address, a ZIP code or a key is refused before it reaches the database.
+ * host that could spell an address, a ZIP code, an IP or a key is refused before it reaches the database.
  */
 
 const MAX_HOST_LENGTH = 60;
@@ -11,6 +11,8 @@ const LABEL = /^[a-z0-9-]+$/;
 const LAST_LABEL = /^[a-z]/;
 const FIVE_DIGITS_IN_A_ROW = /\d{5}/;
 const HOUSE_NUMBER_PREFIX = /^\d+-/;
+/** `203.0.113.7.nip.io`, `ec2-203-0-113-7.compute.example`: names that carry somebody's IP address. */
+const EMBEDDED_IPV4 = /\d{1,3}(?:[.-]\d{1,3}){3}/;
 const PORT_SUFFIX = /:\d+$/;
 const WWW_PREFIX = 'www.';
 
@@ -53,7 +55,7 @@ function isStorableLabel(label: string): boolean {
  */
 export function toStoredReferrerHost(raw: string, ownHosts: OwnHosts): string {
   const host = normalizeHost(raw);
-  if (host.length > MAX_HOST_LENGTH || ownHosts.has(host)) {
+  if (host.length > MAX_HOST_LENGTH || ownHosts.has(host) || EMBEDDED_IPV4.test(host)) {
     return '';
   }
   const labels = host.split('.');

@@ -230,17 +230,26 @@ describe('own-host referrers', () => {
 describe('AC 4: nothing that reaches page_views_daily holds an IP or the fixture address', () => {
   // The Referer is chosen by the visitor. The table is permanent, and S15 counts matching rows on every
   // deploy, so one accepted request would fail every later deploy until a row is deleted by hand.
+  // The predicate is read out of the smoke script, so this is always the query a deploy runs.
   it.each(['203.0.113.9.example', 'ip.203.0.113.9.example', 'nonexistent.example'])(
     'the referrer %s is either refused or not flagged by the smoke query',
     async (host) => {
       write(FILE_A, [line({ referrer_host: host })]);
       await fold();
-      const pattern = /IPV4_PATTERN='([^']+)'/.exec(readFileSync(SMOKE, 'utf8'))?.[1];
-      expect(pattern).toBeDefined();
-      const flagged = await database.db.execute(
-        sql`select count(*)::int as n from page_views_daily where page_path || ' ' || referrer_host ~* ${`nonexistent|${pattern}`}`,
+      const script = readFileSync(SMOKE, 'utf8');
+      const ipv4 = /IPV4_PATTERN='([^']+)'/.exec(script)?.[1] ?? '';
+      const prefix = /TOKEN_PREFIX='([^']+)'/.exec(script)?.[1] ?? '';
+      const query = /select count\(\*\) from page_views_daily where [^;]+;/.exec(script)?.[0] ?? '';
+      expect([ipv4, prefix, query]).not.toContain('');
+      const smokeQuery = query.replace('$TOKEN_PREFIX', prefix).replace('$IPV4_PATTERN', ipv4);
+      expect(smokeQuery).not.toContain('$');
+      const flagged = await database.db.execute(sql.raw(smokeQuery));
+      expect(flagged.rows[0]).toEqual({ count: '0' });
+      // Whatever the smoke query looks at, an IP is never stored.
+      const withIp = await database.db.execute(
+        sql`select count(*)::int as n from page_views_daily where page_path || ' ' || referrer_host ~ ${ipv4}`,
       );
-      expect(flagged.rows[0]).toEqual({ n: 0 });
+      expect(withIp.rows[0]).toEqual({ n: 0 });
     },
   );
 });
