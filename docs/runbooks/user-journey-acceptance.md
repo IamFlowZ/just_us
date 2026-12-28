@@ -62,7 +62,7 @@ O=https://the-site-you-are-testing
 
 ### 0.1 Browsers and devices
 
-- **Do:** Run sections 1 to 6 in one desktop browser. Repeat the [phone checklist](#phone-checklist) on an iPhone
+- **Do:** Run sections 1 to 6, then 9, in one desktop browser. Repeat the [phone checklist](#phone-checklist) on an iPhone
   (Safari) and on an Android phone (Chrome). Repeat step 2.2 in Firefox and in Safari on a Mac.
 - **Expect:** The same words everywhere.
 - **Record:** The browser and version of each run.
@@ -785,7 +785,7 @@ source: packages/web/src/server/vote-page/official-record-link.ts
 - **Do:** Open `/methodology`. Use each link under "Sections on this page". Read what it says about addresses and
   compare it with what you see in steps 2.1, 8.1, 8.2 and 8.3. What it says about counting page views cannot be seen
   from a browser; see "What only a test can show" at the end of section 8.
-- **Expect:** Seven sections in this order, and each link jumps to its section. Every sentence is true of the site you
+- **Expect:** Eight sections in this order, and each link jumps to its section. Every sentence is true of the site you
   are testing.
 
 ```expect
@@ -795,18 +795,20 @@ source: packages/web/src/server/methodology/methodology-copy.ts
 - What this site shows
 - Summaries are official text only
 - How often the data updates
-- What happens to an address you enter
+- What happens to a street address you enter
+- What happens to your email address
 - Accuracy and how to report an error
 - Open source and license
 - Who runs this site
-- We never store your address or write it in a log. …
+- We never store your street address or write it in a log. …
+- There are no accounts. We do not ask for your name. We ask for your email address only if you want our email digest.
 - Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details
   or which pages one person viewed. It also counts which websites send people here, when a browser shares that.
 - The site uses no cookies, no ads, no outside scripts or fonts, and no third-party analytics.
 ```
 
 - **Record:** Any sentence that is not true.
-- **Owner:** M2-03, M2-25
+- **Owner:** M2-03, M2-25, M4-01
 
 ### 6.2 Reading the "Data last updated" line
 
@@ -1135,6 +1137,175 @@ this by hand: it would mean typing an address into a web address. The test sends
 configuration in a container and searches the log: `tools/deploy/caddyfile.access-log.adversarial.container.test.ts`
 (M2-25). It needs Docker, and is skipped without it.
 
+## 9 The email digest
+
+**Use only a mailbox that belongs to you or that the operator gives you.** Every request sends a real email. Never write
+the address, or a link from an email, in the results: whoever has the link can stop or start the email. This section
+needs a site where mail is set up; without mail the results page has no sign-up form, and every step is "not tested". Do
+the steps in order. You get ten sign-up requests at once, then ten an hour. One mailbox gets at most three emails to
+confirm in 24 hours.
+
+### 9.1 The sign-up form
+
+- **Do:** Submit the match address on `/lookup` and scroll past the five legislators. Follow the link about privacy, then
+  go back. Then submit the no-match address.
+- **Expect:** A form with one field after the match, and none on the no-match page. The privacy link goes to the section
+  "What happens to your email address". The form does not show the street address. Its words:
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- Get an email digest
+- We can email you what these legislators did: their floor votes, and new actions on bills they introduced or signed on
+  to. We send it once a week while the Indiana General Assembly meets, and once a month otherwise. If there is nothing
+  new to list, we send nothing.
+- Email address
+- Enter one email address. We will send it a link to confirm. We store your email address and your districts, not your
+  street address.
+- Read what happens to your email address
+- Send me the link
+```
+
+- **Record:** Pass or fail.
+- **Owner:** M4-01, M4-03
+
+### 9.2 A mistake in the email address
+
+- **Do:** In the form from step 9.1, type `a@b` and submit. Leave the field on the next page as it is.
+- **Expect:** A page with the form again and the words below ("Error:" is in the tab's title). The message links to the
+  field. The field is empty: the site does not repeat what you typed. You do not have to look up the address again.
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- Enter an email address in the form …
+```
+
+- **Record:** Pass or fail.
+- **Owner:** M4-01
+
+### 9.3 Asking for the digest
+
+- **Do:** On the page from step 9.2, enter your test mailbox and submit. Open the email.
+- **Expect:** The page below. It says the same whether or not we know the address. The email arrives in a few minutes.
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- Check your email
+- If that address can get our digest, we sent it a link. Open the link and press the button to confirm. The link works
+  for <hours> hours. If no email comes in a few minutes, check your spam folder.
+```
+
+```expect
+source: packages/mail/src/messages/confirm-message.ts
+- Confirm your email digest
+- Someone asked us to send this address an email digest about the legislators for four Indiana districts.
+- If that was you, open this link and press the button:
+- The link works once, for <hours> hours.
+- If it was not you, you can ignore this email. Nothing changes unless you confirm.
+- To get no more email from us, open this link:
+```
+
+- **Record:** Pass or fail, how long the email took, and whether it went to the spam folder.
+- **Owner:** M4-01, M4-02
+
+### 9.4 Confirming
+
+- **Do:** Open the first link in the email. Press the button.
+- **Expect:** Opening the link only shows a button. Nothing starts until you press it, because some mail programs open
+  links on their own. Then the second page below.
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- Press the button to start your email digest.
+- Start the digest
+- You will get the email digest
+- We will email you when your legislators have votes or bill actions to list. Every email has a link to stop.
+```
+
+- **Record:** Pass or fail.
+- **Owner:** M4-01
+
+### 9.5 A confirm link that does not work
+
+- **Do:** Open the first link in the email again, change its last ten characters to `AAAAAAAAAA`, and press the button.
+- **Expect:** The page with the button, then this page:
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- This link does not work
+- The link may be more than <hours> hours old, or it may have been used already. Look up your street address to ask for
+  a new one.
+- Look up your address
+```
+
+- **Record:** Pass or fail.
+- **Owner:** M4-01
+
+### 9.6 Stopping the email
+
+- **Do:** Open the second link in the email and press the button. Then open the link and press the button once more.
+  Then open the first link of the same email and press its button.
+- **Expect:** You never have to log in. The page below comes both times. The used first link does not start the email
+  again: it shows the page of step 9.5.
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- Stop the email digest
+- Press the button to stop all email from us.
+- Stop all email
+- You will get no more email from us
+- We stopped the email digest. An email that was already on its way may still arrive.
+```
+
+- **Record:** Pass or fail.
+- **Owner:** M4-01
+
+### 9.7 The stop button of a mail program
+
+- **Do:** In a terminal, send what a mail program sends when someone uses its own "unsubscribe" button. The link here is
+  invented; do not put a real one in a terminal, because the terminal keeps it:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' --data 'List-Unsubscribe=One-Click' \
+  "$O/unsubscribe/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+```
+
+- **Expect:** `404`, which means that the site took the request and found no such subscription. `403` is a failure: then
+  no mail program could stop our email.
+- **Record:** The status.
+- **Owner:** M4-01
+
+### 9.8 Opening the sign-up address directly
+
+- **Do:** Type `/subscribe` into the address bar. Then type `/unsubscribe`.
+- **Expect:** The first one ends at `/lookup`. The second one is the not-found page of step 1.5.
+- **Record:** Pass or fail.
+- **Owner:** M4-01
+
+### 9.9 The digest pages with a keyboard, a screen reader and zoom
+
+- **Do:** Run the five checks of section 7 on the pages of steps 9.1, 9.2 and 9.4. Submit the form of step 9.2 with
+  JavaScript turned off as well. VoiceOver script: open the headings list on the results page, then move to the email
+  field; on the error page, start from the top; on the confirm page, move to the button.
+- **Expect:** The form has its own heading after the legislators. The field is read with its label and its hint. On the
+  error page the message is read first, its link goes to the field, and the field is read as invalid. Everything works
+  the same without JavaScript.
+- **Record:** One letter per check that failed (K, V, Z, M or C), and the page.
+- **Owner:** M4-01
+
+### 9.10 Deleting a subscriber
+
+- **Do:** Ask the operator to delete your test mailbox: `sudo just-us-job subscriber-delete` on the server asks for the
+  address. Then open the second link of the email from step 9.3 and press the button.
+- **Expect:** The command prints `deleted` and never the address. The link no longer finds anything:
+
+```expect
+source: packages/web/src/server/subscribe/subscribe-copy.ts
+- We could not find this subscription. If you still get email from us, write to
+```
+
+- **Record:** Pass or fail.
+- **Owner:** M4-01, M4-02
+
 ## Phone checklist
 
 **Never type a real home address. Use only the [test addresses](#before-you-start).**
@@ -1246,6 +1417,16 @@ orchestrator files a new card that links to it.
 | 8.7 | | | |
 | 8.8 | | | |
 | 8.9 | | | |
+| 9.1 | | | |
+| 9.2 | | | |
+| 9.3 | | | |
+| 9.4 | | | |
+| 9.5 | | | |
+| 9.6 | | | |
+| 9.7 | | | |
+| 9.8 | | | |
+| 9.9 | | | |
+| 9.10 | | | |
 
 ### Accessibility grid
 
@@ -1279,7 +1460,9 @@ A person cannot cause these on purpose. The tests named here cover them.
 | A Census answer we cannot read (502) | A page saying something went wrong on our side | The Census would have to change its format | `packages/web/src/server/lookup/lookup-outcome.test.ts` (which error becomes which outcome), `packages/web/src/server/lookup/lookup-response.test.ts` (status) |
 | A district we have no record of (500) | The same page | Our own district table would have to be wrong | `packages/web/src/server/lookup/lookup-outcome.test.ts`, `packages/web/src/server/lookup/lookup-response.test.ts` |
 | Any other failure (500) | The same page | It needs a defect | `packages/web/src/server/lookup/handle-lookup-request.test.ts` |
-| The lookup is restarting (503) | A short page saying that every other page still works | It lasts a few seconds during a release | `tools/deploy/caddyfile.container.test.ts` |
+| The lookup or a digest page is restarting (503) | A short page saying that every legislator, bill and vote page still works | It lasts a few seconds during a release | `tools/deploy/caddyfile.container.test.ts` |
+| Our mail service or our database is away (503) | A page saying sign-up is not working, or that we could not confirm or stop right now | A part of the server would have to be down | `packages/web/src/server/subscribe/subscribe-response.test.ts`, `packages/web/src/subscribe-route.integration.test.ts` |
+| An address that reported our email as spam asks again | "Check your email", the same page as for everyone, and no email | It needs a real spam report | `packages/web/src/server/subscribe/subscribe-response.test.ts` |
 | An address typed into a web address | Nothing: the request leaves no trace of it in the access log | The log is on the server, and nobody should type an address into a web address | `tools/deploy/caddyfile.access-log.adversarial.container.test.ts` |
 
 The words on these pages, in case you meet one:
@@ -1295,7 +1478,7 @@ source: packages/web/src/server/lookup/lookup-copy.ts
 
 ```expect
 source: deploy/caddy/Caddyfile
-- Address lookup is restarting
+- This page is restarting
 ```
 
 ## Appendix B: Curl recipes
@@ -1368,7 +1551,10 @@ Files are under `packages/web/src/pages`.
 | `index.astro` | 1.1, 2.9, 7.1 | — | — |
 | `404.astro` | 1.5, 7.9 | — | — |
 | `lookup.astro` | 2.1, 2.7, 2.8, 7.2 | — | — |
-| `lookup/results.astro` | 2.2, 2.3, 2.4, 2.5, 2.6, 2.9, 2.10, 2.11, 2.12, 7.3, 8.7 | B1, B2, B3 | — |
+| `lookup/results.astro` | 2.2, 2.3, 2.4, 2.5, 2.6, 2.9, 2.10, 2.11, 2.12, 7.3, 8.7, 9.1 | B1, B2, B3 | — |
+| `subscribe.astro` | 9.2, 9.3, 9.8, 9.9 | — | `packages/web/src/subscribe-route.integration.test.ts` |
+| `subscribe/confirm/[token].astro` | 9.4, 9.5, 9.9 | — | `packages/web/src/subscribe-route.integration.test.ts` |
+| `unsubscribe/[token].astro` | 9.6, 9.7, 9.10 | — | `packages/web/src/subscribe-route.integration.test.ts` |
 | `legislators/index.astro` | 3.1, 7.4 | — | — |
 | `legislators/[slug].astro` | 1.2, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 7.5 | — | — |
 | `bills/[jurisdiction]/[session]/[type]/[number].astro` | 4.1, 4.2, 4.3, 4.4, 4.5, 7.6 | — | — |
