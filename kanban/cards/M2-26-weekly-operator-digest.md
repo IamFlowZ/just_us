@@ -6,7 +6,11 @@ status: design
 depends_on: [M2-25]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; recipient address (alias vs personal) is typed on the box at setup, so it does not block."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -28,3 +32,4 @@ the alternatives and the sandbox limits). The recipient address lives in host.en
 ## Log
 - 2026-12-28 filed from Dakota's decision (filtered Caddy log + weekly digest). Research started.
 - 2026-12-28 research done (`docs/research/M2-26-weekly-operator-digest.md`): only root host processes can use the instance role (IMDS guard), the jobs container cannot read the journal, host has no Node; role has S3+SSM only; SES us-east-2 in sandbox, no identities; Gmail From cannot pass DMARC via SES, just-us.fyi can (3 DKIM CNAMEs); `just-us-alert` is journal-only. Orchestrator direction: SES from the just-us.fyi domain identity (operator recipient verified in the sandbox), host collects inputs + container renders, SNS as the designed fallback. Moved to design.
+- 2026-12-28 design done (`docs/design/M2-26-weekly-operator-digest.md`): host captures journal/S3/df/free into a directory, jobs container renders, host `just-us-operator-mail` sends (SES on the domain identity; SNS fallback is a script swap); week Mon–Sun sent Monday 07:00 Indianapolis; sent weeks not resent without --force; smoke/probe traffic subtracted via a journal marker; IAM test becomes a closed four-action list; no schema change. Gate 1 recorded. Implementation waits for the M2-25 design (table shape) so the two do not diverge.
