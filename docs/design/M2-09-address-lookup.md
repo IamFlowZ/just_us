@@ -646,7 +646,7 @@ export const LOOKUP_SETTINGS = {
 - Node on `127.0.0.1` only.
 - Caddy:
   - no `trusted_proxies`;
-  - **no access log** (an access log would store IPs and request URIs);
+  - **no access log** (an access log would store IPs and request URIs); *amended by M2-25 (2026-12-28): a filtered log that never holds the request object replaces this rule; see `docs/design/M2-25-page-view-counts-from-filtered-access-log.md`*;
   - optionally, `rewrite` stripping any query on `/lookup/results*` before proxying (defence in depth against F4).
 - Run §6.1's shared-bucket test against staging: two sources each get their own 10 lookups, and a spoofed `X-Forwarded-For` lands in the sender's own bucket.
 

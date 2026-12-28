@@ -787,7 +787,7 @@ volumes:
 {$SITE_ADDRESS} {
 	tls {$CADDY_TLS}
 	encode zstd gzip
-	# No `log` directive: no access log (M2-09 §7.3).
+	# No `log` directive: no access log (M2-09 §7.3). [M2-25 replaces this with a filtered log.]
 	header {
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
 		X-Content-Type-Options nosniff
