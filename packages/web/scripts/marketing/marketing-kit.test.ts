@@ -247,7 +247,7 @@ describe('wording decisions', () => {
   it('mentions the email digest once in the whole kit, without a sign-up or a date', () => {
     const mentions = kitSentences.filter(({ text }) => /\bemail digest\b/i.test(text));
     expect(mentions.map(({ text }) => text)).toEqual([
-      'An email digest is planned but is not available yet.',
+      'Readers can ask for an email digest after they look up their legislators.',
     ]);
   });
 

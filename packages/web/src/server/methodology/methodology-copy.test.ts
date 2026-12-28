@@ -3,6 +3,8 @@
  * links to official sources only in allowed shapes (T5), and the facts filled on 2026-12-21 (no
  * placeholder left, the repository sentence tied to REPOSITORY_URL).
  */
+import { DISTRICTS_PER_SUBSCRIBER } from '@just-us/db';
+import { UNCONFIRMED_SUBSCRIBER_LIFETIME_DAYS } from '@just-us/mail';
 import { describe, expect, it } from 'vitest';
 import {
   BANNED_IDIOMS,
@@ -23,6 +25,7 @@ import {
   METHODOLOGY_PATH,
   TRADEMARK_POLICY_PATH,
 } from '../site-routes.js';
+import { SUBSCRIBE_LOG_KEYS } from '../subscribe/subscribe-log.js';
 import {
   listLinks,
   METHODOLOGY_SECTION_IDS,
@@ -44,6 +47,7 @@ import {
   REPOSITORY_RIGHTS_SENTENCE,
   REPOSITORY_URL,
   repositoryParagraph,
+  SUBSCRIBE_LOG_DISCLOSURE,
 } from './methodology-copy.js';
 import { PLACEHOLDER_MARKER } from './methodology-placeholders.js';
 import {
@@ -162,16 +166,18 @@ describe('methodology copy: privacy claims (T4)', () => {
   const privacySentences = sentencesOf(privacy);
 
   it('says the address is not saved and names the Census Geocoder as the one recipient', () => {
-    expect(privacy).toContain('We never store your address or write it in a log.');
+    expect(privacy).toContain('We never store your street address or write it in a log.');
     expect(privacy).toContain(
-      "Our server sends your address to one place: the U.S. Census Bureau's Geocoder.",
+      "Our server sends your street address to one place: the U.S. Census Bureau's Geocoder.",
     );
   });
 
-  it('says there are no accounts and no sign-ups, and mentions email only there', () => {
+  it('says there are no accounts, and mentions email only to say it is optional', () => {
     expect(privacy).toContain(NO_ACCOUNTS_SENTENCE);
     const emailSentences = privacySentences.filter((sentence) => /\be-?mail\b/i.test(sentence));
-    expect(emailSentences).toEqual(['We do not ask for your name or your email address.']);
+    expect(emailSentences).toEqual([
+      'We ask for your email address only if you want our email digest.',
+    ]);
   });
 
   it('never says an address, ZIP code, coordinate or IP address is kept', () => {
@@ -227,6 +233,47 @@ describe('methodology copy: privacy claims (T4)', () => {
     expect(PAGE_TEXT).not.toMatch(/does not log visits|no analytics/i);
     // Bots cannot be told apart, so the page never says it counts visitors.
     expect(PAGE_TEXT).not.toMatch(/visitors/i);
+  });
+});
+
+describe('methodology copy: the email digest (M4-01 §7.3)', () => {
+  const digest = sectionText('email-digest');
+
+  it('is the approved text', () => {
+    const contact = CORRECTIONS_EMAIL_ADDRESS;
+    expect(digest).toBe(
+      [
+        'What happens to your email address',
+        'After you look up your lawmakers, you can ask for an email digest about them. We then store your email address and the four districts your lawmakers represent.',
+        'We also store the dates you asked, confirmed, and stopped, and a record of each email we sent you. We do not store your name, your street address, or your ZIP code with them.',
+        'First we send one email with a link to confirm. If you do not confirm, we delete your email address about a week later.',
+        'A company called Postmark delivers our email. It receives your email address and a copy of each email, and it keeps them for 45 days. It keeps a longer list of addresses that bounced, reported spam, or stopped our email through its link. We do not sell your email address. We share it with no one but Postmark.',
+        'We do not track whether you open an email or click a link in it.',
+        'Every email has a link to stop. You do not need to log in. We stop at once, and we keep your address marked as stopped. If an email to you bounces or is reported as spam, we keep your address so that we do not write to it again.',
+        `To have your email address deleted, write to ${contact}. We aim to delete it within two weeks. Copies in our backups are gone about ten weeks after that.`,
+        'Our server writes a log line when you sign up, confirm, or stop. It records what happened, whether it worked, and when. It never records your email address.',
+      ].join('\n'),
+    );
+  });
+
+  it('names a street address or a ZIP code only to say we do not store it', () => {
+    const naming = sentencesOf(digest).filter((sentence) =>
+      /street address|\bZIP\b|coordinate|\bIP\b/i.test(sentence),
+    );
+    expect(naming).toEqual([
+      'We do not store your name, your street address, or your ZIP code with them.',
+    ]);
+  });
+
+  it('names everything the sign-up log line records', () => {
+    for (const key of SUBSCRIBE_LOG_KEYS) {
+      expect(digest, key).toContain(SUBSCRIBE_LOG_DISCLOSURE[key]);
+    }
+  });
+
+  it('says what the code does: four districts, and unconfirmed addresses deleted after a week', () => {
+    expect(DISTRICTS_PER_SUBSCRIBER).toBe(4);
+    expect(UNCONFIRMED_SUBSCRIBER_LIFETIME_DAYS).toBe(7);
   });
 });
 
@@ -295,9 +342,9 @@ describe('methodology copy: the facts filled on 2026-12-21', () => {
     const corrections = listLinks(METHODOLOGY_SECTIONS).filter(({ href }) =>
       href.startsWith('mailto:'),
     );
-    expect(corrections).toEqual([
-      { kind: 'link', text: CORRECTIONS_EMAIL_ADDRESS, href: CORRECTIONS_EMAIL_HREF },
-    ]);
+    // Twice: to have an email address deleted (M4-01), and to report an error.
+    const contact = { kind: 'link', text: CORRECTIONS_EMAIL_ADDRESS, href: CORRECTIONS_EMAIL_HREF };
+    expect(corrections).toEqual([contact, contact]);
     expect(sectionText('accuracy')).toContain('We aim to reply within two weeks.');
   });
 

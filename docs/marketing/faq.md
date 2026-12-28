@@ -41,7 +41,7 @@ The site sends an address to the U.S. Census Bureau to find the districts.[^addr
 
 ## Does the site track visitors?
 
-It counts page views on its own server.[^page-counts] It also counts which websites send people to it, when a browser shares that.[^referrer-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts] There are no accounts and no sign-ups.[^no-accounts]
+It counts page views on its own server.[^page-counts] It also counts which websites send people to it, when a browser shares that.[^referrer-counts] It uses no cookies, no ads, and no outside scripts, and it keeps no IP addresses.[^no-cookies][^page-counts] There are no accounts.[^no-accounts]
 
 ## How is accessibility tested?
 
@@ -54,7 +54,7 @@ The target is the Web Content Accessibility Guidelines, version 2.2, level AA.[^
 - On federal vote pages, it lists only Indiana's members.[^indiana-members-only]
 - It has no app and no text messages.[^out-of-scope]
 
-An email digest is planned but is not available yet.[^digest-plan]
+Readers can ask for an email digest after they look up their legislators.[^digest]
 
 ## What are the rules for the name and the code?
 

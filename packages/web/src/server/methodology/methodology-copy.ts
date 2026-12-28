@@ -9,6 +9,7 @@
  */
 import type { LookupLogKey } from '../lookup/lookup-log.js';
 import { CONTRIBUTOR_LICENSE_AGREEMENT_PATH, TRADEMARK_POLICY_PATH } from '../site-routes.js';
+import type { SubscribeLogKey } from '../subscribe/subscribe-log.js';
 import {
   type ContentBlock,
   link,
@@ -85,12 +86,15 @@ export const NO_COOKIES_SENTENCE =
 export const PAGE_COUNT_SENTENCES =
   'Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details or which pages one person viewed. It also counts which websites send people here, when a browser shares that.';
 
-/**
- * The no-accounts claim (T4). The M4 card that adds the digest email must rewrite the privacy
- * section, and this sentence with it.
- */
+/** The no-accounts claim (T4), as it reads since the email digest (M4-01 §7.3). */
 export const NO_ACCOUNTS_SENTENCE =
-  'There are no accounts and no sign-ups. We do not ask for your name or your email address.';
+  'There are no accounts. We do not ask for your name. We ask for your email address only if you want our email digest.';
+
+/** How long Postmark keeps a message and its events, by default and for us (M4-02 research §2). */
+export const POSTMARK_RETENTION_DAYS = 45;
+
+/** How long after a deletion the last backup that holds the address is gone (M4-01 §4.6). */
+export const BACKUP_DELETION_WEEKS_WORD = 'ten';
 
 /**
  * What the lookup's request log line records, in the words the privacy section uses, one phrase per
@@ -121,6 +125,20 @@ export const LOG_ENVELOPE_DISCLOSURE = {
   hostname: 'which server wrote it',
   pid: 'which server wrote it',
 } as const;
+
+/**
+ * What the sign-up's log line records, in the words of the email-digest section, one phrase per key of
+ * SUBSCRIBE_LOG_KEYS; as {@link LOOKUP_LOG_DISCLOSURE}, a new key does not compile until it has one.
+ */
+export const SUBSCRIBE_LOG_DISCLOSURE = {
+  action: 'what happened',
+  outcome: 'whether it worked',
+  delivery: 'whether it worked',
+  httpStatus: 'whether it worked',
+  errorName: 'whether it worked',
+  errorCode: 'whether it worked',
+  durationMs: 'when',
+} as const satisfies Readonly<Record<SubscribeLogKey, string>>;
 
 export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
   {
@@ -207,13 +225,13 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
   },
   {
     id: 'privacy',
-    heading: 'What happens to an address you enter',
+    heading: 'What happens to a street address you enter',
     blocks: [
       paragraph(
-        "Our server sends your address to one place: the U.S. Census Bureau's Geocoder. Your browser does not contact the Census Bureau. The Census Bureau sends back your district numbers, and we use them to find your lawmakers.",
+        "Our server sends your street address to one place: the U.S. Census Bureau's Geocoder. Your browser does not contact the Census Bureau. The Census Bureau sends back your district numbers, and we use them to find your lawmakers.",
       ),
       paragraph(
-        "We never store your address or write it in a log. The address travels inside the form, never in the page's web address. The results page is not stored by your browser's cache or by search engines.",
+        "We never store your street address or write it in a log. The address travels inside the form, never in the page's web address. The results page is not stored by your browser's cache or by search engines.",
       ),
       paragraph(
         `Our server writes a log line for each lookup, so we can fix problems. It records ${LOG_ENVELOPE_DISCLOSURE.time}, ${LOG_ENVELOPE_DISCLOSURE.hostname}, ${LOOKUP_LOG_DISCLOSURE.districtCodes}, and ${LOOKUP_LOG_DISCLOSURE.outcome}. It also records ${LOOKUP_LOG_DISCLOSURE.benchmark}, ${LOOKUP_LOG_DISCLOSURE.matchCount}, and ${LOOKUP_LOG_DISCLOSURE.durationMs}. It never records your address, your IP address, or anything else about you. If a call to the Census Bureau fails and is retried, the server also writes a line about it. That line names the Census service it called, without your address.`,
@@ -224,6 +242,36 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
       paragraph(PAGE_COUNT_SENTENCES),
       paragraph(NO_ACCOUNTS_SENTENCE),
       paragraph(`${NO_COOKIES_SENTENCE} Every page works without JavaScript.`),
+    ],
+  },
+  {
+    id: 'email-digest',
+    heading: 'What happens to your email address',
+    blocks: [
+      paragraph(
+        'After you look up your lawmakers, you can ask for an email digest about them. We then store your email address and the four districts your lawmakers represent.',
+      ),
+      paragraph(
+        'We also store the dates you asked, confirmed, and stopped, and a record of each email we sent you. We do not store your name, your street address, or your ZIP code with them.',
+      ),
+      paragraph(
+        'First we send one email with a link to confirm. If you do not confirm, we delete your email address about a week later.',
+      ),
+      paragraph(
+        `A company called Postmark delivers our email. It receives your email address and a copy of each email, and it keeps them for ${POSTMARK_RETENTION_DAYS} days. It keeps a longer list of addresses that bounced, reported spam, or stopped our email through its link. We do not sell your email address. We share it with no one but Postmark.`,
+      ),
+      paragraph('We do not track whether you open an email or click a link in it.'),
+      paragraph(
+        'Every email has a link to stop. You do not need to log in. We stop at once, and we keep your address marked as stopped. If an email to you bounces or is reported as spam, we keep your address so that we do not write to it again.',
+      ),
+      paragraph(
+        'To have your email address deleted, write to ',
+        link(CORRECTIONS_EMAIL_ADDRESS, CORRECTIONS_EMAIL_HREF),
+        `. We aim to delete it ${CORRECTIONS_REPLY_AIM}. Copies in our backups are gone about ${BACKUP_DELETION_WEEKS_WORD} weeks after that.`,
+      ),
+      paragraph(
+        `Our server writes a log line when you sign up, confirm, or stop. It records ${SUBSCRIBE_LOG_DISCLOSURE.action}, ${SUBSCRIBE_LOG_DISCLOSURE.outcome}, and ${SUBSCRIBE_LOG_DISCLOSURE.durationMs}. It never records your email address.`,
+      ),
     ],
   },
   {

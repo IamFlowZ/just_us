@@ -13,7 +13,7 @@ function factBaseClaims(): readonly string[] {
 }
 
 describe('FORBIDDEN_CLAIM_RULES', () => {
-  it('has the 18 claims of the fact base, in its words and order, and replaces only rule 4', () => {
+  it('has the 18 claims of the fact base, in its words and order, and replaces only rules 3 and 4', () => {
     expect(FORBIDDEN_CLAIM_RULES.map(({ id }) => id)).toEqual(
       Array.from({ length: 18 }, (_unused, index) => index + 1),
     );
@@ -22,12 +22,12 @@ describe('FORBIDDEN_CLAIM_RULES', () => {
         ({ claim, replacedFactBaseClaim }) => replacedFactBaseClaim ?? claim,
       ),
     ).toEqual(factBaseClaims());
-    // The code is public since 2026-12-28 (M2-34), so the fact base's item 4 is out of date.
+    // Readers can ask for the digest since M4-01 (item 3), and the code is public since 2026-12-28 (item 4, M2-34).
     expect(
       FORBIDDEN_CLAIM_RULES.filter(
         ({ replacedFactBaseClaim }) => replacedFactBaseClaim !== undefined,
       ).map(({ id }) => id),
-    ).toEqual([4]);
+    ).toEqual([3, 4]);
   });
 
   it.each(FORBIDDEN_CLAIM_RULES)('rule $id catches each of its examples', (rule) => {

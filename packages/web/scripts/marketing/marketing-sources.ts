@@ -156,7 +156,7 @@ export const MARKETING_SOURCES = {
   },
   'no-accounts': {
     factBaseSection: '§3',
-    evidence: { kind: 'methodology', quote: 'There are no accounts and no sign-ups.' },
+    evidence: { kind: 'methodology', quote: 'There are no accounts.' },
   },
   'works-without-javascript': {
     factBaseSection: '§3',
@@ -396,12 +396,12 @@ export const MARKETING_SOURCES = {
     },
   },
   // The plan gives no date, so the kit gives none.
-  'digest-plan': {
+  digest: {
     factBaseSection: '§2',
     evidence: {
-      kind: 'file',
-      path: 'docs/plan/milestone-2.md',
-      quote: '**M4 digest** — subscribe with a magic link',
+      kind: 'methodology',
+      quote:
+        'After you look up your lawmakers, you can ask for an email digest about them. We then store your email address and the four districts your lawmakers represent.',
     },
   },
   'page-types': {

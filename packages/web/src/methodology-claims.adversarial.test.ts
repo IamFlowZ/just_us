@@ -146,6 +146,39 @@ describe('claims against the repository', () => {
   });
 });
 
+describe('the email digest claims against the repository (M4-01 §7.3)', () => {
+  const digest = toPlainText(METHODOLOGY_SECTIONS.filter(({ id }) => id === 'email-digest'));
+  const DAYS_PER_WEEK = 7;
+
+  it('backups that hold subscribers are gone about ten weeks after a deletion', () => {
+    const stack = read('deploy/aws/staging-stack.yaml');
+    const expirationOf = (prefix: string): number =>
+      Number(
+        new RegExp(`Prefix: dumps/${prefix}/\\s+ExpirationInDays: (\\d+)`).exec(stack)?.[1] ??
+          'NaN',
+      );
+    const oldVersionDays = Number(/NoncurrentDays: (\d+)/.exec(stack)?.[1] ?? 'NaN');
+    for (const prefix of ['daily', 'predeploy']) {
+      const weeks = (expirationOf(prefix) + oldVersionDays) / DAYS_PER_WEEK;
+      expect(weeks, prefix).toBeGreaterThan(8);
+      expect(weeks, prefix).toBeLessThanOrEqual(10);
+    }
+    expect(digest).toContain('Copies in our backups are gone about ten weeks after that.');
+  });
+
+  it('the monthly dump, kept for longer, leaves out the four subscriber tables', () => {
+    expect(read('deploy/bin/just-us-dump')).toContain(
+      '--set dump_without_rows_of "subscribers subscriber_districts magic_link_tokens sends"',
+    );
+  });
+
+  it('unconfirmed addresses are deleted by a timer, about a week after the request', () => {
+    expect(read('deploy/systemd/just-us-subscribers.service')).toContain('subscriber-purge');
+    expect(read('deploy/systemd/just-us-subscribers.timer')).toMatch(/OnCalendar=/);
+    expect(digest).toContain('we delete your email address about a week later');
+  });
+});
+
 describe.skipIf(!builtAvailable)('built site', () => {
   const pages = (directory = DIST): readonly string[] =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

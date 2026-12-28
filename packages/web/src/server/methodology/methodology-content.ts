@@ -35,6 +35,7 @@ export const METHODOLOGY_SECTION_IDS = [
   'summaries',
   'updates',
   'privacy',
+  'email-digest',
   'accuracy',
   'open-source',
   'who-runs-this',
