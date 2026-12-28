@@ -180,6 +180,14 @@ describe('just-us-smoke S15: the access log', { timeout: 60_000 }, () => {
     });
   });
 
+  it('fails when the web journal holds the token of the probed unsubscribe link (M4-01)', () => {
+    const leak = 'case "$*" in *just-us-web*) grep "/unsubscribe/" "$requests" || true ;; esac';
+    const output = runSmoke({ journalctl: leak });
+    expect(output).toContain("FAIL  web journal holds text from a probe's URL");
+    expect(output).not.toMatch(/s15probe[0-9a-f]/);
+    expect(runSmoke({})).toContain('PASS  web journal holds no text from the probes');
+  });
+
   it('fails when the log did not grow: an unwritten log would pass every privacy check', () => {
     expect(runSmoke({ loggedLine: null })).toContain(
       'FAIL  access log did not grow (1 to 1 lines)',

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # just-us-dump [--prefix daily|monthly|predeploy]: M1-13's dump-production recipe, unchanged, then
 # the upload to S3 with a size check (M2-10 §4.5). Local dumps are pruned only once uploaded.
+# Dumps under monthly/ are kept for more than a year, so they leave out every subscriber row: an address deleted on
+# request must be gone from the backups after about ten weeks, as the methodology page says (M4-01 §4.6).
 set -euo pipefail
 # shellcheck source=just-us-lib.sh
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
@@ -24,16 +26,22 @@ require_command just
 mkdir -p "$JUST_US_DUMPS_DIR"
 chmod 0700 "$JUST_US_DUMPS_DIR"
 
-output="$(just --justfile "$JUST_US_SRC_DIR/justfile" --working-directory "$JUST_US_SRC_DIR" \
-  --set production_database "$JUST_US_DATABASE" --set dumps_directory "$JUST_US_DUMPS_DIR" dump-production)"
-printf '%s\n' "$output" >&2
-# head is fed by sed's few matching lines (sed itself reads all of $output), far under the pipe buffer.
-file="$(printf '%s\n' "$output" | sed -n 's/^Wrote \(.*\.dump\) (.*$/\1/p' | head -n 1)"
-[[ -n "$file" && -f "$file" ]] || die "could not find the dump file in the recipe's output"
-name="$(basename "$file")"
+recipe=(just --justfile "$JUST_US_SRC_DIR/justfile" --working-directory "$JUST_US_SRC_DIR")
 
+# written_dump <recipe output>: the path of the dump it wrote.
+written_dump() {
+  local file
+  printf '%s\n' "$1" >&2
+  # head is fed by sed's few matching lines (sed itself reads all of $1), far under the pipe buffer.
+  file="$(printf '%s\n' "$1" | sed -n 's/^Wrote \(.*\.dump\) (.*$/\1/p' | head -n 1)"
+  [[ -n "$file" && -f "$file" ]] || die "could not find the dump file in the recipe's output"
+  printf '%s' "$file"
+}
+
+# upload <prefix> <file>
 upload() {
-  local key="dumps/$1/$name" remote_size local_size
+  local file="$2" key remote_size local_size
+  key="dumps/$1/$(basename "$file")"
   aws s3 cp "$file" "s3://$DUMPS_BUCKET/$key" --sse AES256 --only-show-errors
   remote_size="$(aws s3api head-object --bucket "$DUMPS_BUCKET" --key "$key" --query ContentLength --output text)"
   local_size="$(stat -c %s "$file")"
@@ -41,11 +49,31 @@ upload() {
   log "uploaded s3://$DUMPS_BUCKET/$key ($local_size bytes)"
 }
 
-upload "$prefix"
-if [[ "$prefix" == "daily" && "$(date -u +%d)" == "01" ]]; then
-  upload monthly
+# The monthly dump is made in a directory of its own and removed after the upload: it is not one of the local dumps.
+monthly_directory=""
+trap '[[ -z "$monthly_directory" ]] || rm -rf -- "${monthly_directory:?}"' EXIT
+dump_monthly() {
+  local output file
+  monthly_directory="$(mktemp -d "$JUST_US_DUMPS_DIR/monthly.XXXXXX")"
+  output="$("${recipe[@]}" --set production_database "$JUST_US_DATABASE" --set dumps_directory "$monthly_directory" \
+    --set dump_without_rows_of "subscribers subscriber_districts magic_link_tokens sends" dump-production)"
+  file="$(written_dump "$output")"
+  upload monthly "$file"
+}
+
+if [[ "$prefix" == "monthly" ]]; then
+  dump_monthly
+  exit 0
 fi
+
+output="$("${recipe[@]}" \
+  --set production_database "$JUST_US_DATABASE" --set dumps_directory "$JUST_US_DUMPS_DIR" dump-production)"
+file="$(written_dump "$output")"
+upload "$prefix" "$file"
 touch "$file.uploaded"
+if [[ "$prefix" == "daily" && "$(date -u +%d)" == "01" ]]; then
+  dump_monthly
+fi
 
 # The newest LOCAL_DUMPS_KEPT stay; an older one goes only if it carries an .uploaded marker.
 find "$JUST_US_DUMPS_DIR" -maxdepth 1 -type f -name '*.dump' -printf '%f\n' | sort -r |

@@ -151,6 +151,8 @@ db-seed:
 # Production stand-in (M1-08 gate 1, option a) and where its dumps go; `--set` overrides them for the recipe test
 production_database := "justus_production"
 dumps_directory := ".claude/dumps"
+# Tables whose rows a dump leaves out, separated by spaces; none by default (M4-01: the monthly dump on the server)
+dump_without_rows_of := ""
 
 # Dump justus_production (pg_dump -Fc, via the container) into .claude/dumps/, then copy it off this laptop
 dump-production:
@@ -160,6 +162,12 @@ dump-production:
     umask 077
     database={{quote(production_database)}}
     directory={{quote(dumps_directory)}}
+    read -r -a tables_without_rows <<< {{quote(dump_without_rows_of)}}
+    exclusions=()
+    # The + expansions below: bash 3.2 (macOS) calls an empty array unset under `set -u`.
+    for table in ${tables_without_rows[@]+"${tables_without_rows[@]}"}; do
+        exclusions+=("--exclude-table-data=public.$table")
+    done
     target="$directory/$database-$(date -u +%Y-%m-%dT%H%M%SZ).dump"
     # The process id makes the partial name unique per run: two runs in the same second never share it.
     partial="$target.$$.partial"
@@ -173,9 +181,16 @@ dump-production:
     # The container's pg_dump is the server's own version (Postgres 17); the host needs none. It
     # connects over the container's local socket, so no connection string or password is involved.
     # `>|` writes into the partial file this process just claimed.
-    docker exec just_us_postgres pg_dump --username=justus --format=custom --dbname="$database" >| "$partial"
+    docker exec just_us_postgres pg_dump --username=justus --format=custom --dbname="$database" ${exclusions[@]+"${exclusions[@]}"} >| "$partial"
     # Read the archive's table of contents back: an empty or garbled file fails here, not at restore time.
-    docker exec -i just_us_postgres pg_restore --list < "$partial" > /dev/null
+    contents=$(docker exec -i just_us_postgres pg_restore --list < "$partial")
+    # pg_dump ignores an exclusion that names no table, so a renamed table would end up in the dump unnoticed.
+    for table in ${tables_without_rows[@]+"${tables_without_rows[@]}"}; do
+        if [[ "$contents" != *" TABLE public $table "* || "$contents" == *" TABLE DATA public $table "* ]]; then
+            echo "dump-production: $table is missing from the dump, or its rows are in it; no dump written" >&2
+            exit 1
+        fi
+    done
     # A hard link never replaces an existing file, so the final name is claimed atomically. A run that
     # loses the race for the name says so in the recipe's own words; the EXIT trap removes its partial.
     if ! link_error=$(ln "$partial" "$target" 2>&1); then

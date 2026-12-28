@@ -51,7 +51,11 @@ async function dockerExec(args: readonly string[]): Promise<ProcessResult> {
 }
 
 /** `just --set production_database <database> --set dumps_directory <directory> dump-production`. */
-async function dumpProduction(database: string, directory: string): Promise<ProcessResult> {
+async function dumpProduction(
+  database: string,
+  directory: string,
+  withoutRowsOf: readonly string[] = [],
+): Promise<ProcessResult> {
   return run('just', [
     '--set',
     'production_database',
@@ -59,6 +63,9 @@ async function dumpProduction(database: string, directory: string): Promise<Proc
     '--set',
     'dumps_directory',
     directory,
+    ...(withoutRowsOf.length === 0
+      ? []
+      : ['--set', 'dump_without_rows_of', withoutRowsOf.join(' ')]),
     'dump-production',
   ]);
 }
@@ -143,6 +150,49 @@ describe('just dump-production', () => {
     ]);
     expect(listed.exitCode, listed.stderr).toBe(0);
     expect(listed.stdout).toMatch(/TABLE public dump_check/);
+  });
+
+  /** What the monthly dump on the server leaves out (deploy/bin/just-us-dump, M4-01 §4.6). */
+  const SUBSCRIBER_TABLES = ['subscribers', 'subscriber_districts', 'magic_link_tokens', 'sends'];
+
+  it('a dump without the rows of the four subscriber tables restores with them empty, and every other row', async () => {
+    await createThrowawayDatabase();
+    const restored = `${database}_restored`;
+    const statements = SUBSCRIBER_TABLES.map(
+      (table) => `create table ${table} (id integer); insert into ${table} values (1);`,
+    ).join(' ');
+    const seeded = await dockerExec([
+      ...['psql', '--username=justus', `--dbname=${database}`, '--set=ON_ERROR_STOP=1'],
+      `--command=${statements}`,
+    ]);
+    expect(seeded.exitCode, seeded.stderr).toBe(0);
+    const result = await dumpProduction(database, directory, SUBSCRIBER_TABLES);
+    expect(result.exitCode, result.stderr).toBe(0);
+    const [file = ''] = await readdir(directory);
+    try {
+      expect((await dockerExec(['createdb', '--username=justus', restored])).exitCode).toBe(0);
+      const restore = await run('bash', [
+        '-c',
+        `docker exec -i ${CONTAINER} pg_restore --username=justus --exit-on-error -d "$2" < "$1"`,
+        ...['restore', join(directory, file), restored],
+      ]);
+      expect(restore.exitCode, restore.stderr).toBe(0);
+      const counts = await dockerExec([
+        ...['psql', '--username=justus', `--dbname=${restored}`, '--tuples-only', '--no-align'],
+        `--command=${['dump_check', ...SUBSCRIBER_TABLES].map((table) => `select count(*) from ${table};`).join(' ')}`,
+      ]);
+      expect(counts.stdout.trim().split('\n')).toEqual(['1', '0', '0', '0', '0']);
+    } finally {
+      await dockerExec(['dropdb', '--username=justus', '--if-exists', restored]);
+    }
+  });
+
+  it('refuses to leave out the rows of a table that does not exist (a renamed one would be in the dump)', async () => {
+    await createThrowawayDatabase();
+    const result = await dumpProduction(database, directory, ['subscribers']);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('subscribers is missing from the dump');
+    expect(await readdir(directory)).toEqual([]);
   });
 
   it('a missing database fails, and leaves no file behind (not even the partial one)', async () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6, M2-25 S15, M4-02 webhook): every check prints PASS or
+# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6, M2-25 S15, M4-02 webhook, M4-01 pages): every check prints PASS or
 # FAIL; exit 1 if any failed. Runs on the box and on laptops (bash 3.2, BSD tools).
 # Page URLs come from the release directory itself: the first legislator, bill and vote page built.
 set -euo pipefail
@@ -261,6 +261,24 @@ else
   fail "POST /hooks/postmark from another address: status $status"
 fi
 
+# M4-01: the digest pages reach Node, and a link's token (the probe token here, filled up to a real one's 43
+# characters) reaches no log. GET reads and changes nothing. The Caddy logs are checked with S15's probes below.
+status="$(request subscribe "$base_url/subscribe")"
+location="$(header subscribe Location)"
+if [[ "$status" == "303" && "$location" == "/lookup" ]]; then
+  pass "GET /subscribe: 303 → /lookup"
+else
+  fail "GET /subscribe: status $status, location '$location'"
+fi
+status="$(request unsubscribe "$base_url/unsubscribe/${probe_token}AAAAAAAAAAAAAAAAAAA")"
+cache="$(header unsubscribe Cache-Control)"
+robots="$(header unsubscribe X-Robots-Tag)"
+if [[ "$status" == "200" && "$cache" == *no-store* && "$robots" == *noindex* ]]; then
+  pass "GET /unsubscribe/<token>: 200 no-store noindex"
+else
+  fail "GET /unsubscribe/<token>: status $status, cache-control '$cache', x-robots-tag '$robots'"
+fi
+
 # S15 (M2-25): text typed into a path, or sent with another Host, reaches neither a log nor page_views_daily.
 for path in "/lookup/results%3Faddress=1%20$probe_token%20Way" "/1%20$probe_token%20Way"; do
   status="$(request typed "$base_url$path")"
@@ -297,6 +315,16 @@ elif grep -q "$probe_token" "$scratch/caddy-journal"; then
   fail "caddy journal holds text from a probe's URL or Host"
 else
   pass "caddy journal holds no text from the probes"
+fi
+# just-us-web writes under its own identifier, as in S4b.
+if ! command -v journalctl >/dev/null 2>&1; then
+  printf 'SKIP  web journal privacy (no journalctl here)\n'
+elif ! journalctl --no-pager -o cat --since "@$smoke_started" SYSLOG_IDENTIFIER=just-us-web >"$scratch/web-journal" 2>/dev/null; then
+  fail "web journal: journalctl failed, so it was not checked"
+elif grep -q "$probe_token" "$scratch/web-journal"; then
+  fail "web journal holds text from a probe's URL"
+else
+  pass "web journal holds no text from the probes"
 fi
 if [[ ! -d "$JUST_US_CADDY_LOG_DIR" ]]; then
   printf 'SKIP  access-log privacy (no %s here)\n' "$JUST_US_CADDY_LOG_DIR"
