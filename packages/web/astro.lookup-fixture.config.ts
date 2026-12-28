@@ -1,7 +1,8 @@
 /**
  * Test-only build: the production config, with `@/server/lookup/lookup-services` replaced by
- * src/testing/fixture-lookup-services.ts (recorded Census answers by scenario). Used only by
- * src/lookup-route.integration.test.ts; the production build contains none of this (that test and
+ * src/testing/fixture-lookup-services.ts (recorded Census answers by scenario) and
+ * `@/server/subscribe/subscribe-services` by src/testing/fixture-subscribe-services.ts (an outbox file
+ * instead of Postmark). Used only through src/testing/built-fixture-server.ts; the production build contains none of this (that test and
  * build.integration.test.ts grep dist/server for it).
  */
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,6 +12,10 @@ import productionConfig from './astro.config';
 
 const FIXTURE_LOOKUP_SERVICES = fileURLToPath(
   new URL('./src/testing/fixture-lookup-services.ts', import.meta.url),
+);
+
+const FIXTURE_SUBSCRIBE_SERVICES = fileURLToPath(
+  new URL('./src/testing/fixture-subscribe-services.ts', import.meta.url),
 );
 
 /** Test-support modules locate their recorded fixtures relative to their own source file. */
@@ -45,6 +50,10 @@ export default mergeConfig(productionConfig, {
     resolve: {
       alias: [
         { find: /^@\/server\/lookup\/lookup-services$/, replacement: FIXTURE_LOOKUP_SERVICES },
+        {
+          find: /^@\/server\/subscribe\/subscribe-services$/,
+          replacement: FIXTURE_SUBSCRIBE_SERVICES,
+        },
       ],
     },
   },

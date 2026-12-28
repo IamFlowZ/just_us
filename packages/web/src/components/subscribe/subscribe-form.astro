@@ -29,13 +29,13 @@ const IDS = {
   errorSummaryTitle: 'digest-error-summary-title',
 } as const;
 const describedBy = problem === null ? IDS.hint : `${IDS.hint} ${IDS.error}`;
-/** An object, because Input declares no HTML attributes: Vue passes them on to its <input>. */
+/** An object, because Input declares no HTML attributes: Vue passes them on to its <input>.
+    No autocapitalize: browsers never capitalize an email field, and html-validate refuses it there. */
 const inputAttributes = {
   id: IDS.input,
   name: SUBSCRIBE_FIELDS.email,
   type: 'email',
   autocomplete: 'email',
-  autocapitalize: 'none',
   spellcheck: 'false',
   'aria-describedby': describedBy,
   'aria-invalid': problem === null ? undefined : 'true',

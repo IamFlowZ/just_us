@@ -76,11 +76,12 @@ const DOCUMENTED_CONNECTION_STRING_TEMPLATES = [
   'postgres://user:password@host:port/database',
   'postgres://u:pa%ss@host/just%2Dus',
 ] as const;
-/** Strings only the test-only fixture lookup services (and the geo fixtures they load) contain. */
+/** Strings only the test-only fixture services (and the geo fixtures they load) contain. */
 const FIXTURE_LOOKUP_MARKERS = [
   'LOOKUP_FIXTURE_SCENARIO',
   'GEOCODER_FIXTURE_DIRECTORY',
   'census-slow',
+  'SUBSCRIBE_FIXTURE_OUTBOX',
 ] as const;
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** astro's bin script (not in its package exports, so resolved from the installed package.json). */

@@ -97,7 +97,6 @@ describe('the form', () => {
     expect(attributes).toMatchObject({
       type: 'email',
       autocomplete: 'email',
-      autocapitalize: 'none',
       spellcheck: 'false',
       required: '',
       'aria-describedby': 'digest-email-hint',
