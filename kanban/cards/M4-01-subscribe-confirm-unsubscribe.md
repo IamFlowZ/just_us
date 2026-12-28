@@ -2,8 +2,8 @@
 id: M4-01
 title: "Subscribe, confirm and unsubscribe by magic link, offered after an address match"
 milestone: M4
-status: research
-depends_on: [M2-09]
+status: design
+depends_on: [M2-09, M4-02]
 branch: null
 approvals:
   design: null
@@ -29,3 +29,4 @@ no accounts, no password, no watchlists. Copy under the same neutrality and plai
 
 ## Log
 - 2026-12-28 filed from the M4 discussion (Dakota: periodic digests only, Postmark). Research started.
+- 2026-12-28 research done (`docs/research/M4-01-subscribe-flow.md`): tables exist but `justus_web` cannot write them (read-only role, asserted at boot); DrizzleQueryError would log bound e-mails; results view carries no district ids; Astro checkOrigin admits RFC 8058 POSTs; confirm must be GET-shows/POST-confirms. Design waits for the M4-02 research (streams, key handling); enum is `active`, not confirmed. Moved to design (designer starts after M4-02 research).
