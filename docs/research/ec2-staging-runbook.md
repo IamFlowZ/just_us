@@ -129,6 +129,8 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
 
 ## 7. Deploy a new revision, roll back, restore drill
 
+> **Timers added by a revision are enabled only on the next deploy.** `just-us-deploy` reads its `TIMERS` list when it starts, before converge installs the new script, so a timer that first appears in a revision is not enabled by that revision's deploy. Enable it by hand (`sudo systemctl enable --now <timer>`) or deploy again. Observed 2026-12-28 with `just-us-fold-page-views.timer`.
+
 - Deploy: laptop `just deploy-publish <ref>` → box `sudo just-us-deploy <sha>`. If a timer's site release holds the
   lock, the deploy's forced release (and a rollback) waits up to 10 minutes and fails loudly rather than reporting the
   old release as deployed. It takes a predeploy dump first
