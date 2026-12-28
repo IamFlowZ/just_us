@@ -22,6 +22,7 @@ export const WEB_ERROR_CODES = {
   WEB_UNOFFICIAL_SUMMARY: 'WEB_UNOFFICIAL_SUMMARY',
   WEB_SUMMARY_INVARIANT: 'WEB_SUMMARY_INVARIANT',
   WEB_UNKNOWN_BILL_TYPE: 'WEB_UNKNOWN_BILL_TYPE',
+  WEB_MARKETING_KIT_INVALID: 'WEB_MARKETING_KIT_INVALID',
 } as const;
 
 export type WebErrorCode = (typeof WEB_ERROR_CODES)[keyof typeof WEB_ERROR_CODES];
@@ -292,5 +293,29 @@ export class WebUnknownBillTypeError extends JustUsError<
     });
     this.level = level;
     this.billType = billType;
+  }
+}
+
+/**
+ * `just marketing` cannot render the copy kit in docs/marketing (M2-28): figures.json is unreadable or
+ * off schema, a template uses unsupported Markdown or an unknown token or source, the kit is not
+ * ready to publish, or the command line is wrong. Nothing is written.
+ */
+export class MarketingKitInvalidError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_MARKETING_KIT_INVALID
+> {
+  readonly problems: readonly string[];
+
+  constructor(problems: readonly string[], cause?: unknown) {
+    super({
+      code: WEB_ERROR_CODES.WEB_MARKETING_KIT_INVALID,
+      message: [
+        'The marketing kit cannot be rendered; nothing was written:',
+        ...problems.map((problem) => `  - ${problem}`),
+      ].join('\n'),
+      ...(cause === undefined ? {} : { cause }),
+      context: { problems },
+    });
+    this.problems = Object.freeze([...problems]);
   }
 }

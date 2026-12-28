@@ -1,6 +1,6 @@
 /**
- * The plain-language and neutrality checks the methodology page and its policy documents share
- * (M2-03 T2, T3): a sentence splitter, a word counter, the limits, and the banned word lists.
+ * The plain-language and neutrality checks the methodology page, its policy documents and the
+ * marketing kit share (M2-03 T2, T3; M2-28): a sentence splitter, a word counter, the limits, and the banned word lists.
  * Test-only; pure.
  */
 
@@ -15,6 +15,12 @@ export const BANNED_IDIOMS = [
 /** T3. "only", "just" and "still" are allowed here: "Indiana only" and the site name are descriptive. */
 export const JUDGEMENT_WORDS =
   /\b(controversial|landmark|historic|radical|extreme|partisan|bipartisan|good|bad|great|terrible|best|worst|unfortunately|fortunately|should|must|unbiased|objective|trustworthy|trusted|conservative|liberal|progressive|corrupt)\b/i;
+/**
+ * The stricter list of the methodology page's adversarial test. The marketing kit (M2-28) applies it
+ * together with JUDGEMENT_WORDS: each list has words the other lacks.
+ */
+export const STRICT_JUDGEMENT_WORDS =
+  /\b(corrupt|radical|extreme|extremist|failed|failure|disastrous|shameful|heroic|good|bad|best|worst|wasteful|obstruct\w*|reckless|dangerous|socialist|fascist|woke|pro-?life|pro-?choice|anti-\w+|controversial|landmark|sweeping|bipartisan|partisan|liberal|conservative)\b/i;
 /** British spellings public copy must not use (the site writes American English). */
 export const BRITISH_SPELLINGS = /licence|labelled|organisation|organise|favour|colour|behaviour/i;
 
