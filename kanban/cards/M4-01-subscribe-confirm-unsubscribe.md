@@ -6,7 +6,11 @@ status: design
 depends_on: [M2-09, M4-02]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; Dakota's four M4-02 questions answered with orchestrator defaults (pay from the day the form goes live; no postal address pending lawyer; privacy sentences accepted; backups without subscribers accepted) and listed for confirmation."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -30,3 +34,4 @@ no accounts, no password, no watchlists. Copy under the same neutrality and plai
 ## Log
 - 2026-12-28 filed from the M4 discussion (Dakota: periodic digests only, Postmark). Research started.
 - 2026-12-28 research done (`docs/research/M4-01-subscribe-flow.md`): tables exist but `justus_web` cannot write them (read-only role, asserted at boot); DrizzleQueryError would log bound e-mails; results view carries no district ids; Astro checkOrigin admits RFC 8058 POSTs; confirm must be GET-shows/POST-confirms. Design waits for the M4-02 research (streams, key handling); enum is `active`, not confirmed. Moved to design (designer starts after M4-02 research).
+- 2026-12-28 design done (M4-02 `docs/design/M4-02-postmark-sender.md`, M4-01 `docs/design/M4-01-subscribe-flow.md`, one designer): new `packages/mail`; HttpClient.postJson; sends marked unknown before the request leaves; daily sends-reconcile; migration 0007 (send_status unknown, suppression columns, token district ids + cycle, group role justus_subscriber_writer); Node checks Basic auth, Caddy checks IPs; subscribe never alters an existing row before confirm; hidden field 24 h (WCAG 2.2.1). Gate 1 recorded. Implementation queued behind M4-02.

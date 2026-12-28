@@ -2,11 +2,15 @@
 id: M4-02
 title: "Postmark sender adapter with bounce and complaint handling"
 milestone: M4
-status: design
+status: implementation
 depends_on: []
-branch: null
+branch: card/M4-02-postmark-sender
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; Dakota's four M4-02 questions answered with orchestrator defaults (pay from the day the form goes live; no postal address pending lawyer; privacy sentences accepted; backups without subscribers accepted) and listed for confirmation."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -29,3 +33,4 @@ the DKIM and return-path records listed for Dakota. Prices and limits refreshed 
 ## Log
 - 2026-12-28 filed; Postmark chosen by Dakota 2026-12-28. Research started.
 - 2026-12-28 research done (`docs/research/M4-02-postmark.md`, documentation only): no idempotency key (sends ledger + `Tag` reconciliation); broadcast stream requires unsubscribe handling (Postmark-owned unless support approves ours); webhooks unsigned (Basic auth + 4 IPs); free 100/month then $15 per 10k; pre-approval sends only to our own domain, review < 24 h weekdays; HttpClient is GET-only today; tracking is per server; secrets belong in web.env/jobs.env not host.env; web db login is read-only. Moved to design (one designer for M4-02 + M4-01 so the write path and webhook handling agree).
+- 2026-12-28 design done (M4-02 `docs/design/M4-02-postmark-sender.md`, M4-01 `docs/design/M4-01-subscribe-flow.md`, one designer): new `packages/mail`; HttpClient.postJson; sends marked unknown before the request leaves; daily sends-reconcile; migration 0007 (send_status unknown, suppression columns, token district ids + cycle, group role justus_subscriber_writer); Node checks Basic auth, Caddy checks IPs; subscribe never alters an existing row before confirm; hidden field 24 h (WCAG 2.2.1). Gate 1 recorded. Implementation started (M4-01 follows once the sender and migration land).
