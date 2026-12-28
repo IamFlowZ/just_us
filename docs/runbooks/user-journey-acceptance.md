@@ -35,7 +35,11 @@ the results. If you have no server access, ask the operator. Without the sha, a 
 
 **How to record.** Copy the [results template](#results-template) to
 `docs/runbooks/results/<yyyy-mm-dd>-<browser-or-device>.md` and fill in one row per step. Write no tester names, no
-addresses other than the test ones, and no IP addresses.
+addresses other than the test ones, and no IP addresses. On a phone, use the short format under the
+[phone checklist](#phone-checklist).
+
+**No repository access?** Send your notes to the operator. The e-mail address is on the site's `/methodology` page, in
+the section about accuracy and errors.
 
 **How to read the expected texts.** The grey boxes quote the site word for word. The `source:` line says which file in
 the repository the words come from; a tester can skip it. In a quote, `<date>` or `<name>` stands for a value the page
@@ -121,7 +125,8 @@ source: packages/web/src/components/lookup/lookup-form-validation.ts
 
 - **Do:** Type `http://` + the site's host + `/legislators`. Then type `https://www.` + the host + `/legislators`.
 - **Expect:** Both times the address bar ends at `https://` + the host + `/legislators`, and the page loads.
-- **Record:** Both final addresses.
+- **Record:** Both final addresses. The site has a `www.` name only on its own domain. If you are testing it on a
+  subdomain or a cloud host name, record the `www.` part as "not tested on a subdomain".
 - **Owner:** M2-22, M2-10
 
 ### 1.4 A trailing slash
@@ -310,7 +315,7 @@ source: packages/web/src/server/lookup/lookup-copy.ts
 ### 2.7 An empty form
 
 - **Do:** With JavaScript on, open `/lookup`, open devtools on Network, and press the button with the field empty. Then
-  use the link in the message.
+  use the link in the message. On a phone, skip the devtools part.
 - **Expect:** A boxed message takes the focus. Its link moves you to the field. Devtools shows no request.
 
 ```expect
@@ -831,7 +836,7 @@ source: packages/web/src/server/methodology/methodology-copy.ts
   without sending it.
 - **Expect:** Your mail program opens a new message to the address the page shows. This runbook does not repeat the
   address, so that there is one place to change it. Do not copy it into the results. Your own findings go in the results
-  file, not to that address.
+  file; use that address for them only if you have no access to the repository.
 
 ```expect
 source: packages/web/src/server/methodology/methodology-copy.ts
@@ -891,8 +896,8 @@ column lists the WCAG 2.2 AA criteria each check gives evidence for.
 |---|---|---|---|
 | **K** Keyboard | Press Tab from the address bar to the end of the page, then Shift-Tab back. Press Enter on the skip link. In Safari, first turn on "Press Tab to highlight each item on a webpage" in Settings, Advanced | The skip link comes first. The order follows the reading order. You can always see the focus ring, and nothing covers it. You never get stuck | 2.1.1, 2.1.2, 2.4.1, 2.4.3, 2.4.7, 2.4.11 |
 | **V** VoiceOver | Use Safari on a Mac. Command-F5 turns VoiceOver on and off. VO means Control-Option. VO-U opens the rotor, which lists headings, links, landmarks and tables. Follow the script in the step | Everything in the script happens. "just us" is read as two words | 1.3.1, 2.4.4, 2.4.6, 4.1.2, 4.1.3 |
-| **Z** 400% zoom | Make the window 1280 pixels wide. Press Command-plus until the zoom is 400% | The page does not scroll sideways. Nothing is cut off or overlaps | 1.4.4, 1.4.10 |
-| **M** Reduced motion | Turn on "Reduce motion" in the system's accessibility settings. Reload. Use links and the form | Nothing animates | Supports 2.2.2; a project rule beyond AA |
+| **Z** 400% zoom | Use Chrome or Firefox, because Safari stops at 300%. Make the window 1280 pixels wide. Press Command-plus until the zoom is 400% | The page does not scroll sideways. Nothing is cut off or overlaps | 1.4.4, 1.4.10 |
+| **M** Reduced motion | Turn on "Reduce motion" in the system's accessibility settings, then reload. For step 7.3, turn it on before you submit the form, and do not reload. Use links and the form | Nothing animates | Supports 2.2.2; a project rule beyond AA |
 | **C** Contrast spot check | Use the light and then the dark system theme. With the browser's inspector, check body text, a link, muted text and the focus ring | Text is at least 4.5:1 (large text 3:1), and the ring 3:1 | 1.4.3, 1.4.11 |
 
 The skip link reads:
@@ -930,7 +935,7 @@ source: packages/web/src/components/lookup/lookup-form-validation.ts
 ### 7.3 Lookup results
 
 - **Do:** Run the five checks on the pages from steps 2.2 and 2.5. Do not reload them: each reload sends the form again
-  and spends a lookup. VoiceOver script: on the match page, open the headings list and the links list, then read from
+  and spends a lookup. For the motion check, turn "Reduce motion" on before you submit the form. VoiceOver script: on the match page, open the headings list and the links list, then read from
   the top. On the no-match page, read the tips.
 - **Expect:** Headings on the match page: the page heading and two group headings. Each person's link has its own name.
   The matched address is read, and the sentence that names the Census list. The tips are read as a list of two.
@@ -1061,7 +1066,8 @@ source: packages/web/src/server/methodology/methodology-copy.ts
 - **Do:** Open `/legislators/?x=1`. Then open `https://www.` + the host + `/legislators?x=1`. Never use an address as
   the test value.
 - **Expect:** Both end at `/legislators`, without `?x=1`.
-- **Record:** Both final addresses.
+- **Record:** Both final addresses. On a subdomain or a cloud host name there is no `www.` name: record that part as
+  "not tested on a subdomain".
 - **Owner:** M2-10, M2-22
 
 ### 8.5 TRACE
@@ -1104,11 +1110,11 @@ curl -s -o /dev/null -w '%{http_code}\n' "$O/lookup/results" \
 
 ```expect
 source: deploy/caddy/Caddyfile
-- …X-Content-Type-Options nosniff…
-- …Referrer-Policy same-origin…
-- …X-Frame-Options DENY…
+- X-Content-Type-Options nosniff
+- Referrer-Policy same-origin
+- X-Frame-Options DENY
 - frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'
-- …Cross-Origin-Opener-Policy same-origin…
+- Cross-Origin-Opener-Policy same-origin
 ```
 
 - **Record:** Any header that is missing or different, and on which page.
@@ -1140,6 +1146,15 @@ configuration in a container and searches the log: `tools/deploy/caddyfile.acces
 - [ ] 5.8 Open an Indiana House vote
 - [ ] 6.1 Read how the site works
 - [ ] 6.2 Read the footer's date
+
+**Results from a phone.** Write one line per step: the step number, pass or fail, and a few words. Start with the site,
+the date, the phone and the browser. For example:
+
+```text
+Site, date, iPhone 15, Safari 18
+1.1 pass
+2.3 fail: no notice about the ZIP code
+```
 
 ## Results template
 
@@ -1384,8 +1399,10 @@ Files are under `packages/web/src/pages`.
 
 ## Appendix D: Known gaps
 
-- No screen-reader pass has been recorded yet. M2-06, M2-07, M2-08 and M2-09 still owe one. The first run of this
-  runbook records them (steps 7.2, 7.3, 7.5, 7.6 and 7.7), and the orchestrator copies the outcome to those cards.
+- No screen-reader pass has been recorded yet. M2-06, M2-07, M2-08, M2-09 and M2-15 still owe one. The first
+  run of this runbook records them (steps 7.2 to 7.7), and the orchestrator copies the outcome to those cards.
+- No device with iOS 15, or Safari before 16.4, is available yet. Until there is one, step 0.2 is "not tested", and the
+  fix in M2-30 rests on its automated tests.
 - `just check` does not check lookup result pages in a browser: M2-31.
 - Some states are not in the example data, so they have no step: a vacant seat, a bill whose sponsor details are not
   loaded yet, a bill with no actions, an Indiana vote without a roll-call number, a voter's name without a link, and an
@@ -1416,14 +1433,21 @@ source: packages/web/src/server/lookup/lookup-copy.ts
 - A quote is the whole text between two quotation marks, tags or braces in the source. A long quote may wrap.
 - `<date>` stands for exactly one `${…}` in the source.
 - `…` at the start or the end means that the source text goes on there.
-- Whole-line comments in the source do not count.
+- In a configuration file such as the Caddyfile, a quote may also be one whole line.
+- Whole-line comments and `{/* … */}` comments in the source do not count. A `//` comment after code on the same line
+  does count, because the test cannot tell it from the `//` in a web address. In a `.md` source, `#` lines count,
+  because they are headings.
+- A quote that occurs twice in its file is a weak pin: if one copy changes, the other still matches. The role headings
+  in step 3.4 are like this, because `legislator-copy.ts` uses the same words again as `activityVerb`. Prefer a longer
+  sentence where there is one.
 - Text that is not ours, such as names, dates, Census answers and a browser's own messages, goes in the sentence after
   **Expect**, marked "data, may differ" where it can change.
 
 The test proves that the words are in the file, not that the page shows them. The page tests check that.
 
 **Steps** have a `### <section>.<number> <title>` heading and four labels, **Do**, **Expect**, **Record** and
-**Owner**, each with words on its own line. The owner is one or more card ids.
+**Owner**, each once and with words on its own line. An `expect` block opens with exactly three backticks and
+`expect`; any other fence that starts with that word is an error. The owner is one or more card ids.
 
 **Lists.** A new step also needs a row under "Step results". Keep the headings "Step results", "Accessibility grid",
 "Phone checklist", "Routes" and "Lookup outcomes": the test finds the tables by them. A checklist line has at most 45
