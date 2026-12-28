@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "siteHost": "just-us.fyi",
+  "sha256ByPageType": {
+    "home": "5b8602db717eb70029181d9077eacfce51bf56bb49a74fd099793be3fb28142c",
+    "lookup": "860d7a203fb4fb14361dd2371e04853b3310cddac459d7d23dc7e2c43c3486c9",
+    "legislatorIndex": "a48394fc8104fcac651fcfb30d9f2b10086ace0ed107e026123ec394867019fb",
+    "legislator": "f562f00c850c7f86263e08b49a7cb0ffe889cd2f11391cfbf0495ecd4285e7ef",
+    "bill": "c5cf373d7c785ae76c58f9365bef726c579de5c01c0d7b8e449b62efdb79ede6",
+    "vote": "e70f1157460ebaf4d701f8ed16db987be46760c8cea9f8c2b83fb669a55d4f21",
+    "methodology": "0a285332db7a5f1e97a6c4b4c12d96c9b63e4d085c35703d22698179b8a8fdfc",
+    "policyDocument": "71bdd534ac750938f5c09a3e99f88664acd861ffb1bdddc5531efe4822377aa8",
+    "notFound": "f97bcca6fb262dd73ccacdac630d31e50ac2b000b248954fb4a6bc9a64b6d8f6"
+  }
+}

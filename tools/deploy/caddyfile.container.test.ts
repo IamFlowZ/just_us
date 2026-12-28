@@ -250,6 +250,9 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     write('lookup/index.html', 'LOOKUP-FORM');
     write('bills/us/119/hr/1/index.html', 'BILL-PAGE');
     write('_astro/app.abc123.js', 'console.x');
+    write('manifest.webmanifest', '{}');
+    write('share/bill-v1.png', 'PNG');
+    write('favicon.ico', 'ICO');
     mkdirSync(join(siteRoot, 'releases', 'r1', 'server'), { recursive: true });
     spawnSync('ln', ['-sfn', 'releases/r1', join(siteRoot, 'current')]);
 
@@ -411,6 +414,30 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
       expect(answer.headers['x-content-type-options']).toBe('nosniff');
       expect(answer.headers['strict-transport-security']).toMatch(/^max-age=\d+$/);
       expect(answer.headers['server']).toBeUndefined();
+    }
+  });
+
+  it("types the web manifest without the host's /etc/mime.types, and lets icons be revalidated (M2-29)", () => {
+    const removed = docker(['exec', CADDY, 'rm', '-f', '/etc/mime.types']);
+    expect(removed.status, removed.stderr).toBe(0);
+    // Go reads the file once, on the first lookup by extension, so a fresh process must not find it.
+    expect(docker(['restart', CADDY]).status).toBe(0);
+    let answers: readonly Answer[] = [];
+    for (let attempt = 0; attempt < 40 && answers[0]?.status !== 200; attempt += 1) {
+      spawnSync('sleep', ['1']);
+      answers =
+        ask([
+          { path: '/manifest.webmanifest' },
+          { path: '/share/bill-v1.png' },
+          { path: '/favicon.ico' },
+        ]).out ?? [];
+    }
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
+    expect(answers[0]?.headers['content-type']).toBe('application/manifest+json');
+    expect(answers[1]?.headers['content-type']).toBe('image/png');
+    expect(answers[2]?.headers['content-type']).toMatch(/^image\//);
+    for (const answer of answers) {
+      expect(answer.headers['cache-control']).toBe('no-cache');
     }
   });
 

@@ -8,16 +8,19 @@ import LookupForm from '@/components/lookup/lookup-form.vue';
 import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
+import { HOME_PAGE_DESCRIPTION, HOME_PAGE_TITLE } from '@/server/home-page-copy';
 import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
 import { LEGISLATOR_INDEX_PATH } from '@/server/site-routes';
+import { HOME_PATH } from '@/server/sitemap/sitemap-paths';
 
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
 <BaseLayout
-  pageTitle="What your Indiana legislators did"
-  description="Plain-English summaries of the bills your Indiana legislators wrote and how they voted."
+  pageTitle={HOME_PAGE_TITLE}
+  description={HOME_PAGE_DESCRIPTION}
   freshness={freshness}
+  share={{ pageType: 'home', canonicalPath: HOME_PATH }}
 >
   <p>
     Find out what your state and federal legislators have done: the bills they wrote or supported,

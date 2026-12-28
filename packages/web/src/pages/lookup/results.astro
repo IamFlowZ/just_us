@@ -39,6 +39,7 @@ const { view } = plan;
   heading={headingOf(view)}
   description={LOOKUP_COPY.site.description}
   freshness={view.kind === 'resolved' ? view.resolved.freshness : undefined}
+  share={null}
   robots="noindex"
 >
   {view.kind === 'resolved' && <LookupResolved view={view.resolved} />}

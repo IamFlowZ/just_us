@@ -64,6 +64,7 @@ just qa                    data-quality report
 just dump-production       pg_dump -Fc of justus_production into .claude/dumps/ (owner-only file; copy it off the laptop)
 just web-dev | web-build | web-check   Astro dev server; static build; a11y/HTML/weight checks over the build (in check)
 just web-role              create/update the read-only `justus_web` login named in WEB_DATABASE_URL
+just web-icons             rewrite packages/web/public (favicon set, web manifest) from the site's font
 just board | just card M1-04
 ```
 

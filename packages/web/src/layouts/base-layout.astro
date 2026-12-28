@@ -2,12 +2,17 @@
 /**
  * Every page's document: lang, title and description, a skip link as the first tab stop, the
  * banner, main and contentinfo landmarks, and exactly one h1 (the heading, or the page title).
- * Takes view models only; it never queries.
+ * Takes view models only; it never queries. It also renders the on-demand results page, so nothing it
+ * imports may reach the share-image renderer (M2-29; base-layout-import-tree.test.ts).
  */
+import ShareTags from '@/components/share-tags.astro';
 import SiteFooter from '@/components/site-footer.astro';
 import SiteHeader from '@/components/site-header.astro';
+import SiteIcons from '@/components/site-icons.astro';
+import { siteOriginOf } from '@/server/astro-site-origin';
 import type { DataFreshness } from '@/server/data-freshness';
 import { formatDocumentTitle, SITE_NAME } from '@/server/document-title';
+import { buildShareHead, type PageShare } from '@/server/share/share-head';
 import '@/styles/global.css';
 
 export interface Props {
@@ -18,14 +23,23 @@ export interface Props {
   readonly freshness?: DataFreshness | undefined;
   /** Visible h1 text when it differs from the title. */
   readonly heading?: string | undefined;
+  /**
+   * The page's type and canonical path, for its link-preview tags. Required, so every new page
+   * decides; null only on the lookup results, which answer a POST and show an address.
+   */
+  readonly share: PageShare | null;
   /** 'noindex' on pages no search engine should keep (the lookup result: it holds an address). */
   readonly robots?: 'noindex' | undefined;
 }
 
 const MAIN_CONTENT_ID = 'main-content';
 
-const { pageTitle, description, freshness, heading, robots } = Astro.props;
+const { pageTitle, description, freshness, heading, share, robots } = Astro.props;
 const documentTitle = formatDocumentTitle(pageTitle);
+const shareHead =
+  share === null
+    ? null
+    : buildShareHead({ share, pageTitle, description, siteOrigin: siteOriginOf(Astro) });
 ---
 
 <!doctype html>
@@ -36,6 +50,8 @@ const documentTitle = formatDocumentTitle(pageTitle);
     <title>{documentTitle}</title>
     <meta name="description" content={description} />
     {robots !== undefined && <meta name="robots" content={robots} />}
+    {shareHead !== null && <ShareTags head={shareHead} />}
+    <SiteIcons />
   </head>
   <body class="flex min-h-screen flex-col">
     <a

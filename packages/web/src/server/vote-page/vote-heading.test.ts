@@ -16,6 +16,7 @@ import {
   congressSessionYear,
   formatAmendmentLabel,
   SUBJECT_COPY,
+  VOTE_META_DESCRIPTION_MAX_CHARACTERS,
 } from './vote-heading.js';
 
 describe('buildVoteHeading (§5.3, all seven cases)', () => {
@@ -154,6 +155,60 @@ describe('buildVoteDescription', () => {
     expect(buildVoteDescription(loadVoteFixture('us-house-119-1-2'), 'Johnson (LA)')).toBe(
       "How Indiana's members of the U.S. House voted on roll call 2, January 3, 2025: Election of the Speaker. Result: Johnson (LA).",
     );
+  });
+});
+
+describe('buildVoteDescription length (M2-29)', () => {
+  it('cuts a long question at a word and keeps the result (roll call 531 of 2025)', () => {
+    const description = buildVoteDescription(
+      loadVoteFixture('us-senate-119-1-00531'),
+      'Cloture Motion Agreed to',
+    );
+    expect(description).toBe(
+      "How Indiana's U.S. senators voted on roll call 531, September 29, 2025: On the Cloture Motion, Michael G. Waltz, of Florida,… Result: Cloture Motion Agreed to.",
+    );
+    expect(description.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+  });
+
+  it('cuts only the question when the vote was on a bill, never the bill (roll call 557 of 2025)', () => {
+    const view = loadVoteFixture('us-senate-119-1-00557');
+    const description = buildVoteDescription(view, 'Cloture on the Motion to Proceed Rejected');
+    expect(description).toBe(
+      "How Indiana's U.S. senators voted on roll call 557, October 9, 2025: On Cloture on the Motion to…, S. 2882. Result: Cloture on the Motion to Proceed Rejected.",
+    );
+    expect(description.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+    const amendment = buildVoteDescription(
+      { ...view, amendmentNumber: 'S.Amdt. 6776' },
+      'Cloture Motion Rejected',
+    );
+    expect(amendment).toContain('…, S.Amdt. 6776 to S. 2882. Result: Cloture Motion Rejected.');
+    expect(amendment.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+  });
+
+  const withQuestion = (question: string): VotePageView => ({
+    ...loadVoteFixture('us-house-119-1-2'),
+    question,
+  });
+
+  it('keeps text of exactly the limit and never exceeds it one character later', () => {
+    const base = buildVoteDescription(withQuestion('Q'), 'Passed').length;
+    const longestThatFits = 'x'.repeat(VOTE_META_DESCRIPTION_MAX_CHARACTERS - base + 1);
+    const whole = buildVoteDescription(withQuestion(longestThatFits), 'Passed');
+    expect(whole).toHaveLength(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+    expect(whole).toContain(`${longestThatFits}. Result: Passed.`);
+    const cut = buildVoteDescription(withQuestion(`${longestThatFits}x`), 'Passed');
+    expect(cut).toHaveLength(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+    expect(cut).toMatch(/x… Result: Passed\.$/);
+  });
+
+  it('shortens the whole text when the result leaves no room for the question', () => {
+    const description = buildVoteDescription(
+      withQuestion('Election of the Speaker'),
+      'A result that is far longer than any the official sources have ever recorded for a vote',
+    );
+    expect(description.length).toBeLessThanOrEqual(VOTE_META_DESCRIPTION_MAX_CHARACTERS);
+    expect(description).toContain('Election of the Speaker. Result: A result');
+    expect(description).toMatch(/\S…$/);
   });
 });
 

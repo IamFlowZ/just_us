@@ -9,6 +9,7 @@ import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 import { WEB_ERROR_CODES } from '@/server/errors';
 import type { BillPageView } from '@/server/read-models/bill-page-view';
+import { UNSET_SITE_ORIGIN } from '@/server/site-origin';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import { renderAstroComponent } from '@/testing/render-astro';
 import {
@@ -127,7 +128,8 @@ describe.each(REPRESENTATIVE_BILL_PAGES)('bill page %s', (_slug, view) => {
     const document = documentOf(await renderBill(view));
     for (const element of document.querySelectorAll('[href], [src]')) {
       const target = element.getAttribute('href') ?? element.getAttribute('src') ?? '';
-      if (target.startsWith('/') || target.startsWith('#')) {
+      // The canonical link is absolute, on this site's own origin (M2-29).
+      if (/^[/#]/.test(target) || target.startsWith(`${UNSET_SITE_ORIGIN}/`)) {
         continue;
       }
       expect(element.tagName, target).toBe('A');

@@ -13,6 +13,7 @@ import { readDataFreshness } from '@/server/data-freshness';
 import { withErrorCodeAsync } from '@/server/error-code-in-message';
 import { toLegislatorIndexModel } from '@/server/legislator-index/legislator-index-model';
 import { getSitePages } from '@/server/site-pages';
+import { LEGISLATOR_INDEX_PATH } from '@/server/site-routes';
 
 const model = await withErrorCodeAsync(async () => {
   const { legislators } = await getSitePages();
@@ -21,6 +22,11 @@ const model = await withErrorCodeAsync(async () => {
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
-<BaseLayout pageTitle={model.pageTitle} description={model.description} freshness={freshness}>
+<BaseLayout
+  pageTitle={model.pageTitle}
+  description={model.description}
+  freshness={freshness}
+  share={{ pageType: 'legislatorIndex', canonicalPath: LEGISLATOR_INDEX_PATH }}
+>
   <LegislatorIndexBody model={model} />
 </BaseLayout>

@@ -11,7 +11,8 @@ import {
   type LinkTargets,
   toLegislatorPageModel,
 } from '@/server/legislator-page-model';
-import { billPath, votePath } from '@/server/site-routes';
+import { UNSET_SITE_ORIGIN } from '@/server/site-origin';
+import { billPath, legislatorPath, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import {
   LEGISLATOR_FIXTURE_SLUGS,
@@ -46,6 +47,7 @@ async function inLayout(model: LegislatorPageModel, fragmentHtml: string): Promi
       description: model.description,
       heading: model.displayName,
       freshness: LOADED,
+      share: { pageType: 'legislator', canonicalPath: legislatorPath(model.slug) },
     },
     fragmentHtml,
   );
@@ -80,7 +82,9 @@ describe('legislator-profile.astro', () => {
       expect(document.querySelectorAll('img, script, iframe')).toHaveLength(0);
       const offSite = [...document.querySelectorAll('[href], [src]')]
         .map((element) => element.getAttribute('href') ?? element.getAttribute('src') ?? '')
-        .filter((target) => !target.startsWith('/') && !target.startsWith('#'));
+        .filter((target) => !/^[/#]/.test(target))
+        // The canonical link is absolute, on this site's own origin (M2-29).
+        .filter((target) => !target.startsWith(`${UNSET_SITE_ORIGIN}/`));
       expect(offSite).toEqual(model.officialWebsite === null ? [] : [model.officialWebsite.href]);
       // No region landmarks from the sections: the headings carry the structure.
       expect(

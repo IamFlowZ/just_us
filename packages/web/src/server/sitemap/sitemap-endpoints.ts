@@ -5,6 +5,7 @@
  * the content types matter only on the dev server, because Caddy types the files by extension.
  */
 import type { APIContext } from 'astro';
+import { siteOriginOf } from '../astro-site-origin.js';
 import { getBuildDatabase } from '../build-database.js';
 import { readDataFreshness } from '../data-freshness.js';
 import { type IsoInstant, toIsoInstant } from '../read-models/view-primitives.js';
@@ -27,14 +28,6 @@ export function nonEmptySitemapGroups(
   pathsByGroup: Readonly<Record<SitemapGroup, readonly string[]>>,
 ): readonly SitemapGroup[] {
   return SITEMAP_GROUPS.filter((group) => pathsByGroup[group].length > 0);
-}
-
-/** Astro's `site` as a bare origin. Throws when it is unset: the config always sets it (C5). */
-export function siteOriginOf(context: Pick<APIContext, 'site'>): string {
-  if (context.site === undefined) {
-    throw new Error('impossible: Astro site is not set');
-  }
-  return context.site.origin;
 }
 
 /** Reads the snapshot (memoised per build) and the freshness. Errors propagate with their codes. */

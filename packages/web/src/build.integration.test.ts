@@ -4,7 +4,7 @@
  * with no data, with one succeeded ingest run, and with the read-model scenario (one legislator page
  * per `legislators` row, M2-06; one bill page per `bills` row, M2-07). Also checks that no
  * credential reaches dist/, and that the legislators index and the sitemap list exactly the built
- * pages (M2-15).
+ * pages (M2-15), and that every page type carries its link-preview tags and image (M2-29).
  */
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -25,6 +25,7 @@ import {
   readText,
 } from '../scripts/built-site.js';
 import { checkPageWeights } from '../scripts/check-page-weight.js';
+import { checkShareAssets, formatShareAssetFailures } from '../scripts/check-share-assets.js';
 import {
   checkSitemap,
   formatSitemapFailures,
@@ -32,9 +33,10 @@ import {
 } from '../scripts/check-sitemap.js';
 import { PLACEHOLDER_MARKER } from './server/methodology/methodology-placeholders.js';
 import { POLICY_DOCUMENTS } from './server/methodology/policy-documents.js';
-import { classifyBuiltPage, PAGE_TYPES } from './server/page-types.js';
+import { classifyBuiltPage, PAGE_TYPE_NAMES, PAGE_TYPES } from './server/page-types.js';
 import { publishedLinkBuilders } from './server/published-link-builders.js';
 import type { VoteRouteKey } from './server/read-models/route-keys.js';
+import { shareImagePath } from './server/share/share-cards.js';
 import { UNSET_SITE_ORIGIN } from './server/site-origin.js';
 import { SITEMAP_GROUP_OF_PAGE_TYPE } from './server/sitemap/sitemap-groups.js';
 import { STATIC_SITEMAP_PATHS } from './server/sitemap/sitemap-paths.js';
@@ -144,6 +146,29 @@ function expectFooterLinkAndNoCookieOnEveryPage(site: BuiltSite): void {
   }
 }
 
+/** M2-29: tags, images, icons and manifest pass, and exactly one image per page type is built. */
+function checkBuiltShareAssets(site: BuiltSite): ReadonlyMap<string, number> {
+  const report = checkShareAssets(site, UNSET_SITE_ORIGIN);
+  expect(report.failures, formatShareAssetFailures(report.failures)).toEqual([]);
+  expect([...site.files.keys()].filter((path) => path.startsWith('share/'))).toEqual(
+    PAGE_TYPE_NAMES.map((pageType) => shareImagePath(pageType).slice(1)).toSorted(),
+  );
+  return report.pageCountByType;
+}
+
+/** What a link preview shows for a built page: its title, image and image description. */
+function linkPreviewOf(site: BuiltSite, relativePath: string): Readonly<Record<string, unknown>> {
+  const document = parseHtml(readText(site, relativePath) ?? '');
+  const content = (key: string): string | null | undefined =>
+    document.querySelector(`meta[property="${key}"]`)?.getAttribute('content');
+  return {
+    title: content('og:title'),
+    url: content('og:url'),
+    image: content('og:image')?.replace(UNSET_SITE_ORIGIN, ''),
+    alt: content('og:image:alt'),
+  };
+}
+
 function parseHtml(html: string): Document {
   return new JSDOM(html).window.document;
 }
@@ -198,6 +223,7 @@ describe('the built site passes every web check (M2-04)', () => {
     expect(checkPageWeights(site, PAGE_TYPES).failures).toEqual([]);
     expect(await validateHtml(clientDirectory)).toEqual([]);
     const sitemap = checkBuiltSitemap(site);
+    const pageCountByType = checkBuiltShareAssets(site);
     expectFooterLinkAndNoCookieOnEveryPage(site);
     // M2-03: the methodology page and its policy documents are built and in sitemap-pages.xml, and
     // no page carries a placeholder marker (Dakota's facts were filled on 2026-12-21).
@@ -212,7 +238,7 @@ describe('the built site passes every web check (M2-04)', () => {
     expect(readText(site, 'robots.txt')).toBe(
       `User-agent: *\nDisallow: /lookup/results\n\nSitemap: ${UNSET_SITE_ORIGIN}/sitemap.xml\n`,
     );
-    return { outDirectory, site, sitemap };
+    return { outDirectory, site, sitemap, pageCountByType };
   }
 
   it(
@@ -294,7 +320,22 @@ describe('the built site passes every web check (M2-04)', () => {
       await seedAll(testDatabase.db);
       await insertReadModelScenario(testDatabase.db);
       const legislatorCount = await testDatabase.db.$count(legislators);
-      const { site, sitemap } = await buildAndCheck();
+      const { site, sitemap, pageCountByType } = await buildAndCheck();
+      // M2-29 AC 4: the link-preview checks above ran over at least one page of every type.
+      expect([...pageCountByType].filter(([, count]) => count === 0)).toEqual([]);
+      expect(linkPreviewOf(site, 'votes/us/119/1/house/17/index.html')).toMatchObject({
+        url: `${UNSET_SITE_ORIGIN}/votes/us/119/1/house/17`,
+        image: '/share/vote-v1.png',
+        alt: expect.stringMatching(/^just us\. A vote\. Page: .+ roll call 17, 2025\.$/),
+      });
+      expect(
+        linkPreviewOf(site, `legislators/${SCENARIO_LEGISLATOR_SLUGS.federalSenator}/index.html`),
+      ).toEqual({
+        title: 'Test Senator Class I, U.S. Senator for Indiana',
+        url: `${UNSET_SITE_ORIGIN}/legislators/${SCENARIO_LEGISLATOR_SLUGS.federalSenator}`,
+        image: '/share/legislator-v1.png',
+        alt: 'just us. An Indiana legislator. Page: Test Senator Class I, U.S. Senator for Indiana.',
+      });
       const legislatorPages = listBuiltPages(site).filter(({ relativePath }) => {
         const classified = classifyBuiltPage(relativePath);
         return classified.kind === 'classified' && classified.pageType === 'legislator';

@@ -47,7 +47,13 @@ const freshness = await readDataFreshness(await getBuildDatabase());
 const page = withErrorCode(() => toBillPageModel(view, publishedLinkBuilders()));
 ---
 
-<BaseLayout pageTitle={page.documentTitle} heading={page.heading} description={page.metaDescription} freshness={freshness}>
+<BaseLayout
+  pageTitle={page.documentTitle}
+  heading={page.heading}
+  description={page.metaDescription}
+  freshness={freshness}
+  share={{ pageType: 'bill', canonicalPath: billPath(view.routeKey) }}
+>
   <BillIdentity page={page} />
   <OfficialSummary summary={page.summary} officialPageUrl={page.officialPage?.url ?? null} />
   <BillSponsors sponsors={page.sponsors} />

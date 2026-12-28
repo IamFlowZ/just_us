@@ -443,3 +443,14 @@ Final approval by eye: Dakota looks at the nine PNGs and the icon at 16, 32 and 
 3. **The icon.** Is lowercase "ju", near-black on white in the site's font, acceptable as the mark until there is a logo?
 4. **Home description.** Is this right? "The bills your Indiana legislators introduced or signed on to, and how they
    voted. Plain-language pages with official summaries where they exist."
+
+## Amendments at review (orchestrator, 2026-12-28)
+
+- **§3.1, §3.2, §10 Q1** The legislator label is "An Indiana legislator" (gate 1).
+- **§3.5** For a vote on a bill, only the official question is cut; the bill or amendment citation and the result are
+  kept, so no description ends mid-citation (74 did in the first build).
+- **§5** A host too wide for the card's foot line (budget 1,040 px, the full line width; 843 px in the design was one
+  sample host) is left off the image and the build continues; `og:url` still carries it. A label too wide, or a
+  character the font lacks, still stops the build with `WEB_SHARE_IMAGE_TEXT_INVALID`: labels are our own fixed copy.
+- **§7** The M2-25 page map gains a second `asset` row for `/share/*-vN.png`, the icons and the manifest.
+- `just web-icons` is listed in `CLAUDE.md` Commands.

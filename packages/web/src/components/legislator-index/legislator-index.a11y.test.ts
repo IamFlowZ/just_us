@@ -27,7 +27,7 @@ const ALL = loadAllLegislatorFixtures();
 async function renderIndexPage(model: LegislatorIndexModel, freshness = LOADED): Promise<string> {
   return renderAstroComponent(
     BaseLayout,
-    { pageTitle: model.pageTitle, description: model.description, freshness },
+    { pageTitle: model.pageTitle, description: model.description, freshness, share: null },
     await renderAstroComponent(LegislatorIndexBody, { model }),
   );
 }
