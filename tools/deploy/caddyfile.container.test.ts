@@ -405,7 +405,7 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits[0]?.xff).not.toContain('6.6.6.6');
   });
 
-  it('writes no access log and no visitor address or path to its own log', () => {
+  it('writes no visitor address or path to its own (stderr) log', () => {
     ask([{ path: '/secret-marker-path-4821' }, { path: '/bills/us/119/hr/1?marker=9931' }]);
     const logs = docker(['logs', CADDY]);
     const text = `${logs.stdout}${logs.stderr}`;

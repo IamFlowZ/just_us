@@ -14,10 +14,13 @@ JUST_US_DUMPS_DIR="${JUST_US_DUMPS_DIR:-/var/lib/just-us/dumps}"
 JUST_US_SRC_DIR="${JUST_US_SRC_DIR:-$JUST_US_ROOT/src}"
 JUST_US_BIN_DIR="${JUST_US_BIN_DIR:-$JUST_US_ROOT/bin}"
 JUST_US_RUN_DIR="${JUST_US_RUN_DIR:-/run/just-us}"
+# M2-25: where Caddy writes and rolls the filtered access log, and where rolled files wait for the fold.
+JUST_US_CADDY_LOG_DIR="${JUST_US_CADDY_LOG_DIR:-/var/log/caddy}"
+JUST_US_PAGE_VIEW_LOGS_DIR="${JUST_US_PAGE_VIEW_LOGS_DIR:-$JUST_US_STATE_DIR/page-view-logs}"
 # staging on the box, local on a laptop (deploy/laptop/local-stack.sh).
 JUST_US_COMPOSE_OVERRIDE="${JUST_US_COMPOSE_OVERRIDE:-staging}"
 POSTGRES_CONTAINER_NAME="${POSTGRES_CONTAINER_NAME:-just_us_postgres}"
-export JUST_US_CONFIG_DIR JUST_US_SITE_DIR POSTGRES_CONTAINER_NAME
+export JUST_US_CONFIG_DIR JUST_US_SITE_DIR JUST_US_PAGE_VIEW_LOGS_DIR POSTGRES_CONTAINER_NAME
 
 log() {
   printf '%s: %s\n' "$JUST_US_PROGRAM" "$*" >&2

@@ -11,6 +11,7 @@ readonly SRC
 readonly DEPLOY="$SRC/deploy"
 readonly ROOT=/srv/just-us
 readonly CONFIG=/etc/just-us
+readonly CADDY_LOG_DIR=/var/log/caddy
 readonly SITE_UID=1000
 readonly APT=(apt-get -o DPkg::Lock::Timeout=120 -y -q)
 
@@ -103,6 +104,12 @@ ensure_directories() {
   install -d -m 0755 -o "$SITE_UID" -g "$SITE_UID" "$ROOT/site" "$ROOT/site/releases"
   install -d -m 0700 /var/lib/just-us/dumps
   install -d -m 0750 "$CONFIG"
+  # M2-25: the filtered access log (the caddy package, installed above, created the user), and the rolled
+  # files waiting for the fold, which the jobs container (uid 1000) reads and deletes.
+  install -d -m 0750 -o caddy -g caddy "$CADDY_LOG_DIR"
+  # `sudo caddy validate` by hand would create this as root, and Caddy could then not open it.
+  if [[ -e "$CADDY_LOG_DIR/access.log" ]]; then chown caddy:caddy "$CADDY_LOG_DIR/access.log"; fi
+  install -d -m 0700 -o "$SITE_UID" -g "$SITE_UID" "$ROOT/state/page-view-logs"
 }
 
 ensure_host_env() {
@@ -181,9 +188,15 @@ verify_and_reload() {
   environment="$(unset JUST_US_ENVIRONMENT && . "$CONFIG/host.env" && printf '%s' "${JUST_US_ENVIRONMENT:-}")"
   [[ "$environment" =~ ^(staging|production)$ ]] ||
     die "JUST_US_ENVIRONMENT in $CONFIG/host.env is '$environment'; allowed values: staging, production"
+  # `caddy validate` creates the access-log file as root, which Caddy (user caddy) could not open; point it
+  # at a scratch file (M2-25).
+  local validate_dir
+  validate_dir="$(mktemp -d)"
   # host.env exists only on the box (seeded above), so shellcheck cannot follow it.
   # shellcheck source=/dev/null
-  (set -a && . "$CONFIG/host.env" && set +a && caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null)
+  (set -a && . "$CONFIG/host.env" && set +a &&
+    ACCESS_LOG_FILE="$validate_dir/access.log" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null)
+  rm -rf -- "${validate_dir:?}"
   [[ -z "$UNITS_CHANGED$CADDY_DROPIN_CHANGED" ]] || systemctl daemon-reload
   systemctl enable --now just-us-imds-guard.service caddy.service >/dev/null
   if [[ -n "$CADDY_DROPIN_CHANGED" ]]; then

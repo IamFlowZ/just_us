@@ -12,13 +12,50 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     expect(withoutComments).not.toMatch(/trusted_proxies/);
   });
 
-  it('has no site-level log directive (no access log); the runtime log drops IPs, URIs and headers', () => {
-    const siteBlock = withoutComments.slice(withoutComments.indexOf('{$SITE_ADDRESS'));
-    expect(siteBlock).not.toMatch(/^\s*log\b/m);
+  it('the access log deletes the whole request, and is written only under /var/log/caddy', () => {
     for (const field of ['remote_ip', 'remote_port', 'client_ip', 'headers', 'uri']) {
-      expect(withoutComments).toContain(`request>${field} delete`);
+      expect(withoutComments).toContain(`request>${field} delete`); // Caddy's own log, unchanged
     }
+    const siteBlock = withoutComments.slice(withoutComments.indexOf('{$SITE_ADDRESS'));
+    const logBlocks = [...siteBlock.matchAll(/^\tlog\b[^\n]*\{\n([\s\S]*?)^\t\}/gm)];
+    expect(logBlocks).toHaveLength(1);
+    const block = logBlocks[0]?.[1] ?? '';
+    const deleted = [...block.matchAll(/^\s*(\S+) delete$/gm)].map((match) => match[1]);
+    expect(deleted.toSorted()).toEqual(['bytes_read', 'request', 'resp_headers', 'user_id']);
+    const outputs = [...siteBlock.matchAll(/^\s*output\s+(.+?)\s*\{?$/gm)].map((match) => match[1]);
+    expect(outputs).toEqual(['file {$ACCESS_LOG_FILE:/var/log/caddy/access.log}']);
+    const appended = [...siteBlock.matchAll(/^\s*log_append\s+(?:@\w+\s+)?(\w+) (\S+)$/gm)];
+    expect(appended.map((match) => `${match[1]}=${match[2]}`)).toEqual([
+      'page_type={page_type}',
+      'page_path={page_path}',
+      'method={method_class}',
+      'referrer_host={referrer_host}',
+    ]);
     expect(withoutComments).toContain('exclude http.stdlib');
+  });
+
+  it('classifies from the original path and drops our own hosts as referrers, apex and www (M2-25, M2-30)', () => {
+    expect(withoutComments).toContain('map {http.request.orig_uri.path} {page_type} {page_path} {');
+    const referrerMap = withoutComments.slice(withoutComments.indexOf('map {header.Referer}'));
+    const ownHost = referrerMap.indexOf(String.raw`(?:www\.)?\Q{$SITE_ADDRESS:localhost}\E`);
+    expect(ownHost).toBeGreaterThan(-1);
+    // Caddy takes the first match, so our own host must come before the general pattern.
+    expect(ownHost).toBeLessThan(referrerMap.indexOf('[a-z0-9-]{1,40}'));
+  });
+
+  it('ACCESS_LOG_FILE is a caddy validate override only: no env file, unit or compose file sets it', () => {
+    for (const path of [
+      'deploy/inputs.env',
+      'deploy/env/host.env.example',
+      'deploy/env/jobs.env.example',
+      'deploy/env/web.env.example',
+      'deploy/systemd/caddy-just-us.conf',
+      'deploy/compose.yml',
+      'deploy/compose.staging.yml',
+      'deploy/compose.local.yml',
+    ]) {
+      expect(readRepositoryFile(path), path).not.toContain('ACCESS_LOG_FILE');
+    }
   });
 
   it('reverse_proxy appears only inside handle /lookup/results', () => {

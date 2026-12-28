@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# just-us-fold-page-views (M2-25 §3.5): moves the access-log files Caddy has rolled into a directory the jobs
+# container can read and delete from, then folds them into page_views_daily. Never touches the live access.log.
+set -euo pipefail
+# shellcheck source=just-us-lib.sh
+. "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
+
+readonly MAX_STAGED_FILES=10
+# compose.staging.yml mounts JUST_US_PAGE_VIEW_LOGS_DIR here.
+readonly CONTAINER_DIR=/app/page-view-logs
+# The uid of the jobs container (USER node).
+readonly JOBS_UID=1000
+
+[[ $# -eq 0 ]] || usage_exit ""
+require_root
+load_host_env
+take_lock fold-page-views || die "another fold is running"
+
+scratch="$(mktemp -d)"
+trap 'rm -rf -- "${scratch:?}"' EXIT
+find "$JUST_US_PAGE_VIEW_LOGS_DIR" -maxdepth 1 -type f -name 'access-*.log' >"$scratch/staged"
+staged="$(wc -l <"$scratch/staged")"
+find "$JUST_US_CADDY_LOG_DIR" -maxdepth 1 -type f -name 'access-*.log' | LC_ALL=C sort >"$scratch/rolled"
+while IFS= read -r rolled; do
+  if ((staged >= MAX_STAGED_FILES)); then
+    log "$staged files are already waiting; leaving the rest for Caddy to prune"
+    break
+  fi
+  chown -h "$JOBS_UID:$JOBS_UID" "$rolled"
+  # Same filesystem: a rename, so the container never sees half a file. -T: never into a directory.
+  mv -T "$rolled" "$JUST_US_PAGE_VIEW_LOGS_DIR/$(basename "$rolled")"
+  staged=$((staged + 1))
+done <"$scratch/rolled"
+
+if ((staged == 0)); then
+  log "no rolled log to fold"
+  exit 0
+fi
+"$JUST_US_BIN_DIR/just-us-job" fold-page-views "$CONTAINER_DIR"

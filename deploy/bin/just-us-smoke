@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6): every check prints PASS or
+# just-us-smoke <base-url> <site-dir> [--insecure] (M2-10 §8.4 S1–S6, M2-25 S15): every check prints PASS or
 # FAIL; exit 1 if any failed. Runs on the box and on laptops (bash 3.2, BSD tools).
 # Page URLs come from the release directory itself: the first legislator, bill and vote page built.
 set -euo pipefail
@@ -21,6 +21,9 @@ client_dir="$site_dir/client"
 
 # An invented address that matches nothing (M2-09's no-match fixture shape); never a real one.
 readonly NO_MATCH_ADDRESS="1 Nonexistent Fixture Way, Nowhere, IN 46999"
+# S15: the live access log, read before the first request so that the check can tell whether it grew.
+readonly ACCESS_LOG="$JUST_US_CADDY_LOG_DIR/access.log"
+readonly IPV4_PATTERN='([0-9]{1,3}\.){3}[0-9]{1,3}'
 failures=0
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "${scratch:?}"' EXIT
@@ -51,6 +54,15 @@ page_url() {
   printf '%s' "${relative:-/}"
 }
 
+# Lines in the access log; 0 when it is not there yet (or was rolled a moment ago).
+access_log_lines() {
+  if [[ -f "$ACCESS_LOG" ]]; then
+    wc -l <"$ACCESS_LOG" | tr -d ' '
+  else
+    echo 0
+  fi
+}
+
 check_page() {
   local label="$1" path="$2" status content_type cache
   status="$(request page "$base_url$path")"
@@ -62,6 +74,12 @@ check_page() {
     fail "$label $path: status $status, content-type '$content_type', cache-control '$cache'"
   fi
 }
+
+access_log_readable=false
+if [[ -d "$JUST_US_CADDY_LOG_DIR" && "$(id -u)" -eq 0 ]]; then
+  access_log_readable=true
+  access_log_lines_before="$(access_log_lines)"
+fi
 
 # S1: the page types.
 check_page home /
@@ -185,6 +203,50 @@ if [[ "$status" == "200" && "$cache" == *no-store* ]]; then
   pass "lookup (no-match address): 200 no-store"
 else
   fail "lookup (no-match address): status $status, cache-control '$cache'"
+fi
+
+# S15 (M2-25): text typed into a path reaches neither the access log nor page_views_daily.
+for path in "/lookup/results%3Faddress=1%20Nonexistent%20Fixture%20Way" "/1%20Nonexistent%20Fixture%20Way"; do
+  status="$(request typed "$base_url$path")"
+  if [[ "$status" == "404" ]]; then
+    pass "address typed into a path: 404"
+  else
+    fail "address typed into a path: status $status"
+  fi
+done
+if [[ ! -d "$JUST_US_CADDY_LOG_DIR" ]]; then
+  printf 'SKIP  access-log privacy (no %s here)\n' "$JUST_US_CADDY_LOG_DIR"
+elif [[ "$access_log_readable" != true ]]; then
+  printf 'SKIP  access-log privacy (run with sudo)\n'
+else
+  sleep 1
+  # An unwritten log would pass every privacy check below, so it must have grown.
+  access_log_lines_after="$(access_log_lines)"
+  if [[ "$access_log_lines_after" -gt "$access_log_lines_before" ]]; then
+    pass "access log grew ($access_log_lines_before to $access_log_lines_after lines)"
+  else
+    fail "access log did not grow ($access_log_lines_before to $access_log_lines_after lines)"
+  fi
+  # grep exits 1 when nothing matches (the good case) and 2 when it could not read the file.
+  scan_status=0
+  grep -Ein "nonexistent|PROBE|$IPV4_PATTERN|\"(request|uri|headers|remote_ip|client_ip)\"" "$ACCESS_LOG" \
+    >"$scratch/access-log-matches" 2>/dev/null || scan_status=$?
+  if [[ "$scan_status" -eq 1 ]]; then
+    pass "access log holds no address, IP or request field"
+  elif [[ "$scan_status" -eq 0 ]]; then
+    # Line numbers only: the text is what must not be repeated.
+    fail "access log holds an address, an IP or a request field (first at line $(head -n 1 "$scratch/access-log-matches" | cut -d: -f1))"
+  else
+    fail "access log could not be read, so it was not checked"
+  fi
+  if [[ -z "${JUST_US_DATABASE:-}" ]]; then
+    printf 'SKIP  page_views_daily privacy (JUST_US_DATABASE is not set)\n'
+  elif leaked_rows="$(printf '%s' "select count(*) from page_views_daily where page_path || ' ' || referrer_host ~* 'nonexistent|$IPV4_PATTERN';" |
+    postgres_psql -d "$JUST_US_DATABASE" -tA 2>/dev/null)" && [[ "$leaked_rows" == "0" ]]; then
+    pass "page_views_daily holds no address or IP"
+  else
+    fail "page_views_daily: expected 0 rows holding an address or IP, got '${leaked_rows:-query failed}'"
+  fi
 fi
 
 if [[ "$failures" -gt 0 ]]; then
