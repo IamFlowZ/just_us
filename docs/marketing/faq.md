@@ -58,4 +58,4 @@ An email digest is planned but is not available yet.[^digest-plan]
 
 ## What are the rules for the name and the code?
 
-The name is written as two lowercase words: just us.[^name-style] The name belongs to Dakota Lewallen and is not registered.[^name-owner] The code is licensed under the GNU Affero General Public License, version 3.[^code-license] The code is not published yet.[^code-unpublished] A copy of the code may use the name only if it keeps the site's privacy and neutrality rules.[^name-policy] Any copy may say plainly where its code came from.[^name-attribution]
+The name is written as two lowercase words: just us.[^name-style] The name belongs to Dakota Lewallen and is not registered.[^name-owner] The code is licensed under the GNU Affero General Public License, version 3.[^code-license] The code is at https://github.com/IamFlowZ/just_us.[^code-published] A copy of the code may use the name only if it keeps the site's privacy and neutrality rules.[^name-policy] Any copy may say plainly where its code came from.[^name-attribution]

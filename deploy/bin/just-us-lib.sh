@@ -179,6 +179,23 @@ first_built_page() {
   return "$status"
 }
 
+# record_synthetic_lookups <status>...: one journal line under just-us-synthetic naming how our own lookup
+# requests were answered, so just-us-digest can subtract them from the visitors' (M2-26). Statuses only. Skips
+# anything but three digits (curl's 000 twice). Does nothing where systemd-cat is missing (a laptop); a
+# journal that refuses the line never fails the caller's checks.
+record_synthetic_lookups() {
+  local status statuses=""
+  command -v systemd-cat >/dev/null 2>&1 || return 0
+  for status in "$@"; do
+    if [[ "$status" =~ ^[0-9]{3}$ ]]; then
+      statuses="${statuses:+$statuses }$status"
+    fi
+  done
+  [[ -n "$statuses" ]] || return 0
+  printf '{"msg":"synthetic lookups finished","statuses":"%s"}\n' "$statuses" | systemd-cat -t just-us-synthetic ||
+    log "warning: could not record our own lookups; the weekly digest will count them as visitors"
+}
+
 # EC2 public DNS names (the Elastic IP's hostname before a domain exists) end in this suffix.
 readonly EC2_HOSTNAME_SUFFIX=".amazonaws.com"
 

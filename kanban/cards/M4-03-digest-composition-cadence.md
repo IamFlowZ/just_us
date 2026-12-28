@@ -6,7 +6,11 @@ status: design
 depends_on: [M4-01, M4-02]
 branch: null
 approvals:
-  design: null
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; shape/summaries chosen by Dakota 2026-12-28; public statements (§7.2/§7.3) and the reconvening date listed for Dakota; truncation order accepted for launch."
+
   final: null
 created: 2026-12-28
 updated: 2026-12-28
@@ -31,3 +35,6 @@ methodology page explains exactly what the digest contains and when it is skippe
 ## Log
 - 2026-12-28 filed from the M4 discussion. Research started.
 - 2026-12-28 research done (`docs/research/M4-03-digest-composition.md`): no created_at on actions/sponsorships/positions (late data rule needed); Feb 2026 volume per legislator-week median 74 items, p90 211, max 553 → five legislators median ≈221, max 908 (10–13 KB median, 91 KB max; Gmail clips ~102 KB); legislator read model lacks action lines; seeded 2027 session 2026-11-17..04-29; a digest `ingest_runs` row would move "Data last updated"; "summary excerpt" contradicts the methodology promise never to shorten summaries. Questions for Dakota batched (shape at volume, summaries, cadence). Design waits on answers.
+- 2026-12-28 Dakota decided: shape = "bills touched, votes in full" (every floor vote listed; sponsored bills with activity grouped per bill with an action count and the latest action, linking to the bill page; nothing dropped, nothing ranked); summaries link-only; orchestrator: "in session" = January reconvening to adjournment for the weekly cadence, monthly otherwise incl. federal; late data by ingestion watermark per issue (migration adds `ingested_at` where missing) with a "since last issue" catch-up; digest runs recorded in digest tables, not ingest_runs. Designer started.
+- 2026-12-28 design done (`docs/design/M4-03-digest-composition.md`): Monday rule with one issue chain (weekly/monthly), watermark = oldest open transaction start, pure composer in packages/mail tagging template/fact/official text, 90 KB per part (2026 heaviest week ≈ 86 KB), `preview-digest`, migration 0008 (ingested_at backfilled 1970, session_calendar, issue watermark, sends.message_kind/truncated_sections). Gate 1 recorded; implementation waits for M4-02 and M4-01. Orchestrator: M4-01 form sentence replaced per §7.3 (to apply at M4-01 implementation); reconvening date = earlier chamber once confirmed, monthly until set.
+- 2026-12-28 follow-up from M4-02 review: a dump restore can resurrect `queued` rows already mailed (double send) and undo unsubscribes; the design needs a restore procedure (reconcile against Postmark by Tag before any send after a restore).

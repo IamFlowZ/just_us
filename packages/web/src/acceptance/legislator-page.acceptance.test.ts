@@ -4,6 +4,7 @@
  * tests. Covers title fitting, status copy and spacing, reflow hygiene, accessibility structure,
  * link gating, list limits and neutral wording.
  */
+import { readFileSync } from 'node:fs';
 import { HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
@@ -444,12 +445,13 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
     },
   );
 
-  it('long unbroken text can wrap anywhere in every cell and list item that carries free text', async () => {
+  it('long unbroken text can wrap anywhere in every cell, list item and definition that carries free text', async () => {
     const base = view('todd-young');
     const withoutBill = base.recentVotes.find((vote) => vote.bill === null);
     if (withoutBill === undefined) throw new Error('fixture has a bill-less vote');
     const long = 'S'.repeat(400);
     const longBillTitle = 'T'.repeat(300);
+    const unbrokenPosition = 'P'.repeat(30);
     const [firstBill, ...otherBills] = base.sponsorships[0]?.recent ?? [];
     if (firstBill === undefined) throw new Error('fixture has a bill');
     const crafted: LegislatorPageView = {
@@ -462,7 +464,10 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
         },
         ...base.sponsorships.slice(1),
       ],
-      recentVotes: [{ ...withoutBill, description: long }, ...base.recentVotes.slice(1)],
+      recentVotes: [
+        { ...withoutBill, description: long, option: 'other', rawOption: unbrokenPosition },
+        ...base.recentVotes.slice(1),
+      ],
     };
     const model = toLegislatorPageModel(crafted, AS_OF);
     // The long description is shortened, with room for the ellipsis, before it reaches the page.
@@ -471,8 +476,18 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
     const wrapAnywhere = (element: Element | null): boolean =>
       element?.closest('[class*="wrap-anywhere"], [class*="break-words"], [class*="break-all"]') !==
       null;
-    expect(wrapAnywhere(document.querySelector('tbody th[scope="row"]'))).toBe(true);
-    for (const cell of document.querySelectorAll('tbody td')) expect(wrapAnywhere(cell)).toBe(true);
+    // The votes table's wrapping is in global.css (M2-33): table-reflow-recent-votes.browser.test.ts lays it out.
+    const table = document.querySelector('table.recent-votes-table');
+    expect(table?.querySelector('tbody th[scope="row"]')).not.toBeNull();
+    expect(table?.querySelector('tbody td:last-child')?.textContent).toBe(
+      `Other: ${unbrokenPosition}`,
+    );
+    const stylesheet = readFileSync(new URL('../styles/global.css', import.meta.url), 'utf8');
+    for (const selector of ['tbody th', 'td:last-child']) {
+      expect(stylesheet).toMatch(
+        new RegExp(`\\.recent-votes-table ${selector} \\{[^}]*overflow-wrap: anywhere;`),
+      );
+    }
     for (const item of document.querySelectorAll('main li')) expect(wrapAnywhere(item)).toBe(true);
     for (const definition of document.querySelectorAll('dd'))
       expect(wrapAnywhere(definition)).toBe(true);

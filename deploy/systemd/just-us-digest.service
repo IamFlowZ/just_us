@@ -1,0 +1,14 @@
+# M2-26 §7.2. Installed by deploy/install/install.sh.
+[Unit]
+Description=just us: weekly operator digest to S3
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+OnFailure=just-us-unit-failed@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/just-us/host.env
+ExecStart=/srv/just-us/bin/just-us-digest
+TimeoutStartSec=15min
+TimeoutStopSec=90

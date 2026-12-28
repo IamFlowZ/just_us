@@ -19,7 +19,7 @@ export interface RolledLogDirectory {
  * Lines of a file. Iterates the stream itself rather than node:readline, so that a read error ends the
  * loop with that error instead of a silently short file.
  */
-async function* readFileLines(path: string): AsyncGenerator<string> {
+export async function* readFileLines(path: string): AsyncGenerator<string> {
   let remainder = '';
   for await (const chunk of createReadStream(path, { encoding: 'utf8' })) {
     const pieces = `${remainder}${String(chunk)}`.split('\n');

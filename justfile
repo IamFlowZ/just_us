@@ -301,3 +301,7 @@ deploy-local-down *ARGS:
 # Bundle a commit and upload it as s3://<bucket>/source/<sha>.bundle (needs aws CLI credentials)
 deploy-publish REF:
     deploy/laptop/publish-source.sh "$1"
+
+# The operator's weekly digest from S3 (needs aws CLI credentials): `just digest` lists the weeks and prints the newest, `just digest 2026-W52` prints that one
+digest *WEEK:
+    @deploy/laptop/digest.sh "$@"

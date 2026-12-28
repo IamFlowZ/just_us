@@ -60,7 +60,7 @@ describe('deploy scripts (M2-10 §3.9)', () => {
 
   it('the jobs entrypoint execs each word of its closed vocabulary and exits 2 otherwise', () => {
     const entrypoint = readRepositoryFile('deploy/jobs/entrypoint.sh');
-    for (const word of [
+    const words = [
       'ingest',
       'qa',
       'migrate',
@@ -68,8 +68,10 @@ describe('deploy scripts (M2-10 §3.9)', () => {
       'subscribe-role',
       'release-site',
       'fold-page-views',
+      'digest',
       'sends-reconcile \\| subscriber-purge \\| subscriber-delete',
-    ]) {
+    ];
+    for (const word of words) {
       expect(entrypoint).toMatch(new RegExp(`^  ${word}\\)\\n(.*\\n)*?    exec `, 'm'));
     }
     expect(entrypoint).toMatch(/usage\(\) \{[^}]*exit 2/);

@@ -77,6 +77,10 @@ describe('claims against the repository', () => {
       'https://www.gnu.org/licenses/agpl-3.0.html',
     );
   });
+  it('says where the code is, and nowhere that it is unpublished (M2-34)', () => {
+    expect(planText).toContain('The code is at https://github.com/IamFlowZ/just_us.');
+    expect(planText).not.toMatch(/not published|once it is published|link will appear/i);
+  });
   it('cadence: federal hourly, Indiana daily, full rescan weekly, rebuild daily floor', () => {
     expect(read('deploy/systemd/just-us-ingest-federal.timer')).toMatch(
       /OnCalendar=\*-\*-\* \*:\d\d/,

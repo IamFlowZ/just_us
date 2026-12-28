@@ -4,14 +4,34 @@
 #   just-us-job fold-page-views <container directory>   (run by just-us-fold-page-views)
 #   just-us-job subscribe-role | sends-reconcile | subscriber-purge   (M4-02; the last two run every night)
 #   just-us-job subscriber-delete   (asks for the address; never pass it as an argument)
+#   just-us-job --mount $JUST_US_RUN_DIR/<name>:/app/digest/<name>[:ro] ... digest <args>   (run by just-us-digest)
 # Runs attached (-T: no TTY, so pino stays JSON); exit codes pass through (federal 3, Indiana 75, sends-reconcile 3 = findings).
 set -euo pipefail
 # shellcheck source=just-us-lib.sh
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
 
-[[ $# -ge 1 ]] || usage_exit "ingest <args> | qa <args> | migrate | web-role | subscribe-role | release-site <args> | fold-page-views <directory> | sends-reconcile | subscriber-purge | subscriber-delete"
+readonly USAGE="[--mount <host dir>:<container dir>[:ro]]... ingest <args> | qa <args> | migrate | web-role | subscribe-role | release-site <args> | fold-page-views <directory> | digest <args> | sends-reconcile | subscriber-purge | subscriber-delete"
+readonly MOUNT_TARGET=/app/digest
+
+# is_allowed_mount <spec>: only a directory below $JUST_US_RUN_DIR, only below /app/digest. Every path segment starts
+# with a letter or digit, so there is no `..`, `.` or empty segment.
+is_allowed_mount() {
+  local segment='[A-Za-z0-9][A-Za-z0-9._-]*'
+  local below_run_dir="${1#"$JUST_US_RUN_DIR"/}"
+  [[ "$below_run_dir" != "$1" && "$below_run_dir" =~ ^$segment(/$segment)*:$MOUNT_TARGET/$segment(:ro)?$ ]]
+}
+
+mounts=()
+while [[ "${1:-}" == "--mount" ]]; do
+  if [[ $# -lt 2 ]] || ! is_allowed_mount "$2"; then
+    usage_exit "$USAGE"
+  fi
+  mounts+=(-v "$2")
+  shift 2
+done
+[[ $# -ge 1 ]] || usage_exit "$USAGE"
 load_host_env
 load_image_tag
 status=0
-compose --profile jobs run --rm -T --no-deps jobs "$@" || status=$?
+compose --profile jobs run --rm -T --no-deps ${mounts[@]+"${mounts[@]}"} jobs "$@" || status=$?
 exit "$status"

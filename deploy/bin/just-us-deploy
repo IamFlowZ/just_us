@@ -10,7 +10,7 @@ readonly IMAGES_KEPT=3
 readonly TIMERS=(
   just-us-ingest-federal.timer just-us-ingest-indiana.timer just-us-ingest-indiana-full.timer
   just-us-qa.timer just-us-site-release.timer just-us-dump.timer
-  just-us-fold-page-views.timer just-us-subscribers.timer
+  just-us-fold-page-views.timer just-us-digest.timer just-us-subscribers.timer
 )
 [[ $# -eq 1 || $# -eq 3 ]] || usage_exit "$USAGE"
 sha="$1"

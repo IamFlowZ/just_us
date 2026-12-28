@@ -186,6 +186,52 @@ h2 {
     font-weight: 400;
   }
 
+  /* Legislator page, recent roll calls (M2-33). Dates wrap between words only: with no
+   * overflow-wrap on that column, it is never narrower than its longest word. */
+  .recent-votes-table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .recent-votes-table caption {
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .recent-votes-table th,
+  .recent-votes-table td {
+    padding: 0.5rem 0.75rem 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .recent-votes-table th:last-child,
+  .recent-votes-table td:last-child {
+    padding-right: 0;
+  }
+
+  .recent-votes-table thead th {
+    border-bottom-width: 2px;
+  }
+
+  /* anywhere, not break-word: this table has no scroll region, and break-word would count a long
+   * unbroken string in full towards the column's minimum and widen the page (1.4.10). */
+  .recent-votes-table tbody th {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  /* Positions are not a closed set: a vote for Speaker reads "Other: Krishnamoorthi". The floor holds
+   * "Excused", so the usual positions stay whole; a name longer than its column is split rather than
+   * widening the page. */
+  .recent-votes-table td:last-child {
+    min-width: 3.75em;
+    overflow-wrap: anywhere;
+  }
+
   .column-label-short {
     display: none;
   }
@@ -211,6 +257,22 @@ h2 {
     .positions-table tbody th {
       min-width: 6em;
       overflow-wrap: break-word;
+    }
+
+    /* M2-33: at 18 px, "Telecommunications", "September" and "Excused" need more than 320 px side by
+     * side; at 14 px (as the positions table) they fit. The floors include the cell's
+     * 12 px of padding: "Telecommunications," in semibold needs 10.54em, "September" 5.7em. A longer
+     * roll-call word may be split. */
+    .recent-votes-table {
+      font-size: 0.875rem;
+    }
+
+    .recent-votes-table tbody th {
+      min-width: 10.6em;
+    }
+
+    .recent-votes-table .vote-date {
+      min-width: 5.75em;
     }
 
     .column-label-short {

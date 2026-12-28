@@ -69,7 +69,7 @@ by any process using the same key.
 7. SSM session: `sudo just-us-deploy <sha> --restore-from seed/<file>.dump`. It converges, builds both images, restores
    (`just-us-restore`: reader role first, refuses an existing database, `pg_restore --exit-on-error
    --single-transaction`), migrates, creates the web role from a SCRAM verifier, forces a release, smoke-checks and
-   enables the seven timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
+   enables the nine timers. OBSERVED: image build minutes, restore seconds, release `durationMs`.
 8. Acceptance: section 5.
 
 ## 4. TLS
@@ -115,6 +115,11 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
   S3 dumps, last ten `ingest_runs`, disk and swap.
 - `sudo just-us-logs --events --since -7d`; `--unit ingest-federal`; `--web`; `--postgres`; `--caddy`.
 - One-off jobs: `sudo just-us-job ingest indiana`, `sudo just-us-job qa`.
+- Monday after 07:00 Indianapolis: on the laptop, run `just digest`. It lists the stored weeks and prints the newest;
+  `just digest 2026-W52` prints one week. Weeks are Monday to Sunday UTC, kept 400 days. If last week is missing, nothing
+  alerts you: over SSM run `systemctl status just-us-digest.service` and `sudo just-us-logs --unit digest`, then
+  `sudo systemctl start just-us-digest.service` (same week). `sudo just-us-digest --dry-run` prints without uploading;
+  `--force` replaces a stored week.
 - Unit failure meanings (each also writes a `unit-failed` operational event under `just-us-alert`):
 
 | Unit | Exit | Meaning | Action |
@@ -126,6 +131,7 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
 | site-release | 1 | build failed, sanity check refused the release, or web unhealthy after 60 s | current release stays; read the unit log |
 | fold-page-views | 1 | a rolled log could not be folded (`INGEST_ACCESS_LOG_FORMAT`: the Caddyfile and `PAGE_TYPES` disagree) or the database failed; files stay in `/srv/just-us/state/page-view-logs` and the next run retries them | read `just-us-logs --unit fold-page-views`; rerun `sudo systemctl start just-us-fold-page-views.service` |
 | dump | 1 | upload failed or size mismatch; the local file is kept | rerun `sudo systemctl start just-us-dump.service` |
+| digest | 1 | rendering or upload failed (nothing stored), or the digest was stored with a section "Not available" (its alerts are listed again next week) | read `just-us-logs --unit digest`; fix, then rerun, with `sudo just-us-digest --force` if the week is already stored |
 
 ## 7. Deploy a new revision, roll back, restore drill
 
@@ -135,6 +141,10 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
   lock, the deploy's forced release (and a rollback) waits up to 10 minutes and fails loudly rather than reporting the
   old release as deployed. It takes a predeploy dump first
   (`dumps/predeploy/`), then migrates; migrations are additive within a milestone.
+- First rollout of the weekly digest (M2-26), in this order: (1) laptop `deploy/laptop/stack.sh`, or the upload gets
+  AccessDenied; expect changes to `Bucket` and `InstanceRole` only, no replacement; (2) deploy, then `sudo systemctl enable
+  --now just-us-digest.timer` (see the note above); (3) `sudo just-us-digest --dry-run`, then `sudo systemctl start
+  just-us-digest.service`.
 - Rollback: `sudo just-us-site-rollback [<release-name>]` pins an older release and its image, writes `HOLD`; the next
   `just-us-deploy` clears it. Data is never rolled back by this; restore a predeploy dump into a new name instead.
 - Restore drill: `sudo just-us-restore dumps/daily/<file>.dump --database justus_restore_check`, compare `bills`/`votes`
