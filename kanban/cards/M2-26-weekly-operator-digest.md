@@ -2,7 +2,7 @@
 id: M2-26
 title: "Weekly operator digest e-mail: lookups by outcome, page views, ingest health, QA"
 milestone: M2
-status: research
+status: design
 depends_on: [M2-25]
 branch: null
 approvals:
@@ -27,3 +27,4 @@ the alternatives and the sandbox limits). The recipient address lives in host.en
 
 ## Log
 - 2026-12-28 filed from Dakota's decision (filtered Caddy log + weekly digest). Research started.
+- 2026-12-28 research done (`docs/research/M2-26-weekly-operator-digest.md`): only root host processes can use the instance role (IMDS guard), the jobs container cannot read the journal, host has no Node; role has S3+SSM only; SES us-east-2 in sandbox, no identities; Gmail From cannot pass DMARC via SES, just-us.fyi can (3 DKIM CNAMEs); `just-us-alert` is journal-only. Orchestrator direction: SES from the just-us.fyi domain identity (operator recipient verified in the sandbox), host collects inputs + container renders, SNS as the designed fallback. Moved to design.
