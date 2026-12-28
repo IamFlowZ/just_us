@@ -1,0 +1,41 @@
+---
+id: M2-33
+title: "Legislator page, Recent votes: the date column breaks mid-word on phones"
+milestone: M2
+status: implementation
+depends_on: [M2-06]
+branch: card/M2-33-recent-votes-date-wrap
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; defect reported by Dakota, inline design by the orchestrator, reproduced on staging."
+  final: null
+created: 2026-12-28
+updated: 2026-12-28
+---
+## Goal
+Dakota (2026-12-28): "on mobile in the recent votes section, the contents of the date column are effectively
+illegible". Reproduced on staging at 320 px and 390 px: the Date cell renders "Februa / ry 27, / 2026" because
+`recent-votes-table.astro:41` puts `wrap-anywhere` on the date cell and the auto table layout gives the long roll-call
+column most of the width. Same precedent as M2-18 on the positions table ("a name wraps between words, never inside
+one").
+
+Design (inline): the date and position cells wrap between words only (`overflow-wrap: normal`, no `wrap-anywhere`);
+the date cell gets a floor so "September" never splits (`min-width` ≈ the widest month word at the table's font), and
+the roll-call row header keeps `wrap-anywhere` only as a last resort via `overflow-wrap: break-word` (words split only
+when a single word alone could not fit). Expected at 320 px: "February" / "27, 2026" on two lines, "Their vote" header
+may wrap, no horizontal scroll, table ≤ viewport. Keep the full month name (site-wide convention, `formatCalendarDate`);
+do not switch to a numeric date. Add the recent-votes table to the 320 px browser reflow test
+(`packages/web/src/testing/table-reflow-*.browser.test.ts`) with the longest month and a long roll-call label, asserting
+no `<time>` text run is split inside a word (compare each rendered line's text against the label's words) and the table
+is no wider than the viewport. Check the Details `<dd>` dates and sponsorship `<li>` dates for the same utility and
+apply the same rule where a `<time>` sits inside `wrap-anywhere`.
+
+## Acceptance criteria
+- [ ] At 320 px and 390 px, every date in the Recent votes table wraps only between words; no horizontal scroll.
+- [ ] Browser reflow test covers the recent-votes table with the longest month and a long label.
+- [ ] Positions/other tables unchanged; `just web-check` and the a11y suites green.
+
+## Log
+- 2026-12-28 reported by Dakota; reproduced with Playwright on staging (screenshots in the session scratchpad). Implementation started.
