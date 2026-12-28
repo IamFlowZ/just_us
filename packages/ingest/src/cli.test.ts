@@ -7,6 +7,7 @@ describe('ingest cli', () => {
       .commands.map((command) => command.name())
       .sort();
     expect(names).toEqual([
+      'digest',
       'federal',
       'fold-page-views',
       'indiana',

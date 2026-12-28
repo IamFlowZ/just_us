@@ -3,6 +3,7 @@
  * that the cards implementing them (M1-04 federal, M1-06 indiana, M1-08 qa) never edit the same file.
  */
 import { Command } from 'commander';
+import { registerDigestCommand } from './commands/digest.js';
 import { registerFederalCommand } from './commands/federal.js';
 import { registerFoldPageViewsCommand } from './commands/fold-page-views.js';
 import { registerIndianaCommand } from './commands/indiana.js';
@@ -14,6 +15,7 @@ export function buildProgram(): Command {
   const program = new Command('ingest').description(
     'Ingest legislative data from Congress.gov, senate.gov, and Open States into Postgres.',
   );
+  registerDigestCommand(program);
   registerFederalCommand(program);
   registerFoldPageViewsCommand(program);
   registerIndianaCommand(program);
