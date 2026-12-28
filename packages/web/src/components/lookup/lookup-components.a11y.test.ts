@@ -39,6 +39,7 @@ async function renderView(view: LookupPageView): Promise<string> {
       heading: headingOf(view),
       description: 'Lookup result under test.',
       freshness: view.kind === 'resolved' ? view.resolved.freshness : undefined,
+      share: null,
       robots: 'noindex',
     },
     body,
@@ -196,7 +197,7 @@ describe('the lookup form as plain HTML', () => {
       );
       const page = await renderAstroComponent(
         BaseLayout,
-        { pageTitle: 'Form', description: 'Form under test.' },
+        { pageTitle: 'Form', description: 'Form under test.', share: null },
         form,
       );
       const findings = await runAxeOnHtml(page);

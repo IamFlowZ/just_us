@@ -27,7 +27,12 @@ const { policyDocument } = Astro.props;
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
-<BaseLayout pageTitle={policyDocument.title} description={policyDocument.description} freshness={freshness}>
+<BaseLayout
+  pageTitle={policyDocument.title}
+  description={policyDocument.description}
+  freshness={freshness}
+  share={{ pageType: 'policyDocument', canonicalPath: policyDocument.path }}
+>
   <ContentBlocks blocks={policyDocument.intro} />
   {
     policyDocument.sections.map((section) => (

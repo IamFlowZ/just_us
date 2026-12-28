@@ -325,6 +325,9 @@ describe('the lookup route on the built server (M2-09)', () => {
     // Only the 303s carry a Location, and only the bare form path (asserted where they are sent).
     expect(page.headers.get('location'), label).toBeNull();
     expect(page.html, label).toMatch(/^<!DOCTYPE html>/);
+    // M2-29: an on-demand page that shows an address carries icons but no link-preview tags.
+    expect(page.html, label).not.toMatch(/og:|twitter:|rel="canonical"/);
+    expect(page.html, label).toContain('<link rel="manifest"');
     const weight = measurePageWeight(site, label, page.html, 'lookup', PAGE_TYPES.lookup);
     weights.push(weight);
     expect(weight.documentBytes, label).toBeLessThanOrEqual(weight.documentBudgetBytes);
