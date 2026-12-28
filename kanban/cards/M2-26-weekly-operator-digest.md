@@ -2,7 +2,7 @@
 id: M2-26
 title: "Weekly operator digest e-mail: lookups by outcome, page views, ingest health, QA"
 milestone: M2
-status: testing
+status: done
 depends_on: [M2-25]
 branch: card/M2-26-weekly-operator-digest
 approvals:
@@ -11,7 +11,11 @@ approvals:
     date: 2026-12-28
     note: "'consider everything approved' (2026-12-19) blanket approval; recipient address (alias vs personal) is typed on the box at setup, so it does not block."
 
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer APPROVE, tester's six repros green after the fix pass; ZIP redaction trade-off recorded as a design amendment."
+
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -36,3 +40,4 @@ the alternatives and the sandbox limits). The recipient address lives in host.en
 - 2026-12-28 Dakota: "go on the s3 digest" → design amended (S3 put + `just digest` pull; SES/SNS/IAM/DKIM/recipient dropped). Implementation started.
 - 2026-12-28 implemented (f6fb46e, 9d6876b, b45e76f, 6ecfb9d): `packages/ingest/src/operator-digest/`, `just-us-digest` + timer, `just digest [week]`, IAM write/list `digests/*`; deviations: command named `digest`, whole digest UTC Mon–Sun, state file only for the alert cursor, foreign unit names `[removed]`. just check green on run 3 (runs 1–2 failed only in web tests under parallel load). To testing + review.
 - 2026-12-28 review APPROVE with fixes (alert cursor on exit 4; runbook §6; AWS-key redaction; --mount path restriction). Tester: 6 failed repros (lost alerts on exit 4 = major; future cursor blocks runs; forged dotted referrer printed; ingest error text printed; confusable letters defeat redaction; runbook step missing) + nits (Token values, %3A passwords, unit allowlist by pattern, five-digit counts redacted). Fix pass sent to the implementer.
+- 2026-12-28 fix pass (66cd066, de4bce2): cursor kept on exit 4, future cursor heals, hosts by SQL only, QA detail without messages, NFKD + confusable folding, key/secret/coordinate patterns, --mount restricted; runbook §3/§6 + rollout order; design amendments appended. Merged; main check then stack update, deploy, timer enable.

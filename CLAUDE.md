@@ -64,6 +64,7 @@ just ingest <args>         e.g. just ingest federal --congress 119 --since 2026-
 just lookup "<address>"
 just qa                    data-quality report
 just dump-production       pg_dump -Fc of justus_production into .claude/dumps/ (owner-only file; copy it off the laptop)
+just digest [week]         print the newest (or one) weekly operator digest from S3 (M2-26; Monday after 07:00 Indianapolis)
 just web-dev | web-build | web-check   Astro dev server; static build; a11y/HTML/weight checks over the build (in check)
 just web-role              create/update the read-only `justus_web` login named in WEB_DATABASE_URL
 just web-icons             rewrite packages/web/public (favicon set, web manifest) from the site's font
