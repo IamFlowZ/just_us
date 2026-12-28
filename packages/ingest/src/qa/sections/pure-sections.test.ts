@@ -29,6 +29,8 @@ describe('planTableCounts', () => {
       'legislator_identifiers',
       'legislators',
       'magic_link_tokens',
+      'page_view_log_files',
+      'page_views_daily',
       'sends',
       'sponsorships',
       'subscriber_districts',

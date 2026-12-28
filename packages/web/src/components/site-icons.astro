@@ -1,0 +1,21 @@
+---
+/**
+ * The icon and manifest links and the browser's theme colour, on every page (M2-29). Two theme
+ * colours because the site follows the system's dark mode. The files are written by `just web-icons`.
+ */
+import { SHARE_COLOURS } from '@/server/share/share-cards';
+import {
+  APPLE_TOUCH_ICON_FILE,
+  FAVICON_FILE,
+  iconSizeText,
+  SVG_ICON_FILE_NAME,
+  WEB_MANIFEST_FILE_NAME,
+} from '@/server/share/site-icon-files';
+---
+
+<link rel="icon" href={`/${FAVICON_FILE.fileName}`} sizes={iconSizeText(FAVICON_FILE.sizePixels)} />
+<link rel="icon" href={`/${SVG_ICON_FILE_NAME}`} type="image/svg+xml" />
+<link rel="apple-touch-icon" href={`/${APPLE_TOUCH_ICON_FILE.fileName}`} />
+<link rel="manifest" href={`/${WEB_MANIFEST_FILE_NAME}`} />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content={SHARE_COLOURS.paper} />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content={SHARE_COLOURS.darkPaper} />

@@ -20,7 +20,10 @@
 	log default {
 		output stderr
 		# Never store a visitor IP or request URI (CLAUDE.md privacy). http.stdlib's TLS-handshake lines embed the IP in text.
-		exclude http.stdlib
+		# http.log.access: the site's `log` block below turns access logging on for the whole server, and a request
+		# for any other host (an IP, another name, a trailing dot) lands here with its Host, method and redirect
+		# Location, query included. Those requests are not logged at all (M2-25).
+		exclude http.stdlib http.log.access
 		format filter {
 			request>remote_ip delete
 			request>remote_port delete
@@ -28,6 +31,29 @@
 			request>headers delete
 			request>uri delete
 		}
+	}
+}
+
+# The site's response headers. Removing Server makes Caddy defer this whole block until the response is
+# written, and an error response is written by the error handlers instead, so the site block and every
+# handle_errors block import this (M2-30). The @staging header below is not deferred and reaches both.
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
+		X-Content-Type-Options nosniff
+		# same-origin, never no-referrer (M2-30). Fetch standard, "append a request Origin header": under
+		# no-referrer a browser sends `Origin: null` on every form POST, even to this site. A browser that
+		# also sends no Sec-Fetch-Site (Safari before 16.4) then gets a bare 403 from Astro's checkOrigin,
+		# so the address form cannot be used there. same-origin keeps the real Origin on our own POSTs and
+		# still sends no Referer to any other site.
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		# `+` adds: Astro sends the lookup results page with its own CSP header (hashed script-src and
+		# style-src), and setting ours would replace it. Browsers enforce every CSP header they get (M2-30).
+		+Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
+		Cross-Origin-Opener-Policy same-origin
+		-Server
 	}
 }
 
@@ -40,23 +66,77 @@
 {$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {
 	tls {$CADDY_TLS:internal}
 	encode zstd gzip
-	# No `log` directive: no access log (M2-09 §7.3).
-	header {
-		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
-		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
-		X-Frame-Options DENY
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
-		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
-		Cross-Origin-Opener-Policy same-origin
-		-Server
-	}
+	import security_headers
 	# Decided at adapt time ({$VAR}), never at request time ({env.VAR}): on the box the adapt runs in
 	# `caddy reload` (ExecReload, which gets host.env) but requests are served by the main process, whose
 	# environment is whatever it started with. {env.*} left staging indexable on 2026-12-22 (M2-24).
 	# Quoted so an empty or unset value adapts to `"" == "staging"` (false), not a syntax error.
 	@staging expression `"{$JUST_US_ENVIRONMENT}" == "staging"`
 	header @staging X-Robots-Tag "noindex, nofollow"
+
+	# Access log (M2-25). It holds no visitor text: the whole `request` object (IP, URI, headers, host, method, TLS)
+	# is deleted before a line is written, and only the classified values below are added. Never add {uri}, {path} or
+	# a header here. ACCESS_LOG_FILE exists only so `caddy validate` can point elsewhere (validate CREATES the file);
+	# never set it in host.env. Caddy rolls at 00:00 UTC; just-us-fold-page-views collects the rolled file.
+	# A change to the `output` options needs `systemctl restart caddy`; a reload keeps the old ones.
+	log access {
+		output file {$ACCESS_LOG_FILE:/var/log/caddy/access.log} {
+			roll_at 00:00
+			roll_size 50MiB
+			roll_keep 3
+			roll_uncompressed
+		}
+		format filter {
+			request delete
+			resp_headers delete
+			user_id delete
+			bytes_read delete
+		}
+	}
+	# Page type and canonical path. orig_uri, because these are evaluated after try_files has rewritten the path. The
+	# decoded path without the query: ?fbclid= still counts as the page, and /lookup/results%3Faddress=... is `other`.
+	# The second `asset` row is the link-preview images, the icon set and the web manifest (M2-29).
+	# Types must match PAGE_TYPES in packages/ingest/src/page-views/page-view-key.ts (tools/deploy tests check).
+	map {http.request.orig_uri.path} {page_type} {page_path} {
+		/ home /
+		~^/legislators/?$ legislators_index /legislators
+		~^/legislators/([a-z0-9-]+)/?$ legislator "/legislators/${1}"
+		"~^/bills/((?:us|in)/[a-z0-9]+/[a-z]+/[0-9]+)/?$" bill "/bills/${1}"
+		"~^/votes/(us/[0-9]+/[12]/(?:house|senate)/[0-9]+|in/[a-z0-9]+/(?:house|senate)/(?:[0-9]+|h-[0-9a-f]{16}))/?$" vote "/votes/${1}"
+		~^/lookup/?$ lookup /lookup
+		/lookup/results lookup_results ""
+		~^/methodology/?$ methodology /methodology
+		~^/methodology/([a-z0-9-]+)/?$ policy "/methodology/${1}"
+		~^/_astro/ asset ""
+		"~^/(?:share/[a-z-]+-v[0-9]+\.png|favicon\.ico|icon\.svg|apple-touch-icon\.png|icon-(?:192|512|maskable-512)\.png|manifest\.webmanifest)$" asset ""
+		/robots.txt robots ""
+		~^/sitemap(?:-[a-z]+)?\.xml$ sitemap ""
+		default other ""
+	}
+	map {method} {method_class} {
+		GET GET
+		HEAD HEAD
+		POST POST
+		default OTHER
+	}
+	# Hostname only, with a dot and a last label that starts with a letter (so no IP). A Referer with user:password@
+	# gives nothing. At most 246 characters. Case is folded by the job: map cannot lower-case. Our own host, with or
+	# without www., is no referrer: under Referrer-Policy same-origin (M2-30) every internal click names it. The first
+	# match wins; \Q...\E makes the address literal, so its dots match only dots.
+	map {header.Referer} {referrer_host} {
+		"~(?i)^https?://(?:www\.)?\Q{$SITE_ADDRESS:localhost}\E(?::[0-9]+)?(?:[/?#]|$)" ""
+		"~(?i)^https?://((?:[a-z0-9-]{1,40}\.){1,5}[a-z][a-z0-9-]{1,40})(?::[0-9]+)?(?:[/?#]|$)" "${1}"
+		default ""
+	}
+	# A path is written only when it is a page of the current release, so a mistyped path never is.
+	@builtPage file {
+		root {$SITE_DIR:/srv/just-us/site}/current/client
+		try_files {page_path}/index.html
+	}
+	log_append page_type {page_type}
+	log_append @builtPage page_path {page_path}
+	log_append method {method_class}
+	log_append referrer_host {referrer_host}
 
 	# TRACE/TRACK echo the request (headers, possibly an address in a body) and are never needed:
 	# 405 before any redirect or proxy (M2-09 review; `order error before redir` above).
@@ -111,19 +191,29 @@
 		header @hashedAsset Cache-Control "public, max-age=31536000, immutable"
 		@page not path /_astro/*
 		header @page Cache-Control "no-cache"
+		# Caddy knows this type only through the host's /etc/mime.types; without it no Content-Type is sent (M2-29).
+		@webManifest path /manifest.webmanifest
+		header @webManifest Content-Type application/manifest+json
 		# build.format 'directory': /bills/us/119/hr/1 → bills/us/119/hr/1/index.html, rewritten internally (no slash redirect).
 		try_files {path} {path}/index.html
 		file_server
 	}
 
+	# Every error handler imports security_headers: the site block's own copy never reaches an error response.
 	handle_errors 404 {
+		import security_headers
 		root * {$SITE_DIR:/srv/just-us/site}/current/client
 		rewrite * /404.html
 		file_server
 	}
 	handle_errors 502 503 504 {
+		import security_headers
 		header Content-Type "text/html; charset=utf-8"
 		header Retry-After 60
 		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Address lookup is restarting</title><h1>Address lookup is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
+	}
+	# Every other error (the TRACE/TRACK 405): the headers only; Caddy keeps the status and empty body.
+	handle_errors {
+		import security_headers
 	}
 }

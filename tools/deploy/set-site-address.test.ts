@@ -4,9 +4,17 @@
  * no network). The caddy stub records the WWW_SITE_ADDRESS it was validated with.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REPOSITORY_ROOT } from './deploy-files.js';
 
@@ -44,7 +52,10 @@ beforeAll(() => {
   hostEnvPath = join(scratchRoot, 'host.env');
   stub('id', 'echo 0');
   stub('systemctl', 'echo "systemctl $*" >>"$STUB_LOG"');
-  stub('caddy', 'echo "validate WWW=[$WWW_SITE_ADDRESS] SITE=[$SITE_ADDRESS]" >>"$STUB_LOG"');
+  stub(
+    'caddy',
+    'echo "validate WWW=[$WWW_SITE_ADDRESS] SITE=[$SITE_ADDRESS] LOG=[$ACCESS_LOG_FILE]" >>"$STUB_LOG"',
+  );
 });
 
 afterAll(() => {
@@ -105,6 +116,16 @@ describe('just-us-set-site-address (M2-22)', () => {
     );
   });
 
+  it('caddy validate, run as root, never creates the real access log (M2-25)', () => {
+    writeFileSync(join(scratchRoot, 'stub.log'), '');
+    expect(run(['just-us.fyi']).status).toBe(0);
+    const logFile = /LOG=\[(.*)\]/.exec(readFileSync(join(scratchRoot, 'stub.log'), 'utf8'))?.[1];
+    expect(logFile).toMatch(/^\/.+\/access\.log$/);
+    expect(logFile).not.toMatch(/^\/var\/log\/caddy/);
+    // The scratch directory is gone again.
+    expect(existsSync(dirname(logFile ?? '/'))).toBe(false);
+  });
+
   it('a failing validation leaves host.env untouched and leaves no candidate file behind', () => {
     writeFileSync(hostEnvPath, 'JUST_US_DATABASE=justus\nSITE_ADDRESS=keep.example.org\n');
     stub('caddy', 'exit 1');
@@ -115,7 +136,10 @@ describe('just-us-set-site-address (M2-22)', () => {
         'JUST_US_DATABASE=justus\nSITE_ADDRESS=keep.example.org\n',
       );
     } finally {
-      stub('caddy', 'echo "validate WWW=[$WWW_SITE_ADDRESS] SITE=[$SITE_ADDRESS]" >>"$STUB_LOG"');
+      stub(
+        'caddy',
+        'echo "validate WWW=[$WWW_SITE_ADDRESS] SITE=[$SITE_ADDRESS] LOG=[$ACCESS_LOG_FILE]" >>"$STUB_LOG"',
+      );
     }
     const leftovers = spawnSync('ls', [scratchRoot], { encoding: 'utf8' }).stdout.split('\n');
     expect(leftovers.filter((name) => name.startsWith('host.env.'))).toEqual([]);

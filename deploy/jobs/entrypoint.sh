@@ -5,7 +5,7 @@ set -euo pipefail
 readonly NODE_TS=(node --conditions=development --import tsx)
 
 usage() {
-  echo "usage: entrypoint.sh ingest <args> | qa <args> | migrate | web-role | release-site <args>" >&2
+  echo "usage: entrypoint.sh ingest <args> | qa <args> | migrate | web-role | release-site <args> | fold-page-views <directory>" >&2
   exit 2
 }
 
@@ -31,6 +31,9 @@ case "$word" in
     ;;
   release-site)
     exec "${NODE_TS[@]}" packages/web/scripts/release-site.ts "$@"
+    ;;
+  fold-page-views)
+    exec "${NODE_TS[@]}" packages/ingest/src/cli.ts fold-page-views "$@"
     ;;
   *)
     usage

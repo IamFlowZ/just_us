@@ -17,11 +17,17 @@ import {
   METHODOLOGY_PAGE_TITLE,
   METHODOLOGY_SECTIONS,
 } from '@/server/methodology/methodology-copy';
+import { METHODOLOGY_PATH } from '@/server/site-routes';
 
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
-<BaseLayout pageTitle={METHODOLOGY_PAGE_TITLE} description={METHODOLOGY_DESCRIPTION} freshness={freshness}>
+<BaseLayout
+  pageTitle={METHODOLOGY_PAGE_TITLE}
+  description={METHODOLOGY_DESCRIPTION}
+  freshness={freshness}
+  share={{ pageType: 'methodology', canonicalPath: METHODOLOGY_PATH }}
+>
   <p>{METHODOLOGY_INTRO}</p>
   <nav aria-label={METHODOLOGY_NAV_LABEL} class="mt-6" data-print="hide">
     <ul class="flex flex-wrap gap-x-6 gap-y-2">

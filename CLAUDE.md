@@ -64,6 +64,7 @@ just qa                    data-quality report
 just dump-production       pg_dump -Fc of justus_production into .claude/dumps/ (owner-only file; copy it off the laptop)
 just web-dev | web-build | web-check   Astro dev server; static build; a11y/HTML/weight checks over the build (in check)
 just web-role              create/update the read-only `justus_web` login named in WEB_DATABASE_URL
+just web-icons             rewrite packages/web/public (favicon set, web manifest) from the site's font
 just board | just card M1-04
 ```
 
@@ -111,7 +112,7 @@ the last successful watermark minus a one-day overlap. Rate limits are enforced 
 **Deletion.** Never hard-delete ingested or user data where keeping it is an option. Rows that
 vanish from a source or a set are marked `removed_at` and filtered by readers; rows that reappear are
 restored. Readers filter with `notRemoved(table)` from `@just-us/db`. Permitted hard deletes: expired
-magic-link tokens, account-deletion requests, test databases.
+magic-link tokens, account-deletion requests, test databases, raw access-log files once folded (M2-25).
 
 **Tests.** Colocated. `*.test.ts` = unit, no I/O, always runnable. `*.integration.test.ts` = needs
 `TEST_DATABASE_URL`, fails fast if the database is unreachable. Fixtures are recorded real responses

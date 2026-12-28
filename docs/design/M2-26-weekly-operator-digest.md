@@ -863,3 +863,18 @@ Not built. Switching means:
 2. Do you accept that a failed digest is only recorded on the box until the next one gets through (§5.3)? If not, a
    follow-up card can e-mail unit failures at once through the same `just-us-operator-mail`.
 3. Is Monday to Sunday, sent Monday at 07:00 Indianapolis time, the week you want?
+
+## Amendment at gate 1 (orchestrator, 2026-12-28, from M2-25 §10)
+
+M2-25's design settled the page-view table differently from the assumptions in §3.2 and §4.5. The implementer follows
+this amendment where the two disagree:
+
+- `page_views_daily.day` is a **UTC** day. The digest's week is the seven UTC days Monday to Sunday; the digest states
+  "days are UTC" once in the page-view section.
+- Columns are `page_type`, `page_path`, `status_class`, `referrer_host`, `view_count`; lookup results carry a type and an
+  empty path; an absent referrer is `''`. Reuse `toStoredReferrerHost` from `packages/ingest` (M2-25) instead of a
+  second referrer filter.
+- `ingest_runs` rows with `source = 'access_log'` are left out of the per-scope ingest table in the digest and listed in
+  one line ("page-view folds: N succeeded, M failed").
+- Sunday is folded at 00:20 UTC Monday, before the 07:00 Indianapolis send; if the Sunday ledger row is missing the
+  section says "Sunday not yet folded".

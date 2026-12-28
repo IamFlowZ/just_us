@@ -31,6 +31,7 @@ import type {
   OfficialSummaryCandidate,
 } from '@/server/read-models/bill-page-view';
 import { parseBillVersionLinks } from '@/server/read-models/bill-version-links';
+import { UNSET_SITE_ORIGIN } from '@/server/site-origin';
 import { isPageTypeBuilt, legislatorPath, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import { renderAstroComponent } from '@/testing/render-astro';
@@ -1329,7 +1330,13 @@ describe('weight and scripts', () => {
       const html = await renderView(view);
       expect(html).not.toMatch(/<script/i);
       expect(html).not.toMatch(/\son[a-z]+\s*=/i);
-      expect(html).not.toMatch(
+      // The canonical link names this page's own URL and fetches nothing (M2-29).
+      const withoutCanonical = html.replace(
+        new RegExp(`<link rel="canonical" href="${UNSET_SITE_ORIGIN}/bills/[^"]+"\\s*/?>`),
+        '',
+      );
+      expect(withoutCanonical).not.toBe(html);
+      expect(withoutCanonical).not.toMatch(
         /<(?:link|img|iframe|source|video|audio)\b[^>]*(?:src|href)="https?:/i,
       );
     },

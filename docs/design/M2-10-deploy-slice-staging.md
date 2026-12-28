@@ -787,11 +787,11 @@ volumes:
 {$SITE_ADDRESS} {
 	tls {$CADDY_TLS}
 	encode zstd gzip
-	# No `log` directive: no access log (M2-09 §7.3).
+	# No `log` directive: no access log (M2-09 §7.3). [M2-25 replaces this with a filtered log.]
 	header {
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
 		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
+		Referrer-Policy same-origin  # M2-30: no-referrer made Origin null on same-site POSTs; headers live in the (security_headers) snippet, imported by every handle_errors block
 		X-Frame-Options DENY
 		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
 		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"

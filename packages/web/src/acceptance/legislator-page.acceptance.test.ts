@@ -22,7 +22,7 @@ import type {
   RecentVoteView,
   SponsoredBillView,
 } from '@/server/read-models/legislator-page-view';
-import { billPath, isPageTypeBuilt, votePath } from '@/server/site-routes';
+import { billPath, isPageTypeBuilt, legislatorPath, votePath } from '@/server/site-routes';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
 import {
   LEGISLATOR_FIXTURE_SLUGS,
@@ -64,6 +64,7 @@ async function renderPage(model: LegislatorPageModel): Promise<Document> {
       description: model.description,
       heading: model.displayName,
       freshness: LOADED,
+      share: { pageType: 'legislator', canonicalPath: legislatorPath(model.slug) },
     },
     body,
   );
@@ -206,6 +207,7 @@ describe('(1) document title fitting', () => {
               description: model.description,
               heading: model.displayName,
               freshness: LOADED,
+              share: { pageType: 'legislator', canonicalPath: legislatorPath(model.slug) },
             },
             '',
           );
@@ -493,6 +495,7 @@ describe('(4) accessibility structure', () => {
           description: model.description,
           heading: model.displayName,
           freshness: LOADED,
+          share: { pageType: 'legislator', canonicalPath: legislatorPath(model.slug) },
         },
         await renderAstroComponent(LegislatorProfile, { model }),
       );
@@ -515,6 +518,7 @@ describe('(4) accessibility structure', () => {
           description: model.description,
           heading: model.displayName,
           freshness: LOADED,
+          share: { pageType: 'legislator', canonicalPath: legislatorPath(model.slug) },
         },
         await renderAstroComponent(LegislatorProfile, { model }),
       );

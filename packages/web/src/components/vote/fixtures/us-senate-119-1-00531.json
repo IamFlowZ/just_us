@@ -1,0 +1,85 @@
+{
+  "header": {
+    "recordedAt": "2026-12-28T15:54:16.498Z",
+    "database": "justus",
+    "source": "senate_gov",
+    "sourceId": "119-1-00531"
+  },
+  "view": {
+    "routeKey": {
+      "level": "federal",
+      "chamber": "senate",
+      "sessionIdentifier": "119",
+      "congressSession": 1,
+      "rollCallNumber": 531,
+      "sourceId": "119-1-00531"
+    },
+    "source": "senate_gov",
+    "sessionName": "119th Congress",
+    "votedOn": "2025-09-29",
+    "votedAt": "2025-09-29T21:31:00.000Z",
+    "question": "On the Cloture Motion",
+    "motionKind": "cloture",
+    "description": "Michael G. Waltz, of Florida, to be Representative of the United States of America to the Sessions of the General Assembly of the United Nations during his tenure of service as Representative of the United States of America to the United Nations",
+    "result": "Cloture Motion Agreed to",
+    "passed": true,
+    "majorityRequirement": "1/2",
+    "counts": {
+      "yes": 54,
+      "no": 45,
+      "present": 0,
+      "notVoting": 1
+    },
+    "tieBreaker": null,
+    "bill": null,
+    "amendmentNumber": null,
+    "documents": [
+      {
+        "type": "PN",
+        "number": "342",
+        "title": "Michael G. Waltz, of Florida, to be Representative of the United States of America to the Sessions of the General Assembly of the United Nations during his tenure of service as Representative of the United States of America to the United Nations"
+      }
+    ],
+    "sourceUrl": "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00531.xml",
+    "positions": [
+      {
+        "voterKey": "S391",
+        "voterName": "Young (R-IN)",
+        "option": "yes",
+        "rawOption": "Yea",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "todd-young",
+          "displayName": "Todd Young",
+          "givenName": "Todd",
+          "familyName": "Young",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": null,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      },
+      {
+        "voterKey": "S429",
+        "voterName": "Banks (R-IN)",
+        "option": "yes",
+        "rawOption": "Yea",
+        "positionParty": "Republican",
+        "legislator": {
+          "slug": "jim-banks",
+          "displayName": "Jim Banks",
+          "givenName": "Jim",
+          "familyName": "Banks",
+          "party": "Republican"
+        },
+        "seatAtVote": {
+          "districtNumber": null,
+          "termParty": "Republican"
+        },
+        "seatedInOtherChamberAtVote": false
+      }
+    ]
+  }
+}

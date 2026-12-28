@@ -24,9 +24,11 @@ export const getStaticPaths = (() =>
 
 export interface Props {
   readonly model: VotePageModel;
+  /** From votePath, with the model (vote-static-paths.ts). */
+  readonly canonicalPath: `/votes/${string}`;
 }
 
-const { model } = Astro.props;
+const { model, canonicalPath } = Astro.props;
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
@@ -35,6 +37,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
   heading={model.heading}
   description={model.description}
   freshness={freshness}
+  share={{ pageType: 'vote', canonicalPath }}
 >
   <VotePageBody model={model} />
 </BaseLayout>

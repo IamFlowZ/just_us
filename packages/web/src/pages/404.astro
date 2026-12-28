@@ -12,6 +12,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
   heading="We could not find that page"
   description="The page you asked for does not exist."
   freshness={freshness}
+  share={{ pageType: 'notFound', canonicalPath: null }}
 >
   <p>The address may be mistyped, or the page may have moved.</p>
   <p><a href="/">Go to the home page</a></p>

@@ -75,6 +75,9 @@ describe('/lookup/results', () => {
       expect(html).toMatch(/^<html lang="en">/);
       expect(html.match(/<h1\b/g)).toHaveLength(1);
       expect(html).toContain('<meta name="robots" content="noindex">');
+      // The page answers a POST and shows an address: icons, but nothing that invites sharing (M2-29).
+      expect(html).not.toMatch(/og:|twitter:|rel="canonical"/);
+      expect(html).toContain('<link rel="icon" href="/icon.svg"');
       // Only the resolved page reads freshness; the others leave the footer line out.
       expect(html.includes('Data last updated')).toBe(outcome.kind === 'resolved');
     },

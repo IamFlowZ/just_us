@@ -8,6 +8,7 @@
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,13 @@ const BUILD_TIMEOUT_MILLIS = 180_000;
 const SERVER_START_TIMEOUT_MILLIS = 20_000;
 const SCENARIO_TIMEOUT_MILLIS = 60_000;
 const LOOPBACK = '127.0.0.1';
+/** Built in as SITE_ORIGIN, so `security.allowedDomains` names it as on the deployed site (M2-30). */
+const SITE_HOSTNAME = 'lookup.example.org';
+const PUBLIC_ORIGIN = `https://${SITE_HOSTNAME}`;
+/** A documentation address (RFC 5737), as Caddy would report the visitor. */
+const VISITOR_ADDRESS = '203.0.113.30';
+/** In the Referer's query of every proxied post: logging the Referer would print it (M2-30). */
+const REFERER_MARKER = 'referer-marker-m2-30';
 const LISTENING_LINE = /Server listening on/;
 
 /** Per process: roles are cluster-wide, so another worktree's run never drops this one. */
@@ -163,6 +171,57 @@ async function postForm(
   return { status: response.status, headers: response.headers, html: await response.text() };
 }
 
+/**
+ * A form POST as it reaches Node behind Caddy: the public Host and the X-Forwarded-* headers Caddy
+ * sets. node:http, not fetch, so Host is ours and no Sec-Fetch-* header is added: exactly what a
+ * browser without Fetch Metadata (Safari before 16.4) sends.
+ */
+function postFormBehindProxy(
+  server: RunningServer,
+  body: string,
+  browserHeaders: Readonly<Record<string, string>>,
+): Promise<PostedPage> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      `${server.origin}/lookup/results`,
+      {
+        method: 'POST',
+        headers: {
+          host: SITE_HOSTNAME,
+          'x-forwarded-host': SITE_HOSTNAME,
+          'x-forwarded-proto': 'https',
+          'x-forwarded-for': VISITOR_ADDRESS,
+          referer: `${PUBLIC_ORIGIN}/lookup?marker=${REFERER_MARKER}`,
+          'content-type': 'application/x-www-form-urlencoded',
+          ...browserHeaders,
+        },
+      },
+      (response) => {
+        const parts: Buffer[] = [];
+        response.on('data', (part: Buffer) => parts.push(part));
+        response.on('error', reject);
+        response.on('end', () =>
+          resolve({
+            status: response.statusCode ?? 0,
+            headers: new Headers(
+              Object.entries(response.headersDistinct).flatMap(([name, values]) =>
+                (values ?? []).map((value): [string, string] => [name, value]),
+              ),
+            ),
+            html: Buffer.concat(parts).toString('utf8'),
+          }),
+        );
+      },
+    );
+    request.on('error', reject);
+    request.end(body);
+  });
+}
+
+/** Whether a page's own markup would change the Referrer-Policy header it is served with (M2-30). */
+const overridesReferrerPolicy = (html: string): boolean =>
+  /<meta[^>]*name=["']?referrer|referrerpolicy=|<form[^>]*noreferrer/i.test(html);
+
 const formBody = (address: string): string => new URLSearchParams({ address }).toString();
 
 /** pino lines parsed, minus their wall-clock `time` (an ISO time can match a coordinate digit run). */
@@ -226,6 +285,7 @@ describe('the lookup route on the built server (M2-09)', () => {
           HOME: process.env['HOME'] ?? '',
           ASTRO_TELEMETRY_DISABLED: '1',
           WEB_DATABASE_URL: webDatabaseUrl,
+          SITE_ORIGIN: PUBLIC_ORIGIN,
         },
       },
     );
@@ -265,6 +325,9 @@ describe('the lookup route on the built server (M2-09)', () => {
     // Only the 303s carry a Location, and only the bare form path (asserted where they are sent).
     expect(page.headers.get('location'), label).toBeNull();
     expect(page.html, label).toMatch(/^<!DOCTYPE html>/);
+    // M2-29: an on-demand page that shows an address carries icons but no link-preview tags.
+    expect(page.html, label).not.toMatch(/og:|twitter:|rel="canonical"/);
+    expect(page.html, label).toContain('<link rel="manifest"');
     const weight = measurePageWeight(site, label, page.html, 'lookup', PAGE_TYPES.lookup);
     weights.push(weight);
     expect(weight.documentBytes, label).toBeLessThanOrEqual(weight.documentBudgetBytes);
@@ -438,6 +501,73 @@ describe('the lookup route on the built server (M2-09)', () => {
     },
     SCENARIO_TIMEOUT_MILLIS,
   );
+
+  it(
+    'origin check: without Sec-Fetch-Site the full Origin gets the result page and Origin null gets 403 (M2-30)',
+    async () => {
+      const server = await startServer(outDirectory, 'normal', webDatabaseUrl);
+      try {
+        const post = (browserHeaders: Readonly<Record<string, string>>): Promise<PostedPage> =>
+          postFormBehindProxy(server, formBody(STATEHOUSE_FIXTURE.input), browserHeaders);
+
+        // Safari before 16.4 on a page served with `Referrer-Policy: same-origin` (deploy/caddy/Caddyfile).
+        const fullOrigin = await post({ origin: PUBLIC_ORIGIN });
+        expect(fullOrigin.status).toBe(200);
+        expect(fullOrigin.html).toContain('Test Representative CD-07');
+        await expectWellFormedPage(fullOrigin, 'full Origin, no Sec-Fetch-Site');
+        // Astro restricts scripts on this page with a header of its own, which Caddy must add to, not
+        // replace (deploy/caddy/Caddyfile; both values are asserted in caddyfile.container.test.ts).
+        expect(fullOrigin.headers.get('content-security-policy')).toMatch(/script-src /);
+        expect(overridesReferrerPolicy(fullOrigin.html)).toBe(false);
+
+        // A miss page carries the form again, so its policy decides the next post's Origin.
+        const miss = await postFormBehindProxy(server, formBody(NO_MATCH_FIXTURE.input), {
+          origin: PUBLIC_ORIGIN,
+        });
+        expect(miss.status).toBe(200);
+        expect(miss.html).toMatch(/<form method="post" action="\/lookup\/results"/);
+        expect(overridesReferrerPolicy(miss.html)).toBe(false);
+
+        // The same browser under the old `no-referrer`: Astro's bare 403, before our code. Under
+        // `same-origin` a browser never sends null for a same-origin post (Fetch standard, "append a
+        // request Origin header"), so this answer is now left to posts from elsewhere.
+        const nullOrigin = await post({ origin: 'null' });
+        expect(nullOrigin.status).toBe(403);
+        expect(nullOrigin.html).toBe('Cross-site POST form submissions are forbidden');
+
+        // Why newer browsers never showed the defect: Sec-Fetch-Site is read first.
+        const nullOriginWithMetadata = await post({
+          origin: 'null',
+          'sec-fetch-site': 'same-origin',
+        });
+        expect(nullOriginWithMetadata.status).toBe(200);
+
+        // The protection itself still holds.
+        expect((await post({ origin: 'https://other.example.org' })).status).toBe(403);
+
+        await server.stop();
+        expectNothingLeaked(server.output(), [VISITOR_ADDRESS, REFERER_MARKER]);
+        // The two refused posts never reached the handler.
+        expect(requestLines(server.output()).map((record) => record['outcome'])).toEqual([
+          'resolved',
+          'no-match',
+          'resolved',
+        ]);
+      } finally {
+        await server.stop();
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS,
+  );
+
+  it('no built page overrides the Referrer-Policy header with its own policy (M2-30)', () => {
+    const pages = [...site.files].filter(([path]) => path.endsWith('.html'));
+    expect(pages.length).toBeGreaterThan(0);
+    const overriding = pages
+      .filter(([, bytes]) => overridesReferrerPolicy(new TextDecoder().decode(bytes)))
+      .map(([path]) => path);
+    expect(overriding).toEqual([]);
+  });
 
   it(
     'current-gap: the Statehouse resolves through the 2020 list, the page names it, and no point leaks',

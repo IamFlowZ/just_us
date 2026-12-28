@@ -23,6 +23,8 @@ export const WEB_ERROR_CODES = {
   WEB_SUMMARY_INVARIANT: 'WEB_SUMMARY_INVARIANT',
   WEB_UNKNOWN_BILL_TYPE: 'WEB_UNKNOWN_BILL_TYPE',
   WEB_MARKETING_KIT_INVALID: 'WEB_MARKETING_KIT_INVALID',
+  WEB_SHARE_IMAGE_TEXT_INVALID: 'WEB_SHARE_IMAGE_TEXT_INVALID',
+  WEB_SHARE_IMAGE_FONT_UNREADABLE: 'WEB_SHARE_IMAGE_FONT_UNREADABLE',
 } as const;
 
 export type WebErrorCode = (typeof WEB_ERROR_CODES)[keyof typeof WEB_ERROR_CODES];
@@ -317,5 +319,38 @@ export class MarketingKitInvalidError extends JustUsError<
       context: { problems },
     });
     this.problems = Object.freeze([...problems]);
+  }
+}
+
+/**
+ * Text that cannot be drawn on a card image or icon: a character the site font lacks (it would show as
+ * an empty box) or a label wider than the card. The build stops. The text is a label or the site's host.
+ */
+export class ShareImageTextError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_SHARE_IMAGE_TEXT_INVALID
+> {
+  readonly text: string;
+
+  constructor(text: string, problem: string) {
+    super({
+      code: WEB_ERROR_CODES.WEB_SHARE_IMAGE_TEXT_INVALID,
+      message: `Cannot draw ${JSON.stringify(text)} on a share image: ${problem}.`,
+      context: { text, problem },
+    });
+    this.text = text;
+  }
+}
+
+/** The site font file is missing, unreadable, or a collection, so no card image can be drawn. */
+export class ShareImageFontError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_SHARE_IMAGE_FONT_UNREADABLE
+> {
+  constructor(fontSpecifier: string, problem: string, cause?: unknown) {
+    super({
+      code: WEB_ERROR_CODES.WEB_SHARE_IMAGE_FONT_UNREADABLE,
+      message: `Cannot use the font ${fontSpecifier} for share images: ${problem}. Run \`npm ci\`.`,
+      ...(cause === undefined ? {} : { cause }),
+      context: { fontSpecifier, problem },
+    });
   }
 }

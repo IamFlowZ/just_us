@@ -701,3 +701,19 @@ removed first. The prototype is not kept; the implementer writes the module and 
 
 1. Do you have, or can you borrow, a device on iOS 15 (such as an iPhone 6s or 7) for step 0.2? Without one, the first
    run records that step as "not tested", and M2-30 rests on its automated tests.
+
+## Amendments at review (orchestrator, 2026-12-28)
+
+As built: 68 steps, not 66 (§9). Added 1.8 (icon and link preview image, M2-29) and 8.8 (security headers, M2-30).
+168 quotes from 25 sources (prototype: 119 from 20), pinned as an exact count (`QUOTE_COUNT`). The home title is quoted
+from `home-page-copy.ts`. §4.6 uses the M2-25 sentences plus the page-count paragraph. Appendix A gains the access-log
+row and section 8 gains "What only a test can show". Appendix D drops the favicon and M2-25 bullets, names M2-31, and
+adds "a bill with no actions" and "sponsor details not loaded". Step 4.3 is "no text yet". Appendix B records a local
+run made before M2-25, M2-29 and M2-30 were merged; the tester's walk on 2026-12-28 matched steps 1.x, 2.x and 8.x on
+the local build and staging. Matcher: inline `/* */`, `<!-- -->` and Astro `{/* */}` comments are stripped; a quotation
+mark ends a run only next to code; `…` partials need ≥ 12 characters of source text; in configuration files a quote may
+be one complete line (header values pinned whole); any fence whose info string starts with `expect` but is not exactly
+```` ```expect ```` throws; repeated labels throw. Known limits (Appendix E): lengthening by an adjacent literal, tag or
+`{expr}`; duplicated strings weaken a pin; trailing `//` comments and `#` lines in `.md` sources are kept. Testers
+without repository access send findings to the contact on `/methodology` (6.3 allows it for them only); phone testers
+skip devtools parts and use the short phone results format; the `www.` steps are recorded "not tested on a subdomain".

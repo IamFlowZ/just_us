@@ -59,6 +59,23 @@ function oracle(html: string) {
           .filter((relation) => relation !== ''),
         as: link.getAttribute('as'),
       })),
+      // M2-29: the facts check-share-assets reads.
+      documentTitle:
+        all
+          .find(
+            (element) =>
+              element.localName === 'title' &&
+              element.namespaceURI === 'http://www.w3.org/1999/xhtml',
+          )
+          ?.textContent?.trim() ?? null,
+      metaTags: [...document.querySelectorAll('meta[name][content], meta[property][content]')].map(
+        (meta) => ({
+          attribute: meta.hasAttribute('property') ? 'property' : 'name',
+          key: meta.getAttribute('property') ?? meta.getAttribute('name') ?? '',
+          content: meta.getAttribute('content') ?? '',
+          media: meta.getAttribute('media'),
+        }),
+      ),
     };
   } finally {
     dom.window.close();

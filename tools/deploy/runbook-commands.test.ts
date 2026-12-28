@@ -74,8 +74,8 @@ describe('the staging runbook (M2-10 AC3)', () => {
     }
   });
 
-  it('carries the acceptance checklist S1–S14, including the shared-bucket and spoofed X-Forwarded-For test', () => {
-    for (let check = 1; check <= 14; check += 1) {
+  it('carries the acceptance checklist S1–S15, including the shared-bucket and spoofed X-Forwarded-For test', () => {
+    for (let check = 1; check <= 15; check += 1) {
       expect(runbook).toMatch(new RegExp(`^\\| S${check} \\|`, 'm'));
     }
     expect(runbook).toContain('--spoof');

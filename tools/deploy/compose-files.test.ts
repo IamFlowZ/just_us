@@ -65,6 +65,21 @@ describe('deploy compose files (M2-10 §7.2)', () => {
     ]);
   });
 
+  it('staging jobs: the rolled access logs, and the site hosts the fold treats as no referrer (M2-25)', () => {
+    expect(staging.services['jobs']?.volumes).toEqual([
+      `${variableReference('JUST_US_PAGE_VIEW_LOGS_DIR:-/srv/just-us/state/page-view-logs')}:/app/page-view-logs`,
+    ]);
+    expect(staging.services['jobs']?.environment).toEqual({
+      SITE_ADDRESS: variableReference('SITE_ADDRESS:-'),
+      WWW_SITE_ADDRESS: variableReference('WWW_SITE_ADDRESS:-'),
+    });
+    expect(readRepositoryFile('deploy/bin/just-us-fold-page-views')).toContain(
+      'CONTAINER_DIR=/app/page-view-logs\n',
+    );
+    // The laptop stack never folds.
+    expect(readRepositoryFile('deploy/compose.local.yml')).not.toContain('page-view-logs');
+  });
+
   it('postgres keeps the container name the dump-production recipe execs into', () => {
     expect(common.services['postgres']?.container_name).toBe(
       variableReference('POSTGRES_CONTAINER_NAME:-just_us_postgres'),

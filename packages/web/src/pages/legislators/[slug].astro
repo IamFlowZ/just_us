@@ -44,6 +44,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
   description={model.description}
   heading={model.displayName}
   freshness={freshness}
+  share={{ pageType: 'legislator', canonicalPath: legislatorPath(model.slug) }}
 >
   <LegislatorProfile model={model} />
 </BaseLayout>

@@ -8,6 +8,7 @@ import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
 import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
+import { LOOKUP_FORM_PATH } from '@/server/lookup/lookup-paths';
 
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
@@ -16,6 +17,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
   pageTitle={LOOKUP_COPY.formPage.title}
   description={LOOKUP_COPY.site.description}
   freshness={freshness}
+  share={{ pageType: 'lookup', canonicalPath: LOOKUP_FORM_PATH }}
 >
   <p class="mb-6">{LOOKUP_COPY.formPage.intro}</p>
   <LookupForm client:idle />

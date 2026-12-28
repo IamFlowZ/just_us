@@ -1,0 +1,25 @@
+---
+/** The canonical link and the link-preview tags of one page (M2-29). Values only: share-head.ts decides them. */
+
+import { SHARE_IMAGE_CONTENT_TYPE } from '@/server/share/share-cards';
+import type { ShareHead } from '@/server/share/share-head';
+
+export interface Props {
+  readonly head: ShareHead;
+}
+
+const { head } = Astro.props;
+---
+
+{head.canonicalUrl !== null && <link rel="canonical" href={head.canonicalUrl} />}
+<meta property="og:type" content={head.openGraphType} />
+{head.canonicalUrl !== null && <meta property="og:url" content={head.canonicalUrl} />}
+<meta property="og:site_name" content={head.siteName} />
+<meta property="og:title" content={head.title} />
+<meta property="og:description" content={head.description} />
+<meta property="og:image" content={head.image.url} />
+<meta property="og:image:type" content={SHARE_IMAGE_CONTENT_TYPE} />
+<meta property="og:image:width" content={String(head.image.width)} />
+<meta property="og:image:height" content={String(head.image.height)} />
+<meta property="og:image:alt" content={head.image.alt} />
+<meta name="twitter:card" content={head.twitterCard} />
