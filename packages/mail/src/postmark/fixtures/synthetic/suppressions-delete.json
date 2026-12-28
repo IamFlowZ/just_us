@@ -1,0 +1,20 @@
+{
+  "kind": "synthetic",
+  "source": "https://postmarkapp.com/developer/api/suppressions-api",
+  "fetchedOn": "2026-12-28",
+  "note": "Written from the documented field names and words; the research did not keep the example bodies.",
+  "body": {
+    "Suppressions": [
+      {
+        "EmailAddress": "resident@example.invalid",
+        "Status": "Deleted",
+        "Message": null
+      },
+      {
+        "EmailAddress": "resident@example.invalid",
+        "Status": "Failed",
+        "Message": "SpamComplaint suppressions cannot be deleted."
+      }
+    ]
+  }
+}

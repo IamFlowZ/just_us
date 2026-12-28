@@ -6,6 +6,7 @@
     { "path": "packages/db" },
     { "path": "packages/ingest" },
     { "path": "packages/geo" },
+    { "path": "packages/mail" },
     { "path": "packages/web/tsconfig.node.json" },
     { "path": "tools" }
   ]
