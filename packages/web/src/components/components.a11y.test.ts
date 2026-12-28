@@ -11,7 +11,7 @@ import SiteHeader from './site-header.astro';
 async function inLayout(fragmentHtml: string): Promise<string> {
   return renderAstroComponent(
     BaseLayout,
-    { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED },
+    { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED, share: null },
     fragmentHtml,
   );
 }

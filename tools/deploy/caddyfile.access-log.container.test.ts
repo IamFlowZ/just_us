@@ -225,6 +225,11 @@ const CASES: readonly Case[] = [
     line: page('home', '/', { status: 304 }),
   },
   { name: 'an asset', probe: { path: '/_astro/app.abc123.js' }, line: noPath(200, 'asset') },
+  {
+    name: 'a link-preview image (M2-29)',
+    probe: { path: '/share/bill-v1.png' },
+    line: noPath(200, 'asset'),
+  },
   withReferer('with a user and password', `https://${MARKER}:pw@www.google.com/`, ''),
   withReferer('naming an IP address', 'https://203.0.113.9/', ''),
   withReferer('of an Android app', `android-app://com.example.${MARKER}/`, ''),
@@ -289,6 +294,7 @@ describe.skipIf(!available)(
       write('bills/us/119/hr/1/index.html', 'BILL-PAGE');
       write('legislators/andre-carson/index.html', 'LEGISLATOR-PAGE');
       write('_astro/app.abc123.js', 'console.x');
+      write('share/bill-v1.png', 'PNG');
 
       docker(['network', 'create', NETWORK]);
       docker([

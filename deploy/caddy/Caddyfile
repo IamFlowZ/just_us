@@ -95,6 +95,7 @@
 	}
 	# Page type and canonical path. orig_uri, because these are evaluated after try_files has rewritten the path. The
 	# decoded path without the query: ?fbclid= still counts as the page, and /lookup/results%3Faddress=... is `other`.
+	# The second `asset` row is the link-preview images, the icon set and the web manifest (M2-29).
 	# Types must match PAGE_TYPES in packages/ingest/src/page-views/page-view-key.ts (tools/deploy tests check).
 	map {http.request.orig_uri.path} {page_type} {page_path} {
 		/ home /
@@ -107,6 +108,7 @@
 		~^/methodology/?$ methodology /methodology
 		~^/methodology/([a-z0-9-]+)/?$ policy "/methodology/${1}"
 		~^/_astro/ asset ""
+		"~^/(?:share/[a-z-]+-v[0-9]+\.png|favicon\.ico|icon\.svg|apple-touch-icon\.png|icon-(?:192|512|maskable-512)\.png|manifest\.webmanifest)$" asset ""
 		/robots.txt robots ""
 		~^/sitemap(?:-[a-z]+)?\.xml$ sitemap ""
 		default other ""
@@ -189,6 +191,9 @@
 		header @hashedAsset Cache-Control "public, max-age=31536000, immutable"
 		@page not path /_astro/*
 		header @page Cache-Control "no-cache"
+		# Caddy knows this type only through the host's /etc/mime.types; without it no Content-Type is sent (M2-29).
+		@webManifest path /manifest.webmanifest
+		header @webManifest Content-Type application/manifest+json
 		# build.format 'directory': /bills/us/119/hr/1 → bills/us/119/hr/1/index.html, rewritten internally (no slash redirect).
 		try_files {path} {path}/index.html
 		file_server

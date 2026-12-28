@@ -49,7 +49,12 @@ describe('Button, Input and Label as a form field', () => {
   it('has no axe findings inside the layout', async () => {
     const page = await renderAstroComponent(
       BaseLayout,
-      { pageTitle: 'Form field', description: 'Form field under test.', freshness: LOADED },
+      {
+        pageTitle: 'Form field',
+        description: 'Form field under test.',
+        freshness: LOADED,
+        share: null,
+      },
       await renderFormField(),
     );
     const findings = await runAxeOnHtml(page);

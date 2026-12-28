@@ -18,6 +18,8 @@ describe('toVoteStaticPaths', () => {
       'us/119/2/senate/242',
       'us/119/2/senate/241',
       'us/119/1/senate/546',
+      'us/119/1/senate/531',
+      'us/119/1/senate/557',
       'us/119/2/senate/9',
       'in/2026/house/403',
       'in/2026/senate/12',
@@ -26,6 +28,9 @@ describe('toVoteStaticPaths', () => {
     ]);
     expect(paths.map((path) => path.props.model)).toEqual(
       views.map((view) => toVotePageModel(view, NO_PAGE_TYPES_BUILT)),
+    );
+    expect(paths.map((path) => path.props.canonicalPath)).toEqual(
+      paths.map((path) => `/votes/${path.params.vote}`),
     );
     for (const path of paths) {
       expect(`votes/${path.params.vote}/index.html`).toMatch(VOTE_BUILT_PATH_PATTERN);

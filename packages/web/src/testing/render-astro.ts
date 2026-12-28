@@ -5,6 +5,7 @@
  */
 import vueServerRenderer from '@astrojs/vue/server.js';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import { UNSET_SITE_ORIGIN } from '../server/site-origin.js';
 
 /** What the Container API renders: any compiled .astro component. */
 export type AstroComponent = Parameters<AstroContainer['renderToString']>[0];
@@ -15,7 +16,11 @@ const VUE_RENDERER_NAME = '@astrojs/vue';
 let containerPromise: Promise<AstroContainer> | undefined;
 
 async function createContainer(): Promise<AstroContainer> {
-  const container = await AstroContainer.create();
+  const container = await AstroContainer.create({
+    // The base layout reads the origin for its canonical and preview URLs (M2-29), as a build without
+    // SITE_ORIGIN would.
+    astroConfig: { site: UNSET_SITE_ORIGIN },
+  });
   container.addServerRenderer({ name: VUE_RENDERER_NAME, renderer: vueServerRenderer });
   return container;
 }

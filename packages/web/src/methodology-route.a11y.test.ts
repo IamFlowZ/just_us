@@ -165,7 +165,12 @@ describe('components/methodology/methodology-inline.astro', () => {
     const findings = await runAxeOnHtml(
       await renderAstroComponent(
         BaseLayout,
-        { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED },
+        {
+          pageTitle: 'Fragment',
+          description: 'Fragment under test.',
+          freshness: LOADED,
+          share: null,
+        },
         `<p>${html}</p>`,
       ),
     );
@@ -195,7 +200,12 @@ describe('components/methodology/content-blocks.astro', () => {
     const findings = await runAxeOnHtml(
       await renderAstroComponent(
         BaseLayout,
-        { pageTitle: 'Fragment', description: 'Fragment under test.', freshness: LOADED },
+        {
+          pageTitle: 'Fragment',
+          description: 'Fragment under test.',
+          freshness: LOADED,
+          share: null,
+        },
         html,
       ),
     );

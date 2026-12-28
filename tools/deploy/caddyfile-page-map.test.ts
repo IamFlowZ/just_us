@@ -57,7 +57,10 @@ function builtPagePaths(directory: string, prefix = ''): readonly string[] {
 
 describe('the Caddyfile page map (M2-25)', () => {
   it('writes exactly the page types and method classes the fold accepts', () => {
-    expect(pageRows.map((row) => row.outputs[0]).toSorted()).toEqual([...PAGE_TYPES].sort());
+    // A type may have several rows (`asset` has two since M2-29).
+    expect([...new Set(pageRows.map((row) => row.outputs[0]))].toSorted()).toEqual(
+      [...PAGE_TYPES].sort(),
+    );
     expect(
       mapRows('{method}')
         .map((row) => row.outputs[0])
@@ -78,6 +81,19 @@ describe('the Caddyfile page map (M2-25)', () => {
     ['/lookup/results?address=x', 'other', ''],
     ['/methodology/trademark-policy', 'policy', '/methodology/trademark-policy'],
     ['/_astro/app.abc123.js', 'asset', ''],
+    ['/share/bill-v1.png', 'asset', ''],
+    ['/share/not-found-v12.png', 'asset', ''],
+    ['/favicon.ico', 'asset', ''],
+    ['/icon.svg', 'asset', ''],
+    ['/apple-touch-icon.png', 'asset', ''],
+    ['/icon-192.png', 'asset', ''],
+    ['/icon-512.png', 'asset', ''],
+    ['/icon-maskable-512.png', 'asset', ''],
+    ['/manifest.webmanifest', 'asset', ''],
+    ['/share/', 'other', ''],
+    ['/share/1 Main St.png', 'other', ''],
+    ['/share/bill-v1.png/', 'other', ''],
+    ['/faviconXico', 'other', ''],
     ['/sitemap-bills.xml', 'sitemap', ''],
     ['/robots.txt', 'robots', ''],
     ['/legislators/Andre Carson', 'other', ''],
@@ -85,6 +101,21 @@ describe('the Caddyfile page map (M2-25)', () => {
   ])('%s is %s', (path, type, pagePath) => {
     expect(classify(path)).toEqual({ type, path: pagePath });
   });
+
+  it('every committed public file is an asset (M2-29)', () => {
+    const publicFiles = readdirSync(join(REPOSITORY_ROOT, 'packages/web/public'));
+    expect(publicFiles.length).toBeGreaterThan(0);
+    expect(publicFiles.filter((name) => classify(`/${name}`).type !== 'asset')).toEqual([]);
+  });
+
+  it.skipIf(!existsSync(join(CLIENT_DIRECTORY, 'share')))(
+    'every built card image is an asset (needs `just web-build`; M2-29)',
+    () => {
+      const images = readdirSync(join(CLIENT_DIRECTORY, 'share'));
+      expect(images.length).toBeGreaterThan(0);
+      expect(images.filter((name) => classify(`/share/${name}`).type !== 'asset')).toEqual([]);
+    },
+  );
 
   it.skipIf(!existsSync(join(CLIENT_DIRECTORY, 'index.html')))(
     'every built page has a type of its own and maps to its own path (needs `just web-build`)',

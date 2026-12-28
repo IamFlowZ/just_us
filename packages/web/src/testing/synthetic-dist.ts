@@ -11,6 +11,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { HOME_PAGE_DESCRIPTION } from '../server/home-page-copy.js';
 import type { PageTypeDefinition } from '../server/page-types.js';
 
 /** Page types for the synthetic site, with the Milestone 2 budgets. */
@@ -233,7 +234,7 @@ function layout(options: {
   return [
     '<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(options.title)} | just us</title>`,
-    '<meta name="description" content="Plain-English summaries of the bills your Indiana legislators wrote and how they voted.">',
+    `<meta name="description" content="${HOME_PAGE_DESCRIPTION}">`,
     `<link rel="stylesheet" href="/${STYLESHEET}">${options.head ?? ''}</head>`,
     ' <body class="flex min-h-screen flex-col"> <a class="skip-link bg-background px-4 py-2 text-link focus:absolute focus:left-2 focus:top-2 focus:z-50" href="#main-content">Skip to main content</a>',
     ' <header class="border-b border-border"> <div class="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-4 px-4 py-4"> <a href="/" class="text-xl font-bold text-foreground">just us</a> <nav aria-label="Primary"> <ul class="flex flex-wrap gap-4"> <li><a href="/">Home</a></li> <li><a href="/lookup/">Find your legislators</a></li> </ul> </nav> </div> </header>',

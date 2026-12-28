@@ -57,6 +57,18 @@ function factsThroughJsdom(html: string): Omit<PageFacts, 'islands' | 'moduleUrl
           .filter((relation) => relation !== ''),
         as: link.getAttribute('as'),
       })),
+      documentTitle:
+        [...document.querySelectorAll('title')]
+          .find((title) => title.namespaceURI === 'http://www.w3.org/1999/xhtml')
+          ?.textContent?.trim() ?? null,
+      metaTags: [...document.querySelectorAll('meta[name][content], meta[property][content]')].map(
+        (meta) => ({
+          attribute: meta.hasAttribute('property') ? 'property' : 'name',
+          key: meta.getAttribute('property') ?? meta.getAttribute('name') ?? '',
+          content: meta.getAttribute('content') ?? '',
+          media: meta.getAttribute('media'),
+        }),
+      ),
     };
   } finally {
     dom.window.close();
@@ -95,6 +107,8 @@ const PARITY_CASES: Readonly<Record<string, string>> = {
     '<body><span tabindex="-1">a</span><button disabled>b</button><select disabled></select><div tabindex=" -1">c</div><a href="#main-content">skip</a></body>',
   'first focusable without an href':
     '<body><button>go</button><a href="#main-content">skip</a></body>',
+  'meta tags, a second title and an svg title (M2-29)':
+    '<head><svg><title>svg</title></svg><title> First &amp; only </title><title>second</title><meta charset="utf-8"><meta name="description" content="d &quot;q&quot;"><meta property="og:title" content=""><meta name="x" property="og:y" content="z"><meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a"><meta name="no-content"></head><body><p>x</p></body>',
   'nothing focusable': '<body><p>plain</p></body>',
   'misnested and unclosed markup':
     '<body><p><a href="/a"><div>block in a</div></a><table><tr><td><a href="/cell">c</td></tr><a href="/fostered">f</a></table></body>',
