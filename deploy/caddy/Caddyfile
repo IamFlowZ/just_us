@@ -31,16 +31,9 @@
 	}
 }
 
-# WWW_SITE_ADDRESS is www.<SITE_ADDRESS> for a registered domain and empty otherwise (localhost, an
-# EC2 hostname: no www. name resolves there, so a certificate for it could only fail). Written by
-# just-us-set-site-address; empty adds no second address, so no placeholder name is ever served.
-# Caddy splices {$WWW_SITE_ADDRESS} into the file as raw text and tokenises it: a stray space, brace
-# or second name would change the site block. Only just-us-set-site-address writes it (from
-# www_site_address in just-us-lib.sh); never edit it by hand in host.env.
-{$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {
-	tls {$CADDY_TLS:internal}
-	encode zstd gzip
-	# No `log` directive: no access log (M2-09 §7.3).
+# The site's response headers. Caddy writes error responses without the site-level `header` directives,
+# so the site block and every handle_errors block import this (M2-30).
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
 		X-Content-Type-Options nosniff
@@ -56,6 +49,19 @@
 		Cross-Origin-Opener-Policy same-origin
 		-Server
 	}
+}
+
+# WWW_SITE_ADDRESS is www.<SITE_ADDRESS> for a registered domain and empty otherwise (localhost, an
+# EC2 hostname: no www. name resolves there, so a certificate for it could only fail). Written by
+# just-us-set-site-address; empty adds no second address, so no placeholder name is ever served.
+# Caddy splices {$WWW_SITE_ADDRESS} into the file as raw text and tokenises it: a stray space, brace
+# or second name would change the site block. Only just-us-set-site-address writes it (from
+# www_site_address in just-us-lib.sh); never edit it by hand in host.env.
+{$SITE_ADDRESS:localhost} {$WWW_SITE_ADDRESS} {
+	tls {$CADDY_TLS:internal}
+	encode zstd gzip
+	# No `log` directive: no access log (M2-09 §7.3).
+	import security_headers
 	# Decided at adapt time ({$VAR}), never at request time ({env.VAR}): on the box the adapt runs in
 	# `caddy reload` (ExecReload, which gets host.env) but requests are served by the main process, whose
 	# environment is whatever it started with. {env.*} left staging indexable on 2026-12-22 (M2-24).
@@ -121,22 +127,21 @@
 		file_server
 	}
 
-	# Caddy writes error responses without the site-level `header` block above, so each error handler
-	# sets Referrer-Policy itself (M2-30).
+	# Every error handler imports security_headers: nothing set above reaches an error response.
 	handle_errors 404 {
-		header Referrer-Policy same-origin
+		import security_headers
 		root * {$SITE_DIR:/srv/just-us/site}/current/client
 		rewrite * /404.html
 		file_server
 	}
 	handle_errors 502 503 504 {
-		header Referrer-Policy same-origin
+		import security_headers
 		header Content-Type "text/html; charset=utf-8"
 		header Retry-After 60
 		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Address lookup is restarting</title><h1>Address lookup is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
 	}
-	# Every other error (the TRACE/TRACK 405): the header only; Caddy keeps the status and empty body.
+	# Every other error (the TRACE/TRACK 405): the headers only; Caddy keeps the status and empty body.
 	handle_errors {
-		header Referrer-Policy same-origin
+		import security_headers
 	}
 }
