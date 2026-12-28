@@ -145,9 +145,11 @@ on the built output. The reviewer records the manual pass on the card.
 - **M3 is gone** as a milestone. Official summaries live in M2-11; a generated-summary layer can return as its
   own card later, behind the existing table design, if pure fact proves insufficient.
 - **M4 digest** — subscribe with a magic link (schema exists: `subscribers`, `subscriber_districts`,
-  `magic_link_tokens`), cadence rules, a rule-based significance score (`significance_source = 'rule'`) from actions
-  and votes so a digest is skipped when nothing significant happened, the provider interface with the Postmark or
-  Resend decision at its gate, one-click unsubscribe, `sends` idempotency, bounce and complaint handling.
+  `magic_link_tokens`), cadence rules (weekly in session, monthly otherwise), skipped only when nothing happened in the
+  period (no significance score: Dakota decided 2026-12-28 that ranking is subjective and the launch reports purely
+  objective observations, every action and vote in date order), Postmark as the provider (decided 2026-12-28; tracking
+  off), one-click unsubscribe, `sends` idempotency, bounce and complaint handling. Event alerts and calendar notices
+  were considered and deferred.
 - **M5 launch hardening** — production instance from the M2-10 runbook, monitoring and alert delivery, privacy
   policy, load test of the lookup route, the first public announcement.
 

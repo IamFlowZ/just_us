@@ -9,7 +9,9 @@ state representative) and email a digest. Public pages per legislator, bill, and
 
 - **MVP scope:** Indiana only. Indiana General Assembly (House 100 seats, Senate 50) plus Indiana's
   federal delegation (9 US House members, 2 US senators).
-- **Digest:** weekly during session, monthly otherwise, skipped when nothing significant happened.
+- **Digest:** weekly during session, monthly otherwise, skipped only when nothing happened. Decided 2026-12-28:
+  periodic digests only, no ranking or significance (subjective); every action and vote in the period, in date order.
+  Provider: Postmark. No event alerts or calendar notices at launch.
 - **Summaries:** official text only at launch (decided 2026-11-07): Congressional Research Service summaries for
   federal bills, Legislative Services Agency digests for Indiana bills; no generated text. The `summaries` table
   keeps a `generator` column so a Claude-written layer can return later. **Neutrality is a hard requirement:
