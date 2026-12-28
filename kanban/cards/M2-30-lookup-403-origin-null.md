@@ -1,0 +1,42 @@
+---
+id: M2-30
+title: "Lookup POST gets a bare 403 on browsers without Sec-Fetch-Site: Referrer-Policy no-referrer makes Origin null"
+milestone: M2
+status: implementation
+depends_on: [M2-10]
+branch: card/M2-30-referrer-policy-same-origin
+approvals:
+  design:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; inline design by the orchestrator (defect found by M2-27 research, confirmed on staging)."
+  final: null
+created: 2026-12-28
+updated: 2026-12-28
+---
+## Goal
+Confirmed on staging 2026-12-28: `POST /lookup/results` with `Origin: null` and no `Sec-Fetch-Site` returns Astro's
+plain-text 403; with `Origin: https://just-us.fyi` or with `Sec-Fetch-Site: same-origin` it returns 200. Per the Fetch
+standard, a page served with `Referrer-Policy: no-referrer` makes the browser send `Origin: null` on every form POST,
+even same-origin. Modern browsers also send `Sec-Fetch-Site: same-origin`, which Astro's `checkOrigin` accepts first, so
+they work; Safari before 16.4 (iOS 15 devices such as the iPhone 6s/7, still in use) sends no `Sec-Fetch-Site` and so
+cannot use the address lookup at all. M2-09 F3 accepted the 403 only for "forged cross-site posts"; this is a same-site
+post. A civic tool must not fail the one form it has on older phones.
+
+Design (inline): change the Caddy header to `Referrer-Policy: same-origin` (browsers then send the full `Origin` on
+same-origin POSTs, and still send no referrer to any other site, so the privacy promise holds: nothing leaves the site;
+the results page is a POST so no address can be in any referrer anyway). Update `tools/deploy/caddyfile.test.ts`, the
+smoke check's expectation (value, not only presence), the M2-09 design F3 row and §7.3 (amendment), and the methodology
+copy if it names the policy (check). Container test: POST with `Origin: null` + no `Sec-Fetch-Site` through Caddy to a
+stub upstream asserting the browser-visible behaviour cannot be fixed by Caddy alone, PLUS a web-package integration
+test that boots the Astro server with `allowedDomains` set and asserts `Origin: https://<domain>` passes and
+`Origin: null` is now unreachable by a same-origin form (document that a browser under `same-origin` never sends null
+for same-origin). Also assert the page's `<meta name="referrer">`, if any, agrees with the header.
+
+## Acceptance criteria
+- [ ] Header value `same-origin` on every response; caddyfile test and smoke assert the value.
+- [ ] Web integration test: lookup POST accepted with the full Origin; design F3 amended.
+- [ ] No referrer is sent cross-origin (header semantics documented; test on the Caddy header value).
+
+## Log
+- 2026-12-28 found by M2-27 research, confirmed with curl on staging (403 / 200 / 200 / 200 for null / full origin / no headers / Sec-Fetch-Site). Implementation started.

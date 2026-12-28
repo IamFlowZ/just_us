@@ -2,7 +2,7 @@
 id: M2-27
 title: "User-journey acceptance runbook: everything a resident can do, checked end to end by hand"
 milestone: M2
-status: research
+status: design
 depends_on: [M2-10]
 branch: null
 approvals:
@@ -33,3 +33,4 @@ design docs, not from memory; every expected text quoted from the source constan
 
 ## Log
 - 2026-12-28 filed from Dakota's request. Research (route and outcome inventory) started.
+- 2026-12-28 research done (`docs/research/M2-27-user-journey-inventory.md`): Caddy answers 404/308/303/405/503 itself; 429 copy fixed at "about a minute"; public inputs: Statehouse (match), wrong ZIP 46201, "200 W Washington St, IN" (ambiguous), "1 Nonexistent Fixture Way" (no match); much copy is literal markup, not constants (AC2 to be relaxed to "quoted from source files, pinned by test"); several outcomes cannot be produced by hand (list them as "observed in tests only"); defect found: Origin null → 403 (M2-30). Moved to design.

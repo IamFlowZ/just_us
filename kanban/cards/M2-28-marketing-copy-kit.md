@@ -2,7 +2,7 @@
 id: M2-28
 title: "Marketing copy kit in project voice: launch announcement, one-pager, social posts, press and civic outreach kit, FAQ"
 milestone: M2
-status: research
+status: design
 depends_on: []
 branch: null
 approvals:
@@ -31,3 +31,4 @@ dates/figures table against the source constants so the kit cannot drift from th
 
 ## Log
 - 2026-12-28 filed from Dakota's request (materials + project voice). Research started.
+- 2026-12-28 research done (`docs/research/M2-28-marketing-fact-base.md`, 18 claims not to make): home meta says "Plain-English summaries" though summaries are official text (fix owned by M2-29); staging is noindex until M5; code AGPL-3.0, unpublished; counts from the laptop db 12-21 (198 legislators, 3,928 bills, 2,280 votes); summaries cover 1,304/2,993 federal and 871/935 Indiana bills. Decisions: publish after M5 with "January 2027" dates; write "just us"; one term for lawmakers chosen by the designer from the home page; press contact = the published corrections mailbox; digest mentioned only as "later in 2027", no sign-up; privacy copy written to be true after M2-25; figures dated, from a `figures.json` the implementer refreshes from staging; Markdown-to-sentences adapter for the checkers. Moved to design.
