@@ -19,6 +19,27 @@ const WEEK_END = epoch('2026-12-28T00:00:00Z');
 const MONDAY = epoch('2026-12-28T12:00:00Z');
 const KEY = 'digests/2026-W52.txt';
 
+/** What just-us-job must not mount; JUST_US_RUN_DIR is /tmp/run. */
+const REFUSED_MOUNTS = [
+  '/:/app/digest/in',
+  '/etc:/app/digest/in:ro',
+  '/tmp/run:/app/digest/in',
+  '/tmp/run/:/app/digest/in',
+  '/tmp/run/..:/app/digest/in',
+  '/tmp/run/x/../../etc:/app/digest/in',
+  '/tmp/run/./x:/app/digest/in',
+  '/tmp/run//etc:/app/digest/in',
+  '/tmp/runaway/x:/app/digest/in',
+  '/tmp/run/x:/app',
+  '/tmp/run/x:/app/digest',
+  '/tmp/run/x:/app/digest/',
+  '/tmp/run/x:/app/digest/..',
+  '/tmp/run/x:/app/digest/in/../../src',
+  '/tmp/run/x:/',
+  '/tmp/run/x:/app/digest/in:rw',
+  'relative:/app/digest/in',
+];
+
 const PRELUDE = String.raw`
 set +e
 mkdir -p /stub /stubbin /tmp/jr/state /tmp/run
@@ -172,6 +193,33 @@ describe.skipIf(!available)(
       expect(third).toContain('is unreadable');
     });
 
+    it.each([
+      ['next week', `${WEEK_START} 5 ${MONDAY + 86_400}`],
+      ['the replaced week', `${WEEK_END} ${MONDAY + 1} ${MONDAY + 2}`],
+    ])('a cursor from the future (%s) goes back a week, says so and heals', (_name, state) => {
+      const output = inContainer(
+        `echo "${state}" > /tmp/jr/state/operator-digest\ndigest --force\necho SECOND\ndigest --force`,
+      );
+      const [first = '', second = ''] = output.split('SECOND');
+      const since = MONDAY - 7 * 86_400;
+      expect(first).toContain('code=0');
+      expect(first).toContain('is later than now');
+      expect(first).toContain(
+        `"alertsSinceAt":${since},"collectedAt":${MONDAY},"alertCursorWasReset":true}`,
+      );
+      expect(first).toContain(`state=${WEEK_END} ${since} ${MONDAY}\n`);
+      expect(second).toContain(`"alertsSinceAt":${since},"collectedAt":${MONDAY}}`);
+    });
+
+    it.each(['1 1 0', '1 1 0123', `1 1 ${'9'.repeat(30)}`])(
+      'a state that would break window.json (%s) reads from the week start',
+      (state) => {
+        const output = inContainer(`echo "${state}" > /tmp/jr/state/operator-digest\ndigest`);
+        expect(output).toContain('code=0');
+        expect(output).toContain(`"alertsSinceAt":${WEEK_START},"collectedAt":${MONDAY}}`);
+      },
+    );
+
     it('a failed upload fails the unit and is not remembered', () => {
       const output = inContainer('export STUB_PUT_FAILS=1\ndigest');
       expect(output).toContain('code=1');
@@ -190,7 +238,9 @@ describe.skipIf(!available)(
       expect(output).toContain('code=1');
       expect(output).toContain('missing at least one section');
       expect(output).toContain('uploaded=THE DIGEST');
-      expect(output).toContain(`state=${WEEK_END} `);
+      expect(output).toContain('just-us-digest --force replaces it');
+      // The alerts may not have been listed: the next digest starts where this one did.
+      expect(output).toContain(`state=${WEEK_END} ${WEEK_START} ${WEEK_START}\n`);
     });
 
     it.each([1, 2, 137])('render exit %i: nothing uploaded', (status) => {
@@ -258,7 +308,7 @@ describe.skipIf(!available)(
       });
     });
 
-    it('just-us-job passes --mount to compose and refuses anything but two absolute paths', () => {
+    it('just-us-job mounts only below the run directory, onto /app/digest', () => {
       const output = inContainer(`
         stub /stub/docker <<'STUB'
 #!/bin/bash
@@ -266,14 +316,20 @@ echo "docker $*" >> "$STUB_LOG"
 STUB
         echo ${'a'.repeat(40)} > /tmp/jr/state/image-tag
         job() { bash /repo/deploy/bin/just-us-job "$@" 2>/dev/null; echo "job=$?"; }
-        job --mount /a/in:/b/in:ro --mount /a/out:/b/out digest --input /b/in
-        job qa; job --mount relative:/b digest; job --mount /a:/b:rw digest; job --mount /a:/b
+        job --mount /tmp/run/digest.aB3/in:/app/digest/in:ro --mount /tmp/run/digest.aB3/out:/app/digest/out digest --input /app/digest/in
+        job qa; job --mount /tmp/run/x:/app/digest/in; job --mount
+        for refused in ${REFUSED_MOUNTS.join(' ')}; do job --mount "$refused" digest; done
         cat "$STUB_LOG"`);
       expect(output).toContain(
-        ' run --rm -T --no-deps -v /a/in:/b/in:ro -v /a/out:/b/out jobs digest --input /b/in\n',
+        ' run --rm -T --no-deps -v /tmp/run/digest.aB3/in:/app/digest/in:ro -v /tmp/run/digest.aB3/out:/app/digest/out jobs digest --input /app/digest/in\n',
       );
       expect(output).toContain(' run --rm -T --no-deps jobs qa\n');
-      expect(output.match(/^job=\d+$/gm)).toEqual(['job=0', 'job=0', 'job=2', 'job=2', 'job=2']);
+      expect(output.match(/^job=\d+$/gm)).toEqual([
+        'job=0',
+        'job=0',
+        ...Array.from({ length: REFUSED_MOUNTS.length + 2 }, () => 'job=2'),
+      ]);
+      expect(output.match(/ run --rm /g)).toHaveLength(2);
     });
   },
 );
