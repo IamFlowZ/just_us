@@ -2,7 +2,7 @@
 id: M2-30
 title: "Lookup POST gets a bare 403 on browsers without Sec-Fetch-Site: Referrer-Policy no-referrer makes Origin null"
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-10]
 branch: card/M2-30-referrer-policy-same-origin
 approvals:
@@ -40,3 +40,4 @@ for same-origin). Also assert the page's `<meta name="referrer">`, if any, agree
 
 ## Log
 - 2026-12-28 found by M2-27 research, confirmed with curl on staging (403 / 200 / 200 / 200 for null / full origin / no headers / Sec-Fetch-Site). Implementation started.
+- 2026-12-28 implemented (f4ca652..634f102): Referrer-Policy same-origin; `(security_headers)` snippet imported by the site block and all handle_errors blocks (error responses previously had no security headers and exposed Server: Caddy); smoke asserts the set on / and a 404; container test over 200/303/308/404/405/503; web integration test Origin full 200 / null 403. just check green on d017c71. To testing + review.
