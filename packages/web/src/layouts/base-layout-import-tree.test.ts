@@ -1,6 +1,7 @@
 /**
  * The base layout also renders the on-demand results page, so nothing it imports may reach the image
- * renderer or its packages: they are dev dependencies, absent from the web server's image (M2-29 T14).
+ * renderer: the web server would then load sharp and a font parser to answer an address lookup (M2-29
+ * T14). This guards the import, not the packages: astro installs sharp and fontkitten there anyway.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
