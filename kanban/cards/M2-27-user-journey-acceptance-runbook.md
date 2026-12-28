@@ -2,7 +2,7 @@
 id: M2-27
 title: "User-journey acceptance runbook: everything a resident can do, checked end to end by hand"
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-10]
 branch: card/M2-27-user-journey-runbook
 approvals:
@@ -39,3 +39,4 @@ design docs, not from memory; every expected text quoted from the source constan
 - 2026-12-28 filed from Dakota's request. Research (route and outcome inventory) started.
 - 2026-12-28 research done (`docs/research/M2-27-user-journey-inventory.md`): Caddy answers 404/308/303/405/503 itself; 429 copy fixed at "about a minute"; public inputs: Statehouse (match), wrong ZIP 46201, "200 W Washington St, IN" (ambiguous), "1 Nonexistent Fixture Way" (no match); much copy is literal markup, not constants (AC2 to be relaxed to "quoted from source files, pinned by test"); several outcomes cannot be produced by hand (list them as "observed in tests only"); defect found: Origin null → 403 (M2-30). Moved to design.
 - 2026-12-28 design done (`docs/design/M2-27-user-journey-acceptance-runbook.md`): 66 steps, expect-block syntax, drift test in packages/web (prototype matched all 119 quotes in 20 files). Gate 1 recorded; ACs amended. Follow-up to file: browser check of lookup results in `just check`. Open for Dakota: an iOS 15 device for step 0.2. Implementation started.
+- 2026-12-28 implemented (d941355, f71330d; main merged twice: 6272641 runbook for M2-25/M2-30, 1a37266 for M2-29): `docs/runbooks/user-journey-acceptance.md` 68 steps, 168 quotes from 25 sources, drift test + parser/matcher (56 unit tests). To testing + review.
