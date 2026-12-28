@@ -672,6 +672,28 @@ STUB
         },
       );
 
+      it('--rotate-keys: when jobs.env cannot be replaced, it is untouched and nothing is left behind', () => {
+        const { output } = inContainer(`${firstRun}
+        printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>&1
+        cp /tmp/cfg/jobs.env /tmp/jobs.before
+        printf '#!/bin/bash\\nexit 1\\n' > /stub/mv; chmod +x /stub/mv
+        printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys >/dev/null 2>&1; echo "failed=$?"
+        cmp /tmp/jobs.before /tmp/cfg/jobs.env && echo jobs-untouched
+        echo "files=$(ls /tmp/cfg | tr '\\n' ' ')"
+        rm /stub/mv
+        printf 'NEWCONGRESS\\nNEWSTATES\\n' | bash ${writeSecrets} --rotate-keys >/dev/null 2>&1; echo "rerun=$?"
+        echo "rotated=$(grep -c '^CONGRESS_API_KEY=NEWCONGRESS$' /tmp/cfg/jobs.env)"
+        echo "token-kept=$(grep -c '^POSTMARK_SERVER_TOKEN=${TOKEN}$' /tmp/cfg/jobs.env)"
+        stat -c '%a %n' /tmp/cfg/jobs.env`);
+        expect(output).toContain('failed=1');
+        expect(output).toContain('jobs-untouched');
+        expect(output).toContain('files=jobs.env postgres.env web.env ');
+        expect(output).toContain('rerun=0');
+        expect(output).toContain('rotated=1');
+        expect(output).toContain('token-kept=1');
+        expect(output).toContain('600 /tmp/cfg/jobs.env');
+      });
+
       it('--add-mail refuses what is not a token, or a box without env files, and writes nothing', () => {
         const { output } = inContainer(`${stubOpenssl}
         printf '${TOKEN}\\n' | bash ${writeSecrets} --add-mail >/dev/null 2>/tmp/err; echo "missing=$?"; cat /tmp/err
