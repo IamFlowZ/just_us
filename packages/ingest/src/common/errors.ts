@@ -38,6 +38,8 @@ export const INGEST_ERROR_CODES = {
   INGEST_RATE_ABOVE_KEY_LIMIT: 'INGEST_RATE_ABOVE_KEY_LIMIT',
   /** M2-25: a rolled access-log file has too many unreadable lines; Caddy's log format changed. */
   INGEST_ACCESS_LOG_FORMAT: 'INGEST_ACCESS_LOG_FORMAT',
+  /** M2-26: the operator digest's window.json is missing or invalid. */
+  INGEST_DIGEST_WINDOW: 'INGEST_DIGEST_WINDOW',
 } as const;
 /** One of {@link INGEST_ERROR_CODES}. */
 export type IngestErrorCode = (typeof INGEST_ERROR_CODES)[keyof typeof INGEST_ERROR_CODES];
@@ -257,6 +259,17 @@ export class AccessLogFormatError extends JustUsError<
       context: { ...input },
     });
     this.fileName = input.fileName;
+  }
+}
+
+/** The operator digest has no valid week to report on (M2-26). Nothing is written. Exit code 1. */
+export class DigestWindowError extends JustUsError<typeof INGEST_ERROR_CODES.INGEST_DIGEST_WINDOW> {
+  constructor(problem: string, cause?: unknown) {
+    super({
+      code: INGEST_ERROR_CODES.INGEST_DIGEST_WINDOW,
+      message: `${problem}; deploy/bin/just-us-digest writes it`,
+      cause,
+    });
   }
 }
 
