@@ -108,7 +108,10 @@ ensure_directories() {
   # files waiting for the fold, which the jobs container (uid 1000) reads and deletes.
   install -d -m 0750 -o caddy -g caddy "$CADDY_LOG_DIR"
   # `sudo caddy validate` by hand would create this as root, and Caddy could then not open it.
-  if [[ -e "$CADDY_LOG_DIR/access.log" ]]; then chown caddy:caddy "$CADDY_LOG_DIR/access.log"; fi
+  # caddy owns the directory, so a symlink there could point this root chown anywhere: regular files only.
+  if [[ -f "$CADDY_LOG_DIR/access.log" && ! -L "$CADDY_LOG_DIR/access.log" ]]; then
+    chown -h caddy:caddy "$CADDY_LOG_DIR/access.log"
+  fi
   install -d -m 0700 -o "$SITE_UID" -g "$SITE_UID" "$ROOT/state/page-view-logs"
 }
 

@@ -505,6 +505,23 @@ STUB
         expect(output).toContain('caddy=access.log');
       });
 
+      it('sets strays aside with a warning, and leaves unknown names in the caddy directory', () => {
+        const { output } = inContainer(`${directories}
+        echo a > /tmp/jr/state/page-view-logs/access-copy.log
+        mkdir -p /tmp/jr/state/page-view-logs-rejected; echo earlier > /tmp/jr/state/page-view-logs-rejected/access-copy.log
+        echo b > /tmp/caddy/access-copy.log
+        ${run(`bash ${fold}`)}
+        report; ${listing}
+        echo "rejected=$(ls /tmp/jr/state/page-view-logs-rejected | tr '\\n' ' ')"`);
+        expect(output).toContain('code=0');
+        expect(output).toMatch(/^staged=\s*0$/m);
+        expect(output).toContain('caddy=access-copy.log access.log');
+        expect(output).toContain('rejected=access-copy.log access-copy.log.~1~');
+        expect(output).toContain('warning: 1 file(s) without a rolled-log name moved to');
+        expect(output).toContain('warning: 1 file(s) in /tmp/caddy without a rolled-log name');
+        expect(output).toContain('no rolled log to fold');
+      });
+
       it('retries files an earlier run left waiting, and propagates a failing job', () => {
         const { output } = inContainer(`${directories}
         : > "$(rolled jr/state/page-view-logs 27)"
@@ -656,7 +673,12 @@ STUB
         ( set -euo pipefail; ensure_directories ); echo "second=$?"
         stat -c 'after=%U:%G' /tmp/caddy-logs/access.log
         stat -c 'dir=%a %U:%G' /tmp/caddy-logs
-        stat -c 'staging=%a %u:%g' /tmp/root/state/page-view-logs`);
+        stat -c 'staging=%a %u:%g' /tmp/root/state/page-view-logs
+        echo target > /tmp/target; ln -sf /tmp/target /tmp/caddy-logs/access.log
+        ( set -euo pipefail; ensure_directories ); echo "third=$?"
+        stat -c 'target=%U:%G' /tmp/target`);
+        expect(output).toContain('third=0');
+        expect(output).toContain('target=root:root');
         expect(output).toContain('first=0');
         expect(output).toContain('before=root:root');
         expect(output).toContain('second=0');

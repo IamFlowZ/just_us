@@ -10,6 +10,9 @@ readonly MAX_STAGED_FILES=10
 readonly CONTAINER_DIR=/app/page-view-logs
 # The uid of the jobs container (USER node).
 readonly JOBS_UID=1000
+# Beside the staging directory, not inside it: that one belongs to the container's uid, which could make
+# `rejected` a symlink and steer root's mv.
+readonly REJECTED_DIR="$JUST_US_PAGE_VIEW_LOGS_DIR-rejected"
 
 [[ $# -eq 0 ]] || usage_exit ""
 require_root
@@ -18,9 +21,39 @@ take_lock fold-page-views || die "another fold is running"
 
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "${scratch:?}"' EXIT
-find "$JUST_US_PAGE_VIEW_LOGS_DIR" -maxdepth 1 -type f -name 'access-*.log' >"$scratch/staged"
-staged="$(wc -l <"$scratch/staged")"
-find "$JUST_US_CADDY_LOG_DIR" -maxdepth 1 -type f -name 'access-*.log' | LC_ALL=C sort >"$scratch/rolled"
+
+# Files whose name the job does not accept would wait forever and use up the staging places: set them aside.
+staged=0
+rejected=0
+find "$JUST_US_PAGE_VIEW_LOGS_DIR" -maxdepth 1 -type f -print0 >"$scratch/staged"
+while IFS= read -r -d '' waiting; do
+  if [[ "$(basename "$waiting")" =~ $ROLLED_LOG_NAME_PATTERN ]]; then
+    staged=$((staged + 1))
+  else
+    install -d -m 0700 "$REJECTED_DIR"
+    mv -T --backup=numbered "$waiting" "$REJECTED_DIR/$(basename "$waiting")"
+    rejected=$((rejected + 1))
+  fi
+done <"$scratch/staged"
+if ((rejected > 0)); then
+  log "warning: $rejected file(s) without a rolled-log name moved to $REJECTED_DIR; they are not counted"
+fi
+
+# Unknown names stay where Caddy wrote them, with a warning: a changed name format must not go unnoticed.
+unknown=0
+find "$JUST_US_CADDY_LOG_DIR" -maxdepth 1 -type f -name 'access-*' -print0 | LC_ALL=C sort -z >"$scratch/found"
+: >"$scratch/rolled"
+while IFS= read -r -d '' found; do
+  if [[ "$(basename "$found")" =~ $ROLLED_LOG_NAME_PATTERN ]]; then
+    printf '%s\n' "$found" >>"$scratch/rolled"
+  else
+    unknown=$((unknown + 1))
+  fi
+done <"$scratch/found"
+if ((unknown > 0)); then
+  log "warning: $unknown file(s) in $JUST_US_CADDY_LOG_DIR without a rolled-log name were left there, not counted"
+fi
+
 while IFS= read -r rolled; do
   if ((staged >= MAX_STAGED_FILES)); then
     log "$staged files are already waiting; leaving the rest for Caddy to prune"
