@@ -21,11 +21,15 @@ export async function insertTestSubscriber(
   return singleRow(rows, 'subscriber').id;
 }
 
-/** One digest issue and one send of it. */
+/** One digest issue and one send of it. An `unknown` row was always claimed: by default, when it was queued. */
 export async function insertTestSend(
   db: Database,
   subscriberId: string,
-  values: { readonly status?: SendStatus; readonly queuedAt?: Date } = {},
+  values: {
+    readonly status?: SendStatus;
+    readonly queuedAt?: Date;
+    readonly claimedAt?: Date;
+  } = {},
 ): Promise<string> {
   const day = `2026-01-${String(1 + Math.floor(Math.random() * 28)).padStart(2, '0')}`;
   await db
@@ -41,7 +45,12 @@ export async function insertTestSend(
   );
   const rows = await db
     .insert(sends)
-    .values({ issueId: issue.id, subscriberId, ...values })
+    .values({
+      issueId: issue.id,
+      subscriberId,
+      ...(values.status === 'unknown' ? { claimedAt: values.queuedAt ?? new Date() } : {}),
+      ...values,
+    })
     .returning({ id: sends.id });
   return singleRow(rows, 'send').id;
 }

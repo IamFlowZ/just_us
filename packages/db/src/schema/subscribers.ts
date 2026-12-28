@@ -160,6 +160,8 @@ export const sends = pgTable(
     providerMessageId: text('provider_message_id'),
     contentSha256: text('content_sha256'),
     queuedAt: timestamptzColumn('queued_at').notNull().defaultNow(),
+    /** When a run last took the row to send it. Set on every `unknown` row: the reconcile waits from here. */
+    claimedAt: timestamptzColumn('claimed_at'),
     sentAt: timestamptzColumn('sent_at'),
     deliveredAt: timestamptzColumn('delivered_at'),
     error: text('error'),

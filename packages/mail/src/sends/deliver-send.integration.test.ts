@@ -62,6 +62,24 @@ describe('deliverSend', () => {
     });
   });
 
+  it('dates the claim when the row is taken, not when it was queued', async () => {
+    const claimedAt = new Date('2027-01-10T12:00:00Z');
+    const sendId = await insertTestSend(
+      testDatabase.db,
+      await insertTestSubscriber(testDatabase.db),
+      { queuedAt: new Date('2027-01-10T06:00:00Z') },
+    );
+    expect((await readSend(testDatabase.db, sendId)).claimedAt).toBeNull();
+    const sender: Sender = createFakeSender({
+      failWith: () => ({ kind: 'ambiguous', reason: 'timeout' }),
+    });
+    await deliverSend(
+      { db: testDatabase.db, sender, clock: { now: () => claimedAt.getTime() } },
+      inputFor(sendId),
+    );
+    expect(await readSend(testDatabase.db, sendId)).toMatchObject({ status: 'unknown', claimedAt });
+  });
+
   it('has written unknown before the request leaves', async () => {
     const sendId = await queueSend();
     const statuses: string[] = [];

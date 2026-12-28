@@ -14,11 +14,12 @@ const statements = readFileSync(`${MIGRATIONS_FOLDER}/0007_subscriber_suppressio
   .filter((statement) => statement.length > 0);
 
 describe('migration 0007_subscriber_suppression.sql', () => {
-  it('adds the enum value, four columns, one check, and the writer role with its grants', () => {
+  it('adds the enum value, five columns, one check, and the writer role with its grants', () => {
     expect(statements).toEqual([
       `ALTER TYPE "public"."send_status" ADD VALUE 'unknown' BEFORE 'skipped';`,
       'ALTER TABLE "magic_link_tokens" ADD COLUMN "district_ids" uuid[];',
       'ALTER TABLE "magic_link_tokens" ADD COLUMN "district_cycle" text;',
+      'ALTER TABLE "sends" ADD COLUMN "claimed_at" timestamp with time zone;',
       'ALTER TABLE "subscribers" ADD COLUMN "suppression_reason" text;',
       'ALTER TABLE "subscribers" ADD COLUMN "suppressed_at" timestamp with time zone;',
       expect.stringMatching(

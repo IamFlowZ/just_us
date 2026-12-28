@@ -43,7 +43,7 @@ export type DeliverSendOutcome =
 export interface DeliverSendDependencies {
   readonly db: Database;
   readonly sender: Sender;
-  /** Part of the agreed interface; the send time recorded is Postmark's own. */
+  /** Dates the claim. The send time recorded is Postmark's own. */
   readonly clock: Pick<Clock, 'now'>;
 }
 
@@ -64,6 +64,7 @@ interface ClaimedRecipient {
 async function claimSend(
   db: Database,
   input: DeliverSendInput,
+  claimedAt: Date,
 ): Promise<ClaimedRecipient | undefined> {
   const [claimed] = await db
     .update(sends)
@@ -71,6 +72,7 @@ async function claimSend(
       status: 'unknown',
       provider: PROVIDER,
       contentSha256: input.contentSha256,
+      claimedAt,
       sentAt: null,
       error: null,
     })
@@ -150,9 +152,11 @@ export async function deliverSend(
   deps: DeliverSendDependencies,
   input: DeliverSendInput,
 ): Promise<DeliverSendOutcome> {
-  const { db, sender } = deps;
+  const { db, sender, clock } = deps;
   const { sendId } = input;
-  const claimed = await withSubscriberStoreErrors('claim send', () => claimSend(db, input));
+  const claimed = await withSubscriberStoreErrors('claim send', () =>
+    claimSend(db, input, new Date(clock.now())),
+  );
   if (claimed === undefined) {
     return withSubscriberStoreErrors('skip send', () => skipInactive(db, sendId));
   }

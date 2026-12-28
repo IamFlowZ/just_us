@@ -1,6 +1,7 @@
 ALTER TYPE "public"."send_status" ADD VALUE 'unknown' BEFORE 'skipped';--> statement-breakpoint
 ALTER TABLE "magic_link_tokens" ADD COLUMN "district_ids" uuid[];--> statement-breakpoint
 ALTER TABLE "magic_link_tokens" ADD COLUMN "district_cycle" text;--> statement-breakpoint
+ALTER TABLE "sends" ADD COLUMN "claimed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "subscribers" ADD COLUMN "suppression_reason" text;--> statement-breakpoint
 ALTER TABLE "subscribers" ADD COLUMN "suppressed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "magic_link_tokens" ADD CONSTRAINT "magic_link_tokens_confirm_has_districts" CHECK ("magic_link_tokens"."purpose" <> 'confirm' or ("magic_link_tokens"."district_ids" is not null and cardinality("magic_link_tokens"."district_ids") = 4 and "magic_link_tokens"."district_cycle" is not null));--> statement-breakpoint

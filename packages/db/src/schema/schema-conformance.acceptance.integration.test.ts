@@ -633,6 +633,7 @@ const TABLE_SPECS: ReadonlyArray<TableSpec> = [
         nullable: false,
         defaultContains: 'now()',
       },
+      { name: 'claimed_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'sent_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'delivered_at', dataType: 'timestamp with time zone', nullable: true },
       { name: 'error', dataType: 'text', nullable: true },

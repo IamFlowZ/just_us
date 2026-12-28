@@ -15,7 +15,7 @@ export type PostmarkStreamIds = Readonly<Record<MessageStream, string>>;
 const MILLISECONDS_PER_HOUR = 60 * 60 * 1_000;
 const HOURS_PER_DAY = 24;
 
-/** An `unknown` send is settled only once its row is this old. */
+/** An `unknown` send is settled only this long after it was claimed: its request may still be on its way. */
 export const UNKNOWN_SEND_SETTLE_AFTER_MS = MILLISECONDS_PER_HOUR;
 
 /** A subscriber who never confirmed is deleted after this many days (M4-01 §4.4). */
