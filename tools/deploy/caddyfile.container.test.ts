@@ -38,7 +38,7 @@ const http = require('http');
 let hits = [];
 http.createServer((req, res) => {
   if (req.url === '/__hits') { res.end(JSON.stringify(hits)); return; }
-  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null });
+  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null, origin: req.headers['origin'] ?? null, secFetchSite: req.headers['sec-fetch-site'] ?? null });
   res.writeHead(200, { 'content-type': 'text/plain' });
   res.end('from-upstream');
 }).listen(4321, '0.0.0.0');
@@ -119,6 +119,8 @@ interface Outcome {
     url: string;
     xff: string | null;
     proto: string | null;
+    origin: string | null;
+    secFetchSite: string | null;
   }[];
 }
 
@@ -405,6 +407,39 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits[0]?.xff).not.toContain('6.6.6.6');
   });
 
+  it('sends Referrer-Policy same-origin on every kind of response (M2-30)', () => {
+    const { out } = ask([
+      { path: '/' },
+      { path: '/_astro/app.abc123.js' },
+      { path: '/nope/missing' },
+      { path: '/lookup/' },
+      { path: '/lookup/results?x=1' },
+      { path: '/lookup/results', method: 'POST', body: 'a=b' },
+    ]);
+    expect(out.map((answer) => answer.status)).toEqual([200, 200, 404, 308, 303, 200]);
+    for (const answer of out) {
+      expect(answer.headers['referrer-policy']).toBe('same-origin');
+    }
+  });
+
+  it("passes the browser's Origin to Node unchanged, so only the page's policy can keep it from being null (M2-30)", () => {
+    // Caddy cannot tell a same-site `Origin: null` from a forged one, so it must not repair it: the
+    // fix is the Referrer-Policy the form page is served with, which decides what the browser sends.
+    const seen = ask([]).hits.length;
+    const origins = ['null', `https://${HOST_NAME}`];
+    const { hits } = ask(
+      origins.map((origin) => ({
+        path: '/lookup/results',
+        method: 'POST',
+        body: 'a=b',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', origin },
+      })),
+    );
+    expect(hits.slice(seen)).toEqual(
+      origins.map((origin) => expect.objectContaining({ origin, secFetchSite: null })),
+    );
+  });
+
   it('writes no access log and no visitor address or path to its own log', () => {
     ask([{ path: '/secret-marker-path-4821' }, { path: '/bills/us/119/hr/1?marker=9931' }]);
     const logs = docker(['logs', CADDY]);
@@ -422,6 +457,7 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     );
     expect(out[0]?.status).toBe(503);
     expect(out[0]?.headers['retry-after']).toBe('60');
+    expect(out[0]?.headers['referrer-policy']).toBe('same-origin');
     expect(out[0]?.body).toContain('Address lookup is restarting');
     expect(out[1]).toMatchObject({ status: 200, body: 'HOME' });
   });

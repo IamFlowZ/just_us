@@ -44,7 +44,12 @@
 	header {
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
 		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
+		# same-origin, never no-referrer (M2-30). Fetch standard, "append a request Origin header": under
+		# no-referrer a browser sends `Origin: null` on every form POST, even to this site. A browser that
+		# also sends no Sec-Fetch-Site (Safari before 16.4) then gets a bare 403 from Astro's checkOrigin,
+		# so the address form cannot be used there. same-origin keeps the real Origin on our own POSTs and
+		# still sends no Referer to any other site.
+		Referrer-Policy same-origin
 		X-Frame-Options DENY
 		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
 		Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()"
@@ -116,14 +121,22 @@
 		file_server
 	}
 
+	# Caddy writes error responses without the site-level `header` block above, so each error handler
+	# sets Referrer-Policy itself (M2-30).
 	handle_errors 404 {
+		header Referrer-Policy same-origin
 		root * {$SITE_DIR:/srv/just-us/site}/current/client
 		rewrite * /404.html
 		file_server
 	}
 	handle_errors 502 503 504 {
+		header Referrer-Policy same-origin
 		header Content-Type "text/html; charset=utf-8"
 		header Retry-After 60
 		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Address lookup is restarting</title><h1>Address lookup is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
+	}
+	# Every other error (the TRACE/TRACK 405): the header only; Caddy keeps the status and empty body.
+	handle_errors {
+		header Referrer-Policy same-origin
 	}
 }

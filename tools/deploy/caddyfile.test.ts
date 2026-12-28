@@ -54,7 +54,7 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     for (const header of [
       'Strict-Transport-Security',
       'X-Content-Type-Options nosniff',
-      'Referrer-Policy no-referrer',
+      'Referrer-Policy same-origin',
       'X-Frame-Options DENY',
       "Content-Security-Policy \"frame-ancestors 'none'",
       'Permissions-Policy',
@@ -64,6 +64,16 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
       expect(withoutComments).toContain(header);
     }
     expect(withoutComments).toContain('header @staging X-Robots-Tag "noindex, nofollow"');
+  });
+
+  it('Referrer-Policy is same-origin everywhere, error handlers included: the lookup POST keeps its Origin, other sites get no referrer (M2-30)', () => {
+    // no-referrer makes browsers send `Origin: null` on our own form POST; any policy looser than
+    // same-origin would send this site's origin or page URLs to other sites.
+    const policies = withoutComments.match(/Referrer-Policy.*/g) ?? [];
+    expect(new Set(policies)).toEqual(new Set(['Referrer-Policy same-origin']));
+    const errorHandlers = withoutComments.match(/handle_errors[^{]*\{\s*header Referrer-Policy/g);
+    expect(errorHandlers).toHaveLength(withoutComments.match(/handle_errors/g)?.length ?? 0);
+    expect(policies).toHaveLength(1 + (errorHandlers?.length ?? 0));
   });
 
   it('decides the staging noindex header at adapt time, and reads no runtime {env.*} placeholder (M2-24)', () => {
