@@ -710,3 +710,23 @@ New dependencies: none.
 
    We also store the name of the website a visitor came from, and neither sentence says so. Recommended addition: "It also
    counts which websites send people here, when a browser shares that."
+
+## Amendments at review (orchestrator, 2026-12-28)
+
+- **§3.1** The global `log default` block excludes `http.log.access` (and `http.stdlib`): a site `log` enables access
+  logging server-wide, and requests for other hosts (bare IP, trailing-dot host, other names) would otherwise reach
+  stderr/journald with `Location`, host and method, which can carry a typed lookup query. Found by the tester and the
+  reviewer independently; fixed in 6180c78.
+- **§3.2–3.5, §7.2** Own hosts (`SITE_ADDRESS`, `WWW_SITE_ADDRESS`, with and without `www.`) count as no referrer, in
+  the Caddy map and in the fold. `toPageViewKey`, `aggregatePageViews` and `toStoredReferrerHost` take `ownHosts`; a
+  missing `SITE_ADDRESS` exits 2.
+- **§3.3** Hosts embedding an IPv4 address (four consecutive numeric labels, dotted or dashed) are refused before storage.
+- **§3.5** Only names matching `ROLLED_LOG_FILE_NAME` are staged. Strays in staging move to `<staging>-rejected`, owned
+  by root (a uid-1000 directory could redirect root's `mv` through a symlink); unknown names in Caddy's directory stay
+  there with a warning. `install.sh` uses `chown -h` and skips symlinks.
+- **§7.4** S15 uses a random per-run token, scans only lines added during the run (following a roll by inode, ignoring
+  `referrer_host`), sends unknown-Host probes over https and http, and checks Caddy's journal. The table check covers
+  `page_path` only, so a visitor-controlled referrer can never fail a deploy. On default ports an unanswered port 80 is
+  a FAIL (the stack opens it on purpose); if port 80 is ever closed deliberately the probe must become a SKIP.
+- The three `ingest_runs` readers cast `source::text` because the shared dev database lacked migration 0006 at
+  implementation time; follow-up M2-32 replaces the casts with enum literals.
