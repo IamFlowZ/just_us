@@ -7,6 +7,8 @@ const CLEAN_REPORT: RolePrivilegeReport = {
   writableTables: [],
   writableSequences: [],
   readablePrivateTables: [],
+  deletableTables: [],
+  ownsObjects: false,
 };
 
 describe('findReadOnlyViolations', () => {
@@ -46,6 +48,8 @@ describe('findReadOnlyViolations', () => {
         writableTables: ['bills'],
         writableSequences: [],
         readablePrivateTables: ['sends'],
+        deletableTables: ['bills'],
+        ownsObjects: true,
       }),
     ).toEqual(['justus is a superuser', 'can write bills', 'can read the private table sends']);
   });

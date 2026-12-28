@@ -1,10 +1,16 @@
 /**
- * The web's login role (`justus_web` locally): created or updated from WEB_DATABASE_URL by the
- * database owner, and made a member of the NOLOGIN group role `justus_web_reader` (migration 0004)
- * so it inherits read access and nothing else. No password ever lives in a migration.
+ * The web's two login roles, created or updated from their URLs by the database owner. Each joins one
+ * NOLOGIN group role and inherits that role's rights and nothing else: `justus_web` (WEB_DATABASE_URL)
+ * the reader of migration 0004, `justus_subscriber` (SUBSCRIBE_DATABASE_URL) the subscriber writer of
+ * migration 0007. No password ever lives in a migration.
  */
 import { randomBytes } from 'node:crypto';
-import { DatabaseConfigurationError, quotePostgresIdentifier, WEB_READER_ROLE } from '@just-us/db';
+import {
+  DatabaseConfigurationError,
+  quotePostgresIdentifier,
+  SUBSCRIBER_WRITER_ROLE,
+  WEB_READER_ROLE,
+} from '@just-us/db';
 import { z } from 'zod';
 import { WebRoleScriptInvalidUrlError } from '../src/server/errors.js';
 import {
@@ -22,17 +28,44 @@ const ROLE_NAME_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
  */
 const ROLE_ALREADY_CREATED_CODES: ReadonlySet<string> = new Set(['42710', '23505']);
 
+/** Which of the web's logins a script makes: the group it joins, and where its URL comes from. */
+export interface LoginRolePurpose {
+  readonly groupRole: string;
+  readonly urlVariable: string;
+  /** The migration that creates the group role, for the error when it is missing. */
+  readonly migration: string;
+}
+
+export const WEB_READER_LOGIN: LoginRolePurpose = Object.freeze({
+  groupRole: WEB_READER_ROLE,
+  urlVariable: 'WEB_DATABASE_URL',
+  migration: '0004',
+});
+
+export const SUBSCRIBER_WRITER_LOGIN: LoginRolePurpose = Object.freeze({
+  groupRole: SUBSCRIBER_WRITER_ROLE,
+  urlVariable: 'SUBSCRIBE_DATABASE_URL',
+  migration: '0007',
+});
+
+/** The group roles a login may join one of. None can be a login itself. */
+const GROUP_ROLES: readonly string[] = [WEB_READER_ROLE, SUBSCRIBER_WRITER_ROLE];
+
 export interface WebLoginRoleCredentials {
   readonly roleName: string;
   readonly password: string;
 }
 
-function urlUser(connectionString: string, label: string): { user: string; password: string } {
+function urlUser(
+  connectionString: string,
+  label: string,
+  urlVariable: string,
+): { user: string; password: string } {
   let url: URL;
   try {
     url = new URL(connectionString);
   } catch {
-    throw new WebRoleScriptInvalidUrlError(`${label} is not a URL`);
+    throw new WebRoleScriptInvalidUrlError(`${label} is not a URL`, urlVariable);
   }
   return {
     user: decodeURIComponent(url.username),
@@ -41,52 +74,62 @@ function urlUser(connectionString: string, label: string): { user: string; passw
 }
 
 /**
- * Pure: the login role and password named by WEB_DATABASE_URL. Throws
- * WebRoleScriptInvalidUrlError when the user or password is missing, the user is not a plain
- * lower-case identifier, the password is not 12–128 printable ASCII characters (so the client-side
- * SCRAM verifier equals the one Postgres would compute), or the user is the owner's (the site must
- * never read as the owner).
+ * Pure: the login role and password named by the purpose's URL. Throws WebRoleScriptInvalidUrlError
+ * when the user or password is missing, the user is not a plain lower-case identifier, the password
+ * is not 12–128 printable ASCII characters (so the client-side SCRAM verifier equals the one Postgres
+ * would compute), or the user is the owner's (the site must never connect as the owner).
  * Messages name the problem, never the password.
  */
+export function parseLoginRole(
+  purpose: LoginRolePurpose,
+  connectionString: string,
+  ownerConnectionString: string,
+): WebLoginRoleCredentials {
+  const { urlVariable } = purpose;
+  const refuse = (problem: string): never => {
+    throw new WebRoleScriptInvalidUrlError(problem, urlVariable);
+  };
+  const login = urlUser(connectionString, urlVariable, urlVariable);
+  const owner = urlUser(ownerConnectionString, 'DATABASE_URL', urlVariable);
+  if (login.user.length === 0) {
+    return refuse('it names no user');
+  }
+  if (login.password.length === 0) {
+    return refuse(`it gives no password for ${login.user}`);
+  }
+  if (!ROLE_NAME_PATTERN.test(login.user)) {
+    return refuse(
+      `the user must be a lower-case identifier (letters, digits, underscores), got "${login.user}"`,
+    );
+  }
+  if (GROUP_ROLES.includes(login.user)) {
+    return refuse(
+      `the user "${login.user}" is a NOLOGIN group role; the login role must be a different role that joins it`,
+    );
+  }
+  if (login.user === owner.user) {
+    return refuse(
+      `the user "${login.user}" is the owner in DATABASE_URL; the site must connect through its own role`,
+    );
+  }
+  if (!WEB_ROLE_PASSWORD_PATTERN.test(login.password)) {
+    return refuse('the password must be 12–128 printable ASCII characters');
+  }
+  return { roleName: login.user, password: login.password };
+}
+
+/** {@link parseLoginRole} for WEB_DATABASE_URL. */
 export function parseWebLoginRole(
   webConnectionString: string,
   ownerConnectionString: string,
 ): WebLoginRoleCredentials {
-  const web = urlUser(webConnectionString, 'WEB_DATABASE_URL');
-  const owner = urlUser(ownerConnectionString, 'DATABASE_URL');
-  if (web.user.length === 0) {
-    throw new WebRoleScriptInvalidUrlError('it names no user');
-  }
-  if (web.password.length === 0) {
-    throw new WebRoleScriptInvalidUrlError(`it gives no password for ${web.user}`);
-  }
-  if (!ROLE_NAME_PATTERN.test(web.user)) {
-    throw new WebRoleScriptInvalidUrlError(
-      `the user must be a lower-case identifier (letters, digits, underscores), got "${web.user}"`,
-    );
-  }
-  if (web.user === WEB_READER_ROLE) {
-    throw new WebRoleScriptInvalidUrlError(
-      `the user "${web.user}" is the NOLOGIN group role; the login role must be a different role that joins it`,
-    );
-  }
-  if (web.user === owner.user) {
-    throw new WebRoleScriptInvalidUrlError(
-      `the user "${web.user}" is the owner in DATABASE_URL; the site must read through its own role`,
-    );
-  }
-  if (!WEB_ROLE_PASSWORD_PATTERN.test(web.password)) {
-    throw new WebRoleScriptInvalidUrlError(
-      'the password must be 12–128 printable ASCII characters',
-    );
-  }
-  return { roleName: web.user, password: web.password };
+  return parseLoginRole(WEB_READER_LOGIN, webConnectionString, ownerConnectionString);
 }
 
 export type WebLoginRoleOutcome = 'created' | 'updated';
 
 /**
- * What `ensureWebLoginRole` needs from a connection: `pg.PoolClient` and `pg.Client` satisfy it.
+ * What `ensureLoginRole` needs from a connection: `pg.PoolClient` and `pg.Client` satisfy it.
  * Rows are `unknown` and parsed with zod where they are read.
  */
 export interface RoleStatementClient {
@@ -111,12 +154,12 @@ export interface ExistingRoleState {
 /**
  * Pure: why an existing role must not become the web login role, or undefined when it may. The
  * script ALTERs the role it is given (attributes and password), so it only takes over a role that
- * is already as weak as the one it would create: never the reader group, never a privileged role,
+ * is already as weak as the one it would create: never a group role, never a privileged role,
  * never a role that owns anything (altering its password would hand that ownership to the site).
  */
 export function findExistingRoleRefusal(state: ExistingRoleState): string | undefined {
-  if (state.roleName === WEB_READER_ROLE) {
-    return `"${state.roleName}" is the NOLOGIN group role, not a login role`;
+  if (GROUP_ROLES.includes(state.roleName)) {
+    return `"${state.roleName}" is a NOLOGIN group role, not a login role`;
   }
   const privileges = [
     ...(state.isSuperuser ? ['SUPERUSER'] : []),
@@ -217,10 +260,11 @@ async function alterExistingRole(
   state: ExistingRoleState,
   credentials: WebLoginRoleCredentials,
   generateSalt: SaltGenerator,
+  urlVariable: string,
 ): Promise<void> {
   const refusal = findExistingRoleRefusal(state);
   if (refusal !== undefined) {
-    throw new WebRoleScriptInvalidUrlError(refusal);
+    throw new WebRoleScriptInvalidUrlError(refusal, urlVariable);
   }
   await client.query(
     await formatStatement(
@@ -236,10 +280,11 @@ async function createOrAlterRole(
   client: RoleStatementClient,
   credentials: WebLoginRoleCredentials,
   generateSalt: SaltGenerator,
+  urlVariable: string,
 ): Promise<WebLoginRoleOutcome> {
   const existing = await readExistingRole(client, credentials.roleName);
   if (existing !== undefined) {
-    await alterExistingRole(client, existing, credentials, generateSalt);
+    await alterExistingRole(client, existing, credentials, generateSalt, urlVariable);
     return 'updated';
   }
   await client.query(`savepoint ${CREATE_SAVEPOINT}`);
@@ -263,41 +308,65 @@ async function createOrAlterRole(
     if (created === undefined) {
       throw error;
     }
-    await alterExistingRole(client, created, credentials, generateSalt);
+    await alterExistingRole(client, created, credentials, generateSalt, urlVariable);
     return 'updated';
+  }
+}
+
+/** Refuses a role that already belongs to another of the web's group roles: it would hold both rights. */
+async function refuseMemberOfAnotherGroup(
+  client: RoleStatementClient,
+  roleName: string,
+  purpose: LoginRolePurpose,
+): Promise<void> {
+  const otherGroups = GROUP_ROLES.filter((groupRole) => groupRole !== purpose.groupRole);
+  const memberships = await client.query(
+    `select 1 from pg_auth_members m
+       join pg_roles member on member.oid = m.member
+       join pg_roles granted on granted.oid = m.roleid
+      where member.rolname = $1 and granted.rolname = any($2::text[])`,
+    [roleName, otherGroups],
+  );
+  if (memberships.rows.length > 0) {
+    throw new WebRoleScriptInvalidUrlError(
+      `the role "${roleName}" already belongs to ${otherGroups.join(', ')}; each URL needs its own login role`,
+      purpose.urlVariable,
+    );
   }
 }
 
 /**
  * Creates the login role, or updates the password and attributes of an existing unprivileged one,
- * then grants it the reader group, all in one transaction: any failure (a refusal, a failed GRANT)
- * rolls back everything, so no half-made role is left behind. Runs as the owner on `client`, which
- * must not be inside a transaction already. Never logs or returns the password, and never sends it:
- * the statements carry a SCRAM-SHA-256 verifier computed here from a fresh salt.
+ * then grants it the purpose's group role, all in one transaction: any failure (a refusal, a failed
+ * GRANT) rolls back everything, so no half-made role is left behind. Runs as the owner on `client`,
+ * which must not be inside a transaction already. Never logs or returns the password, and never sends
+ * it: the statements carry a SCRAM-SHA-256 verifier computed here from a fresh salt.
  */
-export async function ensureWebLoginRole(
+export async function ensureLoginRole(
   client: RoleStatementClient,
   credentials: WebLoginRoleCredentials,
+  purpose: LoginRolePurpose,
   generateSalt: SaltGenerator = randomSalt,
 ): Promise<WebLoginRoleOutcome> {
-  if (credentials.roleName === WEB_READER_ROLE) {
+  const { groupRole, urlVariable, migration } = purpose;
+  if (GROUP_ROLES.includes(credentials.roleName)) {
     throw new WebRoleScriptInvalidUrlError(
-      `"${WEB_READER_ROLE}" is the NOLOGIN group role, not a login role`,
+      `"${credentials.roleName}" is a NOLOGIN group role, not a login role`,
+      urlVariable,
     );
   }
   await client.query('begin');
   try {
-    const reader = await client.query('select 1 from pg_roles where rolname = $1', [
-      WEB_READER_ROLE,
-    ]);
-    if (reader.rows.length === 0) {
+    const group = await client.query('select 1 from pg_roles where rolname = $1', [groupRole]);
+    if (group.rows.length === 0) {
       throw new DatabaseConfigurationError(
-        `The group role ${WEB_READER_ROLE} does not exist yet; run \`just db-migrate\` first (migration 0004 creates it).`,
+        `The group role ${groupRole} does not exist yet; run \`just db-migrate\` first (migration ${migration} creates it).`,
       );
     }
-    const outcome = await createOrAlterRole(client, credentials, generateSalt);
+    const outcome = await createOrAlterRole(client, credentials, generateSalt, urlVariable);
+    await refuseMemberOfAnotherGroup(client, credentials.roleName, purpose);
     await client.query(
-      `GRANT ${quotePostgresIdentifier(WEB_READER_ROLE)} TO ${quotePostgresIdentifier(credentials.roleName)}`,
+      `GRANT ${quotePostgresIdentifier(groupRole)} TO ${quotePostgresIdentifier(credentials.roleName)}`,
     );
     await client.query('commit');
     return outcome;
@@ -305,4 +374,13 @@ export async function ensureWebLoginRole(
     await client.query('rollback');
     throw error;
   }
+}
+
+/** {@link ensureLoginRole} for the site's read-only login. */
+export function ensureWebLoginRole(
+  client: RoleStatementClient,
+  credentials: WebLoginRoleCredentials,
+  generateSalt?: SaltGenerator,
+): Promise<WebLoginRoleOutcome> {
+  return ensureLoginRole(client, credentials, WEB_READER_LOGIN, generateSalt);
 }

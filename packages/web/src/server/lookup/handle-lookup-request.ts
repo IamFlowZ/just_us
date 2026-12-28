@@ -5,6 +5,7 @@
  */
 import { checkZipCorrection, lookupLegislatorsForAddress, parseAddressInput } from '@just-us/geo';
 import { readDataFreshness } from '../data-freshness.js';
+import { declaresOversizedBody, isBodyLimitError } from '../oversized-body.js';
 import { parseLookupForm } from './lookup-form-schema.js';
 import { toLookupLogRecord, writeLookupLog, writeServicesUnavailable } from './lookup-log.js';
 import { classifyLookupFailure, type LookupOutcome } from './lookup-outcome.js';
@@ -25,27 +26,10 @@ const FORM_CONTENT_TYPES: ReadonlySet<string> = new Set([
   'application/x-www-form-urlencoded',
   'multipart/form-data',
 ]);
-/** What the adapter's body limit throws (astro/dist/core/app/node.js limitAsyncIterable). */
-const BODY_LIMIT_MESSAGE = /body size limit exceeded/i;
-const MAX_CAUSE_DEPTH = 8;
 
 /** The media type of a Content-Type header, lower-cased, without parameters. */
 function mediaTypeOf(contentType: string | null): string {
   return (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
-}
-
-/** True when Content-Length already says the body is over the limit. */
-function declaresOversizedBody(request: Request): boolean {
-  const declared = Number(request.headers.get('content-length') ?? '');
-  return Number.isFinite(declared) && declared > LOOKUP_SETTINGS.requestBodyLimitBytes;
-}
-
-/** True when `error` or a cause of it is the adapter's body-limit error. */
-function isBodyLimitError(error: unknown, depth = 0): boolean {
-  if (!(error instanceof Error) || depth > MAX_CAUSE_DEPTH) {
-    return false;
-  }
-  return BODY_LIMIT_MESSAGE.test(error.message) || isBodyLimitError(error.cause, depth + 1);
 }
 
 /** Steps 1–8 of design §4.2: the outcome of one request. Every thrown value becomes an outcome. */
@@ -69,7 +53,7 @@ async function decideOutcome(
     return { kind: 'unsupported-content-type' };
   }
   // 3. Body.
-  if (declaresOversizedBody(request)) {
+  if (declaresOversizedBody(request, LOOKUP_SETTINGS.requestBodyLimitBytes)) {
     return { kind: 'body-too-large' };
   }
   let formData: FormData;

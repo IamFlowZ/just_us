@@ -1,5 +1,6 @@
 /**
- * The one log line per lookup request, and the only file in packages/web/src that calls a logger.
+ * The one log line per lookup request. Only this file and postmark-webhook/webhook-log.ts call a logger
+ * in packages/web/src.
  * Its record is a closed vocabulary: outcome words, benchmark words, district codes and counts. Never
  * the address, the matched address, the client address or anything derived from it, the user agent,
  * the ZIP check, the URL query or any request header.

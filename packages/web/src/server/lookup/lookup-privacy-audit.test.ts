@@ -56,18 +56,23 @@ describe('the lookup privacy rules, by static audit', () => {
     );
   });
 
-  it('reveals a Secret only in lookup-resolved.astro (the matched address), and the database URLs', () => {
+  it('reveals a Secret only in lookup-resolved.astro (the matched address), the database URLs and the webhook credentials', () => {
     expect(filesMatching(/[A-Za-z_][\w.]*\.reveal\(\)/g)).toEqual({
       'components/lookup/lookup-resolved.astro': ['view.matchedAddress.reveal()'],
       'server/build-database.ts': ['environment.WEB_DATABASE_URL.reveal()'],
+      'server/postmark-webhook/webhook-credentials.ts': [
+        'expected.POSTMARK_WEBHOOK_PASSWORD.reveal()',
+        'expected.POSTMARK_WEBHOOK_USERNAME.reveal()',
+      ],
       'server/server-database.ts': ['environment.WEB_DATABASE_URL.reveal()'],
+      'server/subscriber-database.ts': ['connectionUrl.reveal()'],
     });
   });
 
-  it('calls a logger only in lookup-log.ts', () => {
+  it('calls a logger only in the two log files', () => {
     expect(
       Object.keys(filesMatching(/\b(?:logger|log)\.(?:trace|debug|info|warn|error|fatal)\(/g)),
-    ).toEqual(['server/lookup/lookup-log.ts']);
+    ).toEqual(['server/lookup/lookup-log.ts', 'server/postmark-webhook/webhook-log.ts']);
   });
 
   it('has no form that submits with GET', () => {

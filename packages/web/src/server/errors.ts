@@ -9,6 +9,8 @@ import type { LinkablePageType } from './site-routes.js';
 export const WEB_ERROR_CODES = {
   WEB_DATABASE_ROLE_NOT_READ_ONLY: 'WEB_DATABASE_ROLE_NOT_READ_ONLY',
   WEB_DATABASE_UNAVAILABLE: 'WEB_DATABASE_UNAVAILABLE',
+  WEB_SUBSCRIBER_ROLE_INVALID: 'WEB_SUBSCRIBER_ROLE_INVALID',
+  WEB_SUBSCRIBER_DATABASE_UNAVAILABLE: 'WEB_SUBSCRIBER_DATABASE_UNAVAILABLE',
   WEB_PAGE_UNCLASSIFIED: 'WEB_PAGE_UNCLASSIFIED',
   WEB_ROLE_SCRIPT_INVALID_URL: 'WEB_ROLE_SCRIPT_INVALID_URL',
   WEB_SITE_ORIGIN_INVALID: 'WEB_SITE_ORIGIN_INVALID',
@@ -69,15 +71,53 @@ export class WebDatabaseUnavailableError extends JustUsError<
   }
 }
 
-/** `just web-role` cannot use WEB_DATABASE_URL (no user or password, or the owner's user). */
+/**
+ * SUBSCRIBE_DATABASE_URL's role can do more, or less, than write the three subscriber tables (M4-02
+ * §7.2). Nothing is read or written through it.
+ */
+export class WebSubscriberRoleInvalidError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_SUBSCRIBER_ROLE_INVALID
+> {
+  readonly roleName: string;
+  readonly violations: readonly string[];
+
+  constructor(roleName: string, violations: readonly string[]) {
+    super({
+      code: WEB_ERROR_CODES.WEB_SUBSCRIBER_ROLE_INVALID,
+      message: [
+        `The subscriber database role "${roleName}" does not have exactly the rights it needs. SUBSCRIBE_DATABASE_URL must name the role \`just subscribe-role\` creates:`,
+        ...violations.map((violation) => `  - ${violation}`),
+      ].join('\n'),
+      context: { roleName, violations },
+    });
+    this.roleName = roleName;
+    this.violations = Object.freeze([...violations]);
+  }
+}
+
+/** The server could not connect to SUBSCRIBE_DATABASE_URL. Names host:port/db, never credentials. */
+export class WebSubscriberDatabaseUnavailableError extends JustUsError<
+  typeof WEB_ERROR_CODES.WEB_SUBSCRIBER_DATABASE_UNAVAILABLE
+> {
+  constructor(databaseDescription: string, cause: unknown) {
+    super({
+      code: WEB_ERROR_CODES.WEB_SUBSCRIBER_DATABASE_UNAVAILABLE,
+      message: `Cannot reach the subscriber database at ${databaseDescription}. Create its login role with \`just subscribe-role\`.`,
+      cause,
+      context: { database: databaseDescription },
+    });
+  }
+}
+
+/** `just web-role` or `just subscribe-role` cannot use its URL (no user or password, the owner's user). */
 export class WebRoleScriptInvalidUrlError extends JustUsError<
   typeof WEB_ERROR_CODES.WEB_ROLE_SCRIPT_INVALID_URL
 > {
-  constructor(problem: string) {
+  constructor(problem: string, urlVariable = 'WEB_DATABASE_URL') {
     super({
       code: WEB_ERROR_CODES.WEB_ROLE_SCRIPT_INVALID_URL,
-      message: `WEB_DATABASE_URL cannot be used for the web login role: ${problem}`,
-      context: { problem },
+      message: `${urlVariable} cannot be used for its login role: ${problem}`,
+      context: { problem, urlVariable },
     });
   }
 }
