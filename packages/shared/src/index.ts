@@ -79,6 +79,7 @@ export {
   OPENSTATES_REQUESTS_PER_DAY,
   OPENSTATES_REQUESTS_PER_MINUTE,
   POLITE_REQUESTS_PER_SECOND,
+  POSTMARK_REQUESTS_PER_SECOND,
   perHour,
   perMinute,
   perSecond,
@@ -120,9 +121,12 @@ export {
   HTTP_MISS_KINDS,
   type HttpMiss,
   type HttpMissKind,
+  type HttpPostResult,
+  type HttpRejection,
   type HttpResponseMeta,
   type HttpResult,
   type HttpSuccess,
+  type PostJsonRequest,
 } from './http/http-types.js';
 export { createRateLimiter, type RateLimiter } from './http/rate-limiter.js';
 export {

@@ -1,3 +1,4 @@
+import type { ZodType } from 'zod';
 import type { Result } from '../result.js';
 
 /** Response headers kept in meta and fixtures. Never Set-Cookie or anything auth-related. */
@@ -75,6 +76,31 @@ export type HttpMiss =
       readonly bodyPreview: string;
       readonly meta: HttpResponseMeta;
     };
+
+/**
+ * What `postJson` returns when the server refused the request with a non-retryable status whose JSON
+ * body matched the caller's error schema (M4-02). Data, not an exception. The body can quote personal
+ * data (Postmark's 406 names the address), so never log it.
+ */
+export interface HttpRejection<E> {
+  readonly kind: 'rejected';
+  readonly status: number;
+  readonly body: E;
+  readonly meta: HttpResponseMeta;
+}
+
+/** What `postJson` sends and how it reads the answer (M4-02). */
+export interface PostJsonRequest<T, E> {
+  /** Serialised with JSON.stringify. Never appears in an error, a log line or `meta`. */
+  readonly body: unknown;
+  /** Parses a 2xx body. */
+  readonly schema: ZodType<T>;
+  /** Parses the body of a non-retryable refusal; one that does not match throws HttpStatusError. */
+  readonly rejectionSchema: ZodType<E>;
+}
+
+/** What `postJson` returns. */
+export type HttpPostResult<T, E> = Result<HttpSuccess<T>, HttpMiss | HttpRejection<E>>;
 
 /** What every `get*` helper returns. */
 export type HttpResult<T> = Result<HttpSuccess<T>, HttpMiss>;

@@ -35,9 +35,11 @@ import {
   type CapturedResponseHeader,
   type FetchFunction,
   type HttpMiss,
+  type HttpPostResult,
   type HttpResponseMeta,
   type HttpResult,
   type HttpSuccess,
+  type PostJsonRequest,
 } from './http-types.js';
 import { createRateLimiter, type RateLimiter } from './rate-limiter.js';
 import {
@@ -61,7 +63,7 @@ import {
 import { createFailureSanitizer } from './transport-error-sanitizer.js';
 import { parseXml, type XmlParseOptions } from './xml.js';
 
-/** Per-call options shared by every `get*` helper. */
+/** Per-call options shared by every helper. */
 export interface RequestOptions {
   /** Merged over the defaults; the caller wins (e.g. Accept, or an API key header). */
   readonly headers?: Readonly<Record<string, string>> | undefined;
@@ -71,7 +73,7 @@ export interface RequestOptions {
   readonly ifNoneMatch?: string | undefined;
   /** Overrides the host policy's per-attempt timeout for this call. */
   readonly timeoutMs?: number | undefined;
-  /** Overrides the host policy's `retry.maxAttempts` for this call. */
+  /** Overrides the host policy's `retry.maxAttempts` for this call (`postJson`: overrides 1). */
   readonly maxAttempts?: number | undefined;
   /**
    * Caller cancellation (Ctrl-C). Aborts the daily-budget `onConsumed` wait, the rate-limit wait
@@ -87,7 +89,7 @@ export interface XmlRequestOptions extends RequestOptions {
   readonly xml?: XmlParseOptions | undefined;
 }
 
-/** GET-only HTTP client with per-host rate limits, retries, timeouts and parsed bodies. */
+/** HTTP client with per-host rate limits, retries, timeouts and parsed bodies. */
 export interface HttpClient {
   /** Accept: application/json. Body must be JSON (by content-type and sniffing, then by parse); then schema.safeParse. */
   readonly getJson: <T>(
@@ -105,6 +107,17 @@ export interface HttpClient {
   readonly getText: (url: URL, options?: RequestOptions) => Promise<HttpResult<string>>;
   /** Accept: *\/*. Raw bytes (Open States bulk zips). */
   readonly getBytes: (url: URL, options?: RequestOptions) => Promise<HttpResult<Uint8Array>>;
+  /**
+   * POSTs a JSON body and reads a JSON answer (M4-02). `maxAttempts` defaults to 1 whatever the host
+   * policy says, because a POST is not safe to repeat; a caller whose call is idempotent passes a
+   * number. A refusal whose body matches `rejectionSchema` is returned as data (HttpRejection), any
+   * other non-retryable status throws HttpStatusError. Neither body ever reaches an error or a log.
+   */
+  readonly postJson: <T, E>(
+    url: URL,
+    request: PostJsonRequest<T, E>,
+    options?: RequestOptions,
+  ) => Promise<HttpPostResult<T, E>>;
   /** Live view of a host's daily budget, or null when the host has none. For run reports. */
   readonly budgetUsage: (host: string) => DailyBudgetUsage | null;
 }
@@ -150,6 +163,10 @@ export interface HttpClientOptions {
 }
 
 const HTTP_METHOD_GET = 'GET';
+const HTTP_METHOD_POST = 'POST';
+const JSON_CONTENT_TYPE = 'application/json';
+/** A POST may have been acted on when its answer is lost, so it is never repeated by default. */
+const DEFAULT_POST_MAX_ATTEMPTS = 1;
 const HTTP_URL_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
 const TIMEOUT_ERROR_NAME = 'TimeoutError';
 const QUERY_OR_FRAGMENT_PATTERN = /[?#]/;
@@ -226,13 +243,27 @@ type ExchangeOutcome =
   | { readonly kind: 'success'; readonly exchange: CompletedExchange }
   | { readonly kind: 'miss'; readonly miss: HttpMiss };
 
+/** A non-retryable refusal: `get*` turns it into HttpStatusError, `postJson` reads its body first. */
+interface RefusedExchange {
+  readonly kind: 'refused';
+  readonly exchange: CompletedExchange;
+}
+
+/** What one request sends besides its headers. */
+interface RequestShape {
+  readonly method: typeof HTTP_METHOD_GET | typeof HTTP_METHOD_POST;
+  readonly accept: string;
+  /** Serialised JSON; null sends no body. */
+  readonly jsonBody: string | null;
+}
+
 type AttemptResult =
   | { readonly kind: 'response'; readonly response: Response; readonly bytes: Uint8Array }
   | { readonly kind: 'failure'; readonly outcome: HttpAttemptOutcome; readonly error: unknown };
 
 /** What the retry loop does after one attempt. */
 type AttemptDecision =
-  | { readonly kind: 'done'; readonly exchangeOutcome: ExchangeOutcome }
+  | { readonly kind: 'done'; readonly exchangeOutcome: ExchangeOutcome | RefusedExchange }
   | {
       readonly kind: 'retry';
       readonly outcome: HttpAttemptOutcome;
@@ -296,7 +327,7 @@ function assertRequestOptions(options: RequestOptions): void {
 }
 
 function buildRequestHeaders(
-  accept: string,
+  shape: RequestShape,
   options: RequestOptions,
   userAgent: string | undefined,
 ): Headers {
@@ -304,7 +335,10 @@ function buildRequestHeaders(
   if (userAgent !== undefined) {
     headers.set('user-agent', userAgent);
   }
-  headers.set('accept', accept);
+  headers.set('accept', shape.accept);
+  if (shape.jsonBody !== null) {
+    headers.set('content-type', JSON_CONTENT_TYPE);
+  }
   if (options.ifModifiedSince !== undefined) {
     headers.set('if-modified-since', options.ifModifiedSince.toUTCString());
   }
@@ -432,6 +466,34 @@ function classifyFetchFailureSafely(
   } catch {
     return 'unknown';
   }
+}
+
+/** The error of a refusal whose body the caller does not read. */
+function toStatusError(exchange: CompletedExchange, bodyPreview: string): HttpStatusError {
+  return new HttpStatusError({
+    endpoint: exchange.meta.endpoint,
+    status: exchange.meta.status,
+    headers: exchange.meta.headers,
+    bodyPreview,
+  });
+}
+
+/** The refusal body under the caller's error schema, or null when it is not JSON or does not match. */
+function parseRejectionBody<E>(
+  bytes: Uint8Array,
+  rejectionSchema: ZodType<E>,
+): { readonly body: E } | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(decodeUtf8(bytes));
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+  const parsed = rejectionSchema.safeParse(json);
+  return parsed.success ? { body: parsed.data } : null;
 }
 
 /** Reads the whole body, but gives up with `signal.reason` as soon as the signal aborts. */
@@ -566,6 +628,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
 
   const performAttempt = async (
     url: URL,
+    shape: RequestShape,
     headers: Headers,
     timeoutMs: number,
     callerSignal: AbortSignal | undefined,
@@ -586,8 +649,9 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
         : AbortSignal.any([timeoutController.signal, callerSignal]);
     try {
       const response = await fetchFunction(url, {
-        method: HTTP_METHOD_GET,
+        method: shape.method,
         headers,
+        ...(shape.jsonBody === null ? {} : { body: shape.jsonBody }),
         redirect: 'manual',
         signal,
       });
@@ -717,19 +781,17 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     readonly response: Response;
     readonly bytes: Uint8Array;
     readonly meta: HttpResponseMeta;
-  }): ExchangeOutcome => {
+  }): ExchangeOutcome | RefusedExchange => {
     const { hostState, statusClass, response, bytes, meta } = input;
+    const exchange: CompletedExchange = Object.freeze({
+      response,
+      bytes,
+      meta,
+      captureBodyPreview: hostState.policy.captureBodyPreview,
+    });
     switch (statusClass) {
       case 'success':
-        return {
-          kind: 'success',
-          exchange: Object.freeze({
-            response,
-            bytes,
-            meta,
-            captureBodyPreview: hostState.policy.captureBodyPreview,
-          }),
-        };
+        return { kind: 'success', exchange };
       case 'not-modified':
         return { kind: 'miss', miss: Object.freeze({ kind: 'not-modified', meta }) };
       case 'redirect':
@@ -748,14 +810,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
           miss: Object.freeze({ kind: 'not-found', reason: 'status', location: null, meta }),
         };
       case 'fatal':
-        throw new HttpStatusError({
-          endpoint: meta.endpoint,
-          status: meta.status,
-          headers: meta.headers,
-          bodyPreview: hostState.policy.captureBodyPreview
-            ? createBodyPreview(bytes)
-            : BODY_PREVIEW_WITHHELD,
-        });
+        return { kind: 'refused', exchange };
       default:
         return assertNever(statusClass, 'Unhandled status class');
     }
@@ -846,24 +901,24 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
 
   /**
    * The retry loop: the attempt lifecycle of createHttpClient (host pause → daily budget → rate limit
-   * → one timed attempt → decide), once per attempt. Returns a 2xx exchange or a miss; throws the
-   * typed errors of design M1-03 §6 and M1-12 §5.
+   * → one timed attempt → decide), once per attempt. Returns a 2xx exchange, a miss or a refusal;
+   * throws the other typed errors of design M1-03 §6 and M1-12 §5.
    */
   const executeRequest = async (
     url: URL,
-    accept: string,
+    shape: RequestShape,
     requestOptions: RequestOptions,
-  ): Promise<ExchangeOutcome> => {
+  ): Promise<ExchangeOutcome | RefusedExchange> => {
     assertHttpUrl(url);
     assertRequestOptions(requestOptions);
     const hostState = getHostState(url.hostname);
     const { policy } = hostState;
-    const endpoint = describeEndpoint(HTTP_METHOD_GET, url, policy.logQueryString);
+    const endpoint = describeEndpoint(shape.method, url, policy.logQueryString);
     // One per request, secrets collected once; the identity for hosts that may log their query.
     const sanitizeFailure = createFailureSanitizer(url, policy);
     const signal = requestOptions.signal;
     warnOnceIfUnregistered(hostState);
-    const headers = buildRequestHeaders(accept, requestOptions, userAgent);
+    const headers = buildRequestHeaders(shape, requestOptions, userAgent);
     const maxAttempts = requestOptions.maxAttempts ?? policy.retry.maxAttempts;
     const timeoutMs = requestOptions.timeoutMs ?? policy.timeoutMs;
     const requestStartedAt = clock.now();
@@ -886,6 +941,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
       const attemptStartedAt = clock.now();
       const result = await performAttempt(
         url,
+        shape,
         headers,
         timeoutMs,
         signal,
@@ -944,6 +1000,27 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     }
   };
 
+  /** A GET: a refusal is an error. */
+  const executeGet = async (
+    url: URL,
+    accept: string,
+    requestOptions: RequestOptions,
+  ): Promise<ExchangeOutcome> => {
+    const outcome = await executeRequest(
+      url,
+      { method: HTTP_METHOD_GET, accept, jsonBody: null },
+      requestOptions,
+    );
+    if (outcome.kind === 'refused') {
+      const { exchange } = outcome;
+      throw toStatusError(
+        exchange,
+        exchange.captureBodyPreview ? createBodyPreview(exchange.bytes) : BODY_PREVIEW_WITHHELD,
+      );
+    }
+    return outcome;
+  };
+
   const unexpectedContent = (
     exchange: CompletedExchange,
     expected: 'json' | 'xml',
@@ -979,7 +1056,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     url: URL,
     requestOptions: RequestOptions = {},
   ): Promise<HttpResult<Uint8Array>> => {
-    const outcome = await executeRequest(url, ACCEPT_HEADERS.any, requestOptions);
+    const outcome = await executeGet(url, ACCEPT_HEADERS.any, requestOptions);
     if (outcome.kind === 'miss') {
       return err(outcome.miss);
     }
@@ -990,7 +1067,7 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     url: URL,
     requestOptions: RequestOptions = {},
   ): Promise<HttpResult<string>> => {
-    const outcome = await executeRequest(url, ACCEPT_HEADERS.any, requestOptions);
+    const outcome = await executeGet(url, ACCEPT_HEADERS.any, requestOptions);
     if (outcome.kind === 'miss') {
       return err(outcome.miss);
     }
@@ -1003,11 +1080,13 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     schema: ZodType<T>,
     requestOptions: RequestOptions = {},
   ): Promise<HttpResult<T>> => {
-    const outcome = await executeRequest(url, ACCEPT_HEADERS.json, requestOptions);
-    if (outcome.kind === 'miss') {
-      return err(outcome.miss);
-    }
-    const { exchange } = outcome;
+    const outcome = await executeGet(url, ACCEPT_HEADERS.json, requestOptions);
+    return outcome.kind === 'miss'
+      ? err(outcome.miss)
+      : parseJsonExchange(outcome.exchange, schema);
+  };
+
+  const parseJsonExchange = <T>(exchange: CompletedExchange, schema: ZodType<T>): HttpResult<T> => {
     const contentType = exchange.response.headers.get('content-type');
     const text = decodeUtf8(exchange.bytes);
     if (
@@ -1029,12 +1108,48 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
     return parseWithSchema(exchange, schema, json);
   };
 
+  const postJson = async <T, E>(
+    url: URL,
+    request: PostJsonRequest<T, E>,
+    requestOptions: RequestOptions = {},
+  ): Promise<HttpPostResult<T, E>> => {
+    const jsonBody = JSON.stringify(request.body);
+    if (typeof jsonBody !== 'string') {
+      throw new TypeError('HttpClient: the POST body is not JSON-serialisable');
+    }
+    const outcome = await executeRequest(
+      url,
+      { method: HTTP_METHOD_POST, accept: ACCEPT_HEADERS.json, jsonBody },
+      { ...requestOptions, maxAttempts: requestOptions.maxAttempts ?? DEFAULT_POST_MAX_ATTEMPTS },
+    );
+    if (outcome.kind === 'miss') {
+      return err(outcome.miss);
+    }
+    const { exchange } = outcome;
+    if (outcome.kind === 'success') {
+      return parseJsonExchange(exchange, request.schema);
+    }
+    const rejection = parseRejectionBody(exchange.bytes, request.rejectionSchema);
+    if (rejection === null) {
+      // Withheld on every host: a refusal can quote what was posted.
+      throw toStatusError(exchange, BODY_PREVIEW_WITHHELD);
+    }
+    return err(
+      Object.freeze({
+        kind: 'rejected',
+        status: exchange.meta.status,
+        body: rejection.body,
+        meta: exchange.meta,
+      }),
+    );
+  };
+
   const getXml = async <T>(
     url: URL,
     schema: ZodType<T>,
     requestOptions: XmlRequestOptions = {},
   ): Promise<HttpResult<T>> => {
-    const outcome = await executeRequest(url, ACCEPT_HEADERS.xml, requestOptions);
+    const outcome = await executeGet(url, ACCEPT_HEADERS.xml, requestOptions);
     if (outcome.kind === 'miss') {
       return err(outcome.miss);
     }
@@ -1058,5 +1173,5 @@ export function createHttpClient(options: HttpClientOptions = {}): HttpClient {
   const budgetUsage = (host: string): DailyBudgetUsage | null =>
     getHostState(host).dailyBudget?.usage() ?? null;
 
-  return Object.freeze({ getJson, getXml, getText, getBytes, budgetUsage });
+  return Object.freeze({ getJson, getXml, getText, getBytes, postJson, budgetUsage });
 }
