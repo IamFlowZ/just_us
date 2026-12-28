@@ -40,7 +40,7 @@ export async function readDataVersion(executor: DatabaseExecutor): Promise<numbe
   );
   const result = await executor.execute(sql`
     select count(*) as data_version from ingest_runs
-     where status = 'succeeded' and source <> 'access_log' and (${writeSum}) > 0
+     where status = 'succeeded' and source::text <> 'access_log' and (${writeSum}) > 0
   `);
   return dataVersionRowSchema.parse(result.rows[0]).data_version;
 }

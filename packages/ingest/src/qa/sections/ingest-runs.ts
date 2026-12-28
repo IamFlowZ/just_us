@@ -288,7 +288,7 @@ export async function readScopeRuns(
                ${isoInstant(sql`source_modified_at`)} as source_modified_at,
                error, counts
           from ingest_runs
-         where source <> 'access_log'`,
+         where source::text <> 'access_log'`,
     runRowSchema,
   );
   const legislatorMaxima = await selectRows(
