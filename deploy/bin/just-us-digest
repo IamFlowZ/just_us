@@ -91,7 +91,10 @@ install -d -m 0700 -o "$JOBS_UID" -g "$JOBS_UID" "$scratch/out"
 capture() {
   local file="$1"
   shift
-  if "$@" >"$scratch/partial"; then
+  # Through a pipe, never a redirect: `aws` is a snap, and snap-confine's AppArmor profile revokes an inherited
+  # stdout that points at a host file (file_inherit denied), so `aws … >file` writes nothing and exits 0. Reading a
+  # file by path is fine, which is why the upload below and just-us-dump work. Observed on staging 2026-12-28.
+  if "$@" | cat >"$scratch/partial"; then
     install -m 0644 "$scratch/partial" "$scratch/in/$file"
   else
     log "warning: capture $file failed ($1)"

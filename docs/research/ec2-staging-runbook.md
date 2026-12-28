@@ -133,6 +133,11 @@ then `sudo just-us-site-release --force` because the origin changed (`allowedDom
 | dump | 1 | upload failed or size mismatch; the local file is kept | rerun `sudo systemctl start just-us-dump.service` |
 | digest | 1 | rendering or upload failed (nothing stored), or the digest was stored with a section "Not available" (its alerts are listed again next week) | read `just-us-logs --unit digest`; fix, then rerun, with `sudo just-us-digest --force` if the week is already stored |
 
+> **The aws CLI is a snap.** snap-confine revokes inherited file descriptors that point at host files, so
+> `aws … > file` writes nothing and exits 0 (kernel log: `apparmor="DENIED" operation="file_inherit"`). Capture its
+> output through a pipe (`aws … | cat > file`) or `$(…)`; reading a file by path (`aws s3 cp file s3://…`) works.
+> Found by the first digest dry run, 2026-12-28.
+
 ## 7. Deploy a new revision, roll back, restore drill
 
 > **Timers added by a revision are enabled only on the next deploy.** `just-us-deploy` reads its `TIMERS` list when it starts, before converge installs the new script, so a timer that first appears in a revision is not enabled by that revision's deploy. Enable it by hand (`sudo systemctl enable --now <timer>`) or deploy again. Observed 2026-12-28 with `just-us-fold-page-views.timer`.
