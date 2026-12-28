@@ -54,9 +54,9 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     for (const header of [
       'Strict-Transport-Security',
       'X-Content-Type-Options nosniff',
-      'Referrer-Policy no-referrer',
+      'Referrer-Policy same-origin',
       'X-Frame-Options DENY',
-      "Content-Security-Policy \"frame-ancestors 'none'",
+      "+Content-Security-Policy \"frame-ancestors 'none'",
       'Permissions-Policy',
       'Cross-Origin-Opener-Policy same-origin',
       '-Server',
@@ -64,6 +64,24 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
       expect(withoutComments).toContain(header);
     }
     expect(withoutComments).toContain('header @staging X-Robots-Tag "noindex, nofollow"');
+  });
+
+  it('sets Referrer-Policy once, to same-origin: the lookup POST keeps its Origin, other sites get no referrer (M2-30)', () => {
+    // no-referrer makes browsers send `Origin: null` on our own form POST; any policy looser than
+    // same-origin would send this site's origin or page URLs to other sites.
+    expect(withoutComments.match(/Referrer-Policy.*/g)).toEqual(['Referrer-Policy same-origin']);
+  });
+
+  it('imports the security headers in the site block and in every error handler (M2-30)', () => {
+    // The site block's own (deferred) copy never reaches an error response.
+    expect(withoutComments).toMatch(/^\(security_headers\) \{\s*header \{/m);
+    const errorHandlers = withoutComments.match(/handle_errors[^{]*\{/g) ?? [];
+    const importing = withoutComments.match(/handle_errors[^{]*\{\s*import security_headers\n/g);
+    expect(errorHandlers).toHaveLength(3);
+    expect(importing).toHaveLength(errorHandlers.length);
+    expect(withoutComments.match(/import security_headers/g)).toHaveLength(
+      errorHandlers.length + 1,
+    );
   });
 
   it('decides the staging noindex header at adapt time, and reads no runtime {env.*} placeholder (M2-24)', () => {
