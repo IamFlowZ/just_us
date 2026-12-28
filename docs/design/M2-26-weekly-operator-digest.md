@@ -904,3 +904,19 @@ stays untouched.
 - **Privacy unchanged.** The digest text holds no address, IP or key (redaction test as designed); the object is private
   to the bucket (no public ACL, bucket already blocks public access: assert in the stack test).
 - **Timer** stays Monday 07:00 America/Indiana/Indianapolis; "days are UTC" note from the first amendment stands.
+
+## Amendments at review (2026-12-28)
+
+- Command and entrypoint word are `digest` (`ingest digest`, `just-us-digest`, `just digest`), not `operator-digest`.
+- The whole digest covers a UTC Monday–Sunday ISO week; clock times in the text are Indianapolis.
+- The instance role writes and lists `digests/*` but cannot read it; actions pinned to a closed list of three. The laptop reads.
+- The S3 object marks a week done; the state file holds only the alert cursor. On any exit 4 the previous cursor is kept
+  (alerts may repeat, none are lost); a cursor later than now is treated as one week back with a warning line.
+- `just-us-job --mount` exists, restricted to `$JUST_US_RUN_DIR/<path>` → `/app/digest/<name>`; `..` and `/` refused.
+- §3.4 superseded: bare five-digit numbers print (counts need them); ZIP shapes are removed only with address context
+  (ZIP+4, after `IN`/`Indiana`, after zip/postal/address/near, after a removed street or `word,`). Redaction runs on
+  NFKD-folded text with Cyrillic/Greek confusables mapped to Latin; AWS key ids, long secret runs, coordinate pairs,
+  `Token`/`Bearer` values and `://…@` credentials are removed. Unit names come from a closed allowlist.
+- Referrer hosts come from `page_views_daily` by SQL only; hosts with an all-digit label among three or more labels
+  print as "other". QA detail prints `run <uuid> <source> <status>` (five at most), never the message.
+- New reason `site-unreadable`.
