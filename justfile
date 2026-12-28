@@ -249,6 +249,10 @@ web-record-legislator-fixtures:
 web-record-vote-fixtures:
     {{node_ts}} packages/web/scripts/record-vote-fixtures.ts
 
+# Render the marketing copy kit into docs/marketing/dist/review (sources under the text); --publish writes paste-ready text
+marketing *ARGS:
+    {{node_ts}} packages/web/scripts/render-marketing.ts "$@"
+
 # Browser-less accessibility, HTML and weight checks over the built site
 web-check: web-build
     npm run -w @just-us/web typecheck:templates
