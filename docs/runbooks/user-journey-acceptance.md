@@ -68,7 +68,8 @@ O=https://the-site-you-are-testing
 
 - **Do:** On a device with iOS 15, or in Safari older than 16.4, open `/lookup` and submit the match address. This is
   a separate step because these browsers do not send the `Sec-Fetch-Site` header, so the site has to rely on the
-  `Origin` header to tell its own form from another site's (M2-30).
+  `Origin` header to tell its own form from another site's. The fix for these browsers (M2-30) was deployed to staging
+  on 2026-12-28, so a failure here on that build or a later one is a defect.
 - **Expect:** The results page of step 2.2, never a bare page that says the form submission is forbidden.
 - **Record:** The device, the version and the page shown. With no such device, record "not tested".
 - **Owner:** M2-30
@@ -759,7 +760,8 @@ source: packages/web/src/server/vote-page/official-record-link.ts
 ### 6.1 Methodology
 
 - **Do:** Open `/methodology`. Use each link under "Sections on this page". Read what it says about addresses and
-  compare it with what you see in steps 2.1, 8.1, 8.2 and 8.3.
+  compare it with what you see in steps 2.1, 8.1, 8.2 and 8.3. What it says about counting page views cannot be seen
+  from a browser; see "What only a test can show" at the end of section 8.
 - **Expect:** Seven sections in this order, and each link jumps to its section. Every sentence is true of the site you
   are testing.
 
@@ -775,7 +777,9 @@ source: packages/web/src/server/methodology/methodology-copy.ts
 - Open source and license
 - Who runs this site
 - We never store your address or write it in a log. …
-- The site uses no cookies, no ads, no analytics, and no outside scripts or fonts.
+- Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details
+  or which pages one person viewed. It also counts which websites send people here, when a browser shares that.
+- The site uses no cookies, no ads, no outside scripts or fonts, and no third-party analytics.
 ```
 
 - **Record:** Any sentence that is not true.
@@ -1012,7 +1016,7 @@ source: packages/web/src/components/lookup/lookup-form-validation.ts
 
 ```expect
 source: packages/web/src/server/methodology/methodology-copy.ts
-- The site uses no cookies, no ads, no analytics, and no outside scripts or fonts.
+- The site uses no cookies, no ads, no outside scripts or fonts, and no third-party analytics.
 ```
 
 - **Record:** Anything listed.
@@ -1070,6 +1074,34 @@ curl -s -o /dev/null -w '%{http_code}\n' "$O/lookup/results" \
 - **Expect:** `403`, which means the site refuses it.
 - **Record:** The status.
 - **Owner:** M2-09, M2-30
+
+### 8.8 A page without its security headers
+
+- **Do:** In devtools, open Network, load `/`, choose the first request and read its response headers. Then do the same
+  for `/no-such-page`. Or, in a terminal, run `curl -sI "$O/"` and `curl -sI "$O/no-such-page"`.
+- **Expect:** The same set on both, also on the 404: `strict-transport-security`, `x-content-type-options: nosniff`,
+  `referrer-policy: same-origin`, `x-frame-options: DENY`, `content-security-policy`, `permissions-policy` and
+  `cross-origin-opener-policy: same-origin`. There is no `server` header. The settings below come from the server's
+  configuration, which writes a header's name and value without a colon:
+
+```expect
+source: deploy/caddy/Caddyfile
+- …X-Content-Type-Options nosniff…
+- …Referrer-Policy same-origin…
+- …X-Frame-Options DENY…
+- frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'
+- …Cross-Origin-Opener-Policy same-origin…
+```
+
+- **Record:** Any header that is missing or different, and on which page.
+- **Owner:** M2-30, M2-10
+
+### What only a test can show
+
+A request with an address in its path or query leaves no trace of that address in the server's access log. Do not try
+this by hand: it would mean typing an address into a web address. The test sends such requests to the real server
+configuration in a container and searches the log: `tools/deploy/caddyfile.access-log.adversarial.container.test.ts`
+(M2-25). It needs Docker, and is skipped without it.
 
 ## Phone checklist
 
@@ -1170,6 +1202,7 @@ orchestrator files a new card that links to it.
 | 8.5 | | | |
 | 8.6 | | | |
 | 8.7 | | | |
+| 8.8 | | | |
 
 ### Accessibility grid
 
@@ -1204,6 +1237,7 @@ A person cannot cause these on purpose. The tests named here cover them.
 | A district we have no record of (500) | The same page | Our own district table would have to be wrong | `packages/web/src/server/lookup/lookup-outcome.test.ts`, `packages/web/src/server/lookup/lookup-response.test.ts` |
 | Any other failure (500) | The same page | It needs a defect | `packages/web/src/server/lookup/handle-lookup-request.test.ts` |
 | The lookup is restarting (503) | A short page saying that every other page still works | It lasts a few seconds during a release | `tools/deploy/caddyfile.container.test.ts` |
+| An address typed into a web address | Nothing: the request leaves no trace of it in the access log | The log is on the server, and nobody should type an address into a web address | `tools/deploy/caddyfile.access-log.adversarial.container.test.ts` |
 
 The words on these pages, in case you meet one:
 
@@ -1260,7 +1294,8 @@ curl -s -o /dev/null -w '%{http_code}\n' "$O/lookup/results" -H 'Content-Type: a
 ### Verified locally on 2026-12-28
 
 Run against a local build of this site, on a developer's machine, with `packages/web/scripts/serve-web.ts` and recorded
-Census answers in place of the live Geocoder. Caddy, the web server in front of the real site, was not part of it.
+Census answers in place of the live Geocoder. Caddy, the web server in front of the real site, was not part of it. The run was
+made before M2-25 and M2-30 were merged into this branch, and was not repeated after.
 
 | What | Result |
 |---|---|
@@ -1274,7 +1309,7 @@ Census answers in place of the live Geocoder. Caddy, the web server in front of 
 | The three pages of section 6, `/robots.txt` and `/sitemap.xml` | 200 |
 | `/no-such-page` | 404 |
 
-Not covered by this run: steps 1.3, 1.4, 8.4, 8.5 and 8.6, which Caddy answers, and everything that needs a real
+Not covered by this run: steps 1.3, 1.4, 8.4, 8.5, 8.6 and 8.8, which Caddy answers, and everything that needs a real
 browser, a phone or a screen reader.
 
 ## Appendix C: Coverage
@@ -1336,8 +1371,6 @@ Files are under `packages/web/src/pages`.
 - Some states are not in the example data, so they have no step: a vacant seat, a bill whose sponsor details are not
   loaded yet, a bill with no actions, an Indiana vote without a roll-call number, a voter's name without a link, and an
   empty database.
-- The privacy sentences in step 6.1 change with M2-25. The drift test fails on that branch until M2-25 updates this
-  runbook in the same change.
 
 ## Appendix E: Keeping this document true
 
