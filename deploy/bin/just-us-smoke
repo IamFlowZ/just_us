@@ -155,7 +155,7 @@ fi
 
 # S5: security headers on a static page.
 request headers "$base_url/" >/dev/null
-for expected in Strict-Transport-Security X-Content-Type-Options Referrer-Policy X-Frame-Options \
+for expected in Strict-Transport-Security X-Content-Type-Options X-Frame-Options \
   Content-Security-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
   if [[ -n "$(header headers "$expected")" ]]; then
     pass "header $expected"
@@ -163,6 +163,13 @@ for expected in Strict-Transport-Security X-Content-Type-Options Referrer-Policy
     fail "header $expected missing"
   fi
 done
+# The value matters (M2-30): under no-referrer, browsers without Sec-Fetch-Site get a 403 from the lookup form.
+referrer_policy="$(header headers Referrer-Policy)"
+if [[ "$referrer_policy" == "same-origin" ]]; then
+  pass "header Referrer-Policy same-origin"
+else
+  fail "header Referrer-Policy is '$referrer_policy', expected 'same-origin'"
+fi
 server_header="$(header headers Server)"
 if [[ -z "$server_header" ]]; then
   pass "no Server header"
