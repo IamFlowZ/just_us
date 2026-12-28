@@ -22,6 +22,8 @@ export const VOTE_FIXTURES = {
   'us-senate-119-2-00241': { source: 'senate_gov', sourceId: '119-2-00241' },
   /** En bloc: 107 documents, the heaviest document list. */
   'us-senate-119-1-00546': { source: 'senate_gov', sourceId: '119-1-00546' },
+  /** One nomination whose title gave a 375-character meta description (M2-29). */
+  'us-senate-119-1-00531': { source: 'senate_gov', sourceId: '119-1-00531' },
   /** Vice President tie-break. */
   'us-senate-119-2-00009': { source: 'senate_gov', sourceId: '119-2-00009' },
   /** 100 rows with excused, did not vote and no (the heaviest table). */

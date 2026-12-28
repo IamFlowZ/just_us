@@ -237,21 +237,39 @@ function whoVoted(view: VotePageView): string {
   return chamber === 'house' ? 'Indiana representatives' : 'Indiana senators';
 }
 
-/** 'How Indiana's members of the U.S. House voted on roll call 100, March 25, 2026: On Motion to Recommit, H.R. 5103. Result: Failed.' */
+/** Search results and link previews cut longer descriptions; ours is cut where it keeps the result. */
+export const VOTE_META_DESCRIPTION_MAX_CHARACTERS = 160;
+/** Below this many characters for the question, the whole description is shortened instead. */
+const MINIMUM_DESCRIPTION_QUESTION_CHARACTERS = 20;
+
+/**
+ * 'How Indiana's members of the U.S. House voted on roll call 100, March 25, 2026: On Motion to Recommit, H.R. 5103. Result: Failed.'
+ * At most VOTE_META_DESCRIPTION_MAX_CHARACTERS: a long question is cut at a word and the result kept.
+ */
 export function buildVoteDescription(view: VotePageView, resultText: string): string {
-  const question = view.question.trim();
+  const officialQuestion = view.question.trim();
   const subject = view.routeKey.level === 'state' ? null : headingSubject(view);
   const about =
     view.routeKey.level === 'state'
       ? buildVoteHeading(view)
       : subject === null
-        ? question
-        : `${question}, ${subject}`;
+        ? officialQuestion
+        : `${officialQuestion}, ${subject}`;
   const rollCall =
     view.routeKey.rollCallNumber === null
       ? 'a roll call'
       : `roll call ${view.routeKey.rollCallNumber}`;
-  return `How ${whoVoted(view)} voted on ${rollCall}, ${formatCalendarDate(view.votedOn)}: ${endSentence(about)} Result: ${endSentence(resultText)}`;
+  const lead = `How ${whoVoted(view)} voted on ${rollCall}, ${formatCalendarDate(view.votedOn)}: `;
+  const question = endSentence(about);
+  const result = ` Result: ${endSentence(resultText)}`;
+  const description = `${lead}${question}${result}`;
+  if (description.length <= VOTE_META_DESCRIPTION_MAX_CHARACTERS) {
+    return description;
+  }
+  const questionRoom = VOTE_META_DESCRIPTION_MAX_CHARACTERS - lead.length - result.length;
+  return questionRoom < MINIMUM_DESCRIPTION_QUESTION_CHARACTERS
+    ? truncateAtWord(description, VOTE_META_DESCRIPTION_MAX_CHARACTERS)
+    : `${lead}${truncateAtWord(question, questionRoom)}${result}`;
 }
 
 /** "What was voted on" (§5.6). */

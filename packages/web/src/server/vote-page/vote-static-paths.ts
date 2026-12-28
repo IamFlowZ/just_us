@@ -20,7 +20,7 @@ import { toVotePageModel, type VotePageModel } from './vote-page-model.js';
 
 export interface VoteStaticPath {
   readonly params: { readonly vote: string };
-  readonly props: { readonly model: VotePageModel };
+  readonly props: { readonly model: VotePageModel; readonly canonicalPath: `/votes/${string}` };
 }
 
 /**
@@ -57,6 +57,6 @@ export function toVoteStaticPaths(
   );
   return votes.map((view) => ({
     params: toVoteRouteParameters(view.routeKey),
-    props: { model: buildModel(view, links) },
+    props: { model: buildModel(view, links), canonicalPath: votePath(view.routeKey) },
   }));
 }
