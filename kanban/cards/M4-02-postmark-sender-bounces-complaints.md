@@ -2,7 +2,7 @@
 id: M4-02
 title: "Postmark sender adapter with bounce and complaint handling"
 milestone: M4
-status: research
+status: design
 depends_on: []
 branch: null
 approvals:
@@ -28,3 +28,4 @@ the DKIM and return-path records listed for Dakota. Prices and limits refreshed 
 
 ## Log
 - 2026-12-28 filed; Postmark chosen by Dakota 2026-12-28. Research started.
+- 2026-12-28 research done (`docs/research/M4-02-postmark.md`, documentation only): no idempotency key (sends ledger + `Tag` reconciliation); broadcast stream requires unsubscribe handling (Postmark-owned unless support approves ours); webhooks unsigned (Basic auth + 4 IPs); free 100/month then $15 per 10k; pre-approval sends only to our own domain, review < 24 h weekdays; HttpClient is GET-only today; tracking is per server; secrets belong in web.env/jobs.env not host.env; web db login is read-only. Moved to design (one designer for M4-02 + M4-01 so the write path and webhook handling agree).
