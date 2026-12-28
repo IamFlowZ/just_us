@@ -80,6 +80,24 @@ describe('applyDeliveryEvent', () => {
     expect((await readSubscriber(testDatabase.db, id)).status).toBe('unsubscribed');
   });
 
+  it('an unsubscribe overtaken by the reactivation that undid it is ignored', async () => {
+    const id = await insertTestSubscriber(testDatabase.db, { email: STORED_EMAIL });
+    // The unsubscribe of OCCURRED_AT got a 503, so the reactivation of NOW arrives first.
+    const reactivated = eventOf({
+      kind: 'reactivated-by-recipient',
+      reason: 'Reactivated',
+      occurredAt: NOW,
+    });
+    expect(await applyDeliveryEvent(testDatabase.db, reactivated, NOW)).toBe('applied');
+    const kept = await readSubscriber(testDatabase.db, id);
+    expect(kept).toMatchObject({ status: 'active', suppressionReason: null, suppressedAt: NOW });
+    const later = new Date(NOW.getTime() + 60_000);
+    const retried = eventOf({ kind: 'unsubscribed', reason: 'ManualSuppression' });
+    expect(await applyDeliveryEvent(testDatabase.db, retried, later)).toBe('unchanged');
+    expect(await applyDeliveryEvent(testDatabase.db, reactivated, later)).toBe('unchanged');
+    expect(await readSubscriber(testDatabase.db, id)).toEqual(kept);
+  });
+
   it('changes only the subscriber it names', async () => {
     await insertTestSubscriber(testDatabase.db, { email: STORED_EMAIL });
     const other = await insertTestSubscriber(testDatabase.db);

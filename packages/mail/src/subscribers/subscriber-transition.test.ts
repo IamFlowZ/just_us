@@ -50,7 +50,7 @@ const TABLE: Readonly<
     unsubscribed: 'unsubscribed',
     bounced: 'bounced',
     complained: 'complained',
-    'reactivated-by-recipient': null,
+    'reactivated-by-recipient': 'active',
   },
   unsubscribed: {
     confirmed: 'active',
@@ -121,6 +121,13 @@ describe('nextSubscriberStatus', () => {
     expect(nextSubscriberStatus(reactivated, 'unsubscribed-by-link', older)).toBe('unsubscribed');
     expect(nextSubscriberStatus(reactivated, 'bounced', older)).toBe('bounced');
     expect(nextSubscriberStatus(reactivated, 'complained', older)).toBe('complained');
+  });
+
+  it('on an active row, keeps a newer reactivation and not a repeated or older one', () => {
+    const known = stateOf('active', { suppressedAt: AFTER });
+    const at = (offsetMs: number) =>
+      nextSubscriberStatus(known, 'reactivated-by-recipient', new Date(AFTER.getTime() + offsetMs));
+    expect([at(-1), at(0), at(1)]).toEqual([null, null, 'active']);
   });
 
   it('ignores a reactivation that is older than the stop (a late retry)', () => {

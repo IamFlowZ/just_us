@@ -48,8 +48,21 @@ function isOlderThanReactivation(current: SubscriberState, occurredAt: Date): bo
 }
 
 /**
+ * A reactivation that overtook the unsubscribe it undoes: we never stopped, but its time must be kept, or
+ * the late unsubscribe would stop someone who came back. A repeat of the same one is no news.
+ */
+function isUnseenReactivation(current: SubscriberState, occurredAt: Date): boolean {
+  return (
+    current.status === 'active' &&
+    current.suppressionReason === null &&
+    (current.suppressedAt === null || isBefore(current.suppressedAt, occurredAt))
+  );
+}
+
+/**
  * Pure. The next status, or null for no change. `confirmed` on an active subscriber answers `active`:
- * the status stays and the districts are replaced.
+ * the status stays and the districts are replaced. So does a reactivation we had no unsubscribe for: the
+ * status stays and its time is kept.
  */
 export function nextSubscriberStatus(
   current: SubscriberState,
@@ -79,7 +92,10 @@ export function nextSubscriberStatus(
     case 'bounced':
       return !isStale && status !== 'bounced' ? 'bounced' : null;
     case 'reactivated-by-recipient':
-      return !isStale && canReactivate(current, occurredAt) ? 'active' : null;
+      return !isStale &&
+        (canReactivate(current, occurredAt) || isUnseenReactivation(current, occurredAt))
+        ? 'active'
+        : null;
     default:
       return assertNever(event, 'Unhandled subscriber event');
   }
