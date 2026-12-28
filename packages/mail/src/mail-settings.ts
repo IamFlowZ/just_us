@@ -22,3 +22,11 @@ export const UNKNOWN_SEND_SETTLE_AFTER_MS = MILLISECONDS_PER_HOUR;
 export const UNCONFIRMED_SUBSCRIBER_LIFETIME_DAYS = 7;
 export const UNCONFIRMED_SUBSCRIBER_LIFETIME_MS =
   UNCONFIRMED_SUBSCRIBER_LIFETIME_DAYS * HOURS_PER_DAY * MILLISECONDS_PER_HOUR;
+
+/** A confirm link works for this long. The caps below look back exactly as long, so purging expired tokens never resets them. */
+export const CONFIRM_LINK_LIFETIME_HOURS = 24;
+export const CONFIRM_LINK_LIFETIME_MS = CONFIRM_LINK_LIFETIME_HOURS * MILLISECONDS_PER_HOUR;
+/** Confirm mails to one address within {@link CONFIRM_LINK_LIFETIME_MS}: protects one person's inbox. */
+export const MAX_CONFIRM_EMAILS_PER_RECIPIENT = 3;
+/** Confirm mails of the whole service in the same time: protects our standing at Postmark (M4-01 §6). */
+export const MAX_CONFIRM_EMAILS_PER_SERVICE = 300;

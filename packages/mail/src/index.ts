@@ -20,12 +20,21 @@ export {
   SuppressionNotLiftedError,
 } from './errors.js';
 export {
+  CONFIRM_LINK_LIFETIME_HOURS,
+  CONFIRM_LINK_LIFETIME_MS,
   MAIL_FROM,
+  MAX_CONFIRM_EMAILS_PER_RECIPIENT,
+  MAX_CONFIRM_EMAILS_PER_SERVICE,
   POSTMARK_BROADCAST_STREAM_DEFAULT,
   POSTMARK_TRANSACTIONAL_STREAM,
   type PostmarkStreamIds,
   UNCONFIRMED_SUBSCRIBER_LIFETIME_DAYS,
 } from './mail-settings.js';
+export {
+  buildConfirmMessage,
+  CONFIRM_MESSAGE_TAG,
+  type ConfirmMessageInput,
+} from './messages/confirm-message.js';
 export {
   type DeliveryEvent,
   type DeliveryEventKind,
@@ -70,8 +79,25 @@ export {
   type ApplyDeliveryEventOutcome,
   applyDeliveryEvent,
 } from './subscribers/apply-delivery-event.js';
+export {
+  type ConfirmSubscriptionOutcome,
+  confirmSubscription,
+} from './subscribers/confirm-subscription.js';
 export { deleteSubscriber } from './subscribers/delete-subscriber.js';
+export {
+  createLinkToken,
+  createUnsubscribeToken,
+  hashLinkToken,
+  type LinkToken,
+  parseLinkToken,
+} from './subscribers/link-token.js';
 export { type PurgeReport, purgeSubscribers } from './subscribers/purge-subscribers.js';
+export {
+  type DistrictSelection,
+  requestSubscription,
+  type SubscriptionRequestInput,
+  type SubscriptionRequestOutcome,
+} from './subscribers/request-subscription.js';
 export { subscriberEmailIs } from './subscribers/subscriber-email-match.js';
 export { withSubscriberStoreErrors } from './subscribers/subscriber-store-error.js';
 export {
@@ -80,3 +106,4 @@ export {
   type SubscriberEvent,
   type SubscriberState,
 } from './subscribers/subscriber-transition.js';
+export { type UnsubscribeOutcome, unsubscribe } from './subscribers/unsubscribe.js';
