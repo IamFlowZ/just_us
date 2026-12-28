@@ -229,6 +229,10 @@ web-role:
 web-tokens:
     {{node_ts}} packages/web/scripts/write-tokens-css.ts
 
+# Rewrite packages/web/public (favicon set, web manifest) from the site's font; a test compares the committed files
+web-icons:
+    {{node_ts}} packages/web/scripts/write-site-icons.ts
+
 # Read every page's data once (readSitePages, read-only role) and check page counts against the tables
 web-enumeration:
     {{node_ts}} packages/web/scripts/measure-site-enumeration.ts
@@ -258,6 +262,8 @@ web-check: web-build
     {{node_ts}} packages/web/scripts/validate-html.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/audit-dist.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-sitemap.ts packages/web/dist/client
+    # M2-29: link-preview tags per page type, card images, icons and the web manifest.
+    {{node_ts}} packages/web/scripts/check-share-assets.ts packages/web/dist/client
     {{node_ts}} packages/web/scripts/check-page-weight.ts packages/web/dist/client
     # M2-03: fails while any built page still shows a "PLACEHOLDER:" mark (facts only Dakota can supply).
     {{node_ts}} packages/web/scripts/check-placeholders.ts packages/web/dist/client

@@ -9,7 +9,7 @@
  * page-facts.test.ts): type selectors match any namespace; `[name]` matches only attributes with no
  * namespace (so `xlink:href` is not `[href]`); `rel` and `type` values compare case-insensitively.
  */
-import { type DefaultTreeAdapterTypes, parse } from 'parse5';
+import { type DefaultTreeAdapterTypes, html as htmlVocabulary, parse } from 'parse5';
 
 type ParsedNode = DefaultTreeAdapterTypes.Node;
 type ParsedElement = DefaultTreeAdapterTypes.Element;
@@ -70,6 +70,18 @@ export interface PageFacts {
   readonly styleAttributes: readonly string[];
   /** Every `link[href]`: its href, its rel tokens (lower-cased) and its `as`, in document order. */
   readonly links: readonly PageLink[];
+  /** The text of the first HTML `<title>`, trimmed, or null when there is none (M2-29). */
+  readonly documentTitle: string | null;
+  /** Every `meta[content]` that has a `name` or a `property`, in document order (M2-29). */
+  readonly metaTags: readonly PageMetaTag[];
+}
+
+/** One `<meta name|property content>`. A tag with both attributes is reported by its `property`. */
+export interface PageMetaTag {
+  readonly attribute: 'name' | 'property';
+  readonly key: string;
+  readonly content: string;
+  readonly media: string | null;
 }
 
 /** One `<link href>` (M2-09: self-hosted fonts and styles). */
@@ -180,6 +192,8 @@ export function extractPageFacts(html: string): PageFacts {
   const styleTexts: string[] = [];
   const styleAttributes: string[] = [];
   const links: PageLink[] = [];
+  let documentTitle: string | null = null;
+  const metaTags: PageMetaTag[] = [];
 
   for (const element of elementsInDocumentOrder(document)) {
     const name = element.tagName;
@@ -233,6 +247,23 @@ export function extractPageFacts(html: string): PageFacts {
       headingLevelOneCount += 1;
     } else if (name === 'style') {
       styleTexts.push(textContentOf(element));
+    } else if (name === 'title') {
+      // An inline SVG has <title> elements of its own.
+      if (element.namespaceURI === htmlVocabulary.NS.HTML) {
+        documentTitle ??= textContentOf(element).trim();
+      }
+    } else if (name === 'meta') {
+      const property = plainAttribute(element, 'property');
+      const key = property ?? plainAttribute(element, 'name');
+      const content = plainAttribute(element, 'content');
+      if (key !== undefined && content !== undefined) {
+        metaTags.push({
+          attribute: property === undefined ? 'name' : 'property',
+          key,
+          content,
+          media: plainAttribute(element, 'media') ?? null,
+        });
+      }
     } else if (name === 'link') {
       const href = plainAttribute(element, 'href');
       const relations = plainAttribute(element, 'rel')?.toLowerCase().split(SELECTOR_WHITESPACE);
@@ -280,5 +311,7 @@ export function extractPageFacts(html: string): PageFacts {
     styleTexts,
     styleAttributes,
     links,
+    documentTitle,
+    metaTags,
   };
 }
