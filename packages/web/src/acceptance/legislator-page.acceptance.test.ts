@@ -444,7 +444,7 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
     },
   );
 
-  it('long unbroken text can wrap anywhere in every cell and list item that carries free text', async () => {
+  it('long unbroken text can wrap anywhere in every list item and definition that carries free text', async () => {
     const base = view('todd-young');
     const withoutBill = base.recentVotes.find((vote) => vote.bill === null);
     if (withoutBill === undefined) throw new Error('fixture has a bill-less vote');
@@ -471,8 +471,10 @@ describe('(3) reflow hygiene (jsdom cannot measure; the browser run covers layou
     const wrapAnywhere = (element: Element | null): boolean =>
       element?.closest('[class*="wrap-anywhere"], [class*="break-words"], [class*="break-all"]') !==
       null;
-    expect(wrapAnywhere(document.querySelector('tbody th[scope="row"]'))).toBe(true);
-    for (const cell of document.querySelectorAll('tbody td')) expect(wrapAnywhere(cell)).toBe(true);
+    // The votes table's wrapping is in global.css (M2-33): table-reflow-recent-votes.browser.test.ts lays it out.
+    expect(
+      document.querySelector('tbody th[scope="row"]')?.closest('.recent-votes-table'),
+    ).not.toBe(null);
     for (const item of document.querySelectorAll('main li')) expect(wrapAnywhere(item)).toBe(true);
     for (const definition of document.querySelectorAll('dd'))
       expect(wrapAnywhere(definition)).toBe(true);
