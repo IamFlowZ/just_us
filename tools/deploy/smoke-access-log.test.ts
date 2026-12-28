@@ -20,6 +20,12 @@ let siteDirectory = '';
 interface Scenario {
   /** Appended to the log by every request; null: nothing is logged. */
   readonly loggedLine?: string | null;
+  /** Extra shell run by every request, before its line is logged; `$logs` is the log directory. */
+  readonly onRequest?: string;
+  /** The log before the run. */
+  readonly existingLine?: string;
+  /** Shell body of the journalctl stub. */
+  readonly journalctl?: string;
   /** False: the log directory does not exist. */
   readonly logDirectory?: boolean;
   readonly uid?: number;
@@ -27,14 +33,22 @@ interface Scenario {
   readonly psql?: string;
 }
 
-function runSmoke({ loggedLine = CLEAN_LINE, logDirectory = true, uid = 0, psql }: Scenario) {
+function runSmoke({
+  loggedLine = CLEAN_LINE,
+  onRequest = '',
+  existingLine = CLEAN_LINE,
+  journalctl = 'exit 0',
+  logDirectory = true,
+  uid = 0,
+  psql,
+}: Scenario): string {
   const directory = mkdtempSync(join(scratchRoot, 'run-'));
   const stubs = join(directory, 'bin');
   const logs = join(directory, 'caddy');
   mkdirSync(stubs);
   if (logDirectory) {
     mkdirSync(logs);
-    writeFileSync(join(logs, 'access.log'), `${CLEAN_LINE}\n`);
+    writeFileSync(join(logs, 'access.log'), `${existingLine}\n`);
   }
   writeFileSync(join(directory, 'line'), loggedLine === null ? '' : `${loggedLine}\n`);
   const stub = (name: string, body: string): void => {
@@ -43,12 +57,17 @@ function runSmoke({ loggedLine = CLEAN_LINE, logDirectory = true, uid = 0, psql 
   };
   stub(
     'curl',
-    `[ -d "$JUST_US_CADDY_LOG_DIR" ] && cat "${directory}/line" >>"$JUST_US_CADDY_LOG_DIR/access.log"
+    `logs="$JUST_US_CADDY_LOG_DIR"
+     for url in "$@"; do :; done
+     echo "$*" >>"${directory}/requests"
+     ${onRequest}
+     [ -d "$JUST_US_CADDY_LOG_DIR" ] && cat "${directory}/line" >>"$JUST_US_CADDY_LOG_DIR/access.log"
      while [ $# -gt 0 ]; do case "$1" in -D|-o) : >"$2" ;; esac; shift; done
      printf 404`,
   );
   stub('id', `echo ${uid}`);
   stub('sleep', 'exit 0');
+  stub('journalctl', `requests="${directory}/requests"\n${journalctl}`);
   stub('docker', psql ?? 'exit 1');
   const result = spawnSync('bash', [SMOKE_PATH, 'http://127.0.0.1:9', siteDirectory], {
     encoding: 'utf8',
@@ -84,9 +103,8 @@ describe('just-us-smoke S15: the access log', { timeout: 60_000 }, () => {
   });
 
   it.each([
-    ['the typed address', '{"page_path":"/1%20Nonexistent%20Fixture%20Way"}'],
-    ['the TRACE probe marker', '{"page_path":"PROBE"}'],
-    ['an IPv4 address', '{"referrer_host":"203.0.113.9"}'],
+    ['an IPv4 address', '{"page_path":"203.0.113.9"}'],
+    ['an IPv4 address after the referrer', '{"referrer_host":"a.example","x":"203.0.113.9"}'],
     ['a "uri" key', '{"uri":"/"}'],
     ['a "request" key', '{"request":{}}'],
     ['a "client_ip" key', '{"client_ip":""}'],
@@ -96,6 +114,70 @@ describe('just-us-smoke S15: the access log', { timeout: 60_000 }, () => {
       /FAIL {2}access log holds an address, an IP or a request field \(first at line 2\)/,
     );
     expect(output).not.toContain(loggedLine);
+  });
+
+  const LOG_THE_URL = `case "$url" in *s15probe*) echo "{\\"page_path\\":\\"$url\\"}" >>"$logs/access.log" ;; esac`;
+  const HOLDS_AN_ADDRESS = 'FAIL  access log holds an address, an IP or a request field';
+
+  it('fails on the text of its own probes, which no visitor can know', () => {
+    const output = runSmoke({ onRequest: LOG_THE_URL });
+    expect(output).toContain(HOLDS_AN_ADDRESS);
+    expect(output).not.toContain('s15probe');
+  });
+
+  it.each(['www.spaceprobe.example', '1.2.3.4.example', 'nonexistent.example'])(
+    'a visitor’s referrer %s cannot fail it',
+    (referrer) => {
+      const output = runSmoke({ loggedLine: `{"page_path":"","referrer_host":"${referrer}"}` });
+      expect(output).toContain('PASS  access log holds no address, IP or request field');
+    },
+  );
+
+  it('reads only the lines this run added', () => {
+    const output = runSmoke({ existingLine: '{"x":"203.0.113.9"}' });
+    expect(output).toContain('PASS  access log holds no address, IP or request field');
+  });
+
+  describe('a roll at 00:00 UTC during the run', () => {
+    const ROLLED = '$logs/access-2026-12-29T00-00-00.000-time.log';
+    /** Rolls once, on the probe itself, so its line is the last one in the rolled file. */
+    const rollAfter = (action: string): string =>
+      `if [ ! -e "${ROLLED}" ]; then case "$url" in *Way) ${action}; mv "$logs/access.log" "${ROLLED}" ;; esac; fi`;
+
+    it('passes a clean log', () => {
+      const output = runSmoke({ onRequest: rollAfter(':') });
+      expect(output).toContain('PASS  access log grew');
+      expect(output).toContain('PASS  access log holds no address, IP or request field');
+    });
+
+    it('still finds a leak in the rolled file, and ignores its lines from before the run', () => {
+      const leak = rollAfter(`echo "$url" >>"$logs/access.log"`);
+      expect(runSmoke({ onRequest: leak })).toContain(HOLDS_AN_ADDRESS);
+      expect(
+        runSmoke({ onRequest: rollAfter(':'), existingLine: '{"x":"203.0.113.9"}' }),
+      ).toContain('PASS  access log holds no address, IP or request field');
+    });
+  });
+
+  describe('the caddy journal, where a request for an unknown Host would be logged', () => {
+    it('passes without the probe text, after asking for the caddy unit only', () => {
+      const output = runSmoke({ journalctl: 'case "$*" in *"-u caddy"*) echo reloaded ;; esac' });
+      expect(output).toContain('PASS  unknown Host over http: answered (404)');
+      expect(output).toContain('PASS  caddy journal holds no text from the probes');
+    });
+
+    it('fails when it repeats a probe', () => {
+      const output = runSmoke({ journalctl: 'grep "Host: s15probe" "$requests"' });
+      expect(output).toContain('FAIL  caddy journal holds text from a probe');
+      expect(output).not.toMatch(/s15probe[0-9a-f]/);
+    });
+
+    it('fails when journalctl fails, and skips without root', () => {
+      expect(runSmoke({ journalctl: 'exit 1' })).toContain(
+        'FAIL  caddy journal: journalctl failed',
+      );
+      expect(runSmoke({ uid: 501 })).toContain('SKIP  caddy journal privacy (run with sudo)');
+    });
   });
 
   it('fails when the log did not grow: an unwritten log would pass every privacy check', () => {
@@ -115,6 +197,10 @@ describe('just-us-smoke S15: the access log', { timeout: 60_000 }, () => {
     );
     expect(runSmoke({ psql: 'cat >/dev/null; echo 2' })).toMatch(
       /FAIL {2}page_views_daily: .*got '2'/,
+    );
+    // page_path only: a stored referrer is a visitor's choice and must not fail every later deploy.
+    expect(runSmoke({ psql: 'if grep -q referrer_host; then echo 9; else echo 0; fi' })).toContain(
+      'PASS  page_views_daily holds no address or IP',
     );
     expect(runSmoke({ psql: 'exit 1' })).toMatch(/FAIL {2}page_views_daily: .*query failed/);
   });
