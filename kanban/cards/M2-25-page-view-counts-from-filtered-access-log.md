@@ -2,7 +2,7 @@
 id: M2-25
 title: "Page-view counts from a filtered Caddy access log, aggregated daily; no IPs, cookies or scripts"
 milestone: M2
-status: implementation
+status: testing
 depends_on: [M2-10]
 branch: card/M2-25-filtered-access-log
 approvals:
@@ -38,3 +38,4 @@ addresses kept). Unique-visitor estimates (hashed IPs) are explicitly out of sco
 - 2026-12-28 research done (`docs/research/M2-25-filtered-access-log.md`, tested on caddy 2.11.9 locally): `format filter` drops IP, headers, TLS and query before writing; bodies never logged; but any text typed into a PATH is logged whole (404 lines, `%3F`-encoded queries), so query stripping alone cannot meet "no address in any field". Orchestrator direction: never log the raw URI; a Caddy `map {uri}` with regex matches classifies the request into a known page type + canonical path (legislator/bill/vote slug patterns, fixed pages, assets, lookup) and everything else becomes `/other` with no path; `log_append` the classified path and referrer host, `delete request>uri`. Also: `methodology-claims.adversarial.test.ts:101-108` asserts no `log` directive (to be replaced by an assertion on the filter set); a second methodology sentence changes; log dir ownership, rotation by restart-free `roll_at` and `ingest_runs.source` enum are design items. Moved to design.
 - 2026-12-28 design done (`docs/design/M2-25-page-view-counts-from-filtered-access-log.md`, Caddyfile excerpt proven in a container): whole `request` object deleted; path logged only when the page exists in the release; roll at 00:00 UTC; 304 → 2xx; fold ledger per file in one transaction; smoke S15; three readers skip `access_log` runs (freshness date, rebuild trigger, QA). Box verified: Caddy v2.11.9, `/var/log/caddy` caddy:caddy, host tz UTC. Orchestrator adds the recommended third sentence ("It also counts which websites send people here, when a browser shares that."). Gate 1 recorded; M2-26 design amended per §10; implementation queued (≤3 agents).
 - 2026-12-28 implementation started.
+- 2026-12-28 implemented (aa31aa8..dcd18ed, 6 commits): migration 0006, `page-views/` parser/aggregator/loader, fold command, Caddy map+filtered log with own-host referrers dropped, fold script/service/timer, smoke S15, three readers skip access_log (cast `source::text` because the shared dev db lacked 0006), three methodology sentences. just check green. To testing + review.
