@@ -18,8 +18,16 @@ import { groupBy } from '../group-by.js';
 const TOP_LIST_LENGTH = 10;
 /** Pages looked up in the release directory: enough for a full list when some are gone. */
 const MAX_PATH_CANDIDATES = 50;
-/** Stored without a path (M2-25): a submitted lookup has no page of its own. */
-const LOOKUP_RESULTS_PATH = '/lookup/results';
+/**
+ * The types stored without a path: a submitted lookup has no page of its own (M2-25), and the path of a
+ * digest link holds a token (M4-01). These names stand for them.
+ */
+const PATHS_OF_TYPES_WITHOUT_ONE: ReadonlyMap<PageType, string> = new Map([
+  ['lookup_results', '/lookup/results'],
+  ['subscribe', '/subscribe'],
+  ['subscribe_confirm', '/subscribe/confirm'],
+  ['unsubscribe', '/unsubscribe'],
+]);
 /** Requests that are not somebody reading a page. */
 const NOT_PAGES: ReadonlySet<PageType> = new Set(['asset', 'robots', 'sitemap', 'other']);
 
@@ -101,7 +109,7 @@ function successfulPageRows(rows: PageViewRows): readonly PageViewCountRow[] {
 }
 
 function pathOf(row: PageViewCountRow): string {
-  return row.page_type === 'lookup_results' ? LOOKUP_RESULTS_PATH : row.page_path;
+  return PATHS_OF_TYPES_WITHOUT_ONE.get(row.page_type) ?? row.page_path;
 }
 
 /** Pure. The most viewed paths, to be looked up in the current release. */
@@ -148,7 +156,7 @@ export function summarizePageViews(
     };
   }
   const pageRows = successfulPageRows(rows);
-  const printablePaths = new Set([...publishedPaths, LOOKUP_RESULTS_PATH]);
+  const printablePaths = new Set([...publishedPaths, ...PATHS_OF_TYPES_WITHOUT_ONE.values()]);
   const topPages = topTexts(rank(pageRows, pathOf), (raw) => toPublishedPath(raw, printablePaths));
   const referredRows = pageRows.filter((row) => row.referrer_host !== '');
   const topReferrers = topTexts(

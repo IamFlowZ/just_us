@@ -58,12 +58,15 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     }
   });
 
-  it('reverse_proxy appears only inside the lookup results and the Postmark webhook handles', () => {
+  it('reverse_proxy appears only inside the on-demand pages and the Postmark webhook handles', () => {
     const proxiedHandles = [
       ...withoutComments.matchAll(/handle ([^\s{]+) \{\s*reverse_proxy /g),
     ].map((match) => match[1]);
-    expect(proxiedHandles).toEqual(['/lookup/results', '@postmarkWebhook']);
+    expect(proxiedHandles).toEqual(['@onDemandPages', '@postmarkWebhook']);
     expect([...withoutComments.matchAll(/reverse_proxy/g)]).toHaveLength(proxiedHandles.length);
+    expect(withoutComments).toContain(
+      '@onDemandPages path /lookup/results /subscribe /subscribe/confirm/* /unsubscribe/*',
+    );
   });
 
   it('redirects a query on the results route with 303 before it can reach Node', () => {
@@ -72,7 +75,7 @@ describe('Caddyfile invariants (M2-10 §7.3)', () => {
     );
     expect(withoutComments).toContain('redir @resultsWithQuery /lookup 303');
     expect(withoutComments.indexOf('redir @resultsWithQuery')).toBeLessThan(
-      withoutComments.indexOf('handle /lookup/results'),
+      withoutComments.indexOf('handle @onDemandPages'),
     );
   });
 

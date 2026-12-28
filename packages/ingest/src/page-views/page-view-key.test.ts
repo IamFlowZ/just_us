@@ -58,6 +58,13 @@ describe('toPageViewKey (M2-25 §3.2)', () => {
     expect(keyOf({ ...asset, status: 404 })).toMatchObject({ pageType: 'other' });
   });
 
+  it.each(['subscribe', 'subscribe_confirm', 'unsubscribe'] as const)(
+    '%s is counted by type only, without a path (M4-01)',
+    (pageType) => {
+      expect(keyOf({ pageType, pagePath: '' })).toMatchObject({ pageType, pagePath: '' });
+    },
+  );
+
   it('lookup_results is a lookup only when posted; the 303 for a query is other', () => {
     const results = { pageType: 'lookup_results', pagePath: '' } as const;
     expect(keyOf({ ...results, method: 'POST' })).toMatchObject({ pageType: 'lookup_results' });

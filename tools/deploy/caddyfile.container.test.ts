@@ -467,6 +467,32 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits[0]?.xff).not.toContain('6.6.6.6');
   });
 
+  it('the digest sign-up, confirm and unsubscribe paths reach the upstream; their neighbours do not (M4-01)', () => {
+    const before = ask([]).hits.length;
+    const token = 't'.repeat(43);
+    const proxied = [
+      { path: '/subscribe', method: 'POST', body: 'a=b' },
+      { path: '/subscribe' },
+      { path: `/subscribe/confirm/${token}` },
+      { path: `/subscribe/confirm/${token}`, method: 'POST', body: '' },
+      { path: `/unsubscribe/${token}` },
+      { path: `/unsubscribe/${token}`, method: 'POST', body: 'List-Unsubscribe=One-Click' },
+    ];
+    const { out, hits } = ask([
+      ...proxied,
+      { path: '/subscribe/other' },
+      { path: '/subscribe/confirm' },
+      { path: '/unsubscribe' },
+      { path: '/subscribers' },
+    ]);
+    expect(out.map(({ status }) => status)).toEqual([
+      200, 200, 200, 200, 200, 200, 404, 404, 404, 404,
+    ]);
+    expect(hits.slice(before).map(({ method, url }) => [method, url])).toEqual(
+      proxied.map(({ path, method }) => [method ?? 'GET', path]),
+    );
+  });
+
   it('sends the full security header set, and no Server, on every kind of response (M2-30)', () => {
     const { out } = ask([
       { path: '/' },
@@ -538,7 +564,7 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(out[0]?.status).toBe(503);
     expect(out[0]?.headers['retry-after']).toBe('60');
     expectSecurityHeaders('503', out[0]?.headers ?? {});
-    expect(out[0]?.body).toContain('Address lookup is restarting');
+    expect(out[0]?.body).toContain('This page is restarting');
     expect(out[1]).toMatchObject({ status: 200, body: 'HOME' });
   });
 });

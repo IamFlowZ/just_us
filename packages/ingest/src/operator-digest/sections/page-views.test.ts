@@ -66,6 +66,22 @@ describe('summarizePageViews', () => {
     });
   });
 
+  it('names the sign-up and link pages by type, for their paths are not stored (M4-01)', () => {
+    const rows = rowsOf([
+      row({ page_type: 'subscribe', page_path: '', view_count: 3 }),
+      row({ page_type: 'subscribe_confirm', page_path: '', view_count: 2 }),
+      row({ page_type: 'unsubscribe', page_path: '', view_count: 1 }),
+    ]);
+    expect(summarize(rows, [])).toMatchObject({
+      topPages: [
+        { text: '/subscribe', count: 3 },
+        { text: '/subscribe/confirm', count: 2 },
+        { text: '/unsubscribe', count: 1 },
+      ],
+      otherPageViews: 0,
+    });
+  });
+
   it('lists at most ten pages and hosts', () => {
     const letters = [...'abcdefghijkl'];
     const rows = rowsOf(

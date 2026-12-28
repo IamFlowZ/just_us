@@ -1,4 +1,4 @@
-# M2-10 §7.3. Static pages from the current release; only the on-demand route reaches Node.
+# M2-10 §7.3. Static pages from the current release; only the on-demand routes reach Node.
 # Environment (host.env through the caddy.service drop-in, or compose.local.yml): SITE_ADDRESS,
 # CADDY_TLS (internal | <acme e-mail>), ACME_CA, HSTS_MAX_AGE, JUST_US_ENVIRONMENT, optional
 # WEB_UPSTREAM and SITE_DIR. Every one is read as {$VAR} (substituted when the file is adapted);
@@ -96,6 +96,7 @@
 	# Page type and canonical path. orig_uri, because these are evaluated after try_files has rewritten the path. The
 	# decoded path without the query: ?fbclid= still counts as the page, and /lookup/results%3Faddress=... is `other`.
 	# The second `asset` row is the link-preview images, the icon set and the web manifest (M2-29).
+	# The digest sign-up (M4-01): the last part of a confirm or unsubscribe path is a token, so the type only, never the path.
 	# Types must match PAGE_TYPES in packages/ingest/src/page-views/page-view-key.ts (tools/deploy tests check).
 	map {http.request.orig_uri.path} {page_type} {page_path} {
 		/ home /
@@ -105,6 +106,9 @@
 		"~^/votes/(us/[0-9]+/[12]/(?:house|senate)/[0-9]+|in/[a-z0-9]+/(?:house|senate)/(?:[0-9]+|h-[0-9a-f]{16}))/?$" vote "/votes/${1}"
 		~^/lookup/?$ lookup /lookup
 		/lookup/results lookup_results ""
+		/subscribe subscribe ""
+		~^/subscribe/confirm/ subscribe_confirm ""
+		~^/unsubscribe/ unsubscribe ""
 		~^/methodology/?$ methodology /methodology
 		~^/methodology/([a-z0-9-]+)/?$ policy "/methodology/${1}"
 		~^/_astro/ asset ""
@@ -178,7 +182,9 @@
 	@trailingSlash path_regexp trailing ^(/[^\\?#\s]+)/$
 	redir @trailingSlash https://{hostport}{re.trailing.1} 308
 
-	handle /lookup/results {
+	# The lookup results and the digest sign-up, confirm and unsubscribe pages (M4-01).
+	@onDemandPages path /lookup/results /subscribe /subscribe/confirm/* /unsubscribe/*
+	handle @onDemandPages {
 		reverse_proxy {$WEB_UPSTREAM:127.0.0.1:4321} {
 			lb_try_duration 10s
 			lb_try_interval 250ms
@@ -228,7 +234,7 @@
 		import security_headers
 		header Content-Type "text/html; charset=utf-8"
 		header Retry-After 60
-		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Address lookup is restarting</title><h1>Address lookup is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
+		respond `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>This page is restarting</title><h1>This page is restarting</h1><p>Please try again in a minute. Every legislator, bill and vote page still works.</p><p><a href="/lookup">Back to the address form</a></p></html>` 503
 	}
 	# Every other error (the TRACE/TRACK 405): the headers only; Caddy keeps the status and empty body.
 	handle_errors {
