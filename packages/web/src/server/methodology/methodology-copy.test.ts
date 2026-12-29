@@ -38,9 +38,10 @@ import {
   METHODOLOGY_DESCRIPTION,
   METHODOLOGY_INTRO,
   METHODOLOGY_PAGE_TITLE,
-  METHODOLOGY_SECTIONS,
+  methodologySections,
   NO_ACCOUNTS_SENTENCE,
   NO_COOKIES_SENTENCE,
+  NO_SIGNUP_YET_SENTENCES,
   PAGE_COUNT_SENTENCES,
   REPOSITORY_NOT_PUBLISHED_SENTENCE,
   REPOSITORY_RIGHTS_ONCE_PUBLISHED_SENTENCE,
@@ -74,6 +75,9 @@ const OFFICIAL_SOURCE_HOSTS = [
   'iga.in.gov',
   'geocoding.geo.census.gov',
 ] as const;
+
+/** With sign-up open, which has every section; the closed page is compared with it below. */
+const METHODOLOGY_SECTIONS = methodologySections(true);
 
 function sectionText(id: MethodologySection['id']): string {
   const section = METHODOLOGY_SECTIONS.find((candidate) => candidate.id === id);
@@ -274,6 +278,38 @@ describe('methodology copy: the email digest (M4-01 §7.3)', () => {
   it('says what the code does: four districts, and unconfirmed addresses deleted after a week', () => {
     expect(DISTRICTS_PER_SUBSCRIBER).toBe(4);
     expect(UNCONFIRMED_SUBSCRIBER_LIFETIME_DAYS).toBe(7);
+  });
+});
+
+describe('methodology copy: while the digest sign-up is closed (DIGEST_SIGNUP_OPEN)', () => {
+  const closed = methodologySections(false);
+  const closedText = toPlainText(closed);
+
+  it('says the digest is not available yet, and has no section about email addresses', () => {
+    expect(NO_SIGNUP_YET_SENTENCES).toBe(
+      'There are no accounts. We do not ask for your name or your email address. An email digest is planned but is not available yet.',
+    );
+    expect(closedText).toContain(NO_SIGNUP_YET_SENTENCES);
+    expect(closedText).not.toContain(NO_ACCOUNTS_SENTENCE);
+    expect(closed.map(({ id }) => id)).toEqual(
+      METHODOLOGY_SECTION_IDS.filter((id) => id !== 'email-digest'),
+    );
+    expect(closedText).not.toMatch(/Postmark|sign up|unsubscribe/i);
+  });
+
+  it('differs from the open page in nothing else, and the open page does not say "not available"', () => {
+    const openWithoutDigest = toPlainText(
+      METHODOLOGY_SECTIONS.filter(({ id }) => id !== 'email-digest'),
+    );
+    expect(closedText).toBe(
+      openWithoutDigest.replace(NO_ACCOUNTS_SENTENCE, NO_SIGNUP_YET_SENTENCES),
+    );
+    expect(PAGE_TEXT).not.toMatch(/not available yet/);
+  });
+
+  it('is as plain', () => {
+    expect(sentencesOverLimit(closedText)).toEqual([]);
+    expect(meanWordsPerSentence(closedText)).toBeLessThanOrEqual(MAX_MEAN_WORDS_PER_SENTENCE);
   });
 });
 

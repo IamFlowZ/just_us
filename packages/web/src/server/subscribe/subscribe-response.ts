@@ -37,7 +37,14 @@ export type SubscribePagePlan = {
   readonly headers: Readonly<Record<string, string>>;
   readonly view: SubscribePageView;
 };
+/** Sign-up is closed: the page of an address that does not exist. */
+export type NotFoundPlan = {
+  readonly kind: 'not-found';
+  readonly status: 404;
+  readonly headers: Readonly<Record<string, string>>;
+};
 export type SubscribeResponsePlan =
+  | NotFoundPlan
   | { readonly kind: 'redirect'; readonly status: 303; readonly location: typeof LOOKUP_FORM_PATH }
   | SubscribePagePlan;
 
@@ -82,6 +89,8 @@ const ACCEPTED_PLAN = page(200, message(SUBSCRIBE_COPY.accepted));
 
 export function planSubscribeResponse(outcome: SubscribeOutcome): SubscribeResponsePlan {
   switch (outcome.kind) {
+    case 'signup-closed':
+      return { kind: 'not-found', status: 404, headers: PAGE_HEADERS };
     case 'method-redirect':
     case 'query-rejected':
       return { kind: 'redirect', status: 303, location: LOOKUP_FORM_PATH };

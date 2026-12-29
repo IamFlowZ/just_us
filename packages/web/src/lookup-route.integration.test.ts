@@ -153,6 +153,78 @@ describe('the lookup route on the built server (M2-09)', () => {
     await insertStatehouseRoster(testDatabase.db);
   });
 
+  // This build has DIGEST_SIGNUP_OPEN unset; subscribe-route.integration.test.ts builds with it on.
+  it(
+    'while the digest sign-up is closed: no form, /subscribe is not found, and an unsubscribe link still works',
+    async () => {
+      const client = await testDatabase.pool.connect();
+      try {
+        await ensureLoginRole(client, WEBHOOK_TEST_ROLE, SUBSCRIBER_WRITER_LOGIN);
+      } finally {
+        client.release();
+      }
+      const subscribeUrl = new URL(testDatabase.connectionString);
+      subscribeUrl.username = WEBHOOK_TEST_ROLE.roleName;
+      subscribeUrl.password = WEBHOOK_TEST_ROLE.password;
+      const unsubscribeToken = 'u'.repeat(43);
+      await testDatabase.db.insert(subscribers).values({
+        email: 'resident@example.invalid',
+        unsubscribeToken,
+        status: 'active',
+        confirmedAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      const server = await startServer(outDirectory, 'normal', webDatabaseUrl, {
+        POSTMARK_SERVER_TOKEN: 'synthetic-server-token',
+        POSTMARK_WEBHOOK_USERNAME: 'postmark',
+        POSTMARK_WEBHOOK_PASSWORD: WEBHOOK_PASSWORD,
+        SUBSCRIBE_DATABASE_URL: subscribeUrl.toString(),
+        SUBSCRIBE_FORM_SECRET: 'f'.repeat(32),
+      });
+      const sameOrigin = { origin: PUBLIC_ORIGIN };
+      try {
+        const results = await postBehindProxy(
+          server,
+          '/lookup/results',
+          formBody('200 W Washington St, Indianapolis, IN 46204'),
+          sameOrigin,
+        );
+        expect(results.status).toBe(200);
+        expect(results.html).toContain('Your legislators');
+        expect(results.html).not.toMatch(/email digest|action="?\/subscribe/i);
+        const subscribe = await postBehindProxy(server, '/subscribe', 'email=x', sameOrigin);
+        const opened = await fetch(`${server.origin}/subscribe`, { redirect: 'manual' });
+        const notFoundPage = await readFile(join(outDirectory, 'client/404.html'), 'utf8');
+        const wordsOf = (html: string): string =>
+          /<h1[\s\S]*?<\/main>/.exec(html)?.[0].replace(/<[^>]+>|\s+/g, ' ') ?? '';
+        for (const page of [
+          { status: subscribe.status, html: subscribe.html },
+          { status: opened.status, html: await opened.text() },
+        ]) {
+          expect(page.status).toBe(404);
+          expect(wordsOf(page.html)).not.toBe('');
+          expect(wordsOf(page.html).trim()).toBe(wordsOf(notFoundPage).trim());
+        }
+        const stopped = await postBehindProxy(
+          server,
+          `/unsubscribe/${unsubscribeToken}`,
+          'List-Unsubscribe=One-Click',
+        );
+        expect(stopped.status).toBe(200);
+        expect(stopped.html).toContain('You will get no more digests from us');
+        const methodology = await readFile(
+          join(outDirectory, 'client/methodology/index.html'),
+          'utf8',
+        );
+        expect(methodology).toContain('An email digest is planned but is not available yet.');
+        expect(methodology).not.toContain('email-digest');
+      } finally {
+        await server.stop();
+        await dropTestWebLoginRole(testDatabase.pool, WEBHOOK_TEST_ROLE);
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS,
+  );
+
   // Here, and not in a suite of its own, because this is the only real build with a running server (M4-02).
   it(
     'the Postmark webhook on the built server: 401, 413, 200 and 404, and no address in the output',

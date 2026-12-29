@@ -43,6 +43,12 @@ describe('deploy compose files (M2-10 §7.2)', () => {
 
   it('jobs: profile jobs, no log driver (the unit captures its output)', () => {
     expect(common.services['jobs']?.profiles).toEqual(['jobs']);
+    // The site build runs here, so the digest sign-up switch comes from host.env, blank when unset (M4-01).
+    expect(common.services['jobs']?.environment).toMatchObject({
+      DIGEST_SIGNUP_OPEN: variableReference('DIGEST_SIGNUP_OPEN:-'),
+    });
+    expect(common.services['web']?.environment).not.toHaveProperty('DIGEST_SIGNUP_OPEN');
+    expect(readRepositoryFile('deploy/env/host.env.example')).toMatch(/^DIGEST_SIGNUP_OPEN=$/m);
     expect(common.services['jobs']?.logging?.driver).toBe('none');
   });
 

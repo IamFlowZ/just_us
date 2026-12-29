@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATEHOUSE_LEGISLATORS } from '../../testing/lookup-test-data.js';
 import { MailEnvironmentPartialError } from '../errors.js';
 import { UNSET_SITE_ORIGIN } from '../site-origin.js';
@@ -18,6 +18,9 @@ const SELECTION = toDistrictSelection(STATEHOUSE_LEGISLATORS);
 const NOW = Date.parse('2026-12-28T12:00:00Z');
 
 describe('createSubscribeServices', () => {
+  beforeEach(() => void vi.stubGlobal('__DIGEST_SIGNUP_OPEN__', true));
+  afterEach(() => void vi.unstubAllGlobals());
+
   it('has mail, and so a form, when every variable and the origin are set', () => {
     const services = createSubscribeServices(ORIGIN, { ...WEB, ...MAIL });
     expect(services.mail?.siteOrigin).toBe(ORIGIN);
@@ -34,6 +37,14 @@ describe('createSubscribeServices', () => {
   ] as const)('has no mail and no form when %s', (_label, origin, source) => {
     const services = createSubscribeServices(origin, source);
     expect(services.mail).toBeNull();
+    expect(offerSubscription(services, SELECTION, NOW)).toBeNull();
+  });
+
+  it('has mail for the link pages but no form while sign-up is closed', () => {
+    vi.unstubAllGlobals();
+    const services = createSubscribeServices(ORIGIN, { ...WEB, ...MAIL });
+    expect(services.isSignupOpen).toBe(false);
+    expect(services.mail).not.toBeNull();
     expect(offerSubscription(services, SELECTION, NOW)).toBeNull();
   });
 

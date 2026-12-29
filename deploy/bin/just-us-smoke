@@ -263,12 +263,19 @@ fi
 
 # M4-01: the digest pages reach Node, and a link's token (the probe token here, filled up to a real one's 43
 # characters) reaches no log. GET reads and changes nothing. The Caddy logs are checked with S15's probes below.
+# Sign-up is open in this release when its methodology page has the section about email addresses.
+signup_open=false
+if [[ -f "$client_dir/methodology/index.html" ]] && grep -q 'id="\{0,1\}email-digest' "$client_dir/methodology/index.html"; then
+  signup_open=true
+fi
 status="$(request subscribe "$base_url/subscribe")"
 location="$(header subscribe Location)"
-if [[ "$status" == "303" && "$location" == "/lookup" ]]; then
+if [[ "$signup_open" == false && "$status" == "404" ]]; then
+  pass "GET /subscribe: 404 while sign-up is closed"
+elif [[ "$signup_open" == true && "$status" == "303" && "$location" == "/lookup" ]]; then
   pass "GET /subscribe: 303 → /lookup"
 else
-  fail "GET /subscribe: status $status, location '$location'"
+  fail "GET /subscribe: status $status, location '$location' (sign-up open in this release: $signup_open)"
 fi
 status="$(request unsubscribe "$base_url/unsubscribe/${probe_token}AAAAAAAAAAAAAAAAAAA")"
 cache="$(header unsubscribe Cache-Control)"

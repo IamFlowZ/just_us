@@ -11,13 +11,14 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { LOOKUP_LOG_KEYS } from '@/server/lookup/lookup-log';
 import { listLinks, toPlainText } from '@/server/methodology/methodology-content';
-import { LOOKUP_LOG_DISCLOSURE, METHODOLOGY_SECTIONS } from '@/server/methodology/methodology-copy';
+import { LOOKUP_LOG_DISCLOSURE, methodologySections } from '@/server/methodology/methodology-copy';
 import { STRICT_JUDGEMENT_WORDS } from '@/testing/plain-language';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DIST = join(REPO_ROOT, 'packages/web/dist/client');
 const builtAvailable = existsSync(join(DIST, 'methodology/index.html'));
 const read = (path: string): string => readFileSync(join(REPO_ROOT, path), 'utf8');
+const METHODOLOGY_SECTIONS = methodologySections(true);
 const planText = toPlainText(METHODOLOGY_SECTIONS);
 
 const ABBREVIATIONS = ['U.S.', 'e.g.', 'i.e.', 'vs.'];

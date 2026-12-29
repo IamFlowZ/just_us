@@ -223,6 +223,25 @@ describe('handleSubscribeRequest', () => {
     expect(await handle(createSubscribeHarness(), request)).toMatchObject({ status });
   });
 
+  it('while sign-up is closed, answers every request with the not-found page and stores nothing', async () => {
+    const closed = createSubscribeHarness({ isSignupOpen: false });
+    for (const request of [
+      goodPost(),
+      new Request(`${TEST_ORIGIN}/subscribe`),
+      new Request(`${TEST_ORIGIN}/subscribe`, { method: 'PUT' }),
+    ]) {
+      expect(await handle(closed, request)).toEqual({
+        kind: 'not-found',
+        status: 404,
+        headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+      });
+    }
+    expect(requested).not.toHaveBeenCalled();
+    expect(closed.fakeSender.attempted).toEqual([]);
+    expect(closed.logRecords()[0]).toMatchObject({ outcome: 'signup-closed', httpStatus: 404 });
+    expect(closed.rawLog()).not.toContain('@');
+  });
+
   it('mail off, a database that is away, and our own failure', async () => {
     const off = createSubscribeHarness({ isMailOn: false });
     expect(await handle(off, goodPost())).toMatchObject({ status: 503 });

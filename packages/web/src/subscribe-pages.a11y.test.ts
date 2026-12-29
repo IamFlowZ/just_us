@@ -19,9 +19,11 @@ import ConfirmRoute from './pages/subscribe/confirm/[token].astro';
 import SubscribeRoute from './pages/subscribe.astro';
 import UnsubscribeRoute from './pages/unsubscribe/[token].astro';
 
+const subscribeOutcome = vi.hoisted(() => ({ kind: 'accepted' as 'accepted' | 'signup-closed' }));
+
 vi.mock('@/server/subscribe/handle-subscribe-request', async () => {
   const { planSubscribeResponse: plan } = await import('@/server/subscribe/subscribe-response');
-  return { handleSubscribeRequest: async () => plan({ kind: 'accepted' }) };
+  return { handleSubscribeRequest: async () => plan({ kind: subscribeOutcome.kind }) };
 });
 vi.mock('@/server/subscribe/handle-link-request', async () => {
   const { planLinkResponse: plan } = await import('@/server/subscribe/subscribe-response');
@@ -154,6 +156,21 @@ describe('the button pages', () => {
 });
 
 describe('the routes', () => {
+  it('/subscribe has the words of the not-found page while sign-up is closed', async () => {
+    subscribeOutcome.kind = 'signup-closed';
+    const html = await renderAstroComponent(SubscribeRoute, {});
+    subscribeOutcome.kind = 'accepted';
+    const document = parse(html);
+    expect(document.title).toBe('Page not found | just us');
+    expect(document.querySelector('h1')?.textContent).toBe('We could not find that page');
+    expect(document.querySelector('main')?.textContent).toContain(
+      'The address may be mistyped, or the page may have moved.',
+    );
+    expect(html).not.toMatch(/sign[- ]up|digest|subscri/i);
+    const findings = await runAxeOnHtml(html);
+    expect(findings, describeAxeFindings(findings)).toEqual([]);
+  });
+
   it.each([
     ['/subscribe', SubscribeRoute, 'Check your email'],
     ['/subscribe/confirm/[token]', ConfirmRoute, 'Confirm your email digest'],

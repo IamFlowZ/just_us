@@ -92,9 +92,12 @@ describe('the digest sign-up on the built server (M4-01)', () => {
     await truncateAllTables(testDatabase.db);
     await seedAll(testDatabase.db);
     await insertStatehouseRoster(testDatabase.db);
-    outDirectory = await buildFixtureSite(webDatabaseUrl);
+    outDirectory = await buildFixtureSite(webDatabaseUrl, { isDigestSignupOpen: true });
     outboxDirectory = await mkdtemp(join(tmpdir(), 'just-us-outbox-'));
     site = await readBuiltSite(join(outDirectory, 'client'));
+    const methodology = await readFile(join(outDirectory, 'client/methodology/index.html'), 'utf8');
+    expect(methodology).toContain('What happens to your email address');
+    expect(methodology).not.toContain('not available yet');
     const config = JSON.parse(
       await readFile(join(WEB_PACKAGE_ROOT, '.htmlvalidate.json'), 'utf8'),
     ) as ConfigData;
@@ -490,8 +493,8 @@ describe('the digest sign-up on the built server (M4-01)', () => {
         await page.getByRole('heading', { name: 'You will get the email digest' }).waitFor();
         await page.goto(`${PUBLIC_ORIGIN}${linkIn(mail, '/unsubscribe/')}`);
         await expectUsable('unsubscribe');
-        await page.getByRole('button', { name: 'Stop all email' }).click();
-        await page.getByRole('heading', { name: 'You will get no more email from us' }).waitFor();
+        await page.getByRole('button', { name: 'Stop the digest' }).click();
+        await page.getByRole('heading', { name: 'You will get no more digests from us' }).waitFor();
         expect(await testDatabase.db.select().from(subscribers)).toMatchObject([
           { status: 'unsubscribed' },
         ]);

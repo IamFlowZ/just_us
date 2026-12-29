@@ -188,6 +188,20 @@ describe('just-us-smoke S15: the access log', { timeout: 60_000 }, () => {
     expect(runSmoke({})).toContain('PASS  web journal holds no text from the probes');
   });
 
+  it('expects /subscribe to be not found while the release says the digest is not available (M4-01)', () => {
+    expect(runSmoke({})).toContain('PASS  GET /subscribe: 404 while sign-up is closed');
+    const methodology = join(siteDirectory, 'client', 'methodology');
+    mkdirSync(methodology);
+    writeFileSync(join(methodology, 'index.html'), '<h2 id="email-digest">x</h2>');
+    try {
+      expect(runSmoke({})).toMatch(
+        /FAIL {2}GET \/subscribe: status 404.*open in this release: true/,
+      );
+    } finally {
+      rmSync(methodology, { recursive: true });
+    }
+  });
+
   it('fails when the log did not grow: an unwritten log would pass every privacy check', () => {
     expect(runSmoke({ loggedLine: null })).toContain(
       'FAIL  access log did not grow (1 to 1 lines)',

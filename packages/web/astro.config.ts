@@ -3,6 +3,11 @@ import vue from '@astrojs/vue';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import { defaultServerConditions, type Plugin } from 'vite';
+import {
+  DIGEST_SIGNUP_INVALID_CODE,
+  DIGEST_SIGNUP_VARIABLE,
+  resolveDigestSignup,
+} from './src/server/digest-signup-switch.js';
 import { LOOKUP_REQUEST_BODY_LIMIT_BYTES } from './src/server/lookup/lookup-request-body-limit';
 import {
   describeSiteOriginProblem,
@@ -62,6 +67,15 @@ function siteSettingsFromEnvironment(): SiteConfiguration {
   return resolution.configuration;
 }
 
+/** DIGEST_SIGNUP_OPEN (M4-01): unset means closed. */
+function digestSignupFromEnvironment(): boolean {
+  const resolution = resolveDigestSignup(process.env[DIGEST_SIGNUP_VARIABLE]);
+  if (resolution.kind === 'invalid') {
+    throw new Error(`${DIGEST_SIGNUP_INVALID_CODE}: ${resolution.problem}`);
+  }
+  return resolution.isOpen;
+}
+
 const siteSettings = siteSettingsFromEnvironment();
 
 export default defineConfig({
@@ -95,6 +109,7 @@ export default defineConfig({
   // No sessions: the site has no accounts and sets no cookies (magic links only, M4).
   session: false,
   vite: {
+    define: { __DIGEST_SIGNUP_OPEN__: JSON.stringify(digestSignupFromEnvironment()) },
     plugins: [tailwindcss(), workspaceSourcesOnServer()],
   },
 });

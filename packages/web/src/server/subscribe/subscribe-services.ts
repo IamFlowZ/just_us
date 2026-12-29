@@ -15,6 +15,7 @@ import {
   type Logger,
   systemClock,
 } from '@just-us/shared';
+import { isDigestSignupOpen } from '../digest-signup-switch.js';
 import { type ClientRateLimiter, createClientRateLimiter } from '../lookup/client-rate-limiter.js';
 import { loadMailEnvironment, type MailEnvironment } from '../mail-environment.js';
 import { writeSubscriberPoolError } from '../postmark-webhook/webhook-log.js';
@@ -40,6 +41,8 @@ export interface SubscribeServices {
   readonly logger: Logger;
   readonly clock: Pick<Clock, 'now'>;
   readonly rateLimiter: ClientRateLimiter;
+  /** DIGEST_SIGNUP_OPEN of this release. Closed: no form, and /subscribe is not found. The link pages ignore it. */
+  readonly isSignupOpen: boolean;
   /** Null: mail is off, so there is no form and the routes answer 503. */
   readonly mail: SubscribeMailServices | null;
 }
@@ -95,6 +98,7 @@ export function createSubscribeServices(
   return Object.freeze({
     logger,
     clock: systemClock,
+    isSignupOpen: isDigestSignupOpen(),
     rateLimiter: createClientRateLimiter({
       policy: SUBSCRIBE_SETTINGS.perClientRateLimit,
       maxTrackedClients: SUBSCRIBE_SETTINGS.maxTrackedClients,
@@ -114,11 +118,13 @@ export function getSubscribeServices(siteOrigin: string): SubscribeServices {
   return services;
 }
 
-/** The hidden field for these districts, or null when mail is off and the form is not shown. */
+/** The hidden field for these districts, or null when sign-up is closed or mail is off and the form is not shown. */
 export function offerSubscription(
-  { mail }: SubscribeServices,
+  { mail, isSignupOpen }: Pick<SubscribeServices, 'mail' | 'isSignupOpen'>,
   selection: DistrictSelection,
   now: number,
 ): string | null {
-  return mail === null ? null : signDistrictSelection(selection, mail.formSecret, now);
+  return mail === null || !isSignupOpen
+    ? null
+    : signDistrictSelection(selection, mail.formSecret, now);
 }

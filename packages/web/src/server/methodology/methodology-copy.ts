@@ -86,9 +86,13 @@ export const NO_COOKIES_SENTENCE =
 export const PAGE_COUNT_SENTENCES =
   'Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details or which pages one person viewed. It also counts which websites send people here, when a browser shares that.';
 
-/** The no-accounts claim (T4), as it reads since the email digest (M4-01 §7.3). */
+/** The no-accounts claim (T4) while readers can sign up for the email digest (M4-01 §7.3). */
 export const NO_ACCOUNTS_SENTENCE =
   'There are no accounts. We do not ask for your name. We ask for your email address only if you want our email digest.';
+
+/** The same claim while sign-up is closed (DIGEST_SIGNUP_OPEN, digest-signup-switch.ts). */
+export const NO_SIGNUP_YET_SENTENCES =
+  'There are no accounts. We do not ask for your name or your email address. An email digest is planned but is not available yet.';
 
 /** How long Postmark keeps a message and its events, by default and for us (M4-02 research §2). */
 export const POSTMARK_RETENTION_DAYS = 45;
@@ -140,7 +144,17 @@ export const SUBSCRIBE_LOG_DISCLOSURE = {
   durationMs: 'when',
 } as const satisfies Readonly<Record<SubscribeLogKey, string>>;
 
-export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
+/**
+ * The page's sections. While sign-up is closed there is no section about email addresses, and the privacy section
+ * says the digest is not available yet. Pure.
+ */
+export function methodologySections(isSignupOpen: boolean): readonly MethodologySection[] {
+  return listSections(isSignupOpen ? NO_ACCOUNTS_SENTENCE : NO_SIGNUP_YET_SENTENCES).filter(
+    ({ id }) => isSignupOpen || id !== 'email-digest',
+  );
+}
+
+const listSections = (accountsStatement: string): readonly MethodologySection[] => [
   {
     id: 'what-this-site-shows',
     heading: 'What this site shows',
@@ -240,7 +254,7 @@ export const METHODOLOGY_SECTIONS: readonly MethodologySection[] = [
         "We do not save your IP address. To stop one computer from sending too many lookups, our server keeps a short count in its memory. The count is labeled with a scrambled code, not your address or your IP address. Ten minutes after your last lookup, the count no longer applies. It is removed at the next lookup by anyone, or when the server restarts. It never leaves the server's memory.",
       ),
       paragraph(PAGE_COUNT_SENTENCES),
-      paragraph(NO_ACCOUNTS_SENTENCE),
+      paragraph(accountsStatement),
       paragraph(`${NO_COOKIES_SENTENCE} Every page works without JavaScript.`),
     ],
   },

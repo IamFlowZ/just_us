@@ -34,7 +34,10 @@ export const VISITOR_ADDRESS = '203.0.113.30';
 const LISTENING_LINE = /Server listening on/;
 
 /** Builds the site with the fixture services into its own directory, which the caller removes. */
-export async function buildFixtureSite(webDatabaseUrl: string): Promise<string> {
+export async function buildFixtureSite(
+  webDatabaseUrl: string,
+  { isDigestSignupOpen = false }: { readonly isDigestSignupOpen?: boolean } = {},
+): Promise<string> {
   await mkdir(INTEGRATION_BUILDS_DIRECTORY, { recursive: true });
   const outDirectory = await mkdtemp(join(INTEGRATION_BUILDS_DIRECTORY, 'lookup-'));
   await execFileAsync(
@@ -49,6 +52,7 @@ export async function buildFixtureSite(webDatabaseUrl: string): Promise<string> 
         ASTRO_TELEMETRY_DISABLED: '1',
         WEB_DATABASE_URL: webDatabaseUrl,
         SITE_ORIGIN: PUBLIC_ORIGIN,
+        ...(isDigestSignupOpen ? { DIGEST_SIGNUP_OPEN: 'true' } : {}),
       },
     },
   );

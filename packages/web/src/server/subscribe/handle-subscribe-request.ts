@@ -31,6 +31,9 @@ async function decideOutcome(
   services: SubscribeServices,
   { request, clientAddress }: SubscribeRequestInput,
 ): Promise<SubscribeOutcome> {
+  if (!services.isSignupOpen) {
+    return { kind: 'signup-closed' };
+  }
   const read = await readFormRequest(request, SUBSCRIBE_SETTINGS.requestBodyLimitBytes);
   if (read.kind !== 'form') {
     return read;

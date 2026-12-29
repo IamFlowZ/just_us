@@ -142,7 +142,7 @@ source: packages/web/src/components/lookup/lookup-form-validation.ts
 - **Expect:** Status 404 for the page in devtools, a link that leads home, and these words:
 
 ```expect
-source: packages/web/src/pages/404.astro
+source: packages/web/src/server/not-found-copy.ts
 - We could not find that page
 - The address may be mistyped, or the page may have moved.
 - Go to the home page
@@ -785,7 +785,9 @@ source: packages/web/src/server/vote-page/official-record-link.ts
 - **Do:** Open `/methodology`. Use each link under "Sections on this page". Read what it says about addresses and
   compare it with what you see in steps 2.1, 8.1, 8.2 and 8.3. What it says about counting page views cannot be seen
   from a browser; see "What only a test can show" at the end of section 8.
-- **Expect:** Eight sections in this order, and each link jumps to its section. Every sentence is true of the site you
+- **Expect:** Eight sections in this order, and each link jumps to its section. While the digest sign-up is closed
+  (`DIGEST_SIGNUP_OPEN` in the server's `host.env` is not `true`), there are seven: "What happens to your email
+  address" is missing, and the last sentence below about accounts replaces the other one. Every sentence is true of the site you
   are testing.
 
 ```expect
@@ -802,6 +804,8 @@ source: packages/web/src/server/methodology/methodology-copy.ts
 - Who runs this site
 - We never store your street address or write it in a log. …
 - There are no accounts. We do not ask for your name. We ask for your email address only if you want our email digest.
+- There are no accounts. We do not ask for your name or your email address. An email digest is planned but is not
+  available yet.
 - Our web server counts how many times each page is viewed, by day. It does not keep IP addresses, device details
   or which pages one person viewed. It also counts which websites send people here, when a browser shares that.
 - The site uses no cookies, no ads, no outside scripts or fonts, and no third-party analytics.
@@ -1141,8 +1145,9 @@ configuration in a container and searches the log: `tools/deploy/caddyfile.acces
 
 **Use only a mailbox that belongs to you or that the operator gives you.** Every request sends a real email. Never write
 the address, or a link from an email, in the results: whoever has the link can stop or start the email. This section
-needs a site where mail is set up; without mail the results page has no sign-up form, and every step is "not tested". Do
-the steps in order. You get ten sign-up requests at once, then ten an hour. One mailbox gets at most three emails to
+needs a site where mail is set up and the sign-up is open (`DIGEST_SIGNUP_OPEN=true` in the server's `host.env`, then
+`sudo just-us-site-release --force`). While it is closed, do only this: the results page of step 2.2 has no sign-up
+form, `/subscribe` is the not-found page of step 1.5, and every other step is "not tested". Do the steps in order. You get ten sign-up requests at once, then ten an hour. One mailbox gets at most three emails to
 confirm in 24 hours.
 
 ### 9.1 The sign-up form
@@ -1201,7 +1206,8 @@ source: packages/mail/src/messages/confirm-message.ts
 - If that was you, open this link and press the button:
 - The link works once, for <hours> hours.
 - If it was not you, you can ignore this email. Nothing changes unless you confirm.
-- To get no more email from us, open this link:
+- To get no more digests from us, open this link:
+- If someone enters this address in our form again, we will send one link to confirm, at most once a week.
 ```
 
 - **Record:** Pass or fail, how long the email took, and whether it went to the spam folder.
@@ -1244,16 +1250,18 @@ source: packages/web/src/server/subscribe/subscribe-copy.ts
 
 - **Do:** Open the second link in the email and press the button. Then open the link and press the button once more.
   Then open the first link of the same email and press its button.
-- **Expect:** You never have to log in. The page below comes both times. The used first link does not start the email
+- **Expect:** You never have to log in. The page below comes both times. After it, the same mailbox gets one email to
+  confirm in seven days, however often someone asks. The used first link does not start the email
   again: it shows the page of step 9.5.
 
 ```expect
 source: packages/web/src/server/subscribe/subscribe-copy.ts
 - Stop the email digest
-- Press the button to stop all email from us.
-- Stop all email
-- You will get no more email from us
-- We stopped the email digest. An email that was already on its way may still arrive.
+- Press the button to stop the email digest.
+- Stop the digest
+- You will get no more digests from us
+- If someone enters this address in our form again, we will send one link to confirm, at most once a week. An email that
+  was already on its way may still arrive.
 ```
 
 - **Record:** Pass or fail.

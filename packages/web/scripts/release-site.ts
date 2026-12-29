@@ -27,6 +27,7 @@ import {
 } from '@just-us/shared';
 import { z } from 'zod';
 import { createBuildDatabase } from '../src/server/build-database.js';
+import { DIGEST_SIGNUP_VARIABLE } from '../src/server/digest-signup-switch.js';
 import { ReleaseBuildFailedError, ReleaseSanityError } from '../src/server/errors.js';
 import { siteConfiguration } from '../src/server/site-configuration.js';
 import { UNSET_SITE_ORIGIN } from '../src/server/site-origin.js';
@@ -312,6 +313,8 @@ const BUILD_ENVIRONMENT_VARIABLES = [
   'NODE_OPTIONS',
   'WEB_DATABASE_URL',
   'LOG_LEVEL',
+  // M4-01: whether this release offers the digest sign-up.
+  DIGEST_SIGNUP_VARIABLE,
 ] as const;
 
 /** `astro build --outDir <abs>` as a child process; its output streams to this process's own. */

@@ -4,6 +4,8 @@ import { WebSubscriberDatabaseUnavailableError } from '../errors.js';
 import type { FormRequestRefusal } from '../forms/read-form-request.js';
 
 export type SubscribeOutcome =
+  /** DIGEST_SIGNUP_OPEN is off in this release: nothing of the request is read. */
+  | { readonly kind: 'signup-closed' }
   | { readonly kind: FormRequestRefusal }
   /** A mail is on its way. */
   | { readonly kind: 'accepted' }

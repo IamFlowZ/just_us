@@ -69,6 +69,8 @@ services:
     environment:
       SITE_ORIGIN: "${SITE_ORIGIN:?site origin}"
       JUST_US_SITE_ROOT: /app/site
+      # Read by the site build only (M4-01): the release holds the value, so the web container needs none.
+      DIGEST_SIGNUP_OPEN: "${DIGEST_SIGNUP_OPEN:-}"
       NODE_OPTIONS: --max-old-space-size=1024
     volumes:
       - "${JUST_US_SITE_DIR:-/srv/just-us/site}:/app/site"

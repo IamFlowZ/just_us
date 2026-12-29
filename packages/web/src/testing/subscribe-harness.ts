@@ -43,6 +43,7 @@ export function createSubscribeHarness(
     readonly database?: () => Promise<DatabaseExecutor>;
     readonly liftSuppression?: (email: EmailAddress) => Promise<void>;
     readonly isMailOn?: boolean;
+    readonly isSignupOpen?: boolean;
   } = {},
 ): SubscribeHarness {
   const lines: string[] = [];
@@ -55,6 +56,7 @@ export function createSubscribeHarness(
         destination: { write: (line: string): void => void lines.push(line) },
       }),
       clock: { now: () => SUBSCRIBE_NOW },
+      isSignupOpen: options.isSignupOpen ?? true,
       rateLimiter: createClientRateLimiter({
         policy: SUBSCRIBE_SETTINGS.perClientRateLimit,
         maxTrackedClients: SUBSCRIBE_SETTINGS.maxTrackedClients,

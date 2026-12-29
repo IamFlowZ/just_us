@@ -87,7 +87,7 @@ describe('planLinkResponse', () => {
     ['unsubscribe', { kind: 'button' }, 200, 'Stop the email digest'],
     ['confirm', { kind: 'confirmed' }, 200, 'You will get the email digest'],
     ['confirm', { kind: 'link-not-valid' }, 410, 'This link does not work'],
-    ['unsubscribe', { kind: 'unsubscribed' }, 200, 'You will get no more email from us'],
+    ['unsubscribe', { kind: 'unsubscribed' }, 200, 'You will get no more digests from us'],
     ['unsubscribe', { kind: 'not-found' }, 404, 'This link does not work'],
     ['confirm', { kind: 'method-not-allowed' }, 405, 'Use the link in your email'],
     ['confirm', { kind: 'mail-off' }, 503, 'We could not confirm right now'],
