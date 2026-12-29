@@ -25,19 +25,25 @@ describe('the purge: boundaries', () => {
       createdAt: new Date(SEVEN_DAYS_AGO - 1),
       ...values,
     });
-  const token = async (subscriberId: string, expiresAt: Date): Promise<void> => {
+  const token = async (
+    subscriberId: string,
+    expiresAt: Date,
+    createdAt = new Date(SEVEN_DAYS_AGO - 1),
+  ): Promise<void> => {
     await testDatabase.db.insert(magicLinkTokens).values({
       subscriberId,
       tokenHash: randomUUID(),
       purpose: 'manage',
       expiresAt,
+      createdAt,
     });
   };
 
   it('deletes only never-confirmed rows older than seven days, and only once', async () => {
     const stale = await unconfirmed();
-    const staleUnsubscribed = await unconfirmed({ status: 'unsubscribed' });
     const kept = [
+      // Stopped before confirming: the row is what limits later confirm mails (M4-01).
+      await unconfirmed({ status: 'unsubscribed' }),
       await unconfirmed({ createdAt: new Date(SEVEN_DAYS_AGO) }),
       await unconfirmed({ status: 'bounced' }),
       await unconfirmed({ status: 'complained' }),
@@ -46,16 +52,18 @@ describe('the purge: boundaries', () => {
     ];
     const withLiveToken = await unconfirmed();
     await token(withLiveToken, new Date(NOW.getTime() + 1));
-    const expiredOfKept = kept[4] ?? '';
+    const expiredOfKept = kept[5] ?? '';
     await token(expiredOfKept, new Date(NOW.getTime() - 1));
     await token(expiredOfKept, NOW);
+    // Expired, but the weekly cap still counts it.
+    await token(expiredOfKept, new Date(NOW.getTime() - 1), new Date(SEVEN_DAYS_AGO));
 
     expect(await purgeSubscribers(testDatabase.db, NOW)).toEqual({
-      subscribersDeleted: 2,
+      subscribersDeleted: 1,
       tokensDeleted: 1,
     });
     const remaining = await ids();
-    expect([stale, staleUnsubscribed].filter((id) => remaining.has(id))).toEqual([]);
+    expect(remaining.has(stale)).toBe(false);
     expect(remaining).toEqual(new Set([...kept, withLiveToken]));
     expect(await purgeSubscribers(testDatabase.db, NOW)).toEqual({
       subscribersDeleted: 0,

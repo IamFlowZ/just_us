@@ -3,6 +3,7 @@ import {
   type DatabaseExecutor,
   magicLinkTokens,
   markRowsRemoved,
+  notRemoved,
   subscriberDistricts,
   subscribers,
   upsertByNaturalKey,
@@ -38,7 +39,29 @@ async function replaceDistricts(
   });
 }
 
-/** Single use, and safe to press twice. Throws SubscriberStoreError. */
+/**
+ * Whether a used link's request is what the subscriber has now. It is for the link that was confirmed, so pressing
+ * it twice is safe. It is not for a link with other districts, which this confirmation made useless (tester D4).
+ */
+async function hasDistricts(
+  transaction: DatabaseExecutor,
+  subscriberId: string,
+  districtIds: readonly string[] | null,
+): Promise<boolean> {
+  const live = await transaction
+    .select({ districtId: subscriberDistricts.districtId })
+    .from(subscriberDistricts)
+    .where(
+      and(eq(subscriberDistricts.subscriberId, subscriberId), notRemoved(subscriberDistricts)),
+    );
+  const wanted = new Set(districtIds);
+  return live.length === wanted.size && live.every(({ districtId }) => wanted.has(districtId));
+}
+
+/**
+ * Single use, and safe to press twice. The districts are those of the link that is pressed, whether or not a newer
+ * link exists; every other link of the subscriber stops working. Throws SubscriberStoreError.
+ */
 export function confirmSubscription(
   db: DatabaseExecutor,
   { token, now }: { readonly token: LinkToken; readonly now: Date },
@@ -84,7 +107,10 @@ export function confirmSubscription(
         return 'link-not-valid';
       }
       if (link.usedAt !== null) {
-        return subscriber.status === 'active' ? 'already-confirmed' : 'link-not-valid';
+        return subscriber.status === 'active' &&
+          (await hasDistricts(transaction, found.subscriberId, link.districtIds))
+          ? 'already-confirmed'
+          : 'link-not-valid';
       }
       const status = nextSubscriberStatus(subscriber, 'confirmed', now);
       if (status === null || link.expiresAt.getTime() <= now.getTime()) {

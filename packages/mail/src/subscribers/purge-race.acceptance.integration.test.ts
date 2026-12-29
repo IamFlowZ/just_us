@@ -60,7 +60,7 @@ describe('the purge and a new request for a stale pending row', () => {
         const waiting = await testDatabase.pool.query(
           `select 1 from pg_stat_activity
             where datname = current_database() and wait_event_type = 'Lock'
-              and query ilike 'delete from "subscribers"%'`,
+              and query ilike '%from "subscribers"%'`,
         );
         expect(waiting.rowCount).toBe(1);
       });

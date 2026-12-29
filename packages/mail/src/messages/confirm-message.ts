@@ -21,7 +21,9 @@ const WHY_THIS_MAIL =
 const HOW_TO_CONFIRM = 'If that was you, open this link and press the button:';
 const LINK_LIFETIME = `The link works once, for ${CONFIRM_LINK_LIFETIME_HOURS} hours.`;
 const NOT_YOU = 'If it was not you, you can ignore this email. Nothing changes unless you confirm.';
-const HOW_TO_STOP = 'To get no more email from us, open this link:';
+const HOW_TO_STOP = 'To get no more digests from us, open this link:';
+const AFTER_A_STOP =
+  'If someone enters this address in our form again, we will send one link to confirm, at most once a week.';
 
 const HTML_ENTITIES: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -50,14 +52,14 @@ export function buildConfirmMessage({
     WHY_THIS_MAIL,
     `${HOW_TO_CONFIRM}\n${confirmUrl.href}`,
     `${LINK_LIFETIME}\n${NOT_YOU}`,
-    `${HOW_TO_STOP}\n${unsubscribeUrl.href}`,
+    `${HOW_TO_STOP}\n${unsubscribeUrl.href}\n${AFTER_A_STOP}`,
     signature,
   ].join('\n\n');
   const htmlParagraphs = [
     escapeHtml(WHY_THIS_MAIL),
     `${escapeHtml(HOW_TO_CONFIRM)}<br>${htmlLink(confirmUrl)}`,
     `${escapeHtml(LINK_LIFETIME)}<br>${escapeHtml(NOT_YOU)}`,
-    `${escapeHtml(HOW_TO_STOP)}<br>${htmlLink(unsubscribeUrl)}`,
+    `${escapeHtml(HOW_TO_STOP)}<br>${htmlLink(unsubscribeUrl)}<br>${escapeHtml(AFTER_A_STOP)}`,
     escapeHtml(signature),
   ].map((paragraph) => `<p>${paragraph}</p>`);
   const htmlBody = [

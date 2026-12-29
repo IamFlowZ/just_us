@@ -36,8 +36,9 @@ ${CONFIRM_URL}
 The link works once, for 24 hours.
 If it was not you, you can ignore this email. Nothing changes unless you confirm.
 
-To get no more email from us, open this link:
+To get no more digests from us, open this link:
 ${UNSUBSCRIBE_URL}
+If someone enters this address in our form again, we will send one link to confirm, at most once a week.
 
 just us, https://site.example.invalid
 `);

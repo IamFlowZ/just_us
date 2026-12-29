@@ -8,7 +8,10 @@ import { nextSubscriberStatus } from './subscriber-transition.js';
 
 export type UnsubscribeOutcome = 'unsubscribed' | 'already-stopped' | 'not-found';
 
-/** The token never expires and works again and again. Throws SubscriberStoreError. */
+/**
+ * The token never expires and works again and again. Every press, in any status, ends the confirm links that still
+ * work, so nothing sent before it can start the email again (tester D3). Throws SubscriberStoreError.
+ */
 export function unsubscribe(
   db: DatabaseExecutor,
   { token, now }: { readonly token: LinkToken; readonly now: Date },
@@ -20,6 +23,7 @@ export function unsubscribe(
           id: subscribers.id,
           status: subscribers.status,
           confirmedAt: subscribers.confirmedAt,
+          unsubscribedAt: subscribers.unsubscribedAt,
           suppressionReason: subscribers.suppressionReason,
           suppressedAt: subscribers.suppressedAt,
         })
@@ -29,15 +33,22 @@ export function unsubscribe(
       if (current === undefined) {
         return 'not-found';
       }
+      await retireConfirmTokens(transaction, current.id, now);
       const status = nextSubscriberStatus(current, 'unsubscribed-by-link', now);
       if (status === null) {
+        // A bounced row keeps its status, but the stop counts: it limits later confirm mails.
+        if (current.status === 'bounced' && current.unsubscribedAt === null) {
+          await transaction
+            .update(subscribers)
+            .set({ unsubscribedAt: now, updatedAt: now })
+            .where(eq(subscribers.id, current.id));
+        }
         return 'already-stopped';
       }
       await transaction
         .update(subscribers)
         .set({ status, unsubscribedAt: now, updatedAt: now })
         .where(eq(subscribers.id, current.id));
-      await retireConfirmTokens(transaction, current.id, now);
       return 'unsubscribed';
     }),
   );

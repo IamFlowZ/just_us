@@ -10,12 +10,13 @@ import {
   withTransaction,
 } from '@just-us/db';
 import { createSecret } from '@just-us/shared';
-import { and, count, eq, gt } from 'drizzle-orm';
+import { and, count, eq, gt, sql } from 'drizzle-orm';
 import type { EmailAddress } from '../email-address.js';
 import {
   CONFIRM_LINK_LIFETIME_MS,
   MAX_CONFIRM_EMAILS_PER_RECIPIENT,
   MAX_CONFIRM_EMAILS_PER_SERVICE,
+  STOPPED_RECIPIENT_WINDOW_MS,
 } from '../mail-settings.js';
 import type { UnsubscribeToken } from '../sender/sender.js';
 import {
@@ -58,7 +59,13 @@ interface LockedSubscriber {
   readonly email: string;
   readonly status: SubscriberStatus;
   readonly unsubscribeToken: string;
+  readonly unsubscribedAt: Date | null;
 }
+
+/** pg_advisory_xact_lock key: requests take turns, so the service cap cannot be overrun by requests at once. */
+const SUBSCRIPTION_REQUEST_LOCK_KEY = 726_020_401;
+/** One confirm mail to someone who stopped, per STOPPED_RECIPIENT_WINDOW_MS. */
+const MAX_CONFIRM_EMAILS_AFTER_STOP = 1;
 
 /** The purge can delete the row between our insert and our lock. A second attempt inserts it again. */
 const MAX_ATTEMPTS = 2;
@@ -106,11 +113,31 @@ async function ensureLockedSubscriber(
       email: subscribers.email,
       status: subscribers.status,
       unsubscribeToken: subscribers.unsubscribeToken,
+      unsubscribedAt: subscribers.unsubscribedAt,
     })
     .from(subscribers)
     .where(subscriberEmailIs(email))
     .for('update');
   return locked;
+}
+
+/**
+ * True when this address may get no further confirm mail now. Someone who stopped, whatever happened to the row
+ * since (a stopped address can bounce), gets one a week, as the stop page promises; links from before the stop
+ * do not count, because they answered other requests. Everyone else gets three a day.
+ */
+async function isRecipientCapped(
+  transaction: DatabaseExecutor,
+  { id, status, unsubscribedAt }: LockedSubscriber,
+  now: Date,
+): Promise<boolean> {
+  if (status !== 'unsubscribed' && unsubscribedAt === null) {
+    const dayAgo = new Date(now.getTime() - CONFIRM_LINK_LIFETIME_MS);
+    return (await countConfirmTokens(transaction, dayAgo, id)) >= MAX_CONFIRM_EMAILS_PER_RECIPIENT;
+  }
+  const weekAgo = now.getTime() - STOPPED_RECIPIENT_WINDOW_MS;
+  const since = new Date(Math.max(weekAgo, unsubscribedAt?.getTime() ?? weekAgo));
+  return (await countConfirmTokens(transaction, since, id)) >= MAX_CONFIRM_EMAILS_AFTER_STOP;
 }
 
 /** One transaction. Null: the purge won the race for the row and nothing was written. */
@@ -120,6 +147,8 @@ function attemptRequest(
 ): Promise<SubscriptionRequestOutcome | null> {
   const windowStart = new Date(now.getTime() - CONFIRM_LINK_LIFETIME_MS);
   return withTransaction(db, async (transaction): Promise<SubscriptionRequestOutcome | null> => {
+    // Held until the commit: the next request counts this one's token. Always taken before a row is locked.
+    await transaction.execute(sql`select pg_advisory_xact_lock(${SUBSCRIPTION_REQUEST_LOCK_KEY})`);
     // First, so that this refusal says nothing about the address.
     if ((await countConfirmTokens(transaction, windowStart)) >= MAX_CONFIRM_EMAILS_PER_SERVICE) {
       return { kind: 'service-capped' };
@@ -132,8 +161,7 @@ function attemptRequest(
     if (subscriber.status === 'complained') {
       return { kind: 'complained' };
     }
-    const recent = await countConfirmTokens(transaction, windowStart, subscriber.id);
-    if (recent >= MAX_CONFIRM_EMAILS_PER_RECIPIENT) {
+    if (await isRecipientCapped(transaction, subscriber, now)) {
       return { kind: 'recipient-capped' };
     }
     const confirmToken = createLinkToken();
