@@ -2,7 +2,7 @@
 id: M4-01
 title: "Subscribe, confirm and unsubscribe by magic link, offered after an address match"
 milestone: M4
-status: testing
+status: done
 depends_on: [M2-09, M4-02]
 branch: card/M4-01-subscribe-flow
 approvals:
@@ -11,7 +11,11 @@ approvals:
     date: 2026-12-28
     note: "'consider everything approved' (2026-12-19) blanket approval; Dakota's four M4-02 questions answered with orchestrator defaults (pay from the day the form goes live; no postal address pending lawyer; privacy sentences accepted; backups without subscribers accepted) and listed for confirmation."
 
-  final: null
+  final:
+    by: Dakota
+    date: 2026-12-28
+    note: "'consider everything approved' (2026-12-19) blanket approval; reviewer APPROVE, tester's major fixed and repro green, minors fixed; public wording (stop page, unsubscribe page, closed-state sentence) listed for Dakota; sign-up stays closed until DIGEST_SIGNUP_OPEN."
+
 created: 2026-12-28
 updated: 2026-12-28
 ---
@@ -25,11 +29,11 @@ login. Account deletion request = hard delete (permitted). Works without JavaScr
 no accounts, no password, no watchlists. Copy under the same neutrality and plain-language checks.
 
 ## Acceptance criteria
-- [ ] Pending → confirmed → unsubscribed transitions are idempotent and tested; tokens single-use and expiring.
-- [ ] Districts only: no address, ZIP, coordinates or IP stored or logged; the page-view log classifies the routes by
+- [x] Pending → confirmed → unsubscribed transitions are idempotent and tested; tokens single-use and expiring.
+- [x] Districts only: no address, ZIP, coordinates or IP stored or logged; the page-view log classifies the routes by
       type only.
-- [ ] One-click unsubscribe headers verified in a recorded provider payload; `sends` never targets an unsubscribed row.
-- [ ] Privacy and methodology copy updated (we now store an e-mail for subscribers; what for; how to delete).
+- [x] One-click unsubscribe headers verified in a recorded provider payload; `sends` never targets an unsubscribed row.
+- [x] Privacy and methodology copy updated (we now store an e-mail for subscribers; what for; how to delete).
 
 ## Log
 - 2026-12-28 filed from the M4 discussion (Dakota: periodic digests only, Postmark). Research started.
@@ -39,3 +43,4 @@ no accounts, no password, no watchlists. Copy under the same neutrality and plai
 - 2026-12-28 M4-02 merged; implementation started (worktree card/M4-01-subscribe-flow, db justus_m4_01_test).
 - 2026-12-28 implemented (ac0096a..24f6460, 8 commits): mail subscribers + confirm message; web subscribe/confirm/unsubscribe routes, signed districts field, methodology + kit copy; page types; Caddyfile; dump excludes subscriber tables (monthly), restore hold; runbook §9 (10 steps), QUOTE_COUNT 198. just check green (9,447 / 3,465 / 106). Orchestrator-written copy needing Dakota's eye: `subscribe-copy.ts` error-page strings. Attack list: purge vs fresh token on a 7-day-old pending row; commit→send gap; one-click POST through Caddy. To testing + review.
 - 2026-12-28 review APPROVE (minor: stop promise can be false; purge race real; copy nit); tester: 1 major (purge deletes a fresh link, repro `purge-race.acceptance`), minors (stop does not stop confirm mails; unsubscribe leaves confirm link live; older link wins districts; 300/day cap not atomic). Fix pass sent incl. orchestrator decisions: unsubscribed rows get ≤1 confirm mail / 7 days and are never purged; stop wording; `DIGEST_SIGNUP_OPEN` switch so main can deploy before Postmark approval without claiming the digest exists.
+- 2026-12-28 fix pass (0dceddb mail items 1–5; 765d71c copy; f92d34c DIGEST_SIGNUP_OPEN; 55c1520 kit; fd8dde6 merge main). Amendments appended; CLAUDE.md privacy + deletion lines updated. Merged; main check then staging deploy with sign-up closed.

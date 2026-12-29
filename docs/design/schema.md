@@ -28,7 +28,8 @@ Status: **proposal, awaiting review.** Written as annotated DDL; the Drizzle sch
    `terms`, and `subscriber_districts` carry `removed_at timestamptz` (M1-10); a reappearing row is
    restored, not re-created. Readers filter with `notRemoved(table)` for every removable table on the
    join path, so a row under a removed parent is hidden too. Permitted hard deletes: expired magic-link
-   tokens, account-deletion requests, test databases.
+   tokens, subscribers who never confirmed (after 7 days; stopped ones are kept, M4-01), account-deletion
+   requests, test databases, raw access-log files once folded (M2-25).
 7. **Privacy by schema.** Subscribers link to district rows. There is no column for address, ZIP,
    coordinates, or IP. If a field for those is ever proposed it needs its own card and consent copy.
 

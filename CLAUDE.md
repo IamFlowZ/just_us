@@ -21,8 +21,9 @@ state representative) and email a digest. Public pages per legislator, bill, and
   convenes; Apr 29 2027 adjournment deadline (budget session).
 - **Out of scope for MVP:** SMS, native app, user accounts (magic links only), other states, committee
   votes, contact-your-legislator, election tools, watchlists.
-- **Privacy:** we store resolved districts, never addresses, coordinates, ZIPs, or IPs. Never log an
-  address. The Census Geocoder is the only place an address is sent.
+- **Privacy:** we store resolved districts, never addresses, coordinates, ZIPs, or IPs; for digest subscribers an
+  email address, its districts and dates (M4-01; sign-up stays closed until `DIGEST_SIGNUP_OPEN` is set). Never log an
+  address or an email. The Census Geocoder is the only place an address is sent.
 
 ## Stack
 
@@ -118,8 +119,8 @@ the last successful watermark minus a one-day overlap. Rate limits are enforced 
 **Deletion.** Never hard-delete ingested or user data where keeping it is an option. Rows that
 vanish from a source or a set are marked `removed_at` and filtered by readers; rows that reappear are
 restored. Readers filter with `notRemoved(table)` from `@just-us/db`. Permitted hard deletes: expired
-magic-link tokens, subscribers who never confirmed (after 7 days), account-deletion requests, test databases, raw
-access-log files once folded (M2-25).
+magic-link tokens, subscribers who never confirmed (after 7 days; stopped ones are kept), account-deletion requests,
+test databases, raw access-log files once folded (M2-25).
 
 **Tests.** Colocated. `*.test.ts` = unit, no I/O, always runnable. `*.integration.test.ts` = needs
 `TEST_DATABASE_URL`, fails fast if the database is unreachable. Fixtures are recorded real responses
