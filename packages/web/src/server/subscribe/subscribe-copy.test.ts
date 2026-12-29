@@ -75,8 +75,12 @@ describe('the sign-up copy', () => {
     expect(SUBSCRIBE_COPY.confirmed.text).toBe(
       'We will email you when your legislators have votes or bill actions to list. Every email has a link to stop.',
     );
+    expect(SUBSCRIBE_COPY.stopped.title).toBe('You will get no more digests from us');
     expect(SUBSCRIBE_COPY.stopped.text).toBe(
-      'We stopped the email digest. An email that was already on its way may still arrive.',
+      'If someone enters this address in our form again, we will send one link to confirm, at most once a week. An email that was already on its way may still arrive.',
+    );
+    expect(SUBSCRIBE_COPY.useTheForm.text).toBe(
+      'To sign up, look up your address and use the form after your list of legislators.',
     );
     expect(SUBSCRIBE_COPY.linkNotValid.text).toBe(
       'The link may be more than 24 hours old, or it may have been used already. Look up your street address to ask for a new one.',

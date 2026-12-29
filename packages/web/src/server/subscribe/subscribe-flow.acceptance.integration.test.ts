@@ -11,7 +11,7 @@ import {
   subscribers,
 } from '@just-us/db';
 import { findDistrictId, useTestDatabase } from '@just-us/db/testing';
-import { parseEmailAddress, parseLinkToken } from '@just-us/mail';
+import { parseEmailAddress, parseLinkToken, purgeSubscribers } from '@just-us/mail';
 import { createFakeSender } from '@just-us/mail/testing';
 import { createSecret } from '@just-us/shared';
 import { eq } from 'drizzle-orm';
@@ -310,6 +310,31 @@ describe('the digest sign-up, handler to database (M4-01)', () => {
     expectCleanLog(built);
   });
 
+  it('eight requests at once with 299 mails sent make exactly one more', async () => {
+    const holder = await insert('holder', 'active');
+    await testDatabase.db.insert(magicLinkTokens).values(
+      Array.from({ length: 299 }, (_unused, number) => ({
+        subscriberId: holder,
+        tokenHash: `service-${number}`,
+        purpose: 'confirm' as const,
+        expiresAt: new Date(SUBSCRIBE_NOW + HOUR_MS),
+        districtIds: [...selection.districtIds],
+        districtCycle: selection.districtCycle,
+        createdAt: new Date(SUBSCRIBE_NOW - HOUR_MS),
+      })),
+    );
+    const built = harness();
+    const plans = await Promise.all(
+      Array.from({ length: 8 }, (_unused, number) =>
+        submit(built, { email: `rush-${number}@example.invalid`, districts: signed }),
+      ),
+    );
+    expect(plans.map(({ status }) => status).toSorted()).toEqual([200, ...Array(7).fill(503)]);
+    await settled(built, 1);
+    expect(await testDatabase.db.select().from(magicLinkTokens)).toHaveLength(300);
+    expect(await testDatabase.db.select().from(subscribers)).toHaveLength(2);
+  });
+
   it('one network gets ten at once, then one every six minutes; a /64 is one network', async () => {
     const built = harness();
     let clock = SUBSCRIBE_NOW;
@@ -366,20 +391,36 @@ describe('the digest sign-up, handler to database (M4-01)', () => {
     expectCleanLog(built);
   });
 
-  // The next three pin behaviour the design allows but a resident would not expect: see the hand-back.
-  it('CURRENT: after "Stop all email", anyone can still have confirm mails sent there', async () => {
+  it('after a stop, one link to confirm goes out, then none for a week', async () => {
     const built = harness();
     await submit(built, { email: EMAIL, districts: signed });
     await settled(built, 1);
     const stopped = await press(built, 'unsubscribe', linkTokens(built, 0).stop);
-    expect(JSON.stringify(stopped)).toContain('no more email from us');
-    await submit(built, { email: EMAIL, districts: signed });
+    expect(JSON.stringify(stopped)).toContain('You will get no more digests from us');
+    expect(JSON.stringify(stopped)).toContain(
+      'If someone enters this address in our form again, we will send one link to confirm, at most once a week.',
+    );
+    const askAt = (now: number) =>
+      submit(
+        { ...built, services: { ...built.services, clock: { now: () => now } } },
+        { email: EMAIL, districts: signDistrictSelection(selection, SUBSCRIBE_FORM_SECRET, now) },
+      );
+    const firstAsk = SUBSCRIBE_NOW + HOUR_MS;
+    const accepted = await askAt(firstAsk);
     await settled(built, 2);
+    for (const now of [firstAsk + 1, firstAsk + DAY_MS, firstAsk + 7 * DAY_MS - 1]) {
+      expect(await askAt(now)).toEqual(accepted);
+      await purgeSubscribers(testDatabase.db, new Date(now));
+    }
     expect(built.fakeSender.attempted).toHaveLength(2);
-    // A week later the purge forgets a never-confirmed stop altogether (row and unsubscribe link).
+    // The purge forgets neither the stop nor the mail that was counted.
+    expect(await row()).toMatchObject({ status: 'unsubscribed', confirmedAt: null });
+    await askAt(firstAsk + 7 * DAY_MS);
+    await settled(built, 3);
+    expect(built.fakeSender.attempted).toHaveLength(3);
   });
 
-  it('CURRENT: "Stop all email" from a bounced address leaves its confirm link working', async () => {
+  it('stopping from a bounced address ends its confirm link, and limits later ones', async () => {
     await insert('resident', 'bounced');
     await testDatabase.db.update(subscribers).set({ unsubscribeToken: 'u'.repeat(43) });
     const built = harness();
@@ -387,12 +428,24 @@ describe('the digest sign-up, handler to database (M4-01)', () => {
     await settled(built, 1);
     const { confirm } = linkTokens(built, 0);
     expect(await press(built, 'unsubscribe', 'u'.repeat(43))).toMatchObject({ status: 200 });
+    expect(await row()).toMatchObject({
+      status: 'bounced',
+      unsubscribedAt: new Date(SUBSCRIBE_NOW),
+    });
+    expect(await press(built, 'confirm', confirm)).toMatchObject({
+      status: 410,
+      view: { title: 'This link does not work' },
+    });
     expect((await row())?.status).toBe('bounced');
-    expect(await press(built, 'confirm', confirm)).toMatchObject({ status: 200 });
-    expect((await row())?.status).toBe('active');
+
+    const hourLater = harness({ sender: built.fakeSender }, SUBSCRIBE_NOW + HOUR_MS);
+    await submit(hourLater, { email: EMAIL, districts: signed });
+    await settled(hourLater, 1);
+    await submit(hourLater, { email: EMAIL, districts: signed });
+    expect(built.fakeSender.attempted).toHaveLength(2);
   });
 
-  it('CURRENT: a newer link pressed after an older one says success but changes no district', async () => {
+  it('an older link gives the districts it was sent for, and the newer one then says it does not work', async () => {
     const built = harness();
     await submit(built, { email: EMAIL, districts: signed });
     await settled(built, 1);
@@ -414,9 +467,15 @@ describe('the digest sign-up, handler to database (M4-01)', () => {
       status: 200,
     });
     expect(await press(built, 'confirm', linkTokens(built, 1).confirm)).toMatchObject({
-      status: 200,
+      status: 410,
     });
     const districts = await testDatabase.db.select().from(subscriberDistricts);
-    expect(districts.map((district) => district.districtId)).not.toContain(moved.districtIds[0]);
+    expect(districts.map((district) => district.districtId).toSorted()).toEqual(
+      [...selection.districtIds].toSorted(),
+    );
+    // The link that was pressed first is still fine to press twice.
+    expect(await press(built, 'confirm', linkTokens(built, 0).confirm)).toMatchObject({
+      status: 200,
+    });
   });
 });

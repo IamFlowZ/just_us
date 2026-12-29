@@ -58,7 +58,7 @@ export const SUBSCRIBE_COPY = {
   },
   useTheForm: {
     title: 'Use the sign-up form',
-    text: 'This page only accepts the sign-up form. The form comes after your list of legislators.',
+    text: 'To sign up, look up your address and use the form after your list of legislators.',
     link: LOOK_UP_AGAIN,
   },
   rateLimited: {
@@ -90,12 +90,12 @@ export const SUBSCRIBE_COPY = {
   },
   unsubscribe: {
     title: 'Stop the email digest',
-    text: 'Press the button to stop all email from us.',
-    button: 'Stop all email',
+    text: 'Press the button to stop the email digest.',
+    button: 'Stop the digest',
   },
   stopped: {
-    title: 'You will get no more email from us',
-    text: 'We stopped the email digest. An email that was already on its way may still arrive.',
+    title: 'You will get no more digests from us',
+    text: 'If someone enters this address in our form again, we will send one link to confirm, at most once a week. An email that was already on its way may still arrive.',
   },
   subscriptionNotFound: {
     title: 'This link does not work',
