@@ -6,6 +6,7 @@
 import { err, ok, type Result } from '@just-us/shared';
 import { formatCalendarDate } from '../../src/server/calendar-dates.js';
 import { FOOTNOTE_MARK } from './checkable-text.js';
+import { DIGEST_SOURCE_IDS } from './digest-answer.js';
 import { displayFigures, type MarketingFigures } from './marketing-figures.js';
 import {
   MARKETING_SOURCES,
@@ -22,6 +23,8 @@ export type TemplateProblem =
   | { readonly kind: 'unknown-source'; readonly id: string }
   | { readonly kind: 'awaiting-card'; readonly id: string; readonly card: string }
   | { readonly kind: 'reading-not-publishable'; readonly reason: string }
+  /** The text says something else about the digest sign-up than the site did at the reading. */
+  | { readonly kind: 'digest-answer-untrue'; readonly isOpenOnSite: boolean }
   /** The template still holds `{{quote}}`: a person supplies the quote or deletes the paragraph. */
   | { readonly kind: 'quote-unfilled' }
   /** `[^quote]` in a template that carries no quotes. */
@@ -104,6 +107,8 @@ function findProblems(
     return always;
   }
   const reason = readingProblem(input.figures, input.today);
+  const isOpenOnSite = input.figures.reading.digestSignupOpen;
+  const untrueDigestSource = isOpenOnSite ? DIGEST_SOURCE_IDS.closed : DIGEST_SOURCE_IDS.open;
   return [
     ...always,
     ...sourceIds.flatMap((id): readonly TemplateProblem[] => {
@@ -112,6 +117,9 @@ function findProblems(
         ? [{ kind: 'awaiting-card', id, card: evidence.card }]
         : [];
     }),
+    ...(sourceIds.includes(untrueDigestSource)
+      ? [{ kind: 'digest-answer-untrue', isOpenOnSite } as const]
+      : []),
     ...(tokens.includes(QUOTE_TOKEN) ? [{ kind: 'quote-unfilled' } as const] : []),
     ...(reason === undefined ? [] : [{ kind: 'reading-not-publishable', reason } as const]),
   ];
@@ -173,6 +181,10 @@ export function describeTemplateProblem(problem: TemplateProblem): string {
       return `[^${problem.id}] awaits ${problem.card}; pin its final wording in marketing-sources.ts`;
     case 'reading-not-publishable':
       return problem.reason;
+    case 'digest-answer-untrue':
+      return problem.isOpenOnSite
+        ? 'the text says the email digest is not available, but the site offered it at the reading; set DIGEST_SIGNUP_OPEN=true'
+        : 'the text offers the email digest, but its sign-up was closed on the site at the reading; unset DIGEST_SIGNUP_OPEN';
     case 'quote-not-allowed':
       return '[^quote] is for the press release only';
     case 'quote-unfilled':

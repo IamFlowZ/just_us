@@ -3,8 +3,11 @@
  * jobs container: the web's role has no DELETE.
  */
 import { type Database, magicLinkTokens, subscribers, withTransaction } from '@just-us/db';
-import { and, eq, gt, inArray, isNull, lt, notExists } from 'drizzle-orm';
-import { UNCONFIRMED_SUBSCRIBER_LIFETIME_MS } from '../mail-settings.js';
+import { and, asc, eq, gt, inArray, isNull, lt, notExists } from 'drizzle-orm';
+import {
+  STOPPED_RECIPIENT_WINDOW_MS,
+  UNCONFIRMED_SUBSCRIBER_LIFETIME_MS,
+} from '../mail-settings.js';
 import { withSubscriberStoreErrors } from './subscriber-store-error.js';
 
 export interface PurgeReport {
@@ -13,8 +16,12 @@ export interface PurgeReport {
 }
 
 /**
- * A bounced or complained row stays even when it was never confirmed: its reason keeps us from
- * writing to that address again. A row with a link that still works stays too.
+ * Only `pending` rows go. A stopped, bounced or complained row stays even when it was never confirmed: it
+ * keeps us from writing to that address again. A row with a link that still works stays too.
+ *
+ * Two statements, because a request can be adding a link to a row while this runs (tester D1). The first waits
+ * for that request by locking the row; the second starts afterwards, so it sees the link and spares the row. One
+ * DELETE would wait too, and then delete by what it saw before it waited.
  */
 export function purgeSubscribers(db: Database, now: Date): Promise<PurgeReport> {
   const createdBefore = new Date(now.getTime() - UNCONFIRMED_SUBSCRIBER_LIFETIME_MS);
@@ -26,20 +33,33 @@ export function purgeSubscribers(db: Database, now: Date): Promise<PurgeReport> 
         .where(
           and(eq(magicLinkTokens.subscriberId, subscribers.id), gt(magicLinkTokens.expiresAt, now)),
         );
-      const deletedSubscribers = await transaction
-        .delete(subscribers)
-        .where(
-          and(
-            isNull(subscribers.confirmedAt),
-            inArray(subscribers.status, ['pending', 'unsubscribed']),
-            lt(subscribers.createdAt, createdBefore),
-            notExists(liveToken),
-          ),
-        )
-        .returning({ id: subscribers.id });
+      const neverConfirmed = and(
+        isNull(subscribers.confirmedAt),
+        eq(subscribers.status, 'pending'),
+        lt(subscribers.createdAt, createdBefore),
+        notExists(liveToken),
+      );
+      // In id order, so that two purges cannot wait for each other. The service cap keeps the list short.
+      const candidates = await transaction
+        .select({ id: subscribers.id })
+        .from(subscribers)
+        .where(neverConfirmed)
+        .orderBy(asc(subscribers.id))
+        .for('update');
+      const candidateIds = candidates.map(({ id }) => id);
+      const deletedSubscribers =
+        candidateIds.length === 0
+          ? []
+          : await transaction
+              .delete(subscribers)
+              .where(and(inArray(subscribers.id, candidateIds), neverConfirmed))
+              .returning({ id: subscribers.id });
+      const countedNoLonger = new Date(now.getTime() - STOPPED_RECIPIENT_WINDOW_MS);
       const deletedTokens = await transaction
         .delete(magicLinkTokens)
-        .where(lt(magicLinkTokens.expiresAt, now))
+        .where(
+          and(lt(magicLinkTokens.expiresAt, now), lt(magicLinkTokens.createdAt, countedNoLonger)),
+        )
         .returning({ id: magicLinkTokens.id });
       return { subscribersDeleted: deletedSubscribers.length, tokensDeleted: deletedTokens.length };
     }),

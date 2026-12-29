@@ -36,7 +36,7 @@ One Indiana address leads to five legislators: a U.S. Representative, two U.S. S
 
 One Indiana address leads to five legislators: a U.S. Representative, two U.S. Senators, a State Senator, and a State Representative.[^five-legislators] The site does not save the address.[^address-use]
 
-The site sends the address to the U.S. Census Bureau to find the districts.[^address-use] There are no accounts and no sign-ups.[^no-accounts]
+The site sends the address to the U.S. Census Bureau to find the districts.[^address-use] There are no accounts.[^no-accounts]
 
 https://just-us.fyi[^domain]
 

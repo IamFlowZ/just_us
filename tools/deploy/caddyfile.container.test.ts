@@ -41,7 +41,7 @@ const http = require('http');
 let hits = [];
 http.createServer((req, res) => {
   if (req.url === '/__hits') { res.end(JSON.stringify(hits)); return; }
-  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null, origin: req.headers['origin'] ?? null, secFetchSite: req.headers['sec-fetch-site'] ?? null });
+  hits.push({ method: req.method, url: req.url, xff: req.headers['x-forwarded-for'] ?? null, proto: req.headers['x-forwarded-proto'] ?? null, origin: req.headers['origin'] ?? null, secFetchSite: req.headers['sec-fetch-site'] ?? null, contentType: req.headers['content-type'] ?? null, contentLength: req.headers['content-length'] ?? null });
   res.writeHead(200, { 'content-type': 'text/plain', 'content-security-policy': ${JSON.stringify(UPSTREAM_CSP)} });
   res.end('from-upstream');
 }).listen(4321, '0.0.0.0');
@@ -124,6 +124,8 @@ interface Outcome {
     proto: string | null;
     origin: string | null;
     secFetchSite: string | null;
+    contentType: string | null;
+    contentLength: string | null;
   }[];
 }
 
@@ -467,6 +469,52 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(hits[0]?.xff).not.toContain('6.6.6.6');
   });
 
+  it('the digest sign-up, confirm and unsubscribe paths reach the upstream; their neighbours do not (M4-01)', () => {
+    const before = ask([]).hits.length;
+    const token = 't'.repeat(43);
+    const proxied = [
+      { path: '/subscribe', method: 'POST', body: 'a=b' },
+      { path: '/subscribe' },
+      { path: `/subscribe/confirm/${token}` },
+      { path: `/subscribe/confirm/${token}`, method: 'POST', body: '' },
+      { path: `/unsubscribe/${token}` },
+      { path: `/unsubscribe/${token}`, method: 'POST', body: 'List-Unsubscribe=One-Click' },
+    ];
+    const { out, hits } = ask([
+      ...proxied,
+      { path: '/subscribe/other' },
+      { path: '/subscribe/confirm' },
+      { path: '/unsubscribe' },
+      { path: '/subscribers' },
+    ]);
+    expect(out.map(({ status }) => status)).toEqual([
+      200, 200, 200, 200, 200, 200, 404, 404, 404, 404,
+    ]);
+    expect(hits.slice(before).map(({ method, url }) => [method, url])).toEqual(
+      proxied.map(({ path, method }) => [method ?? 'GET', path]),
+    );
+  });
+
+  it('passes an RFC 8058 one-click POST through as sent: body, type, no Origin added (M4-01)', () => {
+    const before = ask([]).hits.length;
+    const path = `/unsubscribe/${'t'.repeat(43)}`;
+    const body = 'List-Unsubscribe=One-Click';
+    const type = 'application/x-www-form-urlencoded';
+    const { out, hits } = ask([{ path, method: 'POST', body, headers: { 'content-type': type } }]);
+    expect(out[0]?.status).toBe(200);
+    expect(out[0]?.headers['location']).toBeUndefined();
+    expect(hits.slice(before)).toMatchObject([
+      {
+        method: 'POST',
+        url: path,
+        origin: null,
+        secFetchSite: null,
+        contentType: type,
+        contentLength: String(body.length),
+      },
+    ]);
+  });
+
   it('sends the full security header set, and no Server, on every kind of response (M2-30)', () => {
     const { out } = ask([
       { path: '/' },
@@ -538,7 +586,7 @@ describe.skipIf(!available)('Caddyfile behaviour', { timeout: CALL_TIMEOUT_MS * 
     expect(out[0]?.status).toBe(503);
     expect(out[0]?.headers['retry-after']).toBe('60');
     expectSecurityHeaders('503', out[0]?.headers ?? {});
-    expect(out[0]?.body).toContain('Address lookup is restarting');
+    expect(out[0]?.body).toContain('This page is restarting');
     expect(out[1]).toMatchObject({ status: 200, body: 'HOME' });
   });
 });

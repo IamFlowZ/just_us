@@ -1,6 +1,7 @@
 /**
  * The 18 claims the marketing kit must not make (fact base §10 of M2-28), as rules over its sentences.
- * Rule 4 is reversed since the fact base was written: the code was published on 2026-12-28 (M2-34).
+ * Rule 4 is reversed since the fact base was written: the code was published on 2026-12-28 (M2-34). Rule 3
+ * allows one sentence about the email digest, which readers can ask for since M4-01.
  * Patterns cannot cover every phrasing: a reviewer still reads for legislators' names, user numbers in
  * words, and new wordings of rules 1, 7 and 11. Pure.
  */
@@ -54,6 +55,8 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
   {
     id: 3,
     claim:
+      '"Get email updates", "sign up", "subscribe", "newsletter", "alerts", or a digest date. One sentence says readers can ask for the digest, or that it is not available yet.',
+    replacedFactBaseClaim:
       '"Get email updates", "sign up", "subscribe", "alerts", or a digest date. Digest is coming only.',
     patterns: [
       /\bsign(?:ing)?[- ]?ups?\b|\bsubscri(?:be|bers?|ption)\b|\bnewsletter\b|\balerts?\b|\bemail updates\b|\bemail digest\b/i,
@@ -63,9 +66,12 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
       'Subscribe.',
       'Get email updates.',
       'The email digest starts in May.',
+      'Read the newsletter.',
+      'Get alerts.',
     ],
+    // One of the two, by DIGEST_SIGNUP_OPEN (digest-answer.ts).
     allowedSentences: [
-      'There are no accounts and no sign-ups.',
+      'Readers can ask for an email digest after they look up their legislators.',
       'An email digest is planned but is not available yet.',
     ],
   },

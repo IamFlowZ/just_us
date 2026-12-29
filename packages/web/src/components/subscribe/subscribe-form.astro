@@ -1,0 +1,90 @@
+---
+/**
+ * The digest sign-up form (M4-01 §7.2): one email field and the signed hidden districts. Used after the
+ * legislators on the lookup results, and on the 422 page with the problem. Plain HTML: no script and no
+ * island. The email address is never echoed, and nothing here knows the street address.
+ */
+import type { EmailAddressProblem } from '@just-us/mail';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { SUBSCRIBE_FORM_COPY as copy } from '@/server/subscribe/subscribe-copy';
+import { SUBSCRIBE_FIELDS } from '@/server/subscribe/subscribe-form-schema';
+import { EMAIL_DIGEST_PRIVACY_PATH, SUBSCRIBE_PATH } from '@/server/subscribe/subscribe-paths';
+
+export interface Props {
+  /** The signed districts (district-selection.ts). */
+  readonly selectionValue: string;
+  readonly problem: EmailAddressProblem | null;
+}
+
+const { selectionValue, problem } = Astro.props;
+const problemMessage = problem === null ? null : copy.problems[problem];
+const IDS = {
+  heading: 'digest-heading',
+  input: 'digest-email',
+  hint: 'digest-email-hint',
+  error: 'digest-email-error',
+  errorSummary: 'digest-error-summary',
+  errorSummaryTitle: 'digest-error-summary-title',
+} as const;
+const describedBy = problem === null ? IDS.hint : `${IDS.hint} ${IDS.error}`;
+/** An object, because Input declares no HTML attributes: Vue passes them on to its <input>.
+    No autocapitalize: browsers never capitalize an email field, and html-validate refuses it there. */
+const inputAttributes = {
+  id: IDS.input,
+  name: SUBSCRIBE_FIELDS.email,
+  type: 'email',
+  autocomplete: 'email',
+  spellcheck: 'false',
+  'aria-describedby': describedBy,
+  'aria-invalid': problem === null ? undefined : 'true',
+  required: true,
+} as const;
+/** After a 422 the summary takes focus on load, as on the address form (M2-09 §8.1). */
+const FOCUS_ON_LOAD = { autofocus: true } as const;
+---
+
+{
+  problemMessage !== null && (
+    <section
+      id={IDS.errorSummary}
+      class="mb-8 rounded-md border-2 border-destructive p-4"
+      tabindex="-1"
+      aria-labelledby={IDS.errorSummaryTitle}
+      {...FOCUS_ON_LOAD}
+    >
+      <h2 id={IDS.errorSummaryTitle} class="mb-2 text-xl font-bold">
+        {copy.errorSummaryTitle}
+      </h2>
+      <ul>
+        <li>
+          <a href={`#${IDS.input}`}>{problemMessage}</a>
+        </li>
+      </ul>
+    </section>
+  )
+}
+<section aria-labelledby={IDS.heading} class="mb-8">
+  <h2 id={IDS.heading} class="mb-3 text-2xl font-bold">{copy.heading}</h2>
+  <p class="mb-4">{copy.body}</p>
+  <form method="post" action={SUBSCRIBE_PATH} class="flex flex-col gap-4">
+    <input type="hidden" name={SUBSCRIBE_FIELDS.selection} value={selectionValue} />
+    <div class="flex flex-col gap-2">
+      <Label for={IDS.input}>{copy.label}</Label>
+      <p id={IDS.hint} class="text-muted-foreground">{copy.hint}</p>
+      {
+        problemMessage !== null && (
+          <p id={IDS.error} class="font-medium text-destructive">
+            <span>{copy.errorPrefix}</span> {problemMessage}
+          </p>
+        )
+      }
+      <Input {...inputAttributes} />
+    </div>
+    <p><a href={EMAIL_DIGEST_PRIVACY_PATH}>{copy.privacyLink}</a></p>
+    <div>
+      <Button type="submit">{copy.submit}</Button>
+    </div>
+  </form>
+</section>

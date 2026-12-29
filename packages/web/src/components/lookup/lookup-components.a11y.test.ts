@@ -16,7 +16,11 @@ import {
   toLookupPageView,
 } from '@/server/lookup/lookup-view-model';
 import { describeAxeFindings, runAxeOnHtml } from '@/testing/axe-in-jsdom';
-import { EVERY_PAGE_OUTCOME, STATEHOUSE_MATCHED_ADDRESS_TEXT } from '@/testing/lookup-test-data';
+import {
+  EVERY_PAGE_OUTCOME,
+  resolvedOutcome,
+  STATEHOUSE_MATCHED_ADDRESS_TEXT,
+} from '@/testing/lookup-test-data';
 import { renderAstroComponent } from '@/testing/render-astro';
 import LookupForm from './lookup-form.vue';
 import LookupMiss from './lookup-miss.astro';
@@ -86,6 +90,31 @@ describe('the resolved page', () => {
     expect(html).not.toContain('<astro-island');
     expect(html).not.toContain('<table');
     expect(html).toContain('Look up another address');
+  });
+
+  it('with mail on, asks for an email address after the list, and still has no script', async () => {
+    const html = await renderView(
+      toLookupPageView(
+        resolvedOutcome({ subscriptionOffer: { selectionValue: 'v1.signed' } }),
+        AS_OF,
+      ),
+    );
+    const findings = await runAxeOnHtml(html);
+    expect(findings, describeAxeFindings(findings)).toEqual([]);
+    const document = parse(html);
+    expect(
+      [...document.querySelectorAll('h2')].map((heading) => heading.textContent?.trim()),
+    ).toEqual(['In Congress', 'In the Indiana General Assembly', 'Get an email digest']);
+    const form = document.querySelector('form');
+    expect([...(form?.elements ?? [])].map((control) => control.getAttribute('name'))).toEqual([
+      'districts',
+      'email',
+      null,
+    ]);
+    expect(form?.outerHTML).not.toContain('WASHINGTON');
+    // The address stays where it was: shown once, above the list.
+    expect(html.split(STATEHOUSE_MATCHED_ADDRESS_TEXT)).toHaveLength(2);
+    expect(html).not.toMatch(/<script|<astro-island/);
   });
 
   it('shows the 2020 fallback note and the ZIP notice when they apply', async () => {

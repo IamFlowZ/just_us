@@ -6,13 +6,12 @@
  * policy-document-route.a11y.test.ts.
  */
 import { JSDOM } from 'jsdom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BaseLayout from '@/layouts/base-layout.astro';
 import type { DataFreshness } from '@/server/data-freshness';
-import { METHODOLOGY_SECTION_IDS } from '@/server/methodology/methodology-content';
 import {
   METHODOLOGY_NAV_LABEL,
-  METHODOLOGY_SECTIONS,
+  methodologySections,
   NO_COOKIES_SENTENCE,
   PAGE_COUNT_SENTENCES,
 } from '@/server/methodology/methodology-copy';
@@ -48,9 +47,27 @@ function parse(html: string): Document {
   return new JSDOM(html).window.document;
 }
 
-describe('pages/methodology.astro', () => {
+describe.each([
+  ['open', true],
+  ['closed', false],
+])('pages/methodology.astro, digest sign-up %s', (_name, isSignupOpen) => {
+  const METHODOLOGY_SECTIONS = methodologySections(isSignupOpen);
+  const METHODOLOGY_SECTION_IDS = METHODOLOGY_SECTIONS.map(({ id }) => id);
+
   beforeEach(() => {
     freshnessUnderTest.current = LOADED;
+    vi.stubGlobal('__DIGEST_SIGNUP_OPEN__', isSignupOpen);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('offers the digest only while it can be asked for', async () => {
+    const text = parse(await renderAstroComponent(MethodologyRoute, {})).body.textContent ?? '';
+    expect(text.includes('you can ask for an email digest')).toBe(isSignupOpen);
+    expect(text.includes('An email digest is planned but is not available yet.')).toBe(
+      !isSignupOpen,
+    );
   });
 
   it('is a complete document with one h1, the title, no script and no inline handlers (T1)', async () => {

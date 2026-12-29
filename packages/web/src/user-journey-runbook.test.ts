@@ -29,7 +29,7 @@ const CARDS_DIRECTORY = join(REPOSITORY_ROOT, 'kanban/cards');
 /** Outcomes the lookup's title maps do not name: the 303 to /lookup, and Caddy's own 503 page. */
 const OUTCOMES_WITHOUT_A_TITLE = ['redirect', 'restarting'] as const;
 /** Exact, so a quote dropped by accident is noticed. Change it when you add or remove a quote. */
-const QUOTE_COUNT = 168;
+const QUOTE_COUNT = 200;
 const FEWEST_SOURCES = 15;
 const CHECKLIST_TEXT_LIMIT = 45;
 const ACCESSIBILITY_STEP_IDS = ['7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '7.8', '7.9'];

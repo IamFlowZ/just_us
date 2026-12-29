@@ -56,7 +56,7 @@ describe('the lookup privacy rules, by static audit', () => {
     );
   });
 
-  it('reveals a Secret only in lookup-resolved.astro (the matched address), the database URLs and the webhook credentials', () => {
+  it('reveals a Secret only in lookup-resolved.astro (the matched address), the database URLs, the webhook credentials, the form secret and the two mail links', () => {
     expect(filesMatching(/[A-Za-z_][\w.]*\.reveal\(\)/g)).toEqual({
       'components/lookup/lookup-resolved.astro': ['view.matchedAddress.reveal()'],
       'server/build-database.ts': ['environment.WEB_DATABASE_URL.reveal()'],
@@ -65,14 +65,20 @@ describe('the lookup privacy rules, by static audit', () => {
         'expected.POSTMARK_WEBHOOK_USERNAME.reveal()',
       ],
       'server/server-database.ts': ['environment.WEB_DATABASE_URL.reveal()'],
+      'server/subscribe/district-selection.ts': ['secret.reveal()'],
+      'server/subscribe/subscribe-paths.ts': ['token.reveal()', 'token.reveal()'],
       'server/subscriber-database.ts': ['connectionUrl.reveal()'],
     });
   });
 
-  it('calls a logger only in the two log files', () => {
+  it('calls a logger only in the three log files', () => {
     expect(
       Object.keys(filesMatching(/\b(?:logger|log)\.(?:trace|debug|info|warn|error|fatal)\(/g)),
-    ).toEqual(['server/lookup/lookup-log.ts', 'server/postmark-webhook/webhook-log.ts']);
+    ).toEqual([
+      'server/lookup/lookup-log.ts',
+      'server/postmark-webhook/webhook-log.ts',
+      'server/subscribe/subscribe-log.ts',
+    ]);
   });
 
   it('has no form that submits with GET', () => {
@@ -81,12 +87,12 @@ describe('the lookup privacy rules, by static audit', () => {
     }
   });
 
-  it('reads no query string: only handle-lookup-request.ts tests it for emptiness', () => {
+  it('reads no query string: only read-form-request.ts tests it for emptiness', () => {
     expect(filesMatching(/\.search\b|searchParams/g)).toEqual({
-      'server/lookup/handle-lookup-request.ts': ['.search'],
+      'server/forms/read-form-request.ts': ['.search'],
     });
     const handler = PRODUCTION_FILES.find(
-      ({ path }) => path === 'server/lookup/handle-lookup-request.ts',
+      ({ path }) => path === 'server/forms/read-form-request.ts',
     );
     expect(handler?.code).toMatch(/new URL\(request\.url\)\.search !== ''/);
   });
@@ -116,15 +122,32 @@ describe('the lookup privacy rules, by static audit', () => {
         )
         .map((match) => `${path} → ${match[1]}`),
     );
-    expect(importers.filter((entry) => !entry.startsWith('pages/lookup/results.astro'))).toEqual(
-      [],
-    );
+    // The subscribe route reads the visitor's address the same way, for its own rate limiter only.
+    expect(importers.filter((entry) => !entry.startsWith('pages/lookup/results.astro'))).toEqual([
+      'pages/subscribe.astro → client-network',
+    ]);
     expect(importers).toEqual(
       expect.arrayContaining([
         'pages/lookup/results.astro → handle-lookup-request',
         'pages/lookup/results.astro → lookup-services',
       ]),
     );
+  });
+
+  it('keeps the subscribe server modules behind their routes; templates import only the pure ones', () => {
+    const SERVER_ONLY =
+      /from\s+['"]@\/server\/subscribe\/(?!subscribe-(?:copy|paths|response|form-schema)['"])([\w-]+)['"]/g;
+    const importers = new Set(
+      PRODUCTION_FILES.filter(({ path }) => !path.startsWith('server/')).flatMap(({ path, code }) =>
+        [...code.matchAll(SERVER_ONLY)].map(() => path),
+      ),
+    );
+    expect([...importers].toSorted()).toEqual([
+      'pages/lookup/results.astro',
+      'pages/subscribe.astro',
+      'pages/subscribe/confirm/[token].astro',
+      'pages/unsubscribe/[token].astro',
+    ]);
   });
 
   it('keeps the island free of workspace packages and server code', () => {

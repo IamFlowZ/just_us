@@ -16,6 +16,7 @@ Both write all six files or none. `dist/` is git-ignored: the templates are the 
 | `{{figures.counts.bills}}` | A value from `figures.json`. Every count, seat number and date comes from there. |
 | `{{contact}}` | The corrections address from `packages/web/src/server/methodology/site-operator.ts`. Never type an address. |
 | `{{quote}}` | A marked gap in the press release. Replace it, and the mark after it, with a quote, or delete its paragraph. `--publish` refuses while it is there. |
+| `{{digest-answer}}` | The FAQ's sentence about the email digest. `DIGEST_SIGNUP_OPEN` in `.env` chooses it: blank, it is not available yet; `true`, readers can ask for it. `--publish` refuses the one that is not true of the site. |
 | `[^quote]` | Goes after every quoted sentence, in the press release only: `“First sentence.”[^quote] “Second sentence.”[^quote]` |
 | `[^purpose]` | The source of the sentence, from `packages/web/scripts/marketing/marketing-sources.ts`. Every sentence has at least one. |
 | `[^no-claim]` | The sentence states no fact. The tests hold a list of these sentences. |
@@ -31,6 +32,8 @@ still has to pass the checks on neutral words, sentence length and forbidden cla
 3. No source in `marketing-sources.ts` is `awaiting` another card.
 4. Run `psql -At -f docs/marketing/figures.sql` on the production database. Update `counts`, the two vote dates and `reading` in
    `figures.json`, with `"environment": "production"`. A laptop or staging reading is refused.
+   Set `digestSignupOpen` in `reading` to `true` only if `host.env` on that server has `DIGEST_SIGNUP_OPEN=true` and the
+   results page of a lookup shows the sign-up form.
 5. Check `launchMonth`. If the launch moved, change it in `figures.json`.
 6. Replace `{{quote}}` in `press-release.md` and mark every quoted sentence `[^quote]`, or delete the paragraph.
 7. Run `just test packages/web/scripts/marketing`, then `just marketing --publish`. It repeats the word and claim checks. A

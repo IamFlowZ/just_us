@@ -6,6 +6,8 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { MailMessageInvalidError } from '../errors.js';
 import type { Sender, SendFailure } from '../sender/sender.js';
+import { parseLinkToken } from '../subscribers/link-token.js';
+import { unsubscribe } from '../subscribers/unsubscribe.js';
 import { createFakeSender } from '../testing/fake-sender.js';
 import { insertTestSend, insertTestSubscriber, readSend } from '../testing/subscriber-rows.js';
 import { type DeliverSendInput, deliverSend } from './deliver-send.js';
@@ -112,6 +114,22 @@ describe('deliverSend', () => {
       });
     },
   );
+
+  it('never sends to someone who pressed our own unsubscribe link after the row was queued', async () => {
+    const sendId = await queueSend();
+    const token = parseLinkToken('t'.repeat(43));
+    if (token === null) {
+      throw new Error('the test token is malformed');
+    }
+    await testDatabase.db.update(subscribers).set({ unsubscribeToken: token.reveal() });
+    expect(await unsubscribe(testDatabase.db, { token, now: new Date() })).toBe('unsubscribed');
+    const sender = createFakeSender();
+    expect(await deliver(sender, inputFor(sendId))).toEqual({
+      kind: 'skipped',
+      reason: 'not_active',
+    });
+    expect(sender.attempted).toHaveLength(0);
+  });
 
   it('sees a bounce that arrives after the row was queued', async () => {
     const sendId = await queueSend();

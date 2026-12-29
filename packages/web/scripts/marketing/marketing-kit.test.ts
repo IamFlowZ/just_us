@@ -6,7 +6,7 @@ import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { toPlainText } from '../../src/server/methodology/methodology-content.js';
 import {
-  METHODOLOGY_SECTIONS,
+  methodologySections,
   REPOSITORY_URL,
 } from '../../src/server/methodology/methodology-copy.js';
 import {
@@ -25,6 +25,7 @@ import {
   TEMPLATE_FILE_NAMES,
 } from '../render-marketing.js';
 import { FOOTNOTE_MARK } from './checkable-text.js';
+import { DIGEST_SOURCE_IDS } from './digest-answer.js';
 import {
   collapseWhiteSpace,
   type KitTemplate,
@@ -43,9 +44,13 @@ import {
 import { QUOTE_PLACEHOLDER_TEXT, renderTemplate } from './render-template.js';
 import { findFirstPersonLines, findWordingProblems } from './wording-problems.js';
 
-const KIT = readKitTemplates();
+/** While sign-up is closed, as committed; only the FAQ changes with the switch. */
+const KIT = readKitTemplates(false);
+const KIT_WITH_SIGNUP_OPEN = readKitTemplates(true);
 const FIGURES = readKitFigures();
-const METHODOLOGY_TEXT = collapseWhiteSpace(toPlainText(METHODOLOGY_SECTIONS));
+const methodologyText = (isSignupOpen: boolean): string =>
+  collapseWhiteSpace(toPlainText(methodologySections(isSignupOpen)));
+const METHODOLOGY_TEXT = methodologyText(false);
 const SOURCE_ENTRIES: readonly (readonly [string, MarketingSource])[] =
   Object.entries(MARKETING_SOURCES);
 const kitSentences = KIT.flatMap(({ checkable }) => checkable.sentences);
@@ -126,13 +131,23 @@ describe('sources (AC1)', () => {
   });
 
   it('every registered source is used', () => {
-    const used = new Set(kitSentences.flatMap(({ sourceIds }) => sourceIds));
+    const used = new Set(
+      [...KIT, ...KIT_WITH_SIGNUP_OPEN].flatMap(({ checkable }) =>
+        checkable.sentences.flatMap(({ sourceIds }) => sourceIds),
+      ),
+    );
     expect(SOURCE_ENTRIES.map(([id]) => id).filter((id) => !used.has(id))).toEqual([]);
   });
 
-  it.each(SOURCE_ENTRIES)('the quote pinned for %s is in its source today', (_id, { evidence }) => {
+  it.each(SOURCE_ENTRIES)('the quote pinned for %s is in its source today', (id, { evidence }) => {
     if (evidence.kind === 'methodology') {
-      expect(METHODOLOGY_TEXT).toContain(evidence.quote);
+      // The page a reader sees in each state holds every quote the kit cites in that state.
+      expect(methodologyText(true).includes(evidence.quote), 'open').toBe(
+        id !== DIGEST_SOURCE_IDS.closed,
+      );
+      expect(methodologyText(false).includes(evidence.quote), 'closed').toBe(
+        id !== DIGEST_SOURCE_IDS.open,
+      );
     } else if (evidence.kind === 'file') {
       expect(collapseWhiteSpace(readRepositoryFile(evidence.path))).toContain(evidence.quote);
     }
@@ -244,11 +259,29 @@ describe('wording decisions', () => {
     },
   );
 
-  it('mentions the email digest once in the whole kit, without a sign-up or a date', () => {
-    const mentions = kitSentences.filter(({ text }) => /\bemail digest\b/i.test(text));
-    expect(mentions.map(({ text }) => text)).toEqual([
-      'An email digest is planned but is not available yet.',
-    ]);
+  it.each([
+    [
+      'open',
+      KIT_WITH_SIGNUP_OPEN,
+      'Readers can ask for an email digest after they look up their legislators.',
+    ],
+    ['closed', KIT, 'An email digest is planned but is not available yet.'],
+  ] as const)(
+    'sign-up %s: mentions the email digest once in the whole kit, without a date',
+    (_name, kit, sentence) => {
+      const mentions = kit
+        .flatMap(({ checkable }) => checkable.sentences)
+        .filter(({ text }) => /\bemail digest\b/i.test(text));
+      expect(mentions.map(({ text }) => text)).toEqual([sentence]);
+      expect(kit.flatMap((file) => findWordingProblems(file.checkable))).toEqual([]);
+    },
+  );
+
+  it('the switch changes the FAQ and nothing else', () => {
+    const changed = KIT.filter(
+      ({ filled }, index) => filled !== KIT_WITH_SIGNUP_OPEN[index]?.filled,
+    );
+    expect(changed.map(({ name }) => name)).toEqual(['faq.md']);
   });
 
   it('states page counting in the pinned privacy sentences, always both, and in no other words', () => {

@@ -1,0 +1,43 @@
+---
+/**
+ * POST /subscribe, rendered on demand: the digest sign-up form's action. Wiring only. GET and HEAD get a
+ * 303 to /lookup, because the form needs the districts a lookup finds. While sign-up is closed, everything gets the
+ * not-found page.
+ */
+export const prerender = false;
+
+import SubscribePage from '@/components/subscribe/subscribe-page.astro';
+import BaseLayout from '@/layouts/base-layout.astro';
+import { siteOriginOf } from '@/server/astro-site-origin';
+import { readClientAddress } from '@/server/lookup/client-network';
+import { NOT_FOUND_COPY } from '@/server/not-found-copy';
+import { applyPagePlan } from '@/server/subscribe/apply-page-plan';
+import { handleSubscribeRequest } from '@/server/subscribe/handle-subscribe-request';
+import { getSubscribeServices } from '@/server/subscribe/subscribe-services';
+
+const plan = await handleSubscribeRequest(() => getSubscribeServices(siteOriginOf(Astro)), {
+  request: Astro.request,
+  clientAddress: readClientAddress(() => Astro.clientAddress),
+});
+if (plan.kind === 'redirect') {
+  return Astro.redirect(plan.location, plan.status);
+}
+applyPagePlan(Astro.response, plan);
+---
+
+{
+  plan.kind === 'not-found' ? (
+    <BaseLayout
+      pageTitle={NOT_FOUND_COPY.pageTitle}
+      heading={NOT_FOUND_COPY.heading}
+      description={NOT_FOUND_COPY.description}
+      share={null}
+      robots="noindex"
+    >
+      <p>{NOT_FOUND_COPY.text}</p>
+      <p><a href="/">{NOT_FOUND_COPY.homeLink}</a></p>
+    </BaseLayout>
+  ) : (
+    <SubscribePage view={plan.view} />
+  )
+}

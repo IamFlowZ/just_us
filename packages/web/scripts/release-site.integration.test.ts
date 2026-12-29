@@ -52,6 +52,7 @@ describe('runReleaseSite with the real build', () => {
     } else {
       process.env['WEB_DATABASE_URL'] = previousWebDatabaseUrl;
     }
+    delete process.env['DIGEST_SIGNUP_OPEN'];
     await rm(siteRoot, { recursive: true, force: true });
     await dropTestWebLoginRole(testDatabase.pool);
   });
@@ -119,9 +120,15 @@ describe('runReleaseSite with the real build', () => {
         counts: { inserted: 3 },
       });
       nowMillis += 60 * 1000;
+      // The build reads the digest sign-up switch from this process, as it does in the jobs container (M4-01).
+      process.env['DIGEST_SIGNUP_OPEN'] = 'true';
       expect(await release()).toBe(0);
       expect(lastLog()).toMatchObject({ decision: 'build', reason: 'data-changed' });
       const second = await readlink(join(siteRoot, 'current'));
+      const methodologyOf = (directory: string): Promise<string> =>
+        readFile(join(siteRoot, directory, 'client', 'methodology', 'index.html'), 'utf8');
+      expect(await methodologyOf(first)).toContain('planned but is not available yet');
+      expect(await methodologyOf(second)).toContain('What happens to your email address');
       expect(second).toBe('releases/20261219T160100Z-ddddddd');
       expect(
         parseReleaseManifest(

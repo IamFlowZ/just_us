@@ -3,17 +3,18 @@
 import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
+import { NOT_FOUND_COPY } from '@/server/not-found-copy';
 
 const freshness = await readDataFreshness(await getBuildDatabase());
 ---
 
 <BaseLayout
-  pageTitle="Page not found"
-  heading="We could not find that page"
-  description="The page you asked for does not exist."
+  pageTitle={NOT_FOUND_COPY.pageTitle}
+  heading={NOT_FOUND_COPY.heading}
+  description={NOT_FOUND_COPY.description}
   freshness={freshness}
   share={{ pageType: 'notFound', canonicalPath: null }}
 >
-  <p>The address may be mistyped, or the page may have moved.</p>
-  <p><a href="/">Go to the home page</a></p>
+  <p>{NOT_FOUND_COPY.text}</p>
+  <p><a href="/">{NOT_FOUND_COPY.homeLink}</a></p>
 </BaseLayout>

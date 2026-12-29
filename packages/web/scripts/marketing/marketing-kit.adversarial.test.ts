@@ -67,7 +67,7 @@ async function publishableKit(): Promise<string> {
   const directory = await copyOfKit();
   const figures = {
     ...readKitFigures(),
-    reading: { takenOn: PUBLISH_DAY, environment: 'production' },
+    reading: { takenOn: PUBLISH_DAY, environment: 'production', digestSignupOpen: false },
   };
   await writeFile(join(directory, FIGURES_FILE_NAME), JSON.stringify(figures));
   const pressPath = join(directory, 'press-release.md');
@@ -155,7 +155,7 @@ describe('the rendered kit', () => {
 describe('the publish gate', () => {
   const figures = {
     ...readKitFigures(),
-    reading: { takenOn: PUBLISH_DAY, environment: 'production' as const },
+    reading: { takenOn: PUBLISH_DAY, environment: 'production' as const, digestSignupOpen: false },
   };
   const sources: Readonly<Record<string, MarketingSource>> = {
     tally: { factBaseSection: '§6', evidence: { kind: 'figures' } },

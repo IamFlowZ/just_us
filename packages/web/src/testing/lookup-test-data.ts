@@ -19,7 +19,7 @@ import type {
 import { createSecret } from '@just-us/shared';
 import { z } from 'zod';
 import type { DataFreshness } from '../server/data-freshness.js';
-import type { LookupOutcome } from '../server/lookup/lookup-outcome.js';
+import type { LookupOutcome, SubscriptionOffer } from '../server/lookup/lookup-outcome.js';
 
 const FIXTURE_DIRECTORY = fileURLToPath(new URL('../server/lookup/fixtures/', import.meta.url));
 
@@ -129,6 +129,7 @@ export function resolvedOutcome(
     readonly matchedAddressText?: string;
     readonly benchmark?: GeocoderBenchmark;
     readonly zipCheck?: ZipCheck;
+    readonly subscriptionOffer?: SubscriptionOffer | null;
   } = {},
 ): Extract<LookupOutcome, { readonly kind: 'resolved' }> {
   return {
@@ -140,6 +141,7 @@ export function resolvedOutcome(
     }),
     zipCheck: options.zipCheck ?? 'zip-unchanged',
     freshness: LOADED_FRESHNESS,
+    subscriptionOffer: options.subscriptionOffer ?? null,
   };
 }
 

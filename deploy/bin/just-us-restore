@@ -4,6 +4,13 @@
 #
 # With --database (the restore drill), the dump goes into that name and the jobs steps (migrate,
 # web-role, qa) are skipped: they read jobs.env, which names $JUST_US_DATABASE.
+#
+# A dump brings back what was deleted after it was made (M4-01 §4.6). Before the next digest goes out:
+#   1. just-us-job sends-reconcile: marks again the addresses that Postmark has suppressed since the dump.
+#   2. just-us-job subscriber-delete: once for every deletion request received since the dump's date (see the contact
+#      mailbox).
+# Someone who stopped the email only through the link on our own page since the dump is subscribed again, and nothing
+# here can tell who that was. A dump under dumps/monthly/ holds no subscribers at all.
 set -euo pipefail
 # shellcheck source=just-us-lib.sh
 . "$(cd "$(dirname "$(readlink "${BASH_SOURCE[0]}" || echo "${BASH_SOURCE[0]}")")" && pwd)/just-us-lib.sh"
@@ -78,6 +85,7 @@ if [[ -z "$override_database" ]]; then
     3) log "qa: findings reported (exit 3); see just-us-job qa" ;;
     *) die "qa failed with exit $qa_status" ;;
   esac
+  log "NEXT, before any digest goes out: just-us-job sends-reconcile, then just-us-job subscriber-delete for every deletion request received since this dump was made. Unsubscribes made since then through our own link cannot be recovered."
 else
   log "--database given: skipped migrate, web-role and qa (jobs.env names $JUST_US_DATABASE)"
 fi

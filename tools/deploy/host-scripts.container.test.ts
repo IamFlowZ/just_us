@@ -388,7 +388,13 @@ describe.skipIf(!available)(
       const stubs = (sizeReported: string, dayOfMonth: string): string => `
       cat > /stub/just <<'STUB'
 #!/bin/bash
-f=/tmp/dumps/justus_production-2030-01-01T000000Z-$(date +%s%N).dump
+directory=/tmp/dumps
+while [ $# -gt 0 ]; do
+  [ "$2" = dumps_directory ] && directory="$3"
+  [ "$2" = dump_without_rows_of ] && echo "just without rows of: $3" >> "$STUB_LOG"
+  shift
+done
+f=$directory/justus_production-2030-01-01T000000Z-$(date +%s%N).dump
 echo data > "$f"
 echo "Wrote $f (4.0K)"
 STUB
@@ -421,12 +427,33 @@ STUB
         expect(output).not.toMatch(/\.uploaded/);
       });
 
-      it('on the first of the month the daily dump is also copied under monthly/', () => {
+      const WITHOUT_SUBSCRIBERS =
+        'just without rows of: subscribers subscriber_districts magic_link_tokens sends';
+
+      it('on the first of the month a second dump, without subscribers, goes under monthly/ (M4-01)', () => {
         const first = inContainer(`${stubs('5', '01')}\n${run(`bash ${dump}`)}\nreport`).output;
         expect(first).toMatch(/dumps\/daily\//);
         expect(first).toMatch(/dumps\/monthly\//);
+        expect(first).toContain(WITHOUT_SUBSCRIBERS);
+        // The daily dump is uploaded before the second one is made, so it is the complete one.
+        expect(first).toMatch(
+          /aws s3 cp \S+ s3:\S+dumps\/daily\/[\s\S]*just without rows of[\s\S]*aws s3 cp \S+ s3:\S+dumps\/monthly\//,
+        );
         const other = inContainer(`${stubs('5', '02')}\n${run(`bash ${dump}`)}\nreport`).output;
         expect(other).not.toMatch(/dumps\/monthly\//);
+        expect(other).not.toContain('without rows of');
+      });
+
+      it('a monthly dump asked for by hand leaves subscribers out too, and stays on no local disk', () => {
+        const { output } = inContainer(`${stubs('5', '15')}
+        ${run(`bash ${dump} --prefix monthly`)}
+        report
+        echo "local: [$(ls -A /tmp/dumps)]"`);
+        expect(output).toMatch(/code=0/);
+        expect(output).toContain(WITHOUT_SUBSCRIBERS);
+        expect(output).toMatch(/dumps\/monthly\//);
+        expect(output).not.toMatch(/dumps\/daily\//);
+        expect(output).toContain('local: []');
       });
 
       it('prunes only dumps beyond the newest seven that carry an uploaded marker', () => {

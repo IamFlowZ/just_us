@@ -16,9 +16,13 @@ const RECENT = daysAgo(6.9);
 describe('purgeSubscribers and deleteSubscriber', () => {
   const testDatabase = useTestDatabase();
   const insertToken = (subscriberId: string, expiresAt: Date) =>
-    testDatabase.db
-      .insert(magicLinkTokens)
-      .values({ subscriberId, tokenHash: randomUUID(), purpose: 'manage', expiresAt });
+    testDatabase.db.insert(magicLinkTokens).values({
+      subscriberId,
+      tokenHash: randomUUID(),
+      purpose: 'manage',
+      expiresAt,
+      createdAt: OLD,
+    });
   const remainingIds = async (): Promise<readonly string[]> =>
     (await testDatabase.db.select({ id: subscribers.id }).from(subscribers)).map(({ id }) => id);
 
@@ -27,7 +31,7 @@ describe('purgeSubscribers and deleteSubscriber', () => {
     [
       'unsubscribed before confirming, old',
       { status: 'unsubscribed', createdAt: OLD, confirmedAt: null },
-      true,
+      false,
     ],
     [
       'pending, under seven days',

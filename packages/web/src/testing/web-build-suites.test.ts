@@ -43,8 +43,8 @@ async function findRootProject(name: string): Promise<InlineProjectEntry | undef
 const WEB_PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SEARCHED_DIRECTORIES = ['src', 'scripts'] as const;
 const INTEGRATION_TEST_SUFFIX = '.integration.test.ts';
-/** The Astro CLI, or the release script that runs it. */
-const RUNS_A_BUILD = /astro\.mjs|runReleaseSite\(|buildSiteWithAstro/;
+/** The Astro CLI, the release script that runs it, or the fixture build the route suites share. */
+const RUNS_A_BUILD = /astro\.mjs|runReleaseSite\(|buildSiteWithAstro|buildFixtureSite\(/;
 const SHARED_DATABASE_HELPER = /\buseTestDatabase\b/;
 const FRESH_DATABASE_HELPER = /\buseFreshTestDatabase\(\)/;
 

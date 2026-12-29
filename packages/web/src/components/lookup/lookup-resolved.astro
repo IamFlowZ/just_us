@@ -2,10 +2,11 @@
 /**
  * The result: the address the Census matched (revealed here, once: the only reveal site in
  * packages/web), which address list it came from, a ZIP-change notice, then the legislators under
- * one heading per level. Headings and lists, not a table, so it reflows and reads naturally. No
+ * one heading per level, then the digest sign-up form when mail is on (M4-01). Headings and lists, not a table, so it reflows and reads naturally. No
  * script and no island.
  */
 
+import SubscribeForm from '@/components/subscribe/subscribe-form.astro';
 import { LOOKUP_COPY } from '@/server/lookup/lookup-copy';
 import { LOOKUP_FORM_PATH } from '@/server/lookup/lookup-paths';
 import type { ResolvedView } from '@/server/lookup/lookup-view-model';
@@ -67,6 +68,12 @@ const groupHeadingId = (index: number): string => `legislator-group-${index + 1}
       </ul>
     </section>
   ))
+}
+
+{
+  view.subscriptionOffer !== null && (
+    <SubscribeForm selectionValue={view.subscriptionOffer.selectionValue} problem={null} />
+  )
 }
 
 <p><a href={LOOKUP_FORM_PATH}>{copy.anotherAddress}</a></p>

@@ -2,16 +2,19 @@
  * `just marketing` (M2-28): renders the copy kit in docs/marketing. By default it writes review copy,
  * with every source under the text, to dist/review. With --publish it writes paste-ready text to
  * dist/publish, and refuses while the figures are not today's production reading, a source awaits
- * another card, the press quote is unfilled, or the text has a banned word or a forbidden claim. A
+ * another card, the press quote is unfilled, the answer about the email digest (DIGEST_SIGNUP_OPEN) is not what the
+ * site offered at the reading, or the text has a banned word or a forbidden claim. A
  * refused publish also removes the last published output, so stale copy cannot be posted. All six files are written, or none. No network, no database.
  */
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { todayInIndiana } from '../src/server/build-date.js';
+import { DIGEST_SIGNUP_VARIABLE, resolveDigestSignup } from '../src/server/digest-signup-switch.js';
 import { MarketingKitInvalidError } from '../src/server/errors.js';
 import { CORRECTIONS_EMAIL_ADDRESS } from '../src/server/methodology/site-operator.js';
 import { toCheckableText } from './marketing/checkable-text.js';
+import { fillDigestAnswer } from './marketing/digest-answer.js';
 import { type MarketingFigures, parseMarketingFigures } from './marketing/marketing-figures.js';
 import {
   describeTemplateProblem,
@@ -112,6 +115,7 @@ export async function renderMarketingKit(
   directory: string,
   mode: RenderMode,
   now: Date,
+  isDigestSignupOpen = false,
 ): Promise<string> {
   const outputDirectory = join(directory, 'dist', mode);
   if (mode === RENDER_MODES.publish) {
@@ -122,7 +126,10 @@ export async function renderMarketingKit(
     join(directory, FIGURES_FILE_NAME),
   );
   const templates = await Promise.all(
-    TEMPLATE_FILE_NAMES.map(async (name) => ({ name, text: await readKitFile(directory, name) })),
+    TEMPLATE_FILE_NAMES.map(async (name) => ({
+      name,
+      text: fillDigestAnswer(await readKitFile(directory, name), isDigestSignupOpen),
+    })),
   );
   const files = renderMarketingFiles(templates, figures, mode, todayInIndiana(now));
   await mkdir(outputDirectory, { recursive: true });
@@ -134,7 +141,16 @@ const isDirectRun = process.argv[1]?.endsWith('render-marketing.ts') === true;
 if (isDirectRun) {
   runWebScript(async () => {
     const mode = parseRenderMode(process.argv.slice(2));
-    const outputDirectory = await renderMarketingKit(MARKETING_DIRECTORY, mode, new Date());
+    const signup = resolveDigestSignup(process.env[DIGEST_SIGNUP_VARIABLE]);
+    if (signup.kind === 'invalid') {
+      throw new MarketingKitInvalidError([signup.problem]);
+    }
+    const outputDirectory = await renderMarketingKit(
+      MARKETING_DIRECTORY,
+      mode,
+      new Date(),
+      signup.isOpen,
+    );
     console.error(`marketing: wrote ${TEMPLATE_FILE_NAMES.length} file(s) to ${outputDirectory}`);
   });
 }

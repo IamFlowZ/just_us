@@ -47,7 +47,7 @@ describe('renderMarketingKit', () => {
     await Promise.all(
       TEMPLATE_FILE_NAMES.map((name) => copyFile(join(MARKETING_DIRECTORY, name), path(name))),
     );
-    await setReading({ takenOn: TODAY, environment: 'production' });
+    await setReading({ takenOn: TODAY, environment: 'production', digestSignupOpen: false });
   });
   afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
@@ -83,9 +83,12 @@ describe('renderMarketingKit', () => {
   });
 
   it.each([
-    ['a staging reading', { takenOn: TODAY, environment: 'staging' }],
-    ['a laptop reading', { takenOn: TODAY, environment: 'laptop-copy' }],
-    ['a reading of another day', { takenOn: '2027-01-04', environment: 'production' }],
+    ['a staging reading', { takenOn: TODAY, environment: 'staging', digestSignupOpen: false }],
+    ['a laptop reading', { takenOn: TODAY, environment: 'laptop-copy', digestSignupOpen: false }],
+    [
+      'a reading of another day',
+      { takenOn: '2027-01-04', environment: 'production', digestSignupOpen: false },
+    ],
   ] as const)(
     'refuses to publish %s, and removes what was published before',
     async (_name, reading) => {
@@ -99,6 +102,30 @@ describe('renderMarketingKit', () => {
       expect(await outputs()).toEqual([]);
     },
   );
+
+  it.each([
+    ['open copy while sign-up is closed on the site', true, false, /offers the email digest/],
+    ['closed copy while the site offers the sign-up', false, true, /digest is not available/],
+  ] as const)('refuses to publish %s', async (_name, isOpenHere, isOpenOnSite, message) => {
+    await setQuote('');
+    const reading = { takenOn: TODAY, environment: 'production' } as const;
+    await setReading({ ...reading, digestSignupOpen: isOpenOnSite });
+    await expect(renderMarketingKit(directory, 'publish', NOW, isOpenHere)).rejects.toThrow(
+      message,
+    );
+    expect(await outputs()).toEqual([]);
+  });
+
+  it.each([
+    [true, 'Readers can ask for an email digest after they look up their legislators.'],
+    [false, 'An email digest is planned but is not available yet.'],
+  ])('publishes the answer that is true of the site: open is %s', async (isOpen, sentence) => {
+    await setQuote('');
+    const reading = { takenOn: TODAY, environment: 'production' } as const;
+    await setReading({ ...reading, digestSignupOpen: isOpen });
+    const output = await renderMarketingKit(directory, 'publish', NOW, isOpen);
+    expect(await readFile(join(output, 'faq.md'), 'utf8')).toContain(`\n${sentence}\n`);
+  });
 
   it('refuses to publish a banned word or a forbidden claim, naming the file', async () => {
     await setQuote('“The best site.”[^quote]');

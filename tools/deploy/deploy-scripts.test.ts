@@ -111,6 +111,10 @@ describe('deploy scripts (M2-10 §3.9)', () => {
     expect(dump).toContain(
       '--set production_database "$JUST_US_DATABASE" --set dumps_directory "$JUST_US_DUMPS_DIR" dump-production',
     );
+    // The monthly dump is kept for more than a year, so it leaves out what a person can have deleted (M4-01 §4.6).
+    expect(dump).toContain(
+      '--set dump_without_rows_of "subscribers subscriber_districts magic_link_tokens sends"',
+    );
     expect(dump).toContain('--sse AES256');
     expect(dump).toContain('aws s3api head-object');
     expect(dump).toMatch(/if \[\[ -f "[^"]*\.uploaded" \]\]; then\n\s*rm -f/);

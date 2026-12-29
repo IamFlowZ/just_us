@@ -11,7 +11,7 @@ import {
 
 const TODAY = '2027-01-05';
 const FIGURES: MarketingFigures = {
-  reading: { takenOn: TODAY, environment: 'production' },
+  reading: { takenOn: TODAY, environment: 'production', digestSignupOpen: false },
   seats: { generalAssembly: 150, congress: 11 },
   counts: {
     bills: 3928,
@@ -67,7 +67,7 @@ describe('renderTemplate in review mode', () => {
   it('passes an awaited source, a laptop reading and an unfilled quote, all visibly marked', () => {
     const figures: MarketingFigures = {
       ...FIGURES,
-      reading: { takenOn: '2026-12-21', environment: 'laptop-copy' },
+      reading: { takenOn: '2026-12-21', environment: 'laptop-copy', digestSignupOpen: false },
     };
     const rendered = renderTemplate(input('{{quote}}[^no-claim]\n\nSoon.[^later]', { figures }));
     expect(rendered).toMatchObject({ ok: true });
@@ -108,14 +108,26 @@ describe('renderTemplate in publish mode', () => {
   });
 
   it.each([
-    ['a laptop copy read today', { takenOn: TODAY, environment: 'laptop-copy' }, /laptop copy/],
+    [
+      'a laptop copy read today',
+      { takenOn: TODAY, environment: 'laptop-copy', digestSignupOpen: false },
+      /laptop copy/,
+    ],
     [
       'a reading from yesterday',
-      { takenOn: '2027-01-04', environment: 'production' },
+      { takenOn: '2027-01-04', environment: 'production', digestSignupOpen: false },
       /2027-01-04/,
     ],
-    ['a reading from tomorrow', { takenOn: '2027-01-06', environment: 'production' }, /2027-01-06/],
-    ['a staging reading from today', { takenOn: TODAY, environment: 'staging' }, /staging/],
+    [
+      'a reading from tomorrow',
+      { takenOn: '2027-01-06', environment: 'production', digestSignupOpen: false },
+      /2027-01-06/,
+    ],
+    [
+      'a staging reading from today',
+      { takenOn: TODAY, environment: 'staging', digestSignupOpen: false },
+      /staging/,
+    ],
   ] as const)('refuses %s, even without a figure in the text', (_name, reading, reason) => {
     const rendered = renderTemplate(
       input('Text.[^page]', { mode: 'publish', figures: { ...FIGURES, reading } }),

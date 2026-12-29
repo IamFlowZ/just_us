@@ -32,6 +32,8 @@ const FIXTURE_OUTPUT = process.env['ACCESS_LOG_FIXTURE_OUTPUT'];
 const MARKER = 'leak-marker-7413';
 /** The invented address of the smoke check, as path text. Its rarest word is what the tests look for. */
 const TYPED_ADDRESS = '/1%20Nonexistent%20Fixture%20Way';
+/** The last part of a confirm or unsubscribe link: whoever has it can act for the subscriber (M4-01). */
+const LINK_TOKEN = `canary-token-${'t'.repeat(30)}`;
 const GOOGLE_REFERER = `https://WWW.Google.com/search?q=${MARKER}`;
 
 const hasImage = (image: string): boolean =>
@@ -193,6 +195,21 @@ const CASES: readonly Case[] = [
     name: 'the address in a posted form',
     probe: { path: '/lookup/results', method: 'POST', body: 'address=1+Nonexistent+Fixture+Way' },
     line: noPath(200, 'lookup_results', 'POST'),
+  },
+  {
+    name: 'an email address in the posted sign-up form (M4-01)',
+    probe: { path: '/subscribe', method: 'POST', body: 'email=resident%40example.invalid' },
+    line: noPath(200, 'subscribe', 'POST'),
+  },
+  {
+    name: 'a confirm link with its token (M4-01)',
+    probe: { path: `/subscribe/confirm/${LINK_TOKEN}` },
+    line: noPath(200, 'subscribe_confirm'),
+  },
+  {
+    name: 'an unsubscribe link with its token and a tracking query (M4-01)',
+    probe: { path: `/unsubscribe/${LINK_TOKEN}?utm=${MARKER}`, method: 'POST', body: 'a=b' },
+    line: noPath(200, 'unsubscribe', 'POST'),
   },
   {
     name: 'TRACE',
@@ -381,6 +398,8 @@ describe.skipIf(!available)(
       for (const text of [lines.join('\n'), caddyOwnLog]) {
         expect(text).not.toMatch(/nonexistent/i);
         expect(text).not.toContain(MARKER);
+        expect(text).not.toContain(LINK_TOKEN);
+        expect(text).not.toContain('example.invalid');
         expect(text).not.toContain('198.51.100.77');
         for (const ip of clientIps) {
           expect(text).not.toContain(ip);

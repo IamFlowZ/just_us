@@ -14,6 +14,7 @@ export const WEB_BUILD_SUITES = [
   'src/lookup-route.adversarial.integration.test.ts',
   'src/lookup-route.integration.test.ts',
   'src/share-assets.acceptance.integration.test.ts',
+  'src/subscribe-route.integration.test.ts',
   'src/votes-build.adversarial.integration.test.ts',
   'src/votes-build.integration.test.ts',
 ] as const;

@@ -10,16 +10,18 @@ import ContentBlocks from '@/components/methodology/content-blocks.astro';
 import BaseLayout from '@/layouts/base-layout.astro';
 import { getBuildDatabase } from '@/server/build-database';
 import { readDataFreshness } from '@/server/data-freshness';
+import { isDigestSignupOpen } from '@/server/digest-signup-switch';
 import {
   METHODOLOGY_DESCRIPTION,
   METHODOLOGY_INTRO,
   METHODOLOGY_NAV_LABEL,
   METHODOLOGY_PAGE_TITLE,
-  METHODOLOGY_SECTIONS,
+  methodologySections,
 } from '@/server/methodology/methodology-copy';
 import { METHODOLOGY_PATH } from '@/server/site-routes';
 
 const freshness = await readDataFreshness(await getBuildDatabase());
+const sections = methodologySections(isDigestSignupOpen());
 ---
 
 <BaseLayout
@@ -32,7 +34,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
   <nav aria-label={METHODOLOGY_NAV_LABEL} class="mt-6" data-print="hide">
     <ul class="flex flex-wrap gap-x-6 gap-y-2">
       {
-        METHODOLOGY_SECTIONS.map((section) => (
+        sections.map((section) => (
           <li>
             <a href={`#${section.id}`}>{section.heading}</a>
           </li>
@@ -41,7 +43,7 @@ const freshness = await readDataFreshness(await getBuildDatabase());
     </ul>
   </nav>
   {
-    METHODOLOGY_SECTIONS.map((section) => (
+    sections.map((section) => (
       <section aria-labelledby={section.id} class="mt-8">
         <h2 id={section.id} class="text-2xl font-bold">
           {section.heading}
