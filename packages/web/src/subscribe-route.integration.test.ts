@@ -11,6 +11,7 @@ import { truncateAllTables, useFreshTestDatabase } from '@just-us/db/testing';
 import { insertStatehouseRoster, STATEHOUSE_FIXTURE } from '@just-us/geo/testing';
 import { type ConfigData, HtmlValidate } from 'html-validate';
 import { JSDOM } from 'jsdom';
+import { chromium } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auditPage, formatAuditFailures } from '../scripts/audit-dist.js';
 import { type BuiltSite, readBuiltSite } from '../scripts/built-site.js';
@@ -403,6 +404,108 @@ describe('the digest sign-up on the built server (M4-01)', () => {
       } finally {
         await server.stop();
         await testDatabase.pool.query('drop index one_token_only');
+      }
+    },
+    SCENARIO_TIMEOUT_MILLIS,
+  );
+
+  it(
+    'works in a browser without JavaScript: large targets, reflow, a focused error summary',
+    async () => {
+      const server = await start();
+      const browser = await chromium.launch();
+      try {
+        const context = await browser.newContext({
+          javaScriptEnabled: false,
+          viewport: { width: 320, height: 800 },
+        });
+        const page = await context.newPage();
+        // The browser asks the public origin; this stands in for Caddy, assets included.
+        await page.route(`${PUBLIC_ORIGIN}/**`, async (route) => {
+          const request = route.request();
+          const path = new URL(request.url()).pathname;
+          if (path.startsWith('/_astro/')) {
+            await route.fulfill({ path: join(outDirectory, 'client', path) });
+            return;
+          }
+          if (request.method() === 'POST') {
+            const posted = await postBehindProxy(server, path, request.postData() ?? '', {
+              origin: PUBLIC_ORIGIN,
+              'x-forwarded-for': '198.51.100.9',
+            });
+            await route.fulfill({
+              status: posted.status,
+              contentType: 'text/html; charset=utf-8',
+              body: posted.html,
+            });
+            return;
+          }
+          const got = await fetch(`${server.origin}${path}`);
+          await route.fulfill({
+            status: got.status,
+            contentType: 'text/html; charset=utf-8',
+            body: await got.text(),
+          });
+        });
+        const districts = await lookUpDistricts(server);
+        const found = await post(server, '/lookup/results', {
+          address: STATEHOUSE_FIXTURE.input,
+        });
+        await page.route(`${PUBLIC_ORIGIN}/results-under-test`, (route) =>
+          route.fulfill({ contentType: 'text/html; charset=utf-8', body: found.html }),
+        );
+        const expectUsable = async (label: string): Promise<void> => {
+          expect(
+            await page.evaluate('document.documentElement.scrollWidth'),
+            label,
+          ).toBeLessThanOrEqual(320);
+          for (const control of await page
+            .locator('input[type="email"], button[type="submit"]')
+            .all()) {
+            expect((await control.boundingBox())?.height, label).toBeGreaterThanOrEqual(44);
+          }
+        };
+
+        await page.goto(`${PUBLIC_ORIGIN}/results-under-test`);
+        await expectUsable('results');
+        expect(await page.getByLabel('Email address').inputValue()).toBe('');
+        // Passes the browser's own check and fails ours.
+        await page.getByLabel('Email address').fill('resident@nowhere');
+        await page.getByRole('button', { name: 'Send me the link' }).click();
+        await page.waitForURL(`${PUBLIC_ORIGIN}/subscribe`);
+        await expectUsable('problem');
+        expect(await page.evaluate('document.activeElement.id')).toBe('digest-error-summary');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        expect(await page.evaluate('document.activeElement.id')).toBe('digest-email');
+        expect(await page.locator('input[name="districts"]').getAttribute('value')).toBe(districts);
+
+        await page.getByLabel('Email address').fill('resident@example.invalid');
+        await page.keyboard.press('Enter');
+        await page.getByRole('heading', { name: 'Check your email' }).waitFor();
+        const [mail] = await waitForMails(1);
+        await page.goto(`${PUBLIC_ORIGIN}${linkIn(mail, '/subscribe/confirm/')}`);
+        await expectUsable('confirm');
+        await page.getByRole('button', { name: 'Start the digest' }).click();
+        await page.getByRole('heading', { name: 'You will get the email digest' }).waitFor();
+        await page.goto(`${PUBLIC_ORIGIN}${linkIn(mail, '/unsubscribe/')}`);
+        await expectUsable('unsubscribe');
+        await page.getByRole('button', { name: 'Stop all email' }).click();
+        await page.getByRole('heading', { name: 'You will get no more email from us' }).waitFor();
+        expect(await testDatabase.db.select().from(subscribers)).toMatchObject([
+          { status: 'unsubscribed' },
+        ]);
+
+        await server.stop();
+        for (const canary of ['resident@', '198.51.100', STATEHOUSE_FIXTURE.input]) {
+          expect(server.output()).not.toContain(canary);
+        }
+        for (const line of subscribeLines(server)) {
+          expect(JSON.stringify(line)).not.toMatch(/@|[A-Za-z0-9_-]{43}|Nonexistent/);
+        }
+      } finally {
+        await browser.close();
+        await server.stop();
       }
     },
     SCENARIO_TIMEOUT_MILLIS,
