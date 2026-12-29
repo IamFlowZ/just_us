@@ -9,7 +9,7 @@ import {
 } from './marketing-figures.js';
 
 const FIGURES: MarketingFigures = {
-  reading: { takenOn: '2027-01-05', environment: 'production' },
+  reading: { takenOn: '2027-01-05', environment: 'production', digestSignupOpen: false },
   seats: { generalAssembly: 150, congress: 11 },
   counts: {
     bills: 3928,
@@ -54,8 +54,10 @@ describe('displayFigures', () => {
 });
 
 describe('FIGURE_PATHS', () => {
-  it('is every leaf of the schema except the reading environment, which is not prose', () => {
-    expect([...FIGURE_PATHS, 'reading.environment'].sort()).toEqual([...leafPaths(FIGURES)].sort());
+  it('is every leaf of the schema except the environment and the sign-up switch, which are not prose', () => {
+    expect([...FIGURE_PATHS, 'reading.environment', 'reading.digestSignupOpen'].sort()).toEqual(
+      [...leafPaths(FIGURES)].sort(),
+    );
   });
 });
 

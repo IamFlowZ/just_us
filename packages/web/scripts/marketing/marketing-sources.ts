@@ -396,6 +396,13 @@ export const MARKETING_SOURCES = {
     },
   },
   // The plan gives no date, so the kit gives none.
+  'digest-plan': {
+    factBaseSection: '§2',
+    evidence: {
+      kind: 'methodology',
+      quote: 'An email digest is planned but is not available yet.',
+    },
+  },
   digest: {
     factBaseSection: '§2',
     evidence: {

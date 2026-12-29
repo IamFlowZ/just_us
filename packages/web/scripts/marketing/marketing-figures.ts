@@ -15,7 +15,12 @@ const count = z.number().int().nonnegative();
 
 export const marketingFiguresSchema = z
   .strictObject({
-    reading: z.strictObject({ takenOn: z.iso.date(), environment: z.enum(READING_ENVIRONMENTS) }),
+    reading: z.strictObject({
+      takenOn: z.iso.date(),
+      environment: z.enum(READING_ENVIRONMENTS),
+      /** Whether that site offered the digest sign-up that day: DIGEST_SIGNUP_OPEN in its host.env. */
+      digestSignupOpen: z.boolean(),
+    }),
     seats: z.strictObject({ generalAssembly: count, congress: count }),
     counts: z.strictObject({
       bills: count,

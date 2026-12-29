@@ -1,5 +1,5 @@
 {
-  "reading": { "takenOn": "2026-12-21", "environment": "laptop-copy" },
+  "reading": { "takenOn": "2026-12-21", "environment": "laptop-copy", "digestSignupOpen": false },
   "seats": { "generalAssembly": 150, "congress": 11 },
   "counts": {
     "bills": 3928,

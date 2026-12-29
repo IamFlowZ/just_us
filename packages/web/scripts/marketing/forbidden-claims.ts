@@ -55,7 +55,7 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
   {
     id: 3,
     claim:
-      '"Get email updates", "sign up", "subscribe", "newsletter", "alerts", or a digest date. One sentence says readers can ask for the digest.',
+      '"Get email updates", "sign up", "subscribe", "newsletter", "alerts", or a digest date. One sentence says readers can ask for the digest, or that it is not available yet.',
     replacedFactBaseClaim:
       '"Get email updates", "sign up", "subscribe", "alerts", or a digest date. Digest is coming only.',
     patterns: [
@@ -66,11 +66,14 @@ export const FORBIDDEN_CLAIM_RULES: readonly ForbiddenClaimRule[] = [
       'Subscribe.',
       'Get email updates.',
       'The email digest starts in May.',
-      'An email digest is planned but is not available yet.',
       'Read the newsletter.',
       'Get alerts.',
     ],
-    allowedSentences: ['Readers can ask for an email digest after they look up their legislators.'],
+    // One of the two, by DIGEST_SIGNUP_OPEN (digest-answer.ts).
+    allowedSentences: [
+      'Readers can ask for an email digest after they look up their legislators.',
+      'An email digest is planned but is not available yet.',
+    ],
   },
   {
     id: 4,

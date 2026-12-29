@@ -51,9 +51,9 @@ describe('FORBIDDEN_CLAIM_RULES', () => {
     }
   });
 
-  it('allows only sentences that are in the kit and that its patterns match', () => {
-    const kitSentences = readKitTemplates().flatMap(({ checkable }) =>
-      checkable.sentences.map(({ text }) => text),
+  it('allows only sentences that are in the kit, with sign-up open or closed, and that its patterns match', () => {
+    const kitSentences = [...readKitTemplates(false), ...readKitTemplates(true)].flatMap(
+      ({ checkable }) => checkable.sentences.map(({ text }) => text),
     );
     for (const { id, allowedSentences, patterns } of FORBIDDEN_CLAIM_RULES) {
       for (const sentence of allowedSentences) {
