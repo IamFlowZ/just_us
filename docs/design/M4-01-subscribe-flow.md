@@ -509,3 +509,24 @@ working too, so do this only when no digest has been sent; otherwise revert the 
 - `docs/design/schema.md` rule 6: the same list of permitted deletes.
 - M4-03 inherits: call `reconcileSends` first; both unsubscribe links in the footer (M4-02 §4.5); `not_active` as a
   `skip_reason`; the cadence sentence in §7.2 must match what it builds.
+
+## Amendments at review (2026-12-28)
+
+- §4.3: any POST body on `/unsubscribe/<token>` unsubscribes (the token is the credential); originless POSTs pass on all
+  three routes, harmless because `/subscribe` needs the signed field and the others a token.
+- §4.4 purge: `SELECT … FOR UPDATE` the candidates, then DELETE in a second statement that repeats `NOT EXISTS (live
+  token)`, so a fresh token can never vanish (two-connection test).
+- §5 stop promise: an `unsubscribed` row gets at most one confirm link per 7 days (counting only links sent after the
+  stop; expired tokens are kept 7 days so the purge cannot reset the cap) and is never purged. Unsubscribing invalidates
+  live confirm tokens; confirming a link applies the districts of the request that issued it and invalidates the other.
+- §6: the 300/day service cap is atomic (single UPDATE … RETURNING); eight concurrent requests at 299 admit one.
+- §7.2/§7.3 wording: stop page "You will get no more digests from us" + "If someone enters this address in our form
+  again, we will send one link to confirm, at most once a week. An email that was already on its way may still
+  arrive."; unsubscribe page "Press the button to stop the email digest." / button "Stop the digest"; wrong-form page
+  "To sign up, look up your address and use the form after your list of legislators."; `autocapitalize` dropped.
+- NEW `DIGEST_SIGNUP_OPEN` (host.env, default closed, built into each release; change it then `sudo just-us-site-release
+  --force`): closed → no form, `/subscribe` 404, confirm/unsubscribe keep working, methodology and FAQ keep "An email
+  digest is planned but is not available yet."; the kit's `--publish` gate reads `reading.digestSignupOpen`. Open copy
+  is the M4-01 text. If sign-up is ever opened and later closed, the methodology sentence "We do not ask for your …
+  email address" needs a replacement first (open point).
+- Follow-up: a bounced address is mailed again only after Postmark lifts the suppression; complained never.
