@@ -2,7 +2,7 @@
 id: M4-01
 title: "Subscribe, confirm and unsubscribe by magic link, offered after an address match"
 milestone: M4
-status: implementation
+status: testing
 depends_on: [M2-09, M4-02]
 branch: card/M4-01-subscribe-flow
 approvals:
@@ -37,3 +37,5 @@ no accounts, no password, no watchlists. Copy under the same neutrality and plai
 - 2026-12-28 design done (M4-02 `docs/design/M4-02-postmark-sender.md`, M4-01 `docs/design/M4-01-subscribe-flow.md`, one designer): new `packages/mail`; HttpClient.postJson; sends marked unknown before the request leaves; daily sends-reconcile; migration 0007 (send_status unknown, suppression columns, token district ids + cycle, group role justus_subscriber_writer); Node checks Basic auth, Caddy checks IPs; subscribe never alters an existing row before confirm; hidden field 24 h (WCAG 2.2.1). Gate 1 recorded. Implementation queued behind M4-02.
 - 2026-12-28 follow-up from M4-02 review: the confirm mail bypasses deliverSend, so it needs its own bounced/complained check before sending.
 - 2026-12-28 M4-02 merged; implementation started (worktree card/M4-01-subscribe-flow, db justus_m4_01_test).
+- 2026-12-28 implemented (ac0096a..24f6460, 8 commits): mail subscribers + confirm message; web subscribe/confirm/unsubscribe routes, signed districts field, methodology + kit copy; page types; Caddyfile; dump excludes subscriber tables (monthly), restore hold; runbook §9 (10 steps), QUOTE_COUNT 198. just check green (9,447 / 3,465 / 106). Orchestrator-written copy needing Dakota's eye: `subscribe-copy.ts` error-page strings. Attack list: purge vs fresh token on a 7-day-old pending row; commit→send gap; one-click POST through Caddy. To testing + review.
+- 2026-12-28 review APPROVE (minor: stop promise can be false; purge race real; copy nit); tester: 1 major (purge deletes a fresh link, repro `purge-race.acceptance`), minors (stop does not stop confirm mails; unsubscribe leaves confirm link live; older link wins districts; 300/day cap not atomic). Fix pass sent incl. orchestrator decisions: unsubscribed rows get ≤1 confirm mail / 7 days and are never purged; stop wording; `DIGEST_SIGNUP_OPEN` switch so main can deploy before Postmark approval without claiming the digest exists.
